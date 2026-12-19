@@ -46,13 +46,13 @@ function routeForecast() {
 
 /** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to 09:00
  * that morning in Zagreb. An instant, not a local time: the runner's time zone differs (UTC
- * in CI). Tests never reach the real service. Answers how many requests it has served. */
+ * in CI). Tests never reach the real service. Answers how many forecast requests it has served. */
 export async function fakeOpenMeteo(page: Page, { failForecasts = false } = {}) {
-  const calls = { requests: 0 };
+  const calls = { forecasts: 0 };
   await page.clock.setFixedTime(new Date("2026-12-19T08:00:00Z"));
   await page.route("https://*.open-meteo.com/**", async (route) => {
-    calls.requests++;
     const url = new URL(route.request().url());
+    if (url.pathname === "/v1/forecast") calls.forecasts++;
     if (url.pathname === "/v1/forecast" && url.searchParams.get("timeformat") === "unixtime") {
       const count = (url.searchParams.get("latitude") ?? "").split(",").length;
       const places = Array.from({ length: count }, routeForecast);

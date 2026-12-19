@@ -27,7 +27,8 @@ import {
 import type { stopRows, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
-/** The places along the chosen route, each with its arrival time and the weather then. */
+/** The places along the chosen route, each with its arrival time and the weather then, or the
+ * places alone for a trip without a departure. */
 export function StopList({
   shown,
   loading,
@@ -36,6 +37,7 @@ export function StopList({
   retry,
   summary,
   rows,
+  timed,
   timesIn,
   nonStop,
   credit,
@@ -50,6 +52,7 @@ export function StopList({
   retry: () => void;
   summary: string;
   rows: ReturnType<typeof stopRows>;
+  timed: boolean;
   timesIn: string;
   nonStop: string;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
@@ -85,9 +88,9 @@ export function StopList({
       )}
       <Stops label={t("stops")}>
         {rows.map((row) => (
-          <StopItem key={row.id} chosen={row.chosen}>
+          <StopItem key={row.id} chosen={row.chosen} timed={timed}>
             {row.day && <StopDay>{row.day}</StopDay>}
-            <StopTime>{row.time}</StopTime>
+            {row.time && <StopTime>{row.time}</StopTime>}
             <StopPlace>
               <StopName>{row.name}</StopName>
               <StopCountry>{row.country}</StopCountry>
@@ -109,8 +112,8 @@ export function StopList({
           </StopItem>
         ))}
       </Stops>
-      <StopsNote>{timesIn}</StopsNote>
-      <StopsNote>{nonStop}</StopsNote>
+      {timed && <StopsNote>{timesIn}</StopsNote>}
+      {timed && <StopsNote>{nonStop}</StopsNote>}
       {credit && (
         <TownsCredit>
           {t.rich(credit.message, {

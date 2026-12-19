@@ -87,7 +87,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(spacingValue(page, "25 km")).toBeVisible();
   await expect(stops(page)).toHaveCount(114);
   await expect(stops(page).first()).toContainText("Clear");
-  const forecastRequests = openMeteo.requests;
+  const forecastRequests = openMeteo.forecasts;
 
   // Back to a route and spacing already seen: nothing is asked again, the forecast neither.
   await page.keyboard.press("ArrowRight");
@@ -96,7 +96,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(stops(page)).toHaveCount(55);
   await expect(stops(page).first()).toContainText("Clear");
   expect(calls).toEqual({ routes: 1, towns: 4 });
-  expect(openMeteo.requests).toBe(forecastRequests);
+  expect(openMeteo.forecasts).toBe(forecastRequests);
 });
 
 test("a shared trip loads by itself, and says where the forecast ends", async ({ page }) => {
@@ -106,7 +106,7 @@ test("a shared trip loads by itself, and says where the forecast ends", async ({
   await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00`);
   await expect(routeCards(page)).toHaveCount(2);
   await expect(page.getByText("Zagreb, Croatia")).toBeVisible();
-  await expect(page.getByLabel(trip.departure)).toHaveValue("2026-12-22T12:00");
+  await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-22T12:00");
   const start = stops(page).first();
   await expect(start).toContainText("Moderate rain");
   await expect(start).toContainText("2.4 mm");
@@ -119,13 +119,50 @@ test("moves every arrival when another departure is typed", async ({ page }) => 
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page).last()).toContainText("11:40");
-  await page.getByLabel(trip.departure).fill("2026-12-20T08:00");
+  await page.getByLabel(trip.departure, { exact: true }).fill("2026-12-20T08:00");
   await expect(page).toHaveURL(/depart=2026-12-20T08%3A00/);
   const start = stops(page).first();
   await expect(start).toContainText("Sun, Dec 20");
   await expect(start).toContainText("08:00");
   await expect(stops(page).filter({ hasText: "Mon, Dec 21" })).toHaveCount(1);
   await expect(stops(page).last()).toContainText("09:40");
+});
+
+test("lists only the towns without a departure, and keeps it so", async ({ page }) => {
+  const openMeteo = await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page).first()).toContainText(/\d mm/);
+  const forecastRequests = openMeteo.forecasts;
+  const timed = page.getByRole("checkbox", { name: trip.timed });
+  await expect(timed).toBeChecked();
+
+  await timed.uncheck();
+  await expect(page).toHaveURL(/depart=none/);
+  await expect(page.getByLabel(trip.departure, { exact: true })).toHaveCount(0);
+  await expect(stops(page)).toHaveCount(55);
+  const list = page.getByRole("list", { name: trip.stops });
+  await expect(list).not.toContainText("10:00");
+  await expect(list).not.toContainText("Sat, Dec 19");
+  await expect(list).not.toContainText(/\d mm/);
+  await expect(stops(page).last()).toContainText("Lisbon");
+  await expect(page.getByText(trip.nonStop)).toHaveCount(0);
+  await expect(page.getByText(/^Times in /)).toHaveCount(0);
+
+  // Finding another destination keeps the trip without a departure.
+  await page.getByRole("button", { name: "Clear Lisbon" }).click();
+  await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(page).toHaveURL(/to=Oslo.*depart=none/);
+  await expect(stops(page).last()).toContainText("Oslo");
+  await expect(list).not.toContainText(/\d mm/);
+  expect(openMeteo.forecasts).toBe(forecastRequests);
+
+  await timed.check();
+  await expect(page).not.toHaveURL(/depart=/);
+  await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-19T10:00");
+  await expect(stops(page).first()).toContainText("10:00");
+  await expect(stops(page).first()).toContainText(/\d mm/);
 });
 
 test("explains when route planning isn't set up", async ({ page }) => {

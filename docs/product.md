@@ -24,7 +24,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trip), remove. Named city lists can be saved, loaded, updated and deleted; they stay in
   this browser.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
-  optionally a place to pass, the departure (the next full hour by default) and how far apart
+  optionally a place to pass, the departure (the next full hour by default; optional: without
+  one the route is its list of towns, with no times or weather) and how far apart
   the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
   (one when passing a via place) show as cards (distance, driving time, the roads that set each
   apart, the countries crossed);

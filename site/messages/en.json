@@ -198,6 +198,7 @@
     "clear": "Clear {name}",
     "swap": "Swap start and destination",
     "departure": "Departure",
+    "timed": "Set a departure time",
     "spacing": "Town every",
     "spacingValue": "{km} km",
     "find": "Find routes",

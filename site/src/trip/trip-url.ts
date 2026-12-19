@@ -4,6 +4,7 @@ import type { City } from "@/weather/types";
 
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
 // ?from=Zagreb,Croatia,45.81444,15.97798&to=…&via=…&depart=2026-12-20T08:00&spacing=50&route=1
+// (depart=none for a trip without a departure; no depart at all means the next full hour).
 
 export const SPACING_KM = { min: 25, max: 200, step: 25, default: 50 } as const;
 
@@ -11,7 +12,10 @@ export interface TripSettings {
   from: City | null;
   via: City | null;
   to: City | null;
-  /** Local wall time where the viewer is, "2026-12-20T08:00"; null for the next full hour. */
+  /** False for a trip without a departure: its towns alone, with no times or weather. */
+  timed: boolean;
+  /** Local wall time where the viewer is, "2026-12-20T08:00"; null for the next full hour. Not
+   * written to the address while untimed. */
   depart: string | null;
   spacing: number;
   /** Which of the routes found is chosen, 0 for the first. */
@@ -49,6 +53,8 @@ export function parsePlace(value: string | null): City | null {
   return { id: `${latitude}-${longitude}`, name, country: country.trim(), latitude, longitude };
 }
 
+const UNTIMED = "none";
+
 const DEPART = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 function wholeNumber(value: string | null): number | null {
@@ -69,6 +75,7 @@ export function parseTrip(params: Params): TripSettings {
     from: parsePlace(params.get("from")),
     via: parsePlace(params.get("via")),
     to: parsePlace(params.get("to")),
+    timed: depart !== UNTIMED,
     depart: depart !== null && departureInstant(depart) !== null ? depart : null,
     spacing: spacingOf(params.get("spacing")),
     route: wholeNumber(params.get("route")) ?? 0,
@@ -81,7 +88,8 @@ export function tripQuery(settings: TripSettings): string {
   if (settings.from) params.set("from", placeParam(settings.from));
   if (settings.via) params.set("via", placeParam(settings.via));
   if (settings.to) params.set("to", placeParam(settings.to));
-  if (settings.depart) params.set("depart", settings.depart);
+  if (!settings.timed) params.set("depart", UNTIMED);
+  else if (settings.depart) params.set("depart", settings.depart);
   if (settings.spacing !== SPACING_KM.default) params.set("spacing", String(settings.spacing));
   if (settings.route > 0) params.set("route", String(settings.route));
   return params.toString();

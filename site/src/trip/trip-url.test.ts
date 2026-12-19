@@ -57,6 +57,7 @@ describe("parseTrip and tripQuery", () => {
       from: zagreb,
       via: null,
       to: lisbon,
+      timed: true,
       depart: "2026-12-20T08:00",
       spacing: 75,
       route: 1,
@@ -77,6 +78,7 @@ describe("parseTrip and tripQuery", () => {
       from: null,
       via: null,
       to: null,
+      timed: true,
       depart: null,
       spacing: SPACING_KM.default,
       route: 0,
@@ -86,6 +88,21 @@ describe("parseTrip and tripQuery", () => {
     expect(parseTrip(new URLSearchParams("depart=2026-12-20T25:00")).depart).toBeNull();
     expect(parseTrip(new URLSearchParams("spacing=60")).spacing).toBe(50);
     expect(parseTrip(new URLSearchParams("spacing=5")).spacing).toBe(SPACING_KM.min);
+  });
+
+  it("reads depart=none as a trip without a departure, and writes it back", () => {
+    const untimed = parseTrip(new URLSearchParams("depart=none&spacing=100"));
+    expect(untimed).toMatchObject({ timed: false, depart: null, spacing: 100 });
+    expect(tripQuery(untimed)).toBe("depart=none&spacing=100");
+    // A departure still held, as Find pins one, is left out.
+    expect(tripQuery({ ...untimed, depart: "2026-12-20T08:00" })).toBe("depart=none&spacing=100");
+  });
+
+  it("keeps reading a link without depart as leaving at the next full hour", () => {
+    expect(parseTrip(new URLSearchParams("spacing=100"))).toMatchObject({
+      timed: true,
+      depart: null,
+    });
   });
 });
 
@@ -169,6 +186,12 @@ describe("a kept trip", () => {
       depart: "2026-12-19T10:00",
       route: 1,
     });
+  });
+
+  it("stays without a departure", () => {
+    const restored = restoredQuery(`${kept}&depart=none`, now);
+    expect(restored).toContain("depart=none");
+    expect(parseTrip(new URLSearchParams(restored))).toMatchObject({ timed: false, depart: null });
   });
 
   it("is a trip only when it names a place", () => {

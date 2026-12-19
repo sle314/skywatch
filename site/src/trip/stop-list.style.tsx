@@ -55,11 +55,23 @@ export function Stops({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function StopItem({ chosen, children }: { chosen: boolean; children: ReactNode }) {
+/** A row of the stop list; without a departure there is no time column. */
+export function StopItem({
+  chosen,
+  timed,
+  children,
+}: {
+  chosen: boolean;
+  timed: boolean;
+  children: ReactNode;
+}) {
   return (
     <li
       className={cn(
-        "grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)] sm:px-4",
+        "grid items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:px-4",
+        timed
+          ? "grid-cols-[3.5rem_minmax(0,1fr)] sm:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)]"
+          : "grid-cols-[minmax(0,1fr)]",
         chosen && "bg-secondary/50",
       )}
     >

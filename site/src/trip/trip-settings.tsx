@@ -3,6 +3,7 @@ import type { ChangeEvent } from "react";
 import { PlaceField } from "@/trip/place-field";
 import {
   DepartureInput,
+  DepartureToggle,
   FindButton,
   SettingLabel,
   SettingRow,
@@ -31,6 +32,8 @@ export function TripSettingsForm({
   via,
   to,
   swap,
+  timed,
+  changeTimed,
   depart,
   changeDepart,
   endDepart,
@@ -47,6 +50,8 @@ export function TripSettingsForm({
   via: Field;
   to: Field;
   swap: () => void;
+  timed: boolean;
+  changeTimed: (checked: boolean) => void;
   depart: string;
   changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
   endDepart: () => void;
@@ -67,13 +72,18 @@ export function TripSettingsForm({
       <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
       <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
       <SettingRow>
-        <SettingLabel htmlFor={DEPARTURE_ID}>{t("departure")}</SettingLabel>
-        <DepartureInput
-          id={DEPARTURE_ID}
-          value={depart}
-          onChange={changeDepart}
-          onBlur={endDepart}
-        />
+        <SettingLabel htmlFor={timed ? DEPARTURE_ID : undefined}>{t("departure")}</SettingLabel>
+        <DepartureToggle checked={timed} onChange={changeTimed}>
+          {t("timed")}
+        </DepartureToggle>
+        {timed && (
+          <DepartureInput
+            id={DEPARTURE_ID}
+            value={depart}
+            onChange={changeDepart}
+            onBlur={endDepart}
+          />
+        )}
       </SettingRow>
       <SettingRow>
         <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>

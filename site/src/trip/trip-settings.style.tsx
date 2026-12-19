@@ -1,6 +1,7 @@
 import { ArrowDownUp, RotateCcw, Search } from "lucide-react";
 import type { ChangeEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { Slider } from "@/shared/ui/slider";
 
 export function SettingsPanel({ label, children }: { label: string; children: ReactNode }) {
@@ -48,6 +49,23 @@ export function SettingLabel({
     <span id={id} className={LABEL}>
       {children}
     </span>
+  );
+}
+
+export function DepartureToggle({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: string;
+}) {
+  return (
+    <label className="flex w-full items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
+      {children}
+    </label>
   );
 }
 

@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from "next/navigation";
-import { type ChangeEvent, use, useMemo, useState } from "react";
+import { type ChangeEvent, startTransition, use, useMemo, useOptimistic, useState } from "react";
 import { browser } from "react-dom";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
@@ -76,6 +76,10 @@ export function useTripWorkspace(t: TripText) {
     setSpacing(settings.spacing);
   }
 
+  // The checkbox shows the latest click until the address has it; the weather follows the address.
+  const [shownTimed, showTimed] = useOptimistic(settings.timed);
+  const { timed } = settings;
+
   // The departure field shows the address's, or what is typed until the address has it.
   const [departField, setDepartField] = useState<DepartureField>(UNTOUCHED);
   const [followedDepart, setFollowedDepart] = useState(depart);
@@ -83,8 +87,13 @@ export function useTripWorkspace(t: TripText) {
     setFollowedDepart(depart);
     setDepartField(departureOnAddress(departField, depart));
   }
-  // What every change is written onto, so none puts back a departure still on its way.
-  const current = { ...settings, depart: departureToKeep(departField, settings.depart) };
+  // What every change is written onto, so none puts back a value still on its way.
+  const current = {
+    ...settings,
+    spacing,
+    timed: shownTimed,
+    depart: departureToKeep(departField, settings.depart),
+  };
 
   const go = (next: TripSettings) => {
     const query = tripQuery(next);
@@ -135,7 +144,8 @@ export function useTripWorkspace(t: TripText) {
   const departure = departureInstant(depart) ?? now.getTime();
   // Times are the viewer's clock, wherever the stops are.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const days = stops ? forecastDays(tripSpan(stops, departure), now.getTime()) : null;
+  // Without a departure there are no arrival hours to ask the weather for.
+  const days = stops && timed ? forecastDays(tripSpan(stops, departure), now.getTime()) : null;
   // Stops reached before or beyond the forecast's days say so without being asked about.
   const asked = stops && days ? stopsWithin(stops, departure, days) : [];
   const forecastKey = days ? routeForecastKey(asked, days) : null;
@@ -162,6 +172,16 @@ export function useTripWorkspace(t: TripText) {
       via: field("via"),
       to: field("to"),
       swap: () => setDraft((current) => ({ ...current, from: current.to, to: current.from })),
+      timed: shownTimed,
+      changeTimed: (checked: boolean) => {
+        // Ticking again starts from the next hour, not a time typed before unticking.
+        setDepartField(UNTOUCHED);
+        // The router's own transition joins this one, so the click shows until the address lands.
+        startTransition(() => {
+          showTimed(checked);
+          go({ ...current, timed: checked, depart: null });
+        });
+      },
       depart: departField.draft ?? depart,
       changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
         const typed = event.target.value;
@@ -185,6 +205,8 @@ export function useTripWorkspace(t: TripText) {
       // Finding the same places again only retries a failed search.
       find: () => {
         if (!ready) return;
+        // Pins the departure shown, so the trip doesn't leave later as the hour moves on; an
+        // untimed trip stays untimed, as `current` carries `timed`.
         if (changed) go({ ...current, ...draft, depart: current.depart ?? depart, route: 0 });
         else if (routes.status === "failed") routes.retry();
       },
@@ -210,7 +232,7 @@ export function useTripWorkspace(t: TripText) {
       rows: stops
         ? stopRows(
             stops,
-            departure,
+            timed ? departure : null,
             forecast.status === "done" && days
               ? { days, hours: hoursByStop(stops, departure, days, forecast.value) }
               : null,
@@ -218,6 +240,7 @@ export function useTripWorkspace(t: TripText) {
             timeZone,
           )
         : [],
+      timed,
       timesIn: t("trip.timesIn", { zone: timeZone }),
       nonStop: t("trip.nonStop"),
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,

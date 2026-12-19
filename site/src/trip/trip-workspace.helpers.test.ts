@@ -220,4 +220,20 @@ describe("stopRows", () => {
     expect(rows.every((row) => row.weather === null && row.note === null)).toBe(true);
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   });
+
+  it("lists the places alone without a departure", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
+    const hours = stops.map(() => [weather(departure)]);
+    const rows = stopRows(stops, null, { days, hours }, t, "UTC");
+    expect(rows.map((row) => [row.name, row.country, row.km, row.chosen])).toEqual([
+      ["Zagreb", "Croatia", "0 km", true],
+      ["Km 150", "Slovenia", "150 km", false],
+      ["Ljubljana", "Slovenia", "140 km", false],
+    ]);
+    expect(
+      rows.every(
+        (row) => row.time === null && row.day === null && row.weather === null && row.note === null,
+      ),
+    ).toBe(true);
+  });
 });

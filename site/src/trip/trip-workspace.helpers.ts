@@ -144,16 +144,25 @@ const stopName = (stop: Stop, t: TripText) =>
 /**
  * The list of stops: where, how far, when the car gets there (with the day whenever it
  * changes), and the weather then. `forecast` holds each stop's hours and the days they were
- * asked over, or null while loading.
+ * asked over, or null while loading. Without a `departure` the rows are the places alone.
  */
 export function stopRows(
   stops: Stop[],
-  departure: number,
+  departure: number | null,
   forecast: { days: Span; hours: TimedWeather[][] } | null,
   t: TripText,
   timeZone?: string,
 ) {
   return stops.map((stop, index) => {
+    const place = {
+      // A town the route comes back past is listed again, so its id alone isn't unique.
+      id: `${index}:${stop.id}`,
+      chosen: stop.kind === "start" || stop.kind === "via" || stop.kind === "end",
+      name: stopName(stop, t),
+      country: countryName(stop.countryCode),
+      km: t("trip.kmFromStart", { km: stop.km }),
+    };
+    if (departure === null) return { ...place, time: null, day: null, weather: null, note: null };
     const arrival = departure + stop.seconds * 1000;
     const previous = stops[index - 1];
     const newDay =
@@ -161,12 +170,7 @@ export function stopRows(
       instantDate(departure + previous.seconds * 1000, timeZone) !== instantDate(arrival, timeZone);
     const at = forecast ? weatherAt(forecast.hours[index] ?? [], arrival, forecast.days) : null;
     return {
-      // A town the route comes back past is listed again, so its id alone isn't unique.
-      id: `${index}:${stop.id}`,
-      chosen: stop.kind === "start" || stop.kind === "via" || stop.kind === "end",
-      name: stopName(stop, t),
-      country: countryName(stop.countryCode),
-      km: t("trip.kmFromStart", { km: stop.km }),
+      ...place,
       time: clockTime(arrival, timeZone),
       day: newDay ? instantDay(arrival, timeZone) : null,
       weather: at?.status === "found" ? weatherView(at.weather, t) : null,
