@@ -22,7 +22,7 @@ export function MobileTrigger({ label }: { label: string }) {
 
 export function MobileSheet({ children }: { children: ReactNode }) {
   return (
-    <SheetContent side="left" showCloseButton={false} className="w-72 gap-0 p-0">
+    <SheetContent side="left" showCloseButton={false} className="gap-0 p-0">
       {children}
     </SheetContent>
   );

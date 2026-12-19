@@ -83,7 +83,10 @@ folder. For `panel-details.tsx`:
 
 `"use client"` stays on the component that has it. The `shared/ui` primitives count as
 style: use their `variant` and `size` directly, and wrap one in a style component as soon
-as it needs a class; library parts such as Base UI's `Popover.Popup` too. Add primitives
+as it needs a class; library parts such as Base UI's `Popover.Popup` too. `cn` only joins
+classes and doesn't resolve Tailwind conflicts, so a class that sets what the primitive
+already sets (its width, gap, padding) may silently lose: size a primitive from a wrapping
+element instead, and check the result in the browser. Add primitives
 with `pnpm dlx shadcn@latest add <name>` (they land in `src/shared/ui`). Route files load
 their data; their markup follows the same rule, in `<feature>/<route>-page.style.tsx`
 beside its view functions in `<route>-page.helpers.ts`, imported only by that route's files
