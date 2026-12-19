@@ -19,7 +19,7 @@ gotcha from outside the code.
 
 Never:
 
-- Restate what the code does (`# loop over the episodes`).
+- Restate what the code does (`// loop over the items`).
 - Describe the change or the task (`# added for the backfill`, ticket numbers): that belongs
   in the commit message.
 - Leave a TODO with no concrete follow-up.
