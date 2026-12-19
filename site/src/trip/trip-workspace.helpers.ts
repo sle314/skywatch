@@ -45,10 +45,23 @@ export function departureToKeep(typed: string, address: string | null, shown: st
   return typed !== shown && departureInstant(typed) !== null ? typed : address;
 }
 
-/** What the departure field shows when the address's departure changes: what is typed while
- * it is being edited, else the address's. */
-export function departureOnAddressChange(typed: string, address: string, editing: boolean) {
-  return editing ? typed : address;
+/** The departure field and the departure last written to the address (`pending`, null once the
+ * address has it), after the address's departure changes to `address`. The field keeps what is
+ * typed while it is being edited or while the address is still on an earlier keystroke, and
+ * follows the address otherwise (a link, going back). */
+export function departureOnAddressChange(
+  field: { typed: string; pending: string | null; editing: boolean },
+  address: string,
+): { typed: string; pending: string | null } {
+  const pending = field.pending === address ? null : field.pending;
+  return { typed: field.editing || pending !== null ? field.typed : address, pending };
+}
+
+/** The departure on its way to the address once a valid time is typed and written: none when the
+ * address already shows it with nothing else on the way, as the address then never changes to
+ * clear it. */
+export function pendingAfterTyping(typed: string, address: string, pending: string | null) {
+  return typed === address && pending === null ? null : typed;
 }
 
 /** What the departure field shows once left: what was typed when it is a time (the address

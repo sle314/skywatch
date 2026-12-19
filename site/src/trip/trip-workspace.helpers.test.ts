@@ -7,6 +7,7 @@ import {
   departureOnLeave,
   departureToKeep,
   durationText,
+  pendingAfterTyping,
   placeText,
   routeCards,
   stopRows,
@@ -42,22 +43,47 @@ describe("departureToKeep", () => {
 });
 
 describe("departureOnAddressChange", () => {
-  it("keeps what is being typed and follows the address otherwise", () => {
-    expect(departureOnAddressChange("2026-12-20T09:3", "2026-12-20T09:00", true)).toBe(
-      "2026-12-20T09:3",
-    );
-    expect(departureOnAddressChange("2026-12-20T09:30", "2026-12-21T07:00", false)).toBe(
-      "2026-12-21T07:00",
-    );
+  const at = (time: string) => `2026-12-20T${time}`;
+
+  it("keeps what is being typed and follows any other change of the address", () => {
+    const editing = { typed: at("09:3"), pending: null, editing: true };
+    expect(departureOnAddressChange(editing, at("09:00"))).toEqual({
+      typed: at("09:3"),
+      pending: null,
+    });
+    const left = { typed: at("09:30"), pending: null, editing: false };
+    expect(departureOnAddressChange(left, at("07:00"))).toEqual({
+      typed: at("07:00"),
+      pending: null,
+    });
+  });
+
+  it("writes the last time typed when an earlier keystroke reaches the address after leaving", () => {
+    // 09:00 then 09:30 typed (each written to the address), then the field is left.
+    const typed = departureOnLeave(at("09:30"), at("09:30"));
+    const left = { typed, pending: at("09:30"), editing: false };
+    // The address reaches 09:00 late: the field keeps 09:30, still on its way.
+    const late = departureOnAddressChange(left, at("09:00"));
+    expect(late).toEqual({ typed: at("09:30"), pending: at("09:30") });
+    // A route card picked now writes 09:30, not the 09:00 the address shows.
+    expect(departureToKeep(late.typed, at("09:00"), at("09:00"))).toBe(at("09:30"));
+    // Once the address has 09:30, the field follows the address again.
+    const caughtUp = departureOnAddressChange({ ...left, ...late }, at("09:30"));
+    expect(caughtUp).toEqual({ typed: at("09:30"), pending: null });
+    expect(departureOnAddressChange({ ...left, ...caughtUp }, at("12:00")).typed).toBe(at("12:00"));
   });
 });
 
-describe("departure after leaving the field", () => {
-  it("keeps a valid typed time over an address still on an earlier keystroke", () => {
-    const typed = departureOnLeave("2026-12-20T09:30", "2026-12-20T09:00");
-    expect(typed).toBe("2026-12-20T09:30");
-    // Any change made before the address catches up writes the typed time, not the old one.
-    expect(departureToKeep(typed, "2026-12-20T09:00", "2026-12-20T09:00")).toBe("2026-12-20T09:30");
+describe("pendingAfterTyping", () => {
+  it("waits for the typed time unless the address already shows it", () => {
+    expect(pendingAfterTyping("2026-12-20T09:00", "2026-12-20T08:00", null)).toBe(
+      "2026-12-20T09:00",
+    );
+    expect(pendingAfterTyping("2026-12-20T08:00", "2026-12-20T08:00", null)).toBeNull();
+    // Typed back to the address's time while 09:00 is on its way: 08:00 will arrive after it.
+    expect(pendingAfterTyping("2026-12-20T08:00", "2026-12-20T08:00", "2026-12-20T09:00")).toBe(
+      "2026-12-20T08:00",
+    );
   });
 });
 

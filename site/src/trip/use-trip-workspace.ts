@@ -25,6 +25,7 @@ import {
   departureOnAddressChange,
   departureOnLeave,
   departureToKeep,
+  pendingAfterTyping,
   placeText,
   routeCards,
   stopRows,
@@ -73,14 +74,18 @@ export function useTripWorkspace(t: TripText) {
     setSpacing(settings.spacing);
   }
 
-  // The departure field shows what is typed, each valid time going to the address; while it is
-  // being edited, an address still catching up never undoes a keystroke.
+  // The departure field shows what is typed, each valid time going to the address; an address
+  // still on an earlier keystroke never undoes a later one. State, not a ref, as render reads it.
   const [typedDepart, setTypedDepart] = useState(depart);
   const [editingDepart, setEditingDepart] = useState(false);
+  const [pendingDepart, setPendingDepart] = useState<string | null>(null);
   const [followedDepart, setFollowedDepart] = useState(depart);
   if (followedDepart !== depart) {
+    const field = { typed: typedDepart, pending: pendingDepart, editing: editingDepart };
+    const next = departureOnAddressChange(field, depart);
     setFollowedDepart(depart);
-    setTypedDepart(departureOnAddressChange(typedDepart, depart, editingDepart));
+    setTypedDepart(next.typed);
+    setPendingDepart(next.pending);
   }
   // What every change is written onto, so none puts back a departure still on its way.
   const current = { ...settings, depart: departureToKeep(typedDepart, settings.depart, depart) };
@@ -161,12 +166,14 @@ export function useTripWorkspace(t: TripText) {
       changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
         const typed = event.target.value;
         setTypedDepart(typed);
-        if (departureInstant(typed) !== null) go({ ...current, depart: typed });
+        if (departureInstant(typed) === null) return;
+        setPendingDepart(pendingAfterTyping(typed, depart, pendingDepart));
+        go({ ...current, depart: typed });
       },
       startDepart: () => setEditingDepart(true),
       endDepart: () => {
         setEditingDepart(false);
-        setTypedDepart(departureOnLeave(typedDepart, depart));
+        setTypedDepart(departureOnLeave(typedDepart, pendingDepart ?? depart));
       },
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
