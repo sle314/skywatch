@@ -1,3 +1,4 @@
+import { localDay } from "@/i18n/format";
 import type { City } from "@/weather/types";
 
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
@@ -85,14 +86,12 @@ export function tripQuery(settings: TripSettings): string {
   return params.toString();
 }
 
-const two = (value: number) => String(value).padStart(2, "0");
-
 /** The next full hour after `now`, as local wall time, e.g. "2026-12-19T10:00". */
 export function nextFullHour(now: Date): string {
   const next = new Date(now);
   next.setMinutes(0, 0, 0);
   next.setHours(next.getHours() + 1);
-  return `${next.getFullYear()}-${two(next.getMonth() + 1)}-${two(next.getDate())}T${two(next.getHours())}:00`;
+  return `${localDay(next)}T${String(next.getHours()).padStart(2, "0")}:00`;
 }
 
 /** The instant a local wall time stands for where the viewer is, or null when it isn't one. */

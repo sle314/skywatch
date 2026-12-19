@@ -1,4 +1,5 @@
 import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
+import { isRecord } from "@/shared/json";
 
 // The browser's client for the app's own /api/routes and /api/towns. Answers are kept for the
 // session, so going back to a route or spacing already seen asks no service again; failures are
@@ -19,7 +20,7 @@ async function post<T extends { ok: boolean }>(path: string, body: object, faile
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const json: unknown = await response.json();
-    if (typeof json === "object" && json !== null && "ok" in json) return json as T;
+    if (isRecord(json) && "ok" in json) return json as T;
     console.warn("api_answer_malformed", { path, status: response.status });
     return failed;
   } catch (error) {

@@ -24,8 +24,9 @@ pnpm check                      # Biome, TypeScript, Vitest
 pnpm build && pnpm e2e          # Playwright, against a production build
 ```
 
-Commit hooks (prek: Biome, tsc) only format and lint; the tests, build and e2e run in CI,
-`scripts/check.sh` and the pre-push hook. Never skip a hook.
+Commit hooks (prek: Biome, tsc) only format and lint; the pre-push hook runs
+`scripts/check.sh site --quick` and Semgrep; the build and e2e run only in CI and a full
+`scripts/check.sh`. Never skip a hook.
 `.claude/settings.json` blocks reading real `.env` files and `git push`; don't work around
 them, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and lints that file
 and hands back what it can't fix: fix it before moving on.

@@ -1,20 +1,21 @@
 import type { Translate } from "@/i18n";
-import { type ConditionName, conditionName } from "@/weather/conditions";
+import {
+  type ConditionName,
+  conditionName,
+  precipitationLevel,
+  temperatureBand,
+} from "@/weather/conditions";
+import { PERIOD_HOURS } from "@/weather/open-meteo.helpers";
 
-export type PeriodName = "morning" | "midday" | "afternoon" | "evening" | "night";
+/** The names of `PERIOD_HOURS`, in their order. */
+const PERIOD_NAMES = ["morning", "midday", "afternoon", "evening", "night"] as const;
 
-const PERIOD_NAMES: Record<number, PeriodName> = {
-  6: "morning",
-  10: "midday",
-  14: "afternoon",
-  18: "evening",
-  22: "night",
-};
+export type PeriodName = (typeof PERIOD_NAMES)[number];
 
 /** The name of the period a key hour stands for; hours between belong to the one before. */
 export function periodName(hour: number): PeriodName {
-  const start = [22, 18, 14, 10].find((from) => hour >= from) ?? 6;
-  return PERIOD_NAMES[start] ?? "morning";
+  const index = PERIOD_HOURS.findLastIndex((start) => hour >= start);
+  return PERIOD_NAMES[Math.max(0, index)] ?? "morning";
 }
 
 export type ConditionText = Translate<`conditions.${ConditionName}` | "conditions.unknown">;
@@ -22,4 +23,14 @@ export type ConditionText = Translate<`conditions.${ConditionName}` | "condition
 export function conditionText(code: number, t: ConditionText): string {
   const name = conditionName(code);
   return name ? t(`conditions.${name}`) : t("conditions.unknown", { code });
+}
+
+/** A temperature's text and the band that colours it. */
+export function temperatureMark(celsius: number, t: Translate<"day.degrees">) {
+  return { text: t("day.degrees", { value: celsius }), band: temperatureBand(celsius) };
+}
+
+/** A chance of rain's text and how strongly it shows. */
+export function chanceMark(probability: number, t: Translate<"day.percent">) {
+  return { text: t("day.percent", { value: probability }), level: precipitationLevel(probability) };
 }

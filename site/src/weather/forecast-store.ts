@@ -27,7 +27,10 @@ function whileFresh<T>(
   return forecast;
 }
 
-export function loadForecast(city: City, now = Date.now()): Promise<Fetched<DayForecast[]>> {
+export function loadForecast(
+  city: Pick<City, "latitude" | "longitude">,
+  now = Date.now(),
+): Promise<Fetched<DayForecast[]>> {
   return whileFresh(cache, forecastUrl(city), now, () => fetchForecast(city));
 }
 

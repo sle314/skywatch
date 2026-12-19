@@ -3,8 +3,8 @@ import { clockTime, countryName, instantDate, instantDay } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
-import { conditionKind, precipitationLevel, temperatureBand } from "@/weather/conditions";
-import { type ConditionText, conditionText } from "@/weather/describe";
+import { conditionKind } from "@/weather/conditions";
+import { type ConditionText, chanceMark, conditionText, temperatureMark } from "@/weather/describe";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
@@ -70,15 +70,9 @@ function weatherView(weather: TimedWeather, t: TripText) {
   return {
     kind: conditionKind(weather.code),
     condition: conditionText(weather.code, t),
-    temperature: {
-      text: t("day.degrees", { value: weather.temperature }),
-      band: temperatureBand(weather.temperature),
-    },
+    temperature: temperatureMark(weather.temperature, t),
     rain: t("trip.rain", { value: Math.round(weather.precipitation * 10) / 10 }),
-    chance: {
-      text: t("day.percent", { value: weather.precipitationProbability }),
-      level: precipitationLevel(weather.precipitationProbability),
-    },
+    chance: chanceMark(weather.precipitationProbability, t),
     wind: t("day.speed", { value: weather.windSpeed }),
   };
 }

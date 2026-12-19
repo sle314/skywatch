@@ -4,17 +4,15 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-part="${1:-all}"
-quick="${2:-}"
-
-case "$part" in
-  all | site | semgrep) ;;
-  *) echo "Unknown part: $part (site, semgrep, or nothing for all)" >&2; exit 2 ;;
-esac
-case "$quick" in
-  "" | --quick) ;;
-  *) echo "Unknown option: $quick (--quick or nothing)" >&2; exit 2 ;;
-esac
+part=all
+quick=""
+for arg in "$@"; do
+  case "$arg" in
+    site | semgrep) part="$arg" ;;
+    --quick) quick=--quick ;;
+    *) echo "Unknown argument: $arg (site, semgrep, --quick)" >&2; exit 2 ;;
+  esac
+done
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 

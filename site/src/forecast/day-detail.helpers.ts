@@ -5,12 +5,11 @@ import {
   type CompassPoint,
   compassPoint,
   conditionKind,
-  precipitationLevel,
   STRONG_GUSTS,
   temperatureBand,
   uvLevel,
 } from "@/weather/conditions";
-import { type ConditionText, conditionText } from "@/weather/describe";
+import { type ConditionText, chanceMark, conditionText, temperatureMark } from "@/weather/describe";
 import type { DayForecast, HourForecast } from "@/weather/types";
 
 export type SummaryKey = "range" | "total" | "chance" | "wind" | "pressure" | "uv";
@@ -94,10 +93,6 @@ function summaries(hours: HourForecast[], t: DayDetailText) {
 const UV_TONES = { low: "plain", moderate: "moderate", high: "strong" } as const;
 
 function hourRow(hour: HourForecast, t: DayDetailText) {
-  const degrees = (value: number) => ({
-    text: t("day.degrees", { value }),
-    band: temperatureBand(value),
-  });
   const strongGusts = hour.windGusts > STRONG_GUSTS;
   const uv = uvLevel(hour.uvIndex);
   return {
@@ -105,17 +100,14 @@ function hourRow(hour: HourForecast, t: DayDetailText) {
     time: hourOfDay(hour.hour),
     kind: conditionKind(hour.code),
     condition: conditionText(hour.code, t),
-    temperature: degrees(hour.temperature),
-    feelsLike: degrees(hour.feelsLike),
+    temperature: temperatureMark(hour.temperature, t),
+    feelsLike: temperatureMark(hour.feelsLike, t),
     feelsLikeNote: {
       text: t("detail.feelsLike", { value: hour.feelsLike }),
       band: temperatureBand(hour.feelsLike),
     },
-    dewPoint: degrees(hour.dewPoint),
-    chance: {
-      text: t("day.percent", { value: hour.precipitationProbability }),
-      level: precipitationLevel(hour.precipitationProbability),
-    },
+    dewPoint: temperatureMark(hour.dewPoint, t),
+    chance: chanceMark(hour.precipitationProbability, t),
     precipitation: {
       text: hour.precipitation.toFixed(1),
       tone: hour.precipitation > 0 ? ("wet" as const) : ("plain" as const),

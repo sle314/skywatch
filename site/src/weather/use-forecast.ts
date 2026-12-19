@@ -24,10 +24,9 @@ export function useForecast(city: City | null): ForecastState & { retry: () => v
 
   useEffect(() => {
     if (cityId === undefined || latitude === undefined || longitude === undefined) return;
-    const place = { id: cityId, name: "", country: "", latitude, longitude };
     let live = true;
     const load = (refresh: boolean) =>
-      loadForecast(place).then((result) => {
+      loadForecast({ latitude, longitude }).then((result) => {
         // A failed refresh keeps showing the forecast already there.
         if (live && (result.ok || !refresh)) setLoaded(loadedFrom(cityId, result));
       });

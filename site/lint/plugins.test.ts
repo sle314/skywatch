@@ -96,7 +96,7 @@ const reported: Record<string, [message: string, source: string]> = {
 const allowed: Record<string, string> = {
   "src/variant.style.tsx": `
     import type { ReactNode } from "react";
-    import { cn } from "@/shared/cn";
+    import { cn } from "@/shared/utils";
     export function Bar({ empty }: { empty: boolean }) { return <div className={cn("h-2", empty && "opacity-50")} />; }
     export function Label({ children }: { children: ReactNode }) { return <span className="text-sm">{children}</span>; }`,
   "src/allowed-hooks.tsx": `

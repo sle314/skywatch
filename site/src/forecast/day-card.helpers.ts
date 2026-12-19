@@ -1,12 +1,14 @@
 import type { Translate } from "@/i18n";
 import { hourOfDay, shortDate, shortWeekday } from "@/i18n/format";
+import { conditionKind, weatherTags } from "@/weather/conditions";
 import {
-  conditionKind,
-  precipitationLevel,
-  temperatureBand,
-  weatherTags,
-} from "@/weather/conditions";
-import { type ConditionText, conditionText, type PeriodName, periodName } from "@/weather/describe";
+  type ConditionText,
+  chanceMark,
+  conditionText,
+  type PeriodName,
+  periodName,
+  temperatureMark,
+} from "@/weather/describe";
 import { PERIOD_HOURS } from "@/weather/open-meteo.helpers";
 import type { DayForecast } from "@/weather/types";
 
@@ -15,11 +17,9 @@ export type DayCardText = ConditionText &
 
 /** The day's lowest and highest temperatures, coloured. */
 export function temperatureRange(temperatures: number[], t: Translate<"day.degrees">) {
-  const min = Math.min(...temperatures);
-  const max = Math.max(...temperatures);
   return {
-    min: { text: t("day.degrees", { value: min }), band: temperatureBand(min) },
-    max: { text: t("day.degrees", { value: max }), band: temperatureBand(max) },
+    min: temperatureMark(Math.min(...temperatures), t),
+    max: temperatureMark(Math.max(...temperatures), t),
   };
 }
 
@@ -39,14 +39,8 @@ export function dayCardView(day: DayForecast, t: DayCardText) {
       time: hourOfDay(period.hour),
       kind: conditionKind(period.code),
       condition: conditionText(period.code, t),
-      temperature: {
-        text: t("day.degrees", { value: period.temperature }),
-        band: temperatureBand(period.temperature),
-      },
-      chance: {
-        text: t("day.percent", { value: period.precipitationProbability }),
-        level: precipitationLevel(period.precipitationProbability),
-      },
+      temperature: temperatureMark(period.temperature, t),
+      chance: chanceMark(period.precipitationProbability, t),
       wind: t("day.speed", { value: period.windSpeed }),
       humidity: t("day.percent", { value: period.humidity }),
     })),

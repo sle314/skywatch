@@ -18,7 +18,7 @@ const hourly = (time: string[], temperature: (number | null)[]) => ({
   hourly: {
     time,
     temperature_2m: temperature,
-    weathercode: time.map(() => 61),
+    weather_code: time.map(() => 61),
     visibility: time.map(() => 12_400),
     precipitation: time.map(() => 0.4),
   },

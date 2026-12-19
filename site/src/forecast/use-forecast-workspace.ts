@@ -44,7 +44,7 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
     },
     onRemove: (id: string) => keep(removeCity(cities, id)),
     onReorder: keep,
-    onLoad: (loaded: City[]) => keep(loaded),
+    onLoad: keep,
   };
 
   return {

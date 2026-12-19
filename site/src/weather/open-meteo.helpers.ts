@@ -13,7 +13,7 @@ const HOURLY = {
   temperature: "temperature_2m",
   feelsLike: "apparent_temperature",
   dewPoint: "dew_point_2m",
-  code: "weathercode",
+  code: "weather_code",
   humidity: "relative_humidity_2m",
   precipitationProbability: "precipitation_probability",
   precipitation: "precipitation",
