@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
   "git": { "deploymentEnabled": false },
-  "installCommand": "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile",
-  "buildCommand": "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm run build"
+  "installCommand": "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 npx --yes corepack@0.37.0 pnpm install --frozen-lockfile",
+  "buildCommand": "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 npx --yes corepack@0.37.0 pnpm run build"
 }
