@@ -22,10 +22,10 @@ export function parsePlaces(text: string): Place[] {
   return text.split("\n").flatMap((line): Place[] => {
     if (!line || line.startsWith("#")) return [];
     const [id, name, , lat, lon, people] = line.split("\t");
+    if (!id || !name || !lat || !lon || !people) return [];
     const latitude = Number(lat);
     const longitude = Number(lon);
     const population = Number(people);
-    if (!id || !name || !lat || !lon || !people) return [];
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
     if (!Number.isFinite(population)) return [];
     const kind = population >= CITY_POPULATION ? "city" : "town";
@@ -54,10 +54,11 @@ export function indexPlaces(places: Place[]): PlaceIndex {
 
 const degrees = (angle: number) => (angle * 180) / Math.PI;
 
-/** How far east and west, in degrees, a circle `reach` radians wide around `latitude` goes. */
+/** How far east and west, in degrees, a circle of radius `reach` radians around `latitude` goes. */
 function longitudeReach(latitude: number, reach: number): number {
   // A circle that reaches a pole spans every longitude.
   if (Math.abs(latitude) + degrees(reach) >= 90) return 180;
+  // Just short of the pole, rounding can push the ratio past 1, where asin answers NaN.
   return degrees(Math.asin(Math.min(1, Math.sin(reach) / Math.cos(radians(latitude)))));
 }
 
@@ -82,8 +83,8 @@ function placesAround(index: PlaceIndex, point: LatLon, radiusKm: number): Place
 
 /**
  * How much nearer a place counts than it is, so a bigger place wins over a smaller one about as
- * near: 1 at 5,000 people, 1.5 at 50,000, 2 at 500,000, 2.5 at 5 million. A city 10 km away
- * ties a small town 5 km away.
+ * near: 1 at 5,000 people, 1.5 at 50,000, 2 at 500,000, 2.5 at 5 million. A city of 500,000 10 km
+ * away ties a town of 5,000 5 km away.
  */
 export function pull(population: number): number {
   return 1 + Math.log10(Math.max(population, MIN_POPULATION) / MIN_POPULATION) / 2;

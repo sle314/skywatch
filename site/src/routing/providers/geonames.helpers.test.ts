@@ -101,6 +101,14 @@ describe("nearestPlaces", () => {
     ).toBe("Edge");
   });
 
+  it("reaches as far as it measures, past a cell edge", () => {
+    // Due north, 24.997 km away, in the next half-degree band: a grid sized with a rounder
+    // 111.32 km per degree would stop just short of it.
+    const north = place("North", 10_000, 45.5001, 15);
+    const sample = { latitude: 45.2753, longitude: 15 };
+    expect(nearestPlaces(indexPlaces([north]), [sample], 25)[0]?.name).toBe("North");
+  });
+
   it("finds a place over the pole, however far east or west", () => {
     // About 89 km away, across the North Pole.
     const overThePole = place("Over the pole", 10_000, 89.8, 180);

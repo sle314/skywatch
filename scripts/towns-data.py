@@ -10,8 +10,9 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "site/src/routing/data/towns.tsv"
 
-# Districts of a city (PPLX) would win over the city itself; the rest are no longer lived in.
-SKIPPED_CODES = {"PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"}
+# Districts of a city (PPLX) would win over the city itself; the rest are historical, abandoned
+# or destroyed places.
+SKIPPED_CODES = {"PPLX", "PPLH", "PPLQ", "PPLW"}
 
 
 def rows(source: Path):
