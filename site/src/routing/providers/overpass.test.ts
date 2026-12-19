@@ -42,7 +42,7 @@ describe("overpass", () => {
     }));
     expect(await overpass({}, noWait).nearestTowns(many, 15)).toEqual({
       ok: false,
-      error: "unavailable",
+      error: "badInput",
     });
     expect(fetch).not.toHaveBeenCalled();
   });

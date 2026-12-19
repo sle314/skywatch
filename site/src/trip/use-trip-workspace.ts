@@ -174,6 +174,7 @@ export function useTripWorkspace(t: TripText) {
       shown: route !== null,
       loading: towns.status === "loading",
       failed: towns.status === "failed",
+      retryable: towns.status === "failed" && towns.error === "unavailable",
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
       rows: stops

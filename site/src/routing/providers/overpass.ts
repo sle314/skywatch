@@ -61,7 +61,7 @@ export function overpass(
       if (samples.length === 0) return { ok: true, towns: [], source: "openstreetmap" };
       if (samples.length > QUERY_MAX_SAMPLES) {
         console.warn("towns_too_many_samples", { provider: "overpass", samples: samples.length });
-        return { ok: false, error: "unavailable" };
+        return { ok: false, error: "badInput" };
       }
       const query = townsQuery(samples, radiusKm);
       const [first = "", second = first] = urls;

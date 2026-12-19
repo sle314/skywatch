@@ -31,6 +31,7 @@ export function StopList({
   shown,
   loading,
   failed,
+  retryable,
   retry,
   summary,
   rows,
@@ -42,6 +43,7 @@ export function StopList({
   shown: boolean;
   loading: boolean;
   failed: boolean;
+  retryable: boolean;
   retry: () => void;
   summary: string;
   rows: ReturnType<typeof stopRows>;
@@ -61,9 +63,11 @@ export function StopList({
       {loading && <ListSpinner label={t("findingTowns")} />}
       {failed && (
         <ListError message={t("townsFailed")}>
-          <Button size="sm" variant="outline" onClick={retry}>
-            {t("retry")}
-          </Button>
+          {retryable && (
+            <Button size="sm" variant="outline" onClick={retry}>
+              {t("retry")}
+            </Button>
+          )}
         </ListError>
       )}
       {forecastLoading && <ListSpinner label={t("loadingForecast")} />}
