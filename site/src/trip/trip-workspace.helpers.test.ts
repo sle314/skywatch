@@ -2,7 +2,13 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
-import { durationText, placeText, routeCards, stopRows } from "@/trip/trip-workspace.helpers";
+import {
+  departureToKeep,
+  durationText,
+  placeText,
+  routeCards,
+  stopRows,
+} from "@/trip/trip-workspace.helpers";
 import type { TimedWeather } from "@/weather/types";
 import messages from "../../messages/en.json";
 
@@ -22,6 +28,14 @@ describe("placeText", () => {
     const place = { id: "", name: "Zagreb", country: "Croatia", latitude: 0, longitude: 0 };
     expect(placeText(place)).toBe("Zagreb, Croatia");
     expect(placeText({ ...place, country: "" })).toBe("Zagreb");
+  });
+});
+
+describe("departureToKeep", () => {
+  it("keeps a valid typed time the address hasn't caught up with, else the address's", () => {
+    expect(departureToKeep("2026-12-20T09:00", null, "2026-12-20T08:00")).toBe("2026-12-20T09:00");
+    expect(departureToKeep("2026-12-20T08:00", null, "2026-12-20T08:00")).toBeNull();
+    expect(departureToKeep("", "2026-12-20T07:00", "2026-12-20T07:00")).toBe("2026-12-20T07:00");
   });
 });
 

@@ -30,6 +30,14 @@ export function temperatureMark(celsius: number, t: Translate<"day.degrees">) {
   return { text: t("day.degrees", { value: celsius }), band: temperatureBand(celsius) };
 }
 
+/** The lowest and highest of some temperatures, coloured. */
+export function temperatureRange(temperatures: number[], t: Translate<"day.degrees">) {
+  return {
+    min: temperatureMark(Math.min(...temperatures), t),
+    max: temperatureMark(Math.max(...temperatures), t),
+  };
+}
+
 /** A chance of rain's text and how strongly it shows. */
 export function chanceMark(probability: number, t: Translate<"day.percent">) {
   return { text: t("day.percent", { value: probability }), level: precipitationLevel(probability) };

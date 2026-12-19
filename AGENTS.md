@@ -24,12 +24,13 @@ pnpm check                      # Biome, TypeScript, Vitest
 pnpm build && pnpm e2e          # Playwright, against a production build
 ```
 
-Commit hooks (prek: Biome, tsc) only format and lint; the pre-push hook runs
+Commit hooks (prek: Biome, tsc) only format, lint and type-check; the pre-push hook runs
 `scripts/check.sh site --quick` and Semgrep; the build and e2e run only in CI and a full
 `scripts/check.sh`. Never skip a hook.
-`.claude/settings.json` blocks reading real `.env` files and `git push`; don't work around
-them, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and lints that file
-and hands back what it can't fix: fix it before moving on.
+`.claude/settings.json` blocks reading and editing real `.env` files (`.env`, `.env.local`,
+`.env.*.local`, `.env.production`, `.env.development`, `.env.test`) and `git push`; don't
+work around them, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and
+lints that file and hands back what it can't fix: fix it before moving on.
 
 `site/AGENTS.md` is written by `next dev`; leave it as it is. This Next.js is newer than
 most training data: read `site/node_modules/next/dist/docs/` before using a Next API.

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { RootBody, RootHtml, RootMain } from "@/layout/root.style";
 import { SiteHeader } from "@/layout/site-header";
 import { themeScript } from "@/layout/theme";
-import { metadataBase } from "@/shared/canonical";
+import { metadataBase } from "@/shared/site-url";
 import "./globals.css";
 
 const sans = Geist({ variable: "--font-sans", subsets: ["latin", "latin-ext"] });
@@ -24,8 +24,19 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Only the namespaces client components read are sent to the browser.
-  const { theme, error, forecast, day, detail, conditions, compass, cities, savedLists, trip } =
-    await getMessages();
+  const {
+    theme,
+    error,
+    views,
+    forecast,
+    day,
+    detail,
+    conditions,
+    compass,
+    cities,
+    savedLists,
+    trip,
+  } = await getMessages();
   return (
     <RootHtml sans={sans} mono={mono}>
       <head>
@@ -37,6 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           messages={{
             theme,
             error,
+            views,
             forecast,
             day,
             detail,

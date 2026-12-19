@@ -32,7 +32,7 @@ export function CityPanel(props: CityPanelProps) {
     <PanelRoot>
       <PanelTop>
         <PanelTitle>{t("cities.title")}</PanelTitle>
-        <CitySearch onAdd={panel.add} />
+        <CitySearch onPick={panel.add} />
         <ReverseButton disabled={!panel.canReverse} onClick={panel.reverse}>
           {t("cities.reverse")}
         </ReverseButton>

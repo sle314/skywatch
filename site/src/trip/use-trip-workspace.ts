@@ -21,6 +21,7 @@ import {
   tripQuery,
 } from "@/trip/trip-url";
 import {
+  departureToKeep,
   placeText,
   routeCards,
   stopRows,
@@ -67,6 +68,18 @@ export function useTripWorkspace(t: TripText) {
     setFollowedSpacing(settings.spacing);
     setSpacing(settings.spacing);
   }
+
+  // The departure field shows what is typed, each valid time going to the address; it follows
+  // the address again only once left, so an address still catching up never undoes a keystroke.
+  const [typedDepart, setTypedDepart] = useState(depart);
+  const [editingDepart, setEditingDepart] = useState(false);
+  const [followedDepart, setFollowedDepart] = useState(depart);
+  if (!editingDepart && followedDepart !== depart) {
+    setFollowedDepart(depart);
+    setTypedDepart(depart);
+  }
+  // What every change is written onto, so none puts back a departure still on its way.
+  const current = { ...settings, depart: departureToKeep(typedDepart, settings.depart, depart) };
 
   const go = (next: TripSettings) => {
     const query = tripQuery(next);
@@ -140,23 +153,25 @@ export function useTripWorkspace(t: TripText) {
       via: field("via"),
       to: field("to"),
       swap: () => setDraft((current) => ({ ...current, from: current.to, to: current.from })),
-      depart,
+      depart: typedDepart,
       changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
-        if (departureInstant(event.target.value) !== null) {
-          go({ ...settings, depart: event.target.value });
-        }
+        const typed = event.target.value;
+        setTypedDepart(typed);
+        if (departureInstant(typed) !== null) go({ ...current, depart: typed });
       },
+      startDepart: () => setEditingDepart(true),
+      endDepart: () => setEditingDepart(false),
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
       changeSpacing: (value: number | readonly number[]) =>
         setSpacing(sliderValue(value, settings.spacing)),
       commitSpacing: (value: number | readonly number[]) =>
-        go({ ...settings, spacing: sliderValue(value, settings.spacing) }),
+        go({ ...current, spacing: sliderValue(value, settings.spacing) }),
       canFind: ready,
       // Finding the same places again only retries a failed search.
       find: () => {
         if (!ready) return;
-        if (changed) go({ ...settings, ...draft, depart, route: 0 });
+        if (changed) go({ ...current, ...draft, depart: current.depart ?? depart, route: 0 });
         else if (routes.status === "failed") routes.retry();
       },
     },
@@ -169,7 +184,7 @@ export function useTripWorkspace(t: TripText) {
       retry: routes.retry,
       found: found.length > 0,
       cards: routeCards(found, selected, t),
-      select: (index: number) => go({ ...settings, route: index }),
+      select: (index: number) => go({ ...current, route: index }),
     },
     stops: {
       shown: route !== null,

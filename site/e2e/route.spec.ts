@@ -25,7 +25,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   const calls = await fakeRouteApi(page);
   await page.goto("/route");
   await expect(page.getByRole("heading", { name: trip.title, level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: messages.forecast.routeLink })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: messages.views.route })).toHaveAttribute(
     "aria-current",
     "page",
   );

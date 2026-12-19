@@ -6,6 +6,7 @@ import {
   rainAmount,
   rainText,
   temperatureMark,
+  temperatureRange,
 } from "@/weather/describe";
 
 describe("periodName", () => {
@@ -36,6 +37,10 @@ describe("marks", () => {
   it("pairs a temperature's text with its colour band", () => {
     expect(temperatureMark(-12, t)).toEqual({ text: "day.degrees:-12", band: 0 });
     expect(temperatureMark(36, t)).toEqual({ text: "day.degrees:36", band: 9 });
+    expect(temperatureRange([4, -2, 9], t)).toEqual({
+      min: { text: "day.degrees:-2", band: 1 },
+      max: { text: "day.degrees:9", band: 3 },
+    });
   });
 
   it("pairs a chance of rain's text with its level", () => {

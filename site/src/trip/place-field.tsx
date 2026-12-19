@@ -33,7 +33,7 @@ export function PlaceField({
           <ClearPlace label={clearLabel} onClick={clear} />
         </PlaceChip>
       ) : (
-        <CitySearch onAdd={pick} label={searchLabel} choose />
+        <CitySearch onPick={pick} label={searchLabel} choose />
       )}
     </PlaceFieldRoot>
   );

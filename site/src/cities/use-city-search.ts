@@ -14,7 +14,7 @@ type Search =
   | { status: "done"; results: City[] };
 
 export function useCitySearch(
-  onAdd: (city: City) => void,
+  onPick: (city: City) => void,
   t: SearchText & Translate<"cities.search">,
   { label, choose = false }: { label?: string; choose?: boolean } = {},
 ) {
@@ -66,7 +66,7 @@ export function useCitySearch(
         : null,
     empty: shown && search.status === "done" && search.results.length === 0,
     pick: (city: City) => {
-      onAdd(city);
+      onPick(city);
       setQuery("");
       setSearch({ status: "idle" });
       setOpen(false);

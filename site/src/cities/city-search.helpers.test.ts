@@ -19,6 +19,6 @@ describe("searchResultsView", () => {
   });
 
   it("labels results for choosing one place", () => {
-    expect(searchResultsView([zagreb], t, true)[0]?.label).toBe("trip.choose:Zagreb,Croatia");
+    expect(searchResultsView([zagreb], t, true)[0]?.label).toBe("cities.chooseCity:Zagreb,Croatia");
   });
 });

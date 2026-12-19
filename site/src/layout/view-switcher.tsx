@@ -7,7 +7,7 @@ export function ViewSwitcher({ view }: { view: SiteView }) {
   const t = useTranslations();
   const links = viewSwitcherView(view, t);
   return (
-    <ViewNav label={t("forecast.views")}>
+    <ViewNav label={t("views.label")}>
       {links.map((link) => (
         <ViewLink key={link.view} href={link.href} view={link.view} current={link.current}>
           {link.label}

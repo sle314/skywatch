@@ -24,26 +24,44 @@ const CITY_PULL = 0.6;
 const KM_PER_DEGREE = 111.32;
 const fixed = (value: number) => value.toFixed(4);
 
-/** South, west, north, east of a box reaching `radiusKm` from the point every way. */
-function box(point: LatLon, radiusKm: number): string {
+/** West and east of the stretches of longitude a span covers, split where it crosses ±180°,
+ * since an Overpass box can't wrap around. */
+function longitudeSpans(west: number, east: number): [number, number][] {
+  if (east - west >= 360) return [[-180, 180]];
+  if (west < -180) {
+    return [
+      [west + 360, 180],
+      [-180, east],
+    ];
+  }
+  if (east > 180) {
+    return [
+      [west, 180],
+      [-180, east - 360],
+    ];
+  }
+  return [[west, east]];
+}
+
+/** South, west, north, east of the boxes reaching `radiusKm` from the point every way. */
+function boxes(point: LatLon, radiusKm: number): string[] {
   const dLat = radiusKm / KM_PER_DEGREE;
   const dLon =
     radiusKm / (KM_PER_DEGREE * Math.max(0.01, Math.cos((point.latitude * Math.PI) / 180)));
-  return [
-    point.latitude - dLat,
-    point.longitude - dLon,
-    point.latitude + dLat,
-    point.longitude + dLon,
-  ]
-    .map(fixed)
-    .join(",");
+  const south = Math.max(-90, point.latitude - dLat);
+  const north = Math.min(90, point.latitude + dLat);
+  return longitudeSpans(point.longitude - dLon, point.longitude + dLon).map(([west, east]) =>
+    [south, west, north, east].map(fixed).join(","),
+  );
 }
 
 /** One query for every sample: the cities and towns in a box around each. Boxes rather than
  * `around`, which makes Overpass scan every node near the point and times out on long routes;
  * the distance is checked afterwards. */
 export function townsQuery(samples: LatLon[], radiusKm: number): string {
-  const clauses = samples.map((sample) => `node[place~"^(city|town)$"](${box(sample, radiusKm)});`);
+  const clauses = samples.flatMap((sample) =>
+    boxes(sample, radiusKm).map((box) => `node[place~"^(city|town)$"](${box});`),
+  );
   return `[out:json][timeout:${QUERY_TIMEOUT_S}];(${clauses.join("")});out body;`;
 }
 

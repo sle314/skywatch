@@ -32,6 +32,8 @@ export function TripSettingsForm({
   swap,
   depart,
   changeDepart,
+  startDepart,
+  endDepart,
   spacing,
   spacingText,
   changeSpacing,
@@ -45,6 +47,8 @@ export function TripSettingsForm({
   swap: () => void;
   depart: string;
   changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
+  startDepart: () => void;
+  endDepart: () => void;
   spacing: number;
   spacingText: string;
   changeSpacing: (value: number | readonly number[]) => void;
@@ -61,7 +65,13 @@ export function TripSettingsForm({
       <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
       <SettingRow>
         <SettingLabel htmlFor={DEPARTURE_ID}>{t("departure")}</SettingLabel>
-        <DepartureInput id={DEPARTURE_ID} value={depart} onChange={changeDepart} />
+        <DepartureInput
+          id={DEPARTURE_ID}
+          value={depart}
+          onChange={changeDepart}
+          onFocus={startDepart}
+          onBlur={endDepart}
+        />
       </SettingRow>
       <SettingRow>
         <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>

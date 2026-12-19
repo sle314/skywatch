@@ -6,14 +6,6 @@ import type { Page } from "@playwright/test";
 
 const routes = readFileSync(new URL("./fixtures/api-routes.json", import.meta.url), "utf8");
 
-export const zagreb = {
-  id: "45.81444-15.97798",
-  name: "Zagreb",
-  country: "Croatia",
-  latitude: 45.81444,
-  longitude: 15.97798,
-};
-
 type Sample = { latitude: number; longitude: number };
 
 /** Every fifth sample has no town near; the rest are named by their order. */

@@ -24,7 +24,7 @@ export class DuplicateListNameError extends Error {
 const inRange = (value: unknown, limit: number): value is number =>
   typeof value === "number" && Math.abs(value) <= limit;
 
-export function isCity(value: unknown): value is City {
+function isCity(value: unknown): value is City {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
@@ -56,31 +56,50 @@ export function validName(name: string): string | null {
   return trimmed && trimmed.length <= MAX_LIST_NAME ? trimmed : null;
 }
 
-function readArray(storage: CityStorage, key: string): unknown[] {
+/** The array stored under `key` (empty when there is none), or null when what is there isn't
+ * one, so a caller can leave it alone rather than write over it. */
+function readArray(storage: CityStorage, key: string): unknown[] | null {
+  const stored = storage.getItem(key);
+  if (stored === null) return [];
+  const parsed = parseJson(stored);
+  if (Array.isArray(parsed)) return parsed;
+  console.warn("stored_value_unreadable", { key });
+  return null;
+}
+
+function parseJson(text: string): unknown {
   try {
-    const parsed: unknown = JSON.parse(storage.getItem(key) ?? "[]");
-    return Array.isArray(parsed) ? parsed : [];
+    return JSON.parse(text);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
 /** The cities being looked at, as last left; anything unreadable is dropped. */
 export function loadCities(storage: CityStorage): City[] {
-  return readArray(storage, CITIES_KEY).filter(isCity);
+  return (readArray(storage, CITIES_KEY) ?? []).filter(isCity);
 }
 
 export function saveCities(storage: CityStorage, cities: City[]): void {
   storage.setItem(CITIES_KEY, JSON.stringify(cities));
 }
 
+/** The saved lists that can still be read; one that can't is skipped, not the others. */
 export function loadSavedCityLists(storage: CityStorage): SavedCityList[] {
+  return (readArray(storage, LISTS_KEY) ?? []).filter(isSavedList);
+}
+
+/** The saved lists to change, or an error when storage holds something unreadable under their
+ * key, which saving would destroy. */
+function listsToChange(storage: CityStorage): SavedCityList[] {
   const lists = readArray(storage, LISTS_KEY);
-  return lists.every(isSavedList) ? lists : [];
+  if (lists === null) throw new Error("saved_lists_unreadable");
+  return lists.filter(isSavedList);
 }
 
 /** Saves a new list, or replaces the one with `id`. Throws `DuplicateListNameError` when
- * another list has the name (in any case), or a storage error when the browser refuses. */
+ * another list has the name (in any case), or an error when the stored lists can't be read or
+ * the browser refuses. */
 export function saveCityList(
   storage: CityStorage,
   name: string,
@@ -90,7 +109,7 @@ export function saveCityList(
   const trimmed = validName(name);
   if (trimmed === null || cities.length === 0) throw new Error("invalid_city_list");
   const list = { id, name: trimmed, cities: cities.map((city) => ({ ...city })) };
-  const lists = loadSavedCityLists(storage);
+  const lists = listsToChange(storage);
   const lower = trimmed.toLowerCase();
   if (lists.some((entry) => entry.id !== id && entry.name.toLowerCase() === lower)) {
     throw new DuplicateListNameError();
@@ -102,7 +121,7 @@ export function saveCityList(
 }
 
 export function deleteCityList(storage: CityStorage, id: string): SavedCityList[] {
-  const next = loadSavedCityLists(storage).filter((entry) => entry.id !== id);
+  const next = listsToChange(storage).filter((entry) => entry.id !== id);
   storage.setItem(LISTS_KEY, JSON.stringify(next));
   return next;
 }

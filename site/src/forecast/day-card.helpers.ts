@@ -8,20 +8,13 @@ import {
   type PeriodName,
   periodName,
   temperatureMark,
+  temperatureRange,
 } from "@/weather/describe";
 import { PERIOD_HOURS } from "@/weather/open-meteo.helpers";
 import type { DayForecast } from "@/weather/types";
 
 export type DayCardText = ConditionText &
   Translate<"day.degrees" | "day.percent" | "day.speed" | `day.${PeriodName}`>;
-
-/** The day's lowest and highest temperatures, coloured. */
-export function temperatureRange(temperatures: number[], t: Translate<"day.degrees">) {
-  return {
-    min: temperatureMark(Math.min(...temperatures), t),
-    max: temperatureMark(Math.max(...temperatures), t),
-  };
-}
 
 export function dayCardView(day: DayForecast, t: DayCardText) {
   const shown = day.periods.length ? day.periods : day.hours;

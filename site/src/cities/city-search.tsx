@@ -14,19 +14,19 @@ import {
 import { useCitySearch } from "@/cities/use-city-search";
 import type { City } from "@/weather/types";
 
-/** Finds places by name and adds the one picked; with `choose`, picks one place for a field
- * named `label`. */
+/** Finds places by name and hands on the one picked, to add to a list or, with `choose`, as the
+ * one place for a field named `label`. */
 export function CitySearch({
-  onAdd,
+  onPick,
   label,
   choose,
 }: {
-  onAdd: (city: City) => void;
+  onPick: (city: City) => void;
   label?: string;
   choose?: boolean;
 }) {
   const t = useTranslations();
-  const search = useCitySearch(onAdd, t, { label, choose });
+  const search = useCitySearch(onPick, t, { label, choose });
   const { rootRef, query, change, focus, searching, failed, results, empty, pick } = search;
   return (
     <SearchRoot ref={rootRef}>

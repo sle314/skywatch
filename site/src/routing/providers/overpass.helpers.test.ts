@@ -17,6 +17,24 @@ describe("townsQuery", () => {
         'node[place~"^(city|town)$"](59.9000,9.8000,60.1000,10.2000););out body;',
     );
   });
+
+  it("splits a box across ±180° longitude and keeps it within the poles", () => {
+    const clauses = (query: string) => query.match(/\(([-\d.,]+)\)/g);
+    expect(clauses(townsQuery([{ latitude: 0, longitude: 179.95 }], 11.132))).toEqual([
+      "(-0.1000,179.8500,0.1000,180.0000)",
+      "(-0.1000,-180.0000,0.1000,-179.9500)",
+    ]);
+    expect(clauses(townsQuery([{ latitude: 0, longitude: -179.95 }], 11.132))).toEqual([
+      "(-0.1000,179.9500,0.1000,180.0000)",
+      "(-0.1000,-180.0000,0.1000,-179.8500)",
+    ]);
+    expect(clauses(townsQuery([{ latitude: 89.95, longitude: 0 }], 11.132))).toEqual([
+      "(89.8500,-10.0000,90.0000,10.0000)",
+    ]);
+    expect(clauses(townsQuery([{ latitude: 89.95, longitude: 0 }], 222.64))).toEqual([
+      "(87.9500,-180.0000,90.0000,180.0000)",
+    ]);
+  });
 });
 
 describe("parseTowns", () => {

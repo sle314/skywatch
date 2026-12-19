@@ -21,6 +21,10 @@ describe("compareViewView", () => {
     });
     expect(compareViewView(dates, "2027-01-30").current).toBe("2026-12-19");
   });
+
+  it("moves on to the new today once the chosen day has passed", () => {
+    expect(compareViewView(["2026-12-20", "2026-12-21"], "2026-12-19").current).toBe("2026-12-20");
+  });
 });
 
 describe("cityDayView", () => {

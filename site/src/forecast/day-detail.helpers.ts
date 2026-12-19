@@ -1,4 +1,3 @@
-import { temperatureRange } from "@/forecast/day-card.helpers";
 import type { Translate } from "@/i18n";
 import { hourOfDay, longDay, weekday } from "@/i18n/format";
 import {
@@ -16,6 +15,7 @@ import {
   rainAmount,
   rainText,
   temperatureMark,
+  temperatureRange,
 } from "@/weather/describe";
 import type { DayForecast, HourForecast } from "@/weather/types";
 
@@ -65,7 +65,7 @@ function summaries(hours: HourForecast[], t: DayDetailText) {
       key: "total",
       label: t("detail.totalPrecipitation"),
       value: rainText(total, t),
-      highlight: total > 0,
+      highlight: rainAmount(total) > 0,
     },
     {
       key: "chance",
@@ -102,6 +102,7 @@ const UV_TONES = { low: "plain", moderate: "moderate", high: "strong" } as const
 function hourRow(hour: HourForecast, t: DayDetailText) {
   const strongGusts = hour.windGusts > STRONG_GUSTS;
   const uv = uvLevel(hour.uvIndex);
+  const rain = rainAmount(hour.precipitation);
   return {
     hour: hour.hour,
     time: hourOfDay(hour.hour),
@@ -116,8 +117,8 @@ function hourRow(hour: HourForecast, t: DayDetailText) {
     dewPoint: temperatureMark(hour.dewPoint, t),
     chance: chanceMark(hour.precipitationProbability, t),
     precipitation: {
-      text: String(rainAmount(hour.precipitation)),
-      tone: hour.precipitation > 0 ? ("wet" as const) : ("plain" as const),
+      text: String(rain),
+      tone: rain > 0 ? ("wet" as const) : ("plain" as const),
     },
     humidity: t("day.percent", { value: hour.humidity }),
     humidityShort: t("detail.humidityValue", { value: hour.humidity }),

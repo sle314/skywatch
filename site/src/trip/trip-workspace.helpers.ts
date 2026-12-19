@@ -3,6 +3,7 @@ import { clockTime, countryName, instantDate, instantDay } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
+import { departureInstant } from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import {
   type ConditionText,
@@ -37,6 +38,12 @@ export type TripText = ConditionText &
     | "day.speed"
     | "day.millimetres"
   >;
+
+/** The departure to keep in the address: the one typed when it is a valid time the address
+ * hasn't caught up with yet, else the address's own (null for the default). */
+export function departureToKeep(typed: string, address: string | null, shown: string) {
+  return typed !== shown && departureInstant(typed) !== null ? typed : address;
+}
 
 /** "Zagreb, Croatia" */
 export function placeText(place: City): string {

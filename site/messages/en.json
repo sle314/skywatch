@@ -17,6 +17,12 @@
     "body": "The page could not be loaded. Try again in a moment.",
     "retry": "Try again"
   },
+  "views": {
+    "label": "Forecast views",
+    "compare": "Compare cities",
+    "city": "Single city",
+    "route": "Route"
+  },
   "pages": {
     "city": "Single city",
     "route": "Route forecast"
@@ -29,10 +35,6 @@
     "citySubtitle": "{coordinates} · {country}",
     "noCityTitle": "Weather",
     "noCitySubtitle": "Select a location to view its forecast",
-    "views": "Forecast views",
-    "compareLink": "Compare cities",
-    "cityLink": "Single city",
-    "routeLink": "Route",
     "days": "Forecast days",
     "daysValue": "{days}d",
     "previousDay": "Previous day",
@@ -154,6 +156,7 @@
     "searchFailed": "City search is unavailable right now.",
     "noResults": "No places found.",
     "addCity": "Add {name}, {country}",
+    "chooseCity": "Choose {name}, {country}",
     "reverse": "Reverse order",
     "empty": "No locations added. Search above to add cities.",
     "count": "{count, plural, one {# location} other {# locations}}",
@@ -196,7 +199,6 @@
     "viaSearch": "Search a place to pass…",
     "end": "Destination",
     "endSearch": "Search a destination…",
-    "choose": "Choose {name}, {country}",
     "clear": "Clear {name}",
     "swap": "Swap start and destination",
     "departure": "Departure",

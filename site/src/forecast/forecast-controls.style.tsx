@@ -57,8 +57,7 @@ export function DaysSlider({
   labelledBy: string;
   onChange: (value: number | readonly number[]) => void;
 }) {
-  // The slider fills its parent, so the width is set here: a width class on the slider itself
-  // loses to its own w-full, as cn joins classes without resolving conflicts.
+  // Sized from this wrapper: a width class on the slider loses to its own w-full.
   return (
     <span className="w-24 shrink-0 sm:w-36">
       <Slider
