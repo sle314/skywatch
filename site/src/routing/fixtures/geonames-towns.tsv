@@ -1,0 +1,9 @@
+# id	name	country	latitude	longitude	population
+3186886	Zagreb	HR	45.814	15.978	663592
+3190966	Sesvete	HR	45.831	16.116	55313
+3188383	Velika Gorica	HR	45.713	16.076	31341
+3337532	Zaprešić	HR	45.857	15.807	19644
+3196359	Ljubljana	SI	46.051	14.505	272220
+3201047	Brežice	SI	45.903	15.591	6857
+not a line
+9999999	Broken	XX	north	15.0	5000

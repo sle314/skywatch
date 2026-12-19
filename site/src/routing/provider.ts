@@ -1,4 +1,5 @@
 import "server-only";
+import { geoNames } from "@/routing/providers/geonames";
 import { graphHopper } from "@/routing/providers/graphhopper";
 import { overpass } from "@/routing/providers/overpass";
 import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
@@ -24,6 +25,7 @@ export const ROUTING_PROVIDERS: Record<string, (env: Env) => RoutingProvider> = 
 };
 
 export const PLACE_FINDERS: Record<string, (env: Env) => PlaceFinder> = {
+  geonames: geoNames,
   overpass,
 };
 
@@ -40,10 +42,10 @@ export function routingProvider(env: Env = process.env): RoutingProvider {
   return notConfigured;
 }
 
-/** The place finder `PLACE_FINDER` names, Overpass when it is unset. */
+/** The place finder `PLACE_FINDER` names, the bundled GeoNames list when it is unset or unknown. */
 export function placeFinder(env: Env = process.env): PlaceFinder {
-  const name = env.PLACE_FINDER?.trim() || "overpass";
-  const create = PLACE_FINDERS[name] ?? overpass;
+  const name = env.PLACE_FINDER?.trim() || "geonames";
+  const create = PLACE_FINDERS[name] ?? geoNames;
   if (!PLACE_FINDERS[name]) console.error("place_finder_unknown", { name });
   return create(env);
 }

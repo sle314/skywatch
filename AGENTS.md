@@ -61,8 +61,12 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   in `provider.ts`, and add a recorded answer to `provider.test.ts`, whose contract test checks
   every registered adapter's output. Today: GraphHopper (key `GRAPHHOPPER_API_KEY`, never sent
   to the browser or logged; every search costs credits, so routes are only fetched on "Find
-  routes" or a shared link) and OpenStreetMap Overpass (free, no key, fair use: one request per
-  route and spacing, a generic User-Agent, at most one retry). The browser reaches them through
+  routes" or a shared link) for routes; for towns, GeoNames by default: no service, a list of
+  the world's places of 5,000 people or more bundled at `routing/data/towns.tsv` (CC BY 4.0,
+  credited under the stop list; `scripts/towns-data.py` rebuilds it, see README) and read
+  once per server instance. OpenStreetMap Overpass stays selectable with `PLACE_FINDER=overpass`
+  (free, no key, fair use: one request per route and spacing, a generic User-Agent, at most one
+  retry). The browser reaches them through
   `/api/routes` and `/api/towns` (POST, never cached on the server; `routing/route-api.ts` keeps
   answers for the session). Tests never call them: unit tests fake `fetch`, e2e answers the
   browser's calls to `/api/*` with `page.route` (`e2e/routes-api.ts`).

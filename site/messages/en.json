@@ -223,6 +223,7 @@
     "stopsSummary": "{count, plural, one {# place} other {# places}}, one about every {km} km",
     "findingTowns": "Finding the towns along the route",
     "townsFailed": "Town names couldn't be looked up, so places are shown by km.",
+    "townsCredit": "Town names from <link>GeoNames</link>",
     "kmMark": "Km {km, number, integer}",
     "kmFromStart": "{km, number, integer} km",
     "loadingForecast": "Loading the forecast",

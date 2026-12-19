@@ -9,7 +9,9 @@ import type { Route, Town } from "@/routing/types";
 const ROUTING_ANSWERS: Record<string, { env: Record<string, string>; answer: unknown }> = {
   graphhopper: { env: { GRAPHHOPPER_API_KEY: "test" }, answer: graphhopperRoutes },
 };
+// GeoNames asks no service: its recorded answer is the town list bundled with the site.
 const PLACE_ANSWERS: Record<string, { env: Record<string, string>; answer: unknown }> = {
+  geonames: { env: {}, answer: null },
   overpass: { env: {}, answer: overpassTowns },
 };
 
@@ -99,5 +101,16 @@ describe("place finders", () => {
     );
     expect(result.ok && result.towns).toHaveLength(points.length);
     if (result.ok) result.towns.forEach(expectTown);
+  });
+
+  it("defaults to GeoNames and falls back to it for an unknown name", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    for (const env of [{}, { PLACE_FINDER: "nope" }]) {
+      const result = await placeFinder(env).nearestTowns(points, 15);
+      expect(result.ok && result.towns.map((town) => town?.name)).toEqual(["Zagreb", "Ljubljana"]);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

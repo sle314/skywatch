@@ -2,3 +2,6 @@
 
 # Written by tools, never by hand: collapsed in diffs and left out of language stats.
 site/pnpm-lock.yaml linguist-generated
+
+# Built from GeoNames by scripts/towns-data.py.
+site/src/routing/data/towns.tsv linguist-generated -diff

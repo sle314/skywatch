@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as postRoutes } from "@/app/api/routes/route";
 import { POST as postTowns } from "@/app/api/towns/route";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
-import overpassTowns from "@/routing/fixtures/overpass-towns.json" with { type: "json" };
 
 const zagreb = { latitude: 45.8131, longitude: 15.9819 };
 const ljubljana = { latitude: 46.0569, longitude: 14.5058 };
@@ -64,15 +63,14 @@ describe("POST /api/routes", () => {
 });
 
 describe("POST /api/towns", () => {
-  it("answers each sample's nearest town", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json(overpassTowns)),
-    );
+  it("answers each sample's nearest town from the bundled list, asking no service", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     const response = await postTowns(post({ samples: [ljubljana], radiusKm: 15 }));
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.towns[0].name).toBe("Ljubljana");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("refuses malformed requests", async () => {

@@ -19,6 +19,8 @@ import {
   StopsTitle,
   StopTime,
   StopWeather,
+  TownsCredit,
+  TownsSourceLink,
   WeatherFigure,
 } from "@/trip/stop-list.style";
 import type { stopRows } from "@/trip/trip-workspace.helpers";
@@ -95,6 +97,9 @@ export function StopList({
           </StopItem>
         ))}
       </Stops>
+      <TownsCredit>
+        {t.rich("townsCredit", { link: (chunks) => <TownsSourceLink>{chunks}</TownsSourceLink> })}
+      </TownsCredit>
     </StopsSection>
   );
 }

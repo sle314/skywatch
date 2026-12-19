@@ -3,8 +3,9 @@
 Weather for many cities side by side: the coming days at five times a day, from
 [Open-Meteo](https://open-meteo.com/) (free, no API key). Cities and saved city lists stay in
 the browser. The route forecast (`/route`) shows the weather at each town along a drive, at the
-hour you get there; it plans routes with [GraphHopper](https://www.graphhopper.com/) and finds
-towns with OpenStreetMap's [Overpass API](https://overpass-api.de/). `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on
+hour you get there; it plans routes with [GraphHopper](https://www.graphhopper.com/) and names
+the towns on the way from a bundled list of [GeoNames](https://www.geonames.org/) places (CC BY
+4.0). `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on
 it.
 
 Built with Next.js 16, React 19, Tailwind 4, shadcn/ui on Base UI, next-intl, Biome, Vitest and
@@ -39,13 +40,26 @@ one, the route view says routing isn't set up and the rest of the site works as 
 |---|---|
 | `ROUTING_PROVIDER` | which adapter plans routes; `graphhopper` (default) |
 | `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2 |
-| `PLACE_FINDER` | which adapter finds towns; `overpass` (default, free, no key) |
+| `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy) |
 | `OVERPASS_URL` | another Overpass instance, if wanted |
 
 Providers sit behind two interfaces in `site/src/routing/provider.ts` (`RoutingProvider`,
 `PlaceFinder`) that answer the app's own route and town types. Another service (OpenRouteService,
 TomTom, OSRM…) is one adapter file in `site/src/routing/providers/`, registered in `provider.ts`
 with a recorded answer in `provider.test.ts`; nothing else changes.
+
+### Town list
+
+`site/src/routing/data/towns.tsv` holds GeoNames' places of 5,000 people or more (about 65,000,
+2.7 MB; city districts and abandoned places left out), read by the `geonames` place finder.
+GeoNames publishes it under CC BY 4.0, so the route view credits it under the stop list. To
+refresh it:
+
+```sh
+curl -LO https://download.geonames.org/export/dump/cities5000.zip
+unzip cities5000.zip
+python3 -I scripts/towns-data.py cities5000.txt   # rewrites site/src/routing/data/towns.tsv
+```
 
 ## Deploy
 
