@@ -39,29 +39,46 @@ export type TripText = ConditionText &
     | "day.millimetres"
   >;
 
-/** The departure typed into the field and not yet in the address, or null when the field shows
- * the address's. */
-export type DepartureDraft = string | null;
+/** The departure field's own state: what is typed (null while it shows the address's) and the
+ * times written to the address from it since, in order. */
+export interface DepartureField {
+  draft: string | null;
+  written: string[];
+}
 
-const isTime = (draft: DepartureDraft): draft is string =>
+export const UNTOUCHED: DepartureField = { draft: null, written: [] };
+
+const isTime = (draft: string | null): draft is string =>
   draft !== null && departureInstant(draft) !== null;
 
-/** The draft once the address's departure is `address`: gone when the address has caught up. An
- * address on an earlier keystroke can't be told from a link, so both leave the draft alone. */
-export function draftOnAddress(draft: DepartureDraft, address: string): DepartureDraft {
-  return draft === address ? null : draft;
+/** The field after typing `typed`, which goes to the address when it is a time. */
+export function departureTyped(field: DepartureField, typed: string): DepartureField {
+  return { draft: typed, written: isTime(typed) ? [...field.written, typed] : field.written };
 }
 
-/** The draft once the field is left: a time stays until the address has it, anything else (a
- * half-typed time) gives way to the address's. */
-export function draftOnLeave(draft: DepartureDraft): DepartureDraft {
-  return isTime(draft) ? draft : null;
+/**
+ * The field once the address's departure changes to `address`. The last time written arriving
+ * settles it; an earlier one is the field's own write still catching up, so the draft stays;
+ * anything else came from outside (a link, going back, the clock), and the field follows it.
+ */
+export function departureOnAddress(field: DepartureField, address: string): DepartureField {
+  if (field.written.at(-1) === address) {
+    // A half-typed time stays while the user is still at it.
+    return { draft: field.draft === address ? null : field.draft, written: [] };
+  }
+  return field.written.includes(address) ? field : UNTOUCHED;
 }
 
-/** The departure every other change writes to the address, so none puts back the one the draft
- * replaces: the draft when it is a time, else the address's (null for the default). */
-export function departureToKeep(draft: DepartureDraft, address: string | null): string | null {
-  return isTime(draft) ? draft : address;
+/** The field once left: a half-typed time gives way to the last one written, still on its way,
+ * or to the address's. */
+export function departureOnLeave(field: DepartureField): DepartureField {
+  return isTime(field.draft) ? field : { ...field, draft: field.written.at(-1) ?? null };
+}
+
+/** The departure every other change writes to the address, so none puts back the one the field
+ * replaces: the typed time, else the address's (null for the default). */
+export function departureToKeep(field: DepartureField, address: string | null): string | null {
+  return isTime(field.draft) ? field.draft : address;
 }
 
 /** "Zagreb, Croatia" */

@@ -22,15 +22,17 @@ import {
   tripQuery,
 } from "@/trip/trip-url";
 import {
-  type DepartureDraft,
+  type DepartureField,
+  departureOnAddress,
+  departureOnLeave,
   departureToKeep,
-  draftOnAddress,
-  draftOnLeave,
+  departureTyped,
   placeText,
   routeCards,
   stopRows,
   TOWNS_CREDITS,
   type TripText,
+  UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
@@ -75,10 +77,14 @@ export function useTripWorkspace(t: TripText) {
   }
 
   // The departure field shows the address's, or what is typed until the address has it.
-  const [draftDepart, setDraftDepart] = useState<DepartureDraft>(null);
-  if (draftOnAddress(draftDepart, depart) !== draftDepart) setDraftDepart(null);
+  const [departField, setDepartField] = useState<DepartureField>(UNTOUCHED);
+  const [followedDepart, setFollowedDepart] = useState(depart);
+  if (followedDepart !== depart) {
+    setFollowedDepart(depart);
+    setDepartField(departureOnAddress(departField, depart));
+  }
   // What every change is written onto, so none puts back a departure still on its way.
-  const current = { ...settings, depart: departureToKeep(draftDepart, settings.depart) };
+  const current = { ...settings, depart: departureToKeep(departField, settings.depart) };
 
   const go = (next: TripSettings) => {
     const query = tripQuery(next);
@@ -152,13 +158,13 @@ export function useTripWorkspace(t: TripText) {
       via: field("via"),
       to: field("to"),
       swap: () => setDraft((current) => ({ ...current, from: current.to, to: current.from })),
-      depart: draftDepart ?? depart,
+      depart: departField.draft ?? depart,
       changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
         const typed = event.target.value;
-        setDraftDepart(typed);
+        setDepartField((field) => departureTyped(field, typed));
         if (departureInstant(typed) !== null) go({ ...current, depart: typed });
       },
-      endDepart: () => setDraftDepart(draftOnLeave),
+      endDepart: () => setDepartField(departureOnLeave),
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
       changeSpacing: (value: number | readonly number[]) =>

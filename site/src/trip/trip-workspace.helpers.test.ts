@@ -4,13 +4,15 @@ import { messages } from "@/i18n/messages";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import {
+  departureOnAddress,
+  departureOnLeave,
   departureToKeep,
-  draftOnAddress,
-  draftOnLeave,
+  departureTyped,
   durationText,
   placeText,
   routeCards,
   stopRows,
+  UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -33,41 +35,60 @@ describe("placeText", () => {
   });
 });
 
-describe("the departure draft", () => {
+describe("the departure field", () => {
   const at = (time: string) => `2026-12-20T${time}`;
+  const typed = (...times: string[]) => times.reduce(departureTyped, UNTOUCHED);
 
-  it("keeps the last time typed when an earlier keystroke reaches the address late", () => {
-    // 09:00 then 09:30 typed, each written to the address; the address reaches 09:00 first.
-    const draft = draftOnAddress(at("09:30"), at("09:00"));
-    expect(draft).toBe(at("09:30"));
-    expect(draftOnAddress(draft, at("09:30"))).toBeNull();
+  it("waits for the last time typed while earlier ones reach the address", () => {
+    // 09:00 then 09:30 typed; the address reaches 09:00 first.
+    const late = departureOnAddress(typed(at("09:00"), at("09:30")), at("09:00"));
+    expect(late.draft).toBe(at("09:30"));
+    // A route card picked now writes 09:30, not the 09:00 the address shows.
+    expect(departureToKeep(late, at("09:00"))).toBe(at("09:30"));
+    expect(departureOnAddress(late, at("09:30"))).toEqual(UNTOUCHED);
   });
 
-  it("drops a draft the address already has, so later address changes show", () => {
-    // 09:00 then 08:00 typed, batched into no change of the address's 08:00.
-    expect(draftOnAddress(at("08:00"), at("08:00"))).toBeNull();
+  it("keeps a time typed back to the address's while another is on its way", () => {
+    // From 08:00, 09:00 then 08:00 typed: 09:00 lands first, then 08:00.
+    const field = typed(at("09:00"), at("08:00"));
+    const late = departureOnAddress(field, at("09:00"));
+    expect(late.draft).toBe(at("08:00"));
+    expect(departureOnAddress(late, at("08:00"))).toEqual(UNTOUCHED);
+  });
+
+  it("follows a change from outside, even mid-typing", () => {
+    // Batched into no change of the address, then a link brings 07:00.
+    const link = departureOnAddress(typed(at("09:00"), at("08:00")), at("07:00"));
+    expect(link).toEqual(UNTOUCHED);
+    // A card picked afterwards keeps the link's time.
+    expect(departureToKeep(link, at("07:00"))).toBe(at("07:00"));
+    // Half-typed when the link comes.
+    expect(departureOnAddress(typed(at("09:00"), ""), at("07:00"))).toEqual(UNTOUCHED);
   });
 
   it("follows the address when nothing is typed, focused or not", () => {
     // The default departure moves on with the clock, or a link brings another.
-    expect(draftOnAddress(null, at("11:00"))).toBeNull();
-    expect(departureToKeep(null, null)).toBeNull();
-    expect(departureToKeep(null, at("07:00"))).toBe(at("07:00"));
+    expect(departureOnAddress(UNTOUCHED, at("11:00"))).toEqual(UNTOUCHED);
+    expect(departureToKeep(UNTOUCHED, null)).toBeNull();
+    expect(departureToKeep(UNTOUCHED, at("07:00"))).toBe(at("07:00"));
   });
 
-  it("gives way to the address's departure when left on something that isn't a time", () => {
-    expect(draftOnLeave("")).toBeNull();
-    expect(draftOnLeave(at("9"))).toBeNull();
-    expect(draftOnLeave("2026-02-31T25:00")).toBeNull();
-    expect(draftOnLeave(at("09:30"))).toBe(at("09:30"));
-    expect(draftOnLeave(null)).toBeNull();
+  it("keeps a half-typed time while the last one written lands", () => {
+    const settled = departureOnAddress(typed(at("09:00"), ""), at("09:00"));
+    expect(settled).toEqual({ draft: "", written: [] });
+    expect(departureToKeep(settled, at("09:00"))).toBe(at("09:00"));
   });
 
-  it("writes a typed time the address hasn't caught up with along with any other change", () => {
-    // A route card picked while the address still shows 09:00 writes the 09:30 typed.
-    expect(departureToKeep(at("09:30"), at("09:00"))).toBe(at("09:30"));
-    // Half-typed, the address's departure is kept.
-    expect(departureToKeep("", at("09:00"))).toBe(at("09:00"));
+  it("puts back the last time written, or the address's, when left half-typed", () => {
+    expect(departureOnLeave(typed("")).draft).toBeNull();
+    expect(departureOnLeave(typed(at("9"))).draft).toBeNull();
+    expect(departureOnLeave(typed("2026-02-31T25:00")).draft).toBeNull();
+    expect(departureOnLeave(typed(at("09:00"), "")).draft).toBe(at("09:00"));
+    expect(departureOnLeave(typed(at("09:30"))).draft).toBe(at("09:30"));
+  });
+
+  it("writes only times", () => {
+    expect(typed(at("09:00"), "", at("9")).written).toEqual([at("09:00")]);
   });
 });
 
