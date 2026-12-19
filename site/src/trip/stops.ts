@@ -1,5 +1,7 @@
-import { haversineKm } from "@/routing/geometry";
+import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
+import { haversineKm, sampleRoute } from "@/routing/geometry";
 import type { RouteCountry, RoutePoint, Town } from "@/routing/types";
+import type { Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 /** A place along the trip that gets a forecast. */
@@ -9,8 +11,8 @@ export interface Stop {
    * "mark" a point with no town near, named by its km. */
   kind: "start" | "end" | "town" | "mark";
   name: string;
-  /** A country's name for the trip's own places, a two-letter code for the rest ("" unknown). */
-  country: string;
+  /** The country the route is in there, ISO 3166-1 alpha-2 ("" unknown). */
+  countryCode: string;
   latitude: number;
   longitude: number;
   /** Along the route from the start. */
@@ -22,6 +24,13 @@ export interface Stop {
 /** How far from a sample point a town may be. */
 export function townRadiusKm(spacingKm: number): number {
   return Math.min(spacingKm / 2, 15);
+}
+
+/** The route's points every `spacingKm`, spaced wider when a route is so long that the points
+ * between its ends would be more than the town lookup takes. */
+export function tripSamples(points: RoutePoint[], spacingKm: number): RoutePoint[] {
+  const lengthKm = (points.at(-1)?.km ?? 0) - (points[0]?.km ?? 0);
+  return sampleRoute(points, Math.max(spacingKm, lengthKm / (MAX_TOWN_SAMPLES + 1)));
 }
 
 /** The country the route is in `km` from the start. */
@@ -48,7 +57,7 @@ export function buildStops(
     id: kind,
     kind,
     name: city.name,
-    country: city.country,
+    countryCode: countryAt(trip.countries, point.km),
     latitude: city.latitude,
     longitude: city.longitude,
     km: point.km,
@@ -63,7 +72,7 @@ export function buildStops(
       id: town ? town.id : `km-${Math.round(sample.km)}`,
       kind: town ? "town" : "mark",
       name: town ? town.name : "",
-      country: countryAt(trip.countries, sample.km),
+      countryCode: countryAt(trip.countries, sample.km),
       latitude: town ? town.latitude : sample.latitude,
       longitude: town ? town.longitude : sample.longitude,
       km: sample.km,
@@ -80,6 +89,11 @@ export function buildStops(
     ...between.map(({ stop }) => stop),
     place(trip.to, last, "end"),
   ];
+}
+
+/** From the departure to the arrival at the last stop. */
+export function tripSpan(stops: Stop[], departure: number): Span {
+  return { from: departure, to: departure + (stops.at(-1)?.seconds ?? 0) * 1000 };
 }
 
 const HOUR_MS = 3_600_000;

@@ -1,4 +1,5 @@
 import type { LatLon, RoutingError, TownsError } from "@/routing/types";
+import { isRecord } from "@/shared/json";
 
 // What the app's own /api/routes and /api/towns accept and answer, shared by the handlers and
 // the browser's client for them.
@@ -6,12 +7,11 @@ import type { LatLon, RoutingError, TownsError } from "@/routing/types";
 /** Start, at most one stop between, and end. */
 export const MAX_ROUTE_POINTS = 3;
 export const ROUTE_ALTERNATIVES = 3;
-/** A 5,000 km route sampled every 25 km. */
-export const MAX_TOWN_SAMPLES = 200;
+/** A 25,000 km route sampled every 25 km; the browser spaces longer routes' samples wider. */
+export const MAX_TOWN_SAMPLES = 1000;
 export const MAX_TOWN_RADIUS_KM = 25;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+/** Route searches one client may make per window, as each spends the routing provider's credits. */
+export const ROUTE_SEARCH_LIMIT = { searches: 20, windowMs: 60 * 60 * 1000 };
 
 function latLon(value: unknown): LatLon | null {
   if (!isRecord(value)) return null;
@@ -47,6 +47,7 @@ export const ERROR_STATUS: Record<RoutingError | TownsError, number> = {
   badInput: 400,
   notConfigured: 503,
   quotaExceeded: 429,
+  tooMany: 429,
   unavailable: 502,
 };
 
@@ -55,4 +56,53 @@ export const ERROR_STATUS: Record<RoutingError | TownsError, number> = {
 export function crossSite(headers: Headers): boolean {
   const site = headers.get("sec-fetch-site");
   return site !== null && site !== "same-origin" && site !== "none";
+}
+
+/** The client's address as Vercel's proxy reports it, the first hop of `x-forwarded-for`. */
+export function clientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+/** Allows each client `limit` requests per fixed window, kept in memory: each server instance
+ * counts on its own. At most `maxClients` are remembered, the oldest forgotten first. */
+export function rateLimiter({
+  limit,
+  windowMs,
+  maxClients = 10_000,
+}: {
+  limit: number;
+  windowMs: number;
+  maxClients?: number;
+}) {
+  const windows = new Map<string, { start: number; count: number }>();
+  const expired = (start: number, now: number) => now - start >= windowMs;
+
+  function makeRoom(now: number) {
+    for (const [client, window] of windows) {
+      if (expired(window.start, now)) windows.delete(client);
+    }
+    // Map keeps insertion order, and a client's new window is inserted afresh.
+    const oldest = windows.keys().next();
+    if (windows.size >= maxClients && !oldest.done) windows.delete(oldest.value);
+  }
+
+  return {
+    /** Counts a request from `client`, saying whether it is within the limit. */
+    allow(client: string, now: number): boolean {
+      let window = windows.get(client);
+      if (!window || expired(window.start, now)) {
+        windows.delete(client);
+        if (windows.size >= maxClients) makeRoom(now);
+        window = { start: now, count: 0 };
+        windows.set(client, window);
+      }
+      window.count += 1;
+      return window.count <= limit;
+    },
+    /** How many clients are remembered. */
+    get size() {
+      return windows.size;
+    },
+  };
 }

@@ -86,12 +86,6 @@ function weatherView(weather: TimedWeather, t: TripText) {
 const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
-/** The trip's own places carry a country's name, the rest a code. */
-const stopCountry = (stop: Stop) =>
-  stop.kind === "start" || stop.kind === "end" || !stop.country
-    ? stop.country
-    : countryName(stop.country);
-
 /**
  * The list of stops: where, how far, when the car gets there (with the day whenever it
  * changes), and the weather then. `forecast` holds each stop's hours, or null while loading.
@@ -116,7 +110,7 @@ export function stopRows(
       id: `${index}:${stop.id}`,
       edge: stop.kind === "start" || stop.kind === "end",
       name: stopName(stop, t),
-      country: stopCountry(stop),
+      country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
       time: clockTime(arrival, timeZone),
       day: newDay ? instantDay(arrival, timeZone) : null,

@@ -49,7 +49,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   services.
 - Open-Meteo (forecast and geocoding): free, no API key, called from the browser only
   through `site/src/weather/open-meteo.ts` (URLs and parsing in `open-meteo.helpers.ts`;
-  `forecast-store.ts` shares one request per place, and one per route's places). Unit tests
+  `forecast-store.ts` shares one request per place, and one per route's places, asking only the
+  trip's own hours since each place counts against the viewer's free limit). Unit tests
   use fixtures or fakes; e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`)
   and never reaches the network.
 - Routing and towns for the route forecast go through the server only, behind provider-neutral
@@ -61,12 +62,14 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   in `provider.ts`, and add a recorded answer to `provider.test.ts`, whose contract test checks
   every registered adapter's output. Today: GraphHopper (key `GRAPHHOPPER_API_KEY`, never sent
   to the browser or logged; every search costs credits, so routes are only fetched on "Find
-  routes" or a shared link) for routes; for towns, GeoNames by default: no service, a list of
+  routes" or a shared link, and `/api/routes` allows each IP 20 searches an hour, counted in
+  memory per server instance, not globally: a firewall rule at the host can limit on top) for
+  routes; for towns, GeoNames by default: no service, a list of
   the world's places of 5,000 people or more bundled at `routing/data/towns.tsv` (CC BY 4.0,
   credited under the stop list; `scripts/towns-data.py` rebuilds it, see README) and read
   once per server instance. OpenStreetMap Overpass stays selectable with `PLACE_FINDER=overpass`
-  (free, no key, fair use: one request per route and spacing, a generic User-Agent, at most one
-  retry). The browser reaches them through
+  (free, no key, fair use: one request per route and spacing, or per 200 samples on a long
+  route, sent one after another, a generic User-Agent, at most one retry each). The browser reaches them through
   `/api/routes` and `/api/towns` (POST, never cached on the server; `routing/route-api.ts` keeps
   answers for the session). Tests never call them: unit tests fake `fetch`, e2e answers the
   browser's calls to `/api/*` with `page.route` (`e2e/routes-api.ts`).

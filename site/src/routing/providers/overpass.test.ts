@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "@/routing/fixtures/overpass-towns.json" with { type: "json" };
 import { overpass } from "@/routing/providers/overpass";
-import { OVERPASS_URLS, USER_AGENT } from "@/routing/providers/overpass.helpers";
+import { OVERPASS_URLS, QUERY_MAX_SAMPLES, USER_AGENT } from "@/routing/providers/overpass.helpers";
 
 const samples = [
   { latitude: 45.9, longitude: 15.6 },
@@ -30,6 +30,20 @@ describe("overpass", () => {
     expect(url).toBe(OVERPASS_URLS[0]);
     expect(new Headers(init.headers).get("User-Agent")).toBe(USER_AGENT);
     expect(String(init.body)).toContain("data=");
+  });
+
+  it("splits a long route's samples over several queries, one after another", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(fixture));
+    vi.stubGlobal("fetch", fetch);
+    const many = Array.from({ length: QUERY_MAX_SAMPLES }, () => samples).flat();
+    const result = await overpass({}, noWait).nearestTowns(many, 15);
+    expect(fetch).toHaveBeenCalledTimes(many.length / QUERY_MAX_SAMPLES);
+    expect(result.ok && result.towns).toHaveLength(many.length);
+    expect(result.ok && result.towns.slice(-3).map((town) => town?.name ?? null)).toEqual([
+      "Brežice",
+      "Ljubljana",
+      null,
+    ]);
   });
 
   it("asks nothing for no samples", async () => {

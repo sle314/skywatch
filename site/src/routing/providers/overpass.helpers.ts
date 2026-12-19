@@ -1,5 +1,6 @@
 import { haversineKm } from "@/routing/geometry";
 import type { LatLon, Town } from "@/routing/types";
+import { isRecord } from "@/shared/json";
 
 // OpenStreetMap's Overpass API, asked for the cities and towns near points along a route, and
 // its answer turned into the app's own towns.
@@ -13,6 +14,9 @@ export const OVERPASS_URLS = [
 export const USER_AGENT = "Skywatch route forecast";
 /** Seconds Overpass may spend on the query before giving up. */
 export const QUERY_TIMEOUT_S = 40;
+/** Samples per query: a long route's boxes go in several queries, one after another, so no
+ * single query outgrows the timeout. */
+export const QUERY_MAX_SAMPLES = 200;
 
 /** A city counts as this much nearer than it is, so it wins over a town about as near. */
 const CITY_PULL = 0.6;
@@ -42,9 +46,6 @@ export function townsQuery(samples: LatLon[], radiusKm: number): string {
   const clauses = samples.map((sample) => `node[place~"^(city|town)$"](${box(sample, radiusKm)});`);
   return `[out:json][timeout:${QUERY_TIMEOUT_S}];(${clauses.join("")});out body;`;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 /** The named cities and towns in an Overpass answer, English names first; null when it isn't
  * one. */
@@ -77,4 +78,11 @@ export function nearestTowns(samples: LatLon[], towns: Town[], radiusKm: number)
     }
     return best;
   });
+}
+
+/** The list cut into runs of at most `size`, in order. */
+export function chunks<T>(list: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, index) =>
+    list.slice(index * size, (index + 1) * size),
+  );
 }

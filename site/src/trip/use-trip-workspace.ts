@@ -2,10 +2,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ChangeEvent, use, useMemo, useState } from "react";
 import { browser } from "react-dom";
 import { sliderValue } from "@/forecast/forecast-workspace.helpers";
-import { sampleRoute } from "@/routing/geometry";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError } from "@/routing/types";
-import { buildStops, townRadiusKm } from "@/trip/stops";
+import { buildStops, townRadiusKm, tripSamples, tripSpan } from "@/trip/stops";
 import {
   departureInstant,
   nextFullHour,
@@ -17,6 +16,7 @@ import {
 import { placeText, routeCards, stopRows, type TripText } from "@/trip/trip-workspace.helpers";
 import { useLoaded } from "@/trip/use-loaded";
 import { loadRouteForecast } from "@/weather/forecast-store";
+import { forecastHours, routeForecastUrl } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 type Places = Pick<TripSettings, "from" | "via" | "to">;
@@ -24,6 +24,8 @@ type PlaceKey = keyof Places;
 
 const sameSpot = (a: City | null, b: City | null) =>
   a?.latitude === b?.latitude && a?.longitude === b?.longitude;
+const samePlaces = (a: Places, b: Places) =>
+  sameSpot(a.from, b.from) && sameSpot(a.via, b.via) && sameSpot(a.to, b.to);
 
 export function useTripWorkspace(t: TripText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
@@ -36,11 +38,14 @@ export function useTripWorkspace(t: TripText) {
   const [opened] = useState(() => new Date());
   const depart = settings.depart ?? nextFullHour(opened);
   // Places being chosen; routes are found for the ones in the address, on "Find routes" only.
-  const [draft, setDraft] = useState<Places>(() => ({
-    from: settings.from,
-    via: settings.via,
-    to: settings.to,
-  }));
+  const addressPlaces: Places = { from: settings.from, via: settings.via, to: settings.to };
+  const [draft, setDraft] = useState<Places>(addressPlaces);
+  // When the address's places change (a link, a find), the fields show them again.
+  const [followed, setFollowed] = useState<Places>(addressPlaces);
+  if (!samePlaces(followed, addressPlaces)) {
+    setFollowed(addressPlaces);
+    setDraft(addressPlaces);
+  }
 
   const go = (next: TripSettings) => {
     const query = tripQuery(next);
@@ -59,7 +64,7 @@ export function useTripWorkspace(t: TripText) {
   const route = found[selected] ?? null;
 
   const samples = useMemo(
-    () => (route ? sampleRoute(route.points, settings.spacing) : []),
+    () => (route ? tripSamples(route.points, settings.spacing) : []),
     [route, settings.spacing],
   );
   const radiusKm = townRadiusKm(settings.spacing);
@@ -83,15 +88,13 @@ export function useTripWorkspace(t: TripText) {
         : null,
     [route, from, to, townList, samples],
   );
-  const forecastKey = stops
-    ? stops.map((stop) => `${stop.latitude.toFixed(4)},${stop.longitude.toFixed(4)}`).join(";")
-    : null;
-  const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async () => {
-    const result = await loadRouteForecast(stops ?? []);
-    return result.ok ? result : { ok: false, error: "unavailable" };
-  });
-
   const departure = departureInstant(depart) ?? opened.getTime();
+  const hours = stops ? forecastHours(tripSpan(stops, departure), opened.getTime()) : null;
+  const forecastKey = stops && hours ? routeForecastUrl(stops, hours) : null;
+  const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async () => {
+    const result = stops && hours ? await loadRouteForecast(stops, hours) : null;
+    return result?.ok ? result : { ok: false, error: "unavailable" };
+  });
   const field = (key: PlaceKey) => {
     const place = draft[key];
     return {
@@ -102,11 +105,7 @@ export function useTripWorkspace(t: TripText) {
     };
   };
   const ready = Boolean(draft.from && draft.to);
-  const changed = !(
-    sameSpot(draft.from, from) &&
-    sameSpot(draft.via, via) &&
-    sameSpot(draft.to, to)
-  );
+  const changed = !samePlaces(draft, addressPlaces);
 
   return {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
@@ -137,7 +136,8 @@ export function useTripWorkspace(t: TripText) {
       idle: routes.status === "idle",
       loading: routes.status === "loading",
       error: routes.status === "failed" ? t(`trip.${routes.error}`) : null,
-      retryable: routes.status === "failed" && routes.error !== "notConfigured",
+      // Only a planner that didn't answer may answer on a second try.
+      retryable: routes.status === "failed" && routes.error === "unavailable",
       retry: routes.retry,
       found: found.length > 0,
       cards: routeCards(found, selected, t),

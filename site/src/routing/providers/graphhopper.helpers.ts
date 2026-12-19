@@ -1,6 +1,7 @@
 import { alpha2 } from "@/routing/countries";
 import { haversineKm, thinPoints } from "@/routing/geometry";
 import type { LatLon, Route, RouteCountry, RoutePoint, RouteRoad } from "@/routing/types";
+import { isRecord } from "@/shared/json";
 
 // GraphHopper's request and answer, turned into the app's own routes. Nothing outside this
 // adapter knows these shapes.
@@ -30,8 +31,6 @@ export function routeRequestBody(points: LatLon[], alternatives: number) {
   return body;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 

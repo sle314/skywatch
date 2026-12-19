@@ -48,8 +48,9 @@ describe("instants", () => {
 });
 
 describe("countryName", () => {
-  it("names a country from its code, or keeps the code", () => {
+  it("names a country from its code, or keeps the code, empty when unknown", () => {
     expect(countryName("HR")).toBe("Croatia");
     expect(countryName("not a code")).toBe("not a code");
+    expect(countryName("")).toBe("");
   });
 });

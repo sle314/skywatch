@@ -36,7 +36,13 @@ export interface Route {
   countries: RouteCountry[];
 }
 
-export type RoutingError = "notConfigured" | "badInput" | "quotaExceeded" | "unavailable";
+/** `quotaExceeded` is the routing provider's own limit, `tooMany` this site's limit per client. */
+export type RoutingError =
+  | "notConfigured"
+  | "badInput"
+  | "quotaExceeded"
+  | "tooMany"
+  | "unavailable";
 
 export type RoutingResult = { ok: true; routes: Route[] } | { ok: false; error: RoutingError };
 

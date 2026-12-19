@@ -1,9 +1,11 @@
 import "server-only";
 import type { Env, PlaceFinder } from "@/routing/provider";
 import {
+  chunks,
   nearestTowns,
   OVERPASS_URLS,
   parseTowns,
+  QUERY_MAX_SAMPLES,
   QUERY_TIMEOUT_S,
   townsQuery,
   USER_AGENT,
@@ -57,16 +59,21 @@ export function overpass(
   const urls = named.length > 0 ? named : OVERPASS_URLS;
   return {
     async nearestTowns(samples, radiusKm): Promise<TownsResult> {
-      if (samples.length === 0) return { ok: true, towns: [] };
-      const query = townsQuery(samples, radiusKm);
       const [first = "", second = first] = urls;
-      let answer = await ask(query, first);
-      if ("busy" in answer && answer.busy) {
-        await wait(RETRY_AFTER_MS);
-        answer = await ask(query, second);
+      const found: (Town | null)[] = [];
+      // Every town within reach of a sample is in its own query's answer, so each run of samples
+      // is answered from its own query alone.
+      for (const run of chunks(samples, QUERY_MAX_SAMPLES)) {
+        const query = townsQuery(run, radiusKm);
+        let answer = await ask(query, first);
+        if ("busy" in answer && answer.busy) {
+          await wait(RETRY_AFTER_MS);
+          answer = await ask(query, second);
+        }
+        if ("busy" in answer) return { ok: false, error: "unavailable" };
+        found.push(...nearestTowns(run, answer.towns, radiusKm));
       }
-      if ("busy" in answer) return { ok: false, error: "unavailable" };
-      return { ok: true, towns: nearestTowns(samples, answer.towns, radiusKm) };
+      return { ok: true, towns: found };
     },
   };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  forecastHours,
   forecastUrl,
   MAX_FORECAST_DAYS,
   PERIOD_HOURS,
@@ -90,16 +91,44 @@ describe("parseCitySearch", () => {
   });
 });
 
+describe("forecastHours", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const now = at("2026-12-19T09:00Z");
+
+  it("runs from the departure's hour to an hour past the last arrival", () => {
+    expect(
+      forecastHours({ from: at("2026-12-19T10:20Z"), to: at("2026-12-20T11:40Z") }, now),
+    ).toEqual({ from: at("2026-12-19T10:00Z"), to: at("2026-12-20T13:00Z") });
+  });
+
+  it("stays within the forecast's range, today to its sixteenth day (UTC)", () => {
+    const last = at("2027-01-03T23:00Z");
+    expect(
+      forecastHours({ from: at("2026-12-18T22:00Z"), to: at("2027-01-10T00:00Z") }, now),
+    ).toEqual({ from: at("2026-12-19T00:00Z"), to: last });
+    // A trip wholly beyond the forecast still asks for one hour, which tells it so.
+    expect(
+      forecastHours({ from: at("2027-02-01T00:00Z"), to: at("2027-02-02T00:00Z") }, now),
+    ).toEqual({ from: last, to: last });
+  });
+});
+
 describe("routeForecastUrl", () => {
-  it("asks for every place at once, in UTC instants", () => {
+  it("asks for every place at once, in UTC instants, over the trip's hours only", () => {
     const url = new URL(
-      routeForecastUrl([
-        { latitude: 45.81444, longitude: 15.97798 },
-        { latitude: 38.71667, longitude: -9.13333 },
-      ]),
+      routeForecastUrl(
+        [
+          { latitude: 45.81444, longitude: 15.97798 },
+          { latitude: 38.71667, longitude: -9.13333 },
+        ],
+        { from: Date.parse("2026-12-19T10:00Z"), to: Date.parse("2026-12-20T13:00Z") },
+      ),
     );
     expect(url.searchParams.get("latitude")).toBe("45.8144,38.7167");
     expect(url.searchParams.get("longitude")).toBe("15.9780,-9.1333");
+    expect(url.searchParams.get("start_hour")).toBe("2026-12-19T10:00");
+    expect(url.searchParams.get("end_hour")).toBe("2026-12-20T13:00");
+    expect(url.searchParams.has("forecast_days")).toBe(false);
     expect(url.searchParams.get("timezone")).toBe("UTC");
     expect(url.searchParams.get("timeformat")).toBe("unixtime");
     expect(url.searchParams.get("hourly")?.split(",")).toEqual([

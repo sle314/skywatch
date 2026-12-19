@@ -74,7 +74,7 @@ describe("stopRows", () => {
     id: name || `km-${km}`,
     kind,
     name,
-    country: kind === "start" ? "Croatia" : "SI",
+    countryCode: kind === "start" ? "HR" : "SI",
     latitude: 0,
     longitude: 0,
     km,

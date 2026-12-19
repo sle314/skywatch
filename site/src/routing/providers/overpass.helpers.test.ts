@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/routing/fixtures/overpass-towns.json" with { type: "json" };
-import { nearestTowns, parseTowns, townsQuery } from "@/routing/providers/overpass.helpers";
+import { chunks, nearestTowns, parseTowns, townsQuery } from "@/routing/providers/overpass.helpers";
 import type { Town } from "@/routing/types";
 
 describe("townsQuery", () => {
@@ -61,5 +61,12 @@ describe("nearestTowns", () => {
     expect(nearestTowns([sample], towns, 10)[0]?.name).toBe("City");
     const farCity = [town("Town", "town", 15.02), town("City", "city", 15.1)];
     expect(nearestTowns([sample], farCity, 10)[0]?.name).toBe("Town");
+  });
+});
+
+describe("chunks", () => {
+  it("cuts a list into runs of at most the size, in order", () => {
+    expect(chunks([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunks([], 2)).toEqual([]);
   });
 });

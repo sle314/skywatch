@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as postRoutes } from "@/app/api/routes/route";
 import { POST as postTowns } from "@/app/api/towns/route";
+import { ROUTE_SEARCH_LIMIT } from "@/routing/api.helpers";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
 
 const zagreb = { latitude: 45.8131, longitude: 15.9819 };
@@ -47,6 +48,18 @@ describe("POST /api/routes", () => {
     expect((await postRoutes(post({ points: [zagreb] }))).status).toBe(400);
     const crossSite = post({ points: [zagreb, ljubljana] }, { "Sec-Fetch-Site": "cross-site" });
     expect((await postRoutes(crossSite)).status).toBe(403);
+  });
+
+  it("limits how often one client may search", async () => {
+    vi.stubEnv("GRAPHHOPPER_API_KEY", "");
+    const from = (ip: string) => post({ points: [zagreb, ljubljana] }, { "x-forwarded-for": ip });
+    for (let search = 0; search < ROUTE_SEARCH_LIMIT.searches; search++) {
+      expect((await postRoutes(from("203.0.113.9"))).status).toBe(503);
+    }
+    const refused = await postRoutes(from("203.0.113.9"));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ ok: false, error: "tooMany" });
+    expect((await postRoutes(from("198.51.100.4"))).status).toBe(503);
   });
 
   it("passes on a spent quota", async () => {

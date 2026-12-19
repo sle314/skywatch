@@ -1,5 +1,5 @@
 import { type Fetched, fetchForecast, fetchRouteForecast } from "@/weather/open-meteo";
-import { forecastUrl, routeForecastUrl } from "@/weather/open-meteo.helpers";
+import { forecastUrl, routeForecastUrl, type Span } from "@/weather/open-meteo.helpers";
 import type { City, DayForecast, TimedWeather } from "@/weather/types";
 
 /** How long a fetched forecast is reused; Open-Meteo updates its models about hourly. */
@@ -34,7 +34,10 @@ export function loadForecast(city: City, now = Date.now()): Promise<Fetched<DayF
 /** The hourly forecast at the places along a route, shared and refreshed like a city's. */
 export function loadRouteForecast(
   places: Pick<City, "latitude" | "longitude">[],
+  hours: Span,
   now = Date.now(),
 ): Promise<Fetched<TimedWeather[][]>> {
-  return whileFresh(routeCache, routeForecastUrl(places), now, () => fetchRouteForecast(places));
+  return whileFresh(routeCache, routeForecastUrl(places, hours), now, () =>
+    fetchRouteForecast(places, hours),
+  );
 }

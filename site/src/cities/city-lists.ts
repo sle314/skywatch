@@ -1,3 +1,4 @@
+import { isRecord } from "@/shared/json";
 import type { City } from "@/weather/types";
 
 /** The parts of `localStorage` used here, so tests can hand in a fake. */
@@ -19,9 +20,6 @@ export class DuplicateListNameError extends Error {
     super("duplicate_list_name");
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 const inRange = (value: unknown, limit: number): value is number =>
   typeof value === "number" && Math.abs(value) <= limit;

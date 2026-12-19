@@ -1,7 +1,8 @@
+import { isRecord } from "@/shared/json";
 import type { City, DayForecast, HourForecast, TimedWeather } from "@/weather/types";
 
-/** Open-Meteo's longest forecast. It is always fetched whole, so changing how many days are
- * shown never fetches again. */
+/** Open-Meteo's longest forecast. A city's is fetched whole, so changing how many days are
+ * shown never fetches again; a route asks only for its trip's hours. */
 export const MAX_FORECAST_DAYS = 16;
 export const MIN_SEARCH_LENGTH = 2;
 
@@ -42,9 +43,6 @@ export function searchUrl(query: string): string {
   const params = new URLSearchParams({ name: query, count: "8", language: "en", format: "json" });
   return `https://geocoding-api.open-meteo.com/v1/search?${params}`;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 const numberAt = (series: unknown, index: number): number | null => {
   const value = Array.isArray(series) ? series[index] : null;
@@ -124,14 +122,43 @@ const ROUTE_HOURLY = [
   "wind_speed_10m",
 ] as const;
 
-/** One request for the hourly forecast at many places, timed in UTC so every place's hours
- * line up with instants along a trip. */
-export function routeForecastUrl(places: Pick<City, "latitude" | "longitude">[]): string {
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** A stretch of time, from one instant to another, in epoch milliseconds. */
+export interface Span {
+  from: number;
+  to: number;
+}
+
+/** The UTC hours a trip needs, from its departure's hour to an hour past its last arrival, and
+ * within the forecast's range, which Open-Meteo refuses to go beyond. Asking only these keeps
+ * each place's weight against the viewer's free limit low. */
+export function forecastHours(trip: Span, now: number): Span {
+  const first = Math.floor(now / DAY_MS) * DAY_MS;
+  const last = first + MAX_FORECAST_DAYS * DAY_MS - HOUR_MS;
+  const clamp = (instant: number) => Math.min(last, Math.max(first, instant));
+  return {
+    from: clamp(Math.floor(trip.from / HOUR_MS) * HOUR_MS),
+    to: clamp(Math.ceil(trip.to / HOUR_MS) * HOUR_MS + HOUR_MS),
+  };
+}
+
+/** "2026-12-19T08:00", as Open-Meteo reads an hour. */
+const utcHour = (instant: number) => new Date(instant).toISOString().slice(0, 16);
+
+/** One request for the hourly forecast at many places over `hours`, timed in UTC so every
+ * place's hours line up with instants along a trip. */
+export function routeForecastUrl(
+  places: Pick<City, "latitude" | "longitude">[],
+  hours: Span,
+): string {
   const params = new URLSearchParams({
     latitude: places.map((place) => place.latitude.toFixed(4)).join(","),
     longitude: places.map((place) => place.longitude.toFixed(4)).join(","),
     hourly: ROUTE_HOURLY.join(","),
-    forecast_days: String(MAX_FORECAST_DAYS),
+    start_hour: utcHour(hours.from),
+    end_hour: utcHour(hours.to),
     timezone: "UTC",
     timeformat: "unixtime",
   });

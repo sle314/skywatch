@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
 import type { RoutePoint, Town } from "@/routing/types";
-import { buildStops, countryAt, townRadiusKm, weatherAt } from "@/trip/stops";
+import {
+  buildStops,
+  countryAt,
+  townRadiusKm,
+  tripSamples,
+  tripSpan,
+  weatherAt,
+} from "@/trip/stops";
 import type { TimedWeather } from "@/weather/types";
 
 const from = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
@@ -50,13 +58,13 @@ describe("buildStops", () => {
       town("Grosuplje", 14.65),
     ];
     const stops = buildStops(samples, towns, { from, to, countries });
-    expect(stops.map((stop) => [stop.kind, stop.name, stop.country, stop.km])).toEqual([
-      ["start", "Zagreb", "Croatia", 0],
+    expect(stops.map((stop) => [stop.kind, stop.name, stop.countryCode, stop.km])).toEqual([
+      ["start", "Zagreb", "HR", 0],
       ["town", "Zaprešić", "HR", 25],
       ["mark", "", "SI", 50],
       ["town", "Novo Mesto", "SI", 75],
       ["town", "Grosuplje", "SI", 100],
-      ["end", "Ljubljana", "Slovenia", 117],
+      ["end", "Ljubljana", "SI", 117],
     ]);
     expect(stops[0]).toMatchObject({ latitude: from.latitude, seconds: 0 });
     expect(stops[1]).toMatchObject({ longitude: 15.7, seconds: 1000 });
@@ -113,5 +121,29 @@ describe("weatherAt", () => {
     expect(weatherAt(hours, Date.parse("2026-12-18T20:00Z"))).toEqual({ status: "past" });
     expect(weatherAt(hours, Date.parse("2026-12-19T05:00Z"))).toEqual({ status: "beyond" });
     expect(weatherAt([], 0)).toEqual({ status: "beyond" });
+  });
+});
+
+describe("tripSamples", () => {
+  const route = (km: number) => Array.from({ length: km + 1 }, (_, index) => sample(index));
+
+  it("samples every spacing on a route of ordinary length", () => {
+    expect(tripSamples(route(120), 50).map((point) => point.km)).toEqual([0, 50, 100, 120]);
+  });
+
+  it("spaces a very long route's samples wider, evenly, to stay within the lookup's limit", () => {
+    const samples = tripSamples(route(30_000), 25);
+    expect(samples.length - 2).toBeLessThanOrEqual(MAX_TOWN_SAMPLES);
+    expect(samples.length - 2).toBeGreaterThan(MAX_TOWN_SAMPLES - 2);
+    const gaps = samples.slice(1, -1).map((point, index) => point.km - (samples[index]?.km ?? 0));
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.01);
+  });
+});
+
+describe("tripSpan", () => {
+  it("runs from the departure to the last arrival", () => {
+    const stops = buildStops([0, 50, 117].map(sample), [null], { from, to, countries });
+    expect(tripSpan(stops, 1_000_000)).toEqual({ from: 1_000_000, to: 1_000_000 + 117 * 40_000 });
+    expect(tripSpan([], 5)).toEqual({ from: 5, to: 5 });
   });
 });
