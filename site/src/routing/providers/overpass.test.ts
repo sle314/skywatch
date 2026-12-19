@@ -50,7 +50,11 @@ describe("overpass", () => {
   it("asks nothing for no samples", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    expect(await overpass({}, noWait).nearestTowns([], 15)).toEqual({ ok: true, towns: [] });
+    expect(await overpass({}, noWait).nearestTowns([], 15)).toEqual({
+      ok: true,
+      towns: [],
+      source: "openstreetmap",
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 

@@ -44,7 +44,7 @@ export async function fakeRouteApi(
       return route.fulfill({ status: 502, json: { ok: false, error: "unavailable" } });
     }
     const { samples } = route.request().postDataJSON() as { samples: Sample[] };
-    return route.fulfill({ json: { ok: true, towns: townsFor(samples) } });
+    return route.fulfill({ json: { ok: true, towns: townsFor(samples), source: "geonames" } });
   });
   return calls;
 }

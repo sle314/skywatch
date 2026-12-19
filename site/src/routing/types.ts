@@ -52,7 +52,12 @@ export interface Town extends LatLon {
   kind: "city" | "town";
 }
 
-export type TownsError = "badInput" | "unavailable";
+export type TownsError = "badInput" | "tooMany" | "unavailable";
+
+/** Whose data named the towns, as their licences ask for credit where the names are shown. */
+export type TownsSource = "geonames" | "openstreetmap";
 
 /** One entry per sample asked about: its nearest town, or null when none is near enough. */
-export type TownsResult = { ok: true; towns: (Town | null)[] } | { ok: false; error: TownsError };
+export type TownsResult =
+  | { ok: true; towns: (Town | null)[]; source: TownsSource }
+  | { ok: false; error: TownsError };

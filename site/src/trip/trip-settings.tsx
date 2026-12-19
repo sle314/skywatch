@@ -35,6 +35,7 @@ export function TripSettingsForm({
   spacing,
   spacingText,
   changeSpacing,
+  commitSpacing,
   canFind,
   find,
 }: {
@@ -47,6 +48,7 @@ export function TripSettingsForm({
   spacing: number;
   spacingText: string;
   changeSpacing: (value: number | readonly number[]) => void;
+  commitSpacing: (value: number | readonly number[]) => void;
   canFind: boolean;
   find: () => void;
 }) {
@@ -70,6 +72,7 @@ export function TripSettingsForm({
           step={SPACING_KM.step}
           labelledBy={SPACING_LABEL}
           onChange={changeSpacing}
+          onCommit={commitSpacing}
         />
         <SpacingValue>{spacingText}</SpacingValue>
       </SettingRow>

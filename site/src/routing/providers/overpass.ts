@@ -58,7 +58,7 @@ export function overpass(
   const urls = named.length > 0 ? named : OVERPASS_URLS;
   return {
     async nearestTowns(samples, radiusKm): Promise<TownsResult> {
-      if (samples.length === 0) return { ok: true, towns: [] };
+      if (samples.length === 0) return { ok: true, towns: [], source: "openstreetmap" };
       if (samples.length > QUERY_MAX_SAMPLES) {
         console.warn("towns_too_many_samples", { provider: "overpass", samples: samples.length });
         return { ok: false, error: "unavailable" };
@@ -71,7 +71,8 @@ export function overpass(
         answer = await ask(query, second);
       }
       if ("busy" in answer) return { ok: false, error: "unavailable" };
-      return { ok: true, towns: nearestTowns(samples, answer.towns, radiusKm) };
+      const towns = nearestTowns(samples, answer.towns, radiusKm);
+      return { ok: true, towns, source: "openstreetmap" };
     },
   };
 }

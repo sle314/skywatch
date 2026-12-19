@@ -44,9 +44,9 @@ export function ErrorNote({ message, children }: { message: string; children: Re
 
 export function RouteCards({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ul aria-label={label} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {children}
-    </div>
+    </ul>
   );
 }
 
@@ -60,19 +60,19 @@ export function RouteCard({
   children: ReactNode;
 }) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a card holds more than a radio input's label can
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onClick}
-      className={cn(
-        "flex flex-col gap-1.5 rounded-xl bg-card p-4 text-left ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-        selected ? "ring-2 ring-primary" : "ring-foreground/10 hover:bg-secondary/60",
-      )}
-    >
-      {children}
-    </button>
+    <li>
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onClick}
+        className={cn(
+          "flex size-full flex-col gap-1.5 rounded-xl bg-card p-4 text-left ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          selected ? "ring-2 ring-primary" : "ring-foreground/10 hover:bg-secondary/60",
+        )}
+      >
+        {children}
+      </button>
+    </li>
   );
 }
 

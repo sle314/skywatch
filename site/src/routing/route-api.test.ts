@@ -48,7 +48,7 @@ describe("loadRoutes", () => {
 describe("loadTowns", () => {
   it("asks once per samples and radius", async () => {
     const fetch = vi.fn(async (_path: string, _init?: RequestInit) =>
-      Response.json({ ok: true, towns: [null] }),
+      Response.json({ ok: true, towns: [null], source: "geonames" }),
     );
     vi.stubGlobal("fetch", fetch);
     await loadTowns([zagreb], 15);

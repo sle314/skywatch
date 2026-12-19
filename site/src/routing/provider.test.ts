@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
 import overpassTowns from "@/routing/fixtures/overpass-towns.json" with { type: "json" };
 import { PLACE_FINDERS, placeFinder, ROUTING_PROVIDERS, routingProvider } from "@/routing/provider";
-import type { Route, Town } from "@/routing/types";
+import type { Route, Town, TownsSource } from "@/routing/types";
 
 // Every registered provider needs a recorded answer here, so its output is checked against the
 // app's own shapes.
@@ -10,9 +10,13 @@ const ROUTING_ANSWERS: Record<string, { env: Record<string, string>; answer: unk
   graphhopper: { env: { GRAPHHOPPER_API_KEY: "test" }, answer: graphhopperRoutes },
 };
 // GeoNames asks no service: its recorded answer is the town list bundled with the site.
-const PLACE_ANSWERS: Record<string, { env: Record<string, string>; answer: unknown }> = {
-  geonames: { env: {}, answer: null },
-  overpass: { env: {}, answer: overpassTowns },
+// Each names its data's source, so the browser credits it under the stop list.
+const PLACE_ANSWERS: Record<
+  string,
+  { env: Record<string, string>; answer: unknown; source: TownsSource }
+> = {
+  geonames: { env: {}, answer: null, source: "geonames" },
+  overpass: { env: {}, answer: overpassTowns, source: "openstreetmap" },
 };
 
 const points = [
@@ -83,6 +87,12 @@ describe("routing providers", () => {
     expect(
       await routingProvider({ ROUTING_PROVIDER: "nope" }).findRoutes({ points, alternatives: 3 }),
     ).toEqual({ ok: false, error: "notConfigured" });
+    expect(
+      await routingProvider({ ROUTING_PROVIDER: "constructor" }).findRoutes({
+        points,
+        alternatives: 3,
+      }),
+    ).toEqual({ ok: false, error: "notConfigured" });
     expect(fetch).not.toHaveBeenCalled();
   });
 });
@@ -100,6 +110,7 @@ describe("place finders", () => {
       15,
     );
     expect(result.ok && result.towns).toHaveLength(points.length);
+    expect(result.ok && result.source).toBe(recorded?.source);
     if (result.ok) result.towns.forEach(expectTown);
   });
 
@@ -107,7 +118,7 @@ describe("place finders", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    for (const env of [{}, { PLACE_FINDER: "nope" }]) {
+    for (const env of [{}, { PLACE_FINDER: "nope" }, { PLACE_FINDER: "toString" }]) {
       const result = await placeFinder(env).nearestTowns(points, 15);
       expect(result.ok && result.towns.map((town) => town?.name)).toEqual(["Zagreb", "Ljubljana"]);
     }

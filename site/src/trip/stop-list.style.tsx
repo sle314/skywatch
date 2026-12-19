@@ -124,11 +124,10 @@ export function TownsCredit({ children }: { children: ReactNode }) {
   return <p className="px-1 text-xs text-muted-foreground">{children}</p>;
 }
 
-/** GeoNames' licence (CC BY 4.0) asks for credit wherever its town names are shown. */
-export function TownsSourceLink({ children }: { children: ReactNode }) {
+export function TownsSourceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
-      href="https://www.geonames.org/"
+      href={href}
       target="_blank"
       rel="noreferrer"
       className="underline underline-offset-4 hover:text-foreground"

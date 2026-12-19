@@ -43,6 +43,8 @@ one, the route view says routing isn't set up and the rest of the site works as 
 | `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy; routes up to about 5,000 km at 25 km spacing, where GeoNames has no such limit) |
 | `OVERPASS_URL` | another Overpass instance, if wanted |
 
+`/api/towns` allows each IP 120 lookups an hour, counted like the route searches. The stop list credits whichever source named the towns (GeoNames, or OpenStreetMap contributors for Overpass).
+
 Providers sit behind two interfaces in `site/src/routing/provider.ts` (`RoutingProvider`,
 `PlaceFinder`) that answer the app's own route and town types. Another service (OpenRouteService,
 TomTom, OSRM…) is one adapter file in `site/src/routing/providers/`, registered in `provider.ts`

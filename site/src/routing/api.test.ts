@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as postRoutes } from "@/app/api/routes/route";
 import { POST as postTowns } from "@/app/api/towns/route";
-import { ROUTE_SEARCH_LIMIT } from "@/routing/api.helpers";
+import { ROUTE_SEARCH_LIMIT, TOWNS_LOOKUP_LIMIT } from "@/routing/api.helpers";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
 
 const zagreb = { latitude: 45.8131, longitude: 15.9819 };
@@ -88,5 +88,16 @@ describe("POST /api/towns", () => {
 
   it("refuses malformed requests", async () => {
     expect((await postTowns(post({ samples: [ljubljana], radiusKm: 500 }))).status).toBe(400);
+  });
+
+  it("limits how often one client may look towns up", async () => {
+    const from = (ip: string) => post({ samples: [], radiusKm: 15 }, { "x-forwarded-for": ip });
+    for (let lookup = 0; lookup < TOWNS_LOOKUP_LIMIT.lookups; lookup++) {
+      expect((await postTowns(from("203.0.113.9"))).status).toBe(200);
+    }
+    const refused = await postTowns(from("203.0.113.9"));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ ok: false, error: "tooMany" });
+    expect((await postTowns(from("198.51.100.4"))).status).toBe(200);
   });
 });

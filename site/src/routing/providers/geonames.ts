@@ -32,9 +32,10 @@ function placeIndex(file: string): Promise<PlaceIndex> {
 export function geoNames(_env: Env, file = TOWNS_FILE): PlaceFinder {
   return {
     async nearestTowns(samples, radiusKm): Promise<TownsResult> {
-      if (samples.length === 0) return { ok: true, towns: [] };
+      if (samples.length === 0) return { ok: true, towns: [], source: "geonames" };
       try {
-        return { ok: true, towns: nearestPlaces(await placeIndex(file), samples, radiusKm) };
+        const towns = nearestPlaces(await placeIndex(file), samples, radiusKm);
+        return { ok: true, towns, source: "geonames" };
       } catch (error) {
         console.error("towns_file_unreadable", {
           provider: "geonames",

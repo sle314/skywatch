@@ -26,7 +26,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
   optionally a place to pass, the departure (the next full hour by default) and how far apart
   the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
-  show as cards (distance, driving time, the roads that set each apart, the countries crossed);
+  (one when passing a via place) show as cards (distance, driving time, the roads that set each apart, the countries crossed);
   for the chosen one, the nearest town about every N km is listed with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind).
   Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the

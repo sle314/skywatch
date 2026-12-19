@@ -29,6 +29,11 @@ export const PLACE_FINDERS: Record<string, (env: Env) => PlaceFinder> = {
   overpass,
 };
 
+/** The entry `name` registers, never one inherited from `Object.prototype` ("constructor"). */
+function registered<T>(registry: Record<string, T>, name: string): T | undefined {
+  return Object.hasOwn(registry, name) ? registry[name] : undefined;
+}
+
 const notConfigured: RoutingProvider = {
   findRoutes: async () => ({ ok: false, error: "notConfigured" }),
 };
@@ -36,7 +41,7 @@ const notConfigured: RoutingProvider = {
 /** The routing provider `ROUTING_PROVIDER` names, GraphHopper when it is unset. */
 export function routingProvider(env: Env = process.env): RoutingProvider {
   const name = env.ROUTING_PROVIDER?.trim() || "graphhopper";
-  const create = ROUTING_PROVIDERS[name];
+  const create = registered(ROUTING_PROVIDERS, name);
   if (create) return create(env);
   console.error("routing_provider_unknown", { name });
   return notConfigured;
@@ -45,7 +50,7 @@ export function routingProvider(env: Env = process.env): RoutingProvider {
 /** The place finder `PLACE_FINDER` names, the bundled GeoNames list when it is unset or unknown. */
 export function placeFinder(env: Env = process.env): PlaceFinder {
   const name = env.PLACE_FINDER?.trim() || "geonames";
-  const create = PLACE_FINDERS[name];
+  const create = registered(PLACE_FINDERS, name);
   if (create) return create(env);
   console.error("place_finder_unknown", { name });
   return geoNames(env);

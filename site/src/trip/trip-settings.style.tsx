@@ -79,6 +79,7 @@ export function SpacingSlider({
   step,
   labelledBy,
   onChange,
+  onCommit,
 }: {
   value: number;
   min: number;
@@ -86,6 +87,7 @@ export function SpacingSlider({
   step: number;
   labelledBy: string;
   onChange: (value: number | readonly number[]) => void;
+  onCommit: (value: number | readonly number[]) => void;
 }) {
   // Sized from this wrapper: a width class on the slider loses to its own w-full.
   return (
@@ -97,6 +99,7 @@ export function SpacingSlider({
         step={step}
         aria-labelledby={labelledBy}
         onValueChange={onChange}
+        onValueCommitted={onCommit}
       />
     </span>
   );

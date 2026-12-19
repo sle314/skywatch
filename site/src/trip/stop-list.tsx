@@ -23,7 +23,8 @@ import {
   TownsSourceLink,
   WeatherFigure,
 } from "@/trip/stop-list.style";
-import type { stopRows } from "@/trip/trip-workspace.helpers";
+import type { TownsSource } from "@/routing/types";
+import type { stopRows, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
 
 /** The places along the chosen route, each with its arrival time and the weather then. */
 export function StopList({
@@ -33,6 +34,7 @@ export function StopList({
   retry,
   summary,
   rows,
+  credit,
   forecastLoading,
   forecastFailed,
   retryForecast,
@@ -43,6 +45,7 @@ export function StopList({
   retry: () => void;
   summary: string;
   rows: ReturnType<typeof stopRows>;
+  credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
   forecastLoading: boolean;
   forecastFailed: boolean;
   retryForecast: () => void;
@@ -97,9 +100,13 @@ export function StopList({
           </StopItem>
         ))}
       </Stops>
-      <TownsCredit>
-        {t.rich("townsCredit", { link: (chunks) => <TownsSourceLink>{chunks}</TownsSourceLink> })}
-      </TownsCredit>
+      {credit && (
+        <TownsCredit>
+          {t.rich(credit.message, {
+            link: (chunks) => <TownsSourceLink href={credit.href}>{chunks}</TownsSourceLink>,
+          })}
+        </TownsCredit>
+      )}
     </StopsSection>
   );
 }

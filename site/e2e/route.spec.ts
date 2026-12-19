@@ -18,6 +18,9 @@ async function choose(page: Page, field: string, query: string, label: string) {
 const spacingValue = (page: Page, text: string) =>
   page.getByRole("region", { name: trip.settings }).getByText(text, { exact: true });
 
+const routeCards = (page: Page) =>
+  page.getByRole("list", { name: trip.routes, exact: true }).getByRole("button");
+
 const stops = (page: Page) => page.getByRole("list", { name: trip.stops }).getByRole("listitem");
 
 test("finds routes and shows the weather at each town on the way", async ({ page }) => {
@@ -38,9 +41,9 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   expect(calls.routes).toBe(0);
   await find.click();
 
-  const cards = page.getByRole("radio");
+  const cards = routeCards(page);
   await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toHaveAttribute("aria-checked", "true");
+  await expect(cards.first()).toHaveAttribute("aria-pressed", "true");
   await expect(cards.first()).toContainText("2,693 km");
   await expect(cards.first()).toContainText("25 h 40 min");
   await expect(cards.first()).toContainText("Via A1");
@@ -66,9 +69,13 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(end).toContainText("11:40");
   await expect(end).toContainText("Lisbon");
   await expect(end).toContainText("2,693 km");
+  await expect(page.getByRole("link", { name: "GeoNames" })).toHaveAttribute(
+    "href",
+    "https://www.geonames.org/",
+  );
 
   await cards.nth(1).click();
-  await expect(cards.nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/route=1/);
   await expect(stops(page).last()).toContainText("2,811 km");
 
@@ -95,7 +102,7 @@ test("a shared trip loads by itself, and says where the forecast ends", async ({
   await fakeRouteApi(page);
   // The fixtures' forecast ends with 2026-12-22 (UTC).
   await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00`);
-  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(routeCards(page)).toHaveCount(2);
   await expect(page.getByText("Zagreb, Croatia")).toBeVisible();
   await expect(page.getByLabel(trip.departure)).toHaveValue("2026-12-22T12:00");
   const start = stops(page).first();
@@ -111,7 +118,7 @@ test("explains when route planning isn't set up", async ({ page }) => {
   await page.goto(sharedTrip);
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(trip.notConfigured);
   await expect(page.getByRole("button", { name: trip.retry })).toHaveCount(0);
-  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(routeCards(page)).toHaveCount(0);
 });
 
 test("lists places by km when towns can't be looked up, and retries", async ({ page }) => {

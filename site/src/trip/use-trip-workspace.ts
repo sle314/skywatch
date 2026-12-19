@@ -3,7 +3,7 @@ import { type ChangeEvent, use, useMemo, useState } from "react";
 import { browser } from "react-dom";
 import { sliderValue } from "@/forecast/forecast-workspace.helpers";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
-import type { Route, RoutingError, Town, TownsError } from "@/routing/types";
+import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
 import {
   buildStops,
   hoursByStop,
@@ -16,11 +16,16 @@ import {
   departureInstant,
   nextFullHour,
   parseTrip,
-  SPACING_KM,
   type TripSettings,
   tripQuery,
 } from "@/trip/trip-url";
-import { placeText, routeCards, stopRows, type TripText } from "@/trip/trip-workspace.helpers";
+import {
+  placeText,
+  routeCards,
+  stopRows,
+  TOWNS_CREDITS,
+  type TripText,
+} from "@/trip/trip-workspace.helpers";
 import { useLoaded } from "@/trip/use-loaded";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
@@ -54,6 +59,14 @@ export function useTripWorkspace(t: TripText) {
     setDraft(addressPlaces);
   }
 
+  // The slider shows the value being dragged; the address, and so the towns, change on release.
+  const [spacing, setSpacing] = useState(settings.spacing);
+  const [followedSpacing, setFollowedSpacing] = useState(settings.spacing);
+  if (followedSpacing !== settings.spacing) {
+    setFollowedSpacing(settings.spacing);
+    setSpacing(settings.spacing);
+  }
+
   const go = (next: TripSettings) => {
     const query = tripQuery(next);
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
@@ -76,13 +89,16 @@ export function useTripWorkspace(t: TripText) {
   );
   const radiusKm = townRadiusKm(settings.spacing);
   const townsKey = route ? `${routesKey}|${route.id}|${settings.spacing}` : null;
-  const towns = useLoaded<(Town | null)[], TownsError>(townsKey, async () => {
-    const result = await loadTowns(samples.slice(1, -1), radiusKm);
-    return result.ok ? { ok: true, value: result.towns } : result;
-  });
+  const towns = useLoaded<{ towns: (Town | null)[]; source: TownsSource }, TownsError>(
+    townsKey,
+    async () => {
+      const result = await loadTowns(samples.slice(1, -1), radiusKm);
+      return result.ok ? { ok: true, value: result } : result;
+    },
+  );
 
   // Without town names the trip is still listed, by km along the way.
-  const named = towns.status === "done" ? towns.value : null;
+  const named = towns.status === "done" ? towns.value.towns : null;
   const unnamed = towns.status === "failed";
   const townList = useMemo(
     () => named ?? (unnamed ? samples.slice(1, -1).map(() => null) : null),
@@ -129,10 +145,12 @@ export function useTripWorkspace(t: TripText) {
           go({ ...settings, depart: event.target.value });
         }
       },
-      spacing: settings.spacing,
-      spacingText: t("trip.spacingValue", { km: settings.spacing }),
+      spacing,
+      spacingText: t("trip.spacingValue", { km: spacing }),
       changeSpacing: (value: number | readonly number[]) =>
-        go({ ...settings, spacing: sliderValue(value, SPACING_KM.default) }),
+        setSpacing(sliderValue(value, settings.spacing)),
+      commitSpacing: (value: number | readonly number[]) =>
+        go({ ...settings, spacing: sliderValue(value, settings.spacing) }),
       canFind: ready,
       // Finding the same places again only retries a failed search.
       find: () => {
@@ -168,6 +186,7 @@ export function useTripWorkspace(t: TripText) {
             t,
           )
         : [],
+      credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,

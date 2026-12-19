@@ -12,6 +12,9 @@ export const MAX_TOWN_SAMPLES = 1000;
 export const MAX_TOWN_RADIUS_KM = 25;
 /** Route searches one client may make per window, as each spends the routing provider's credits. */
 export const ROUTE_SEARCH_LIMIT = { searches: 20, windowMs: 60 * 60 * 1000 };
+/** Town lookups one client may make per window: a trip asks once per route and spacing, and an
+ * Overpass place finder would otherwise relay anyone's queries under this site's fair use. */
+export const TOWNS_LOOKUP_LIMIT = { lookups: 120, windowMs: 60 * 60 * 1000 };
 
 function latLon(value: unknown): LatLon | null {
   if (!isRecord(value)) return null;

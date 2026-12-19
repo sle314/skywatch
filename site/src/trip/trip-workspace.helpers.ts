@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import { clockTime, countryName, instantDate, instantDay } from "@/i18n/format";
-import type { Route, RoutingError } from "@/routing/types";
+import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
 import { conditionKind, precipitationLevel, temperatureBand } from "@/weather/conditions";
@@ -119,3 +119,13 @@ export function stopRows(
     };
   });
 }
+
+/** The credit each town source's licence asks for wherever its names are shown: GeoNames' CC BY
+ * 4.0 and OpenStreetMap's ODbL. */
+export const TOWNS_CREDITS = {
+  geonames: { message: "creditGeoNames", href: "https://www.geonames.org/" },
+  openstreetmap: {
+    message: "creditOpenStreetMap",
+    href: "https://www.openstreetmap.org/copyright",
+  },
+} as const satisfies Record<TownsSource, { message: string; href: string }>;
