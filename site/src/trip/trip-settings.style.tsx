@@ -73,7 +73,7 @@ export function DepartureInput({
       onChange={onChange}
       onFocus={onFocus}
       onBlur={onBlur}
-      className="h-9 w-full rounded-lg bg-secondary px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:[color-scheme:dark]"
+      className="h-9 w-full rounded-lg bg-secondary px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     />
   );
 }

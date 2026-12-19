@@ -22,6 +22,7 @@ import {
   tripQuery,
 } from "@/trip/trip-url";
 import {
+  departureOnAddressChange,
   departureOnLeave,
   departureToKeep,
   placeText,
@@ -72,14 +73,14 @@ export function useTripWorkspace(t: TripText) {
     setSpacing(settings.spacing);
   }
 
-  // The departure field shows what is typed, each valid time going to the address; it follows
-  // the address again only once left, so an address still catching up never undoes a keystroke.
+  // The departure field shows what is typed, each valid time going to the address; while it is
+  // being edited, an address still catching up never undoes a keystroke.
   const [typedDepart, setTypedDepart] = useState(depart);
   const [editingDepart, setEditingDepart] = useState(false);
   const [followedDepart, setFollowedDepart] = useState(depart);
-  if (!editingDepart && followedDepart !== depart) {
+  if (followedDepart !== depart) {
     setFollowedDepart(depart);
-    setTypedDepart(depart);
+    setTypedDepart(departureOnAddressChange(typedDepart, depart, editingDepart));
   }
   // What every change is written onto, so none puts back a departure still on its way.
   const current = { ...settings, depart: departureToKeep(typedDepart, settings.depart, depart) };

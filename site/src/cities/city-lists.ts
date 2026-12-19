@@ -106,10 +106,21 @@ export function loadSavedCityLists(storage: CityStorage): SavedCityList[] | null
   return entries === null ? null : readableLists(entries);
 }
 
-function listsToChange(storage: CityStorage): SavedCityList[] {
-  const lists = loadSavedCityLists(storage);
-  if (lists === null) throw new SavedListsUnreadableError();
-  return lists;
+/** Every stored entry and the readable lists among them. Changes are made to the entries, so a
+ * list this version can't read (damaged, or from a newer version) is written back, not lost. */
+function listsToChange(storage: CityStorage): { entries: unknown[]; lists: SavedCityList[] } {
+  const entries = readArray(storage, LISTS_KEY);
+  if (entries === null) throw new SavedListsUnreadableError();
+  return { entries, lists: readableLists(entries) };
+}
+
+const hasId = (entry: unknown, id: string) => isRecord(entry) && entry.id === id;
+
+/** `entries` with the one with `id` replaced by `list`, or `list` added at the end. */
+function withList<T>(entries: T[], list: SavedCityList): (T | SavedCityList)[] {
+  return entries.some((entry) => hasId(entry, list.id))
+    ? entries.map((entry) => (hasId(entry, list.id) ? list : entry))
+    : [...entries, list];
 }
 
 /** Saves a new list, or replaces the one with `id`. Throws `DuplicateListNameError` when
@@ -124,21 +135,19 @@ export function saveCityList(
   const trimmed = validName(name);
   if (trimmed === null || cities.length === 0) throw new Error("invalid_city_list");
   const list = { id, name: trimmed, cities: cities.map((city) => ({ ...city })) };
-  const lists = listsToChange(storage);
+  const { entries, lists } = listsToChange(storage);
   const lower = trimmed.toLowerCase();
   if (lists.some((entry) => entry.id !== id && entry.name.toLowerCase() === lower)) {
     throw new DuplicateListNameError();
   }
-  const exists = lists.some((entry) => entry.id === id);
-  const next = exists ? lists.map((entry) => (entry.id === id ? list : entry)) : [...lists, list];
-  storage.setItem(LISTS_KEY, JSON.stringify(next));
-  return next;
+  storage.setItem(LISTS_KEY, JSON.stringify(withList(entries, list)));
+  return withList(lists, list);
 }
 
 export function deleteCityList(storage: CityStorage, id: string): SavedCityList[] {
-  const next = listsToChange(storage).filter((entry) => entry.id !== id);
-  storage.setItem(LISTS_KEY, JSON.stringify(next));
-  return next;
+  const { entries, lists } = listsToChange(storage);
+  storage.setItem(LISTS_KEY, JSON.stringify(entries.filter((entry) => !hasId(entry, id))));
+  return lists.filter((entry) => entry.id !== id);
 }
 
 /** A copy of the list's cities, so changing them never changes the saved list. */

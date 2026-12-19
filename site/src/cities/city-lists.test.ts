@@ -141,6 +141,23 @@ describe("saved lists", () => {
     expect(loadSavedCityLists(storage)?.map((list) => list.name)).toEqual(["Trip", "Other"]);
   });
 
+  it("writes an unreadable list back unchanged when another is saved or deleted", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const [trip] = saveCityList(storage, "Trip", cities);
+    if (!trip) throw new Error("not saved");
+    const broken = { id: "broken", name: "", cities: [] };
+    const noId = { name: "No id" };
+    storage.items.set("weather-saved-city-lists", JSON.stringify([broken, trip, noId]));
+    const stored = () => JSON.parse(storage.items.get("weather-saved-city-lists") ?? "[]");
+
+    const [other] = saveCityList(storage, "Other", [london]).slice(-1);
+    saveCityList(storage, "Trip", [rome], trip.id);
+    expect(stored()).toEqual([broken, { ...trip, cities: [rome] }, noId, other]);
+
+    expect(deleteCityList(storage, trip.id)).toEqual([other]);
+    expect(stored()).toEqual([broken, noId, other]);
+  });
+
   it("never writes over stored lists it can't parse", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     storage.items.set("weather-saved-city-lists", "invalid");

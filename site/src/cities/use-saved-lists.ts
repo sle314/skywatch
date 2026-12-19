@@ -1,5 +1,6 @@
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import {
+  type CityStorage,
   DuplicateListNameError,
   deleteCityList,
   loadSavedCityLists,
@@ -22,9 +23,12 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
   const [name, setName] = useState("");
   const [status, setStatus] = useState<Status>(null);
 
-  const write = (change: () => SavedCityList[], done: string) => {
+  // Blocked storage reads as unreadable, as it does when the dialog opens.
+  const write = (change: (storage: CityStorage) => SavedCityList[], done: string) => {
     try {
-      setLists(change());
+      const storage = pageStorage();
+      if (!storage) throw new SavedListsUnreadableError();
+      setLists(change(storage));
       setStatus({ text: done, failed: false });
       return true;
     } catch (error) {
@@ -35,8 +39,10 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
       console.warn("city_list_save_failed", {
         error: error instanceof Error ? error.message : String(error),
       });
-      const unreadable = lists === null || error instanceof SavedListsUnreadableError;
-      const text = unreadable ? t("savedLists.unreadable") : t("savedLists.storageFailed");
+      const text =
+        error instanceof SavedListsUnreadableError
+          ? t("savedLists.unreadable")
+          : t("savedLists.storageFailed");
       setStatus({ text, failed: true });
       return false;
     }
@@ -69,7 +75,7 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
       const trimmed = validName(name);
       if (!hasCities || trimmed === null) return;
       const saved = write(
-        () => saveCityList(localStorage, trimmed, cities),
+        (storage) => saveCityList(storage, trimmed, cities),
         t("savedLists.saved", { name: trimmed }),
       );
       if (saved) setName("");
@@ -81,14 +87,14 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
     update: (list: SavedCityList) => {
       if (!confirmed(t("savedLists.confirmUpdate", { name: list.name }))) return;
       write(
-        () => saveCityList(localStorage, list.name, cities, list.id),
+        (storage) => saveCityList(storage, list.name, cities, list.id),
         t("savedLists.updated", { name: list.name }),
       );
     },
     remove: (list: SavedCityList) => {
       if (!confirmed(t("savedLists.confirmDelete", { name: list.name }))) return;
       write(
-        () => deleteCityList(localStorage, list.id),
+        (storage) => deleteCityList(storage, list.id),
         t("savedLists.deleted", { name: list.name }),
       );
     },

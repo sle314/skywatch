@@ -45,8 +45,14 @@ export function departureToKeep(typed: string, address: string | null, shown: st
   return typed !== shown && departureInstant(typed) !== null ? typed : address;
 }
 
-/** What the departure field shows once left: what was typed when it is a time, else the trip's
- * departure, so a half-typed time doesn't stay in the field. */
+/** What the departure field shows when the address's departure changes: what is typed while
+ * it is being edited, else the address's. */
+export function departureOnAddressChange(typed: string, address: string, editing: boolean) {
+  return editing ? typed : address;
+}
+
+/** What the departure field shows once left: what was typed when it is a time (the address
+ * catches up with it), else the trip's departure, so a half-typed time doesn't stay. */
 export function departureOnLeave(typed: string, shown: string): string {
   return departureInstant(typed) === null ? shown : typed;
 }

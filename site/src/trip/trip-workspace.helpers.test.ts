@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import {
+  departureOnAddressChange,
   departureOnLeave,
   departureToKeep,
   durationText,
@@ -37,6 +38,26 @@ describe("departureToKeep", () => {
     expect(departureToKeep("2026-12-20T09:00", null, "2026-12-20T08:00")).toBe("2026-12-20T09:00");
     expect(departureToKeep("2026-12-20T08:00", null, "2026-12-20T08:00")).toBeNull();
     expect(departureToKeep("", "2026-12-20T07:00", "2026-12-20T07:00")).toBe("2026-12-20T07:00");
+  });
+});
+
+describe("departureOnAddressChange", () => {
+  it("keeps what is being typed and follows the address otherwise", () => {
+    expect(departureOnAddressChange("2026-12-20T09:3", "2026-12-20T09:00", true)).toBe(
+      "2026-12-20T09:3",
+    );
+    expect(departureOnAddressChange("2026-12-20T09:30", "2026-12-21T07:00", false)).toBe(
+      "2026-12-21T07:00",
+    );
+  });
+});
+
+describe("departure after leaving the field", () => {
+  it("keeps a valid typed time over an address still on an earlier keystroke", () => {
+    const typed = departureOnLeave("2026-12-20T09:30", "2026-12-20T09:00");
+    expect(typed).toBe("2026-12-20T09:30");
+    // Any change made before the address catches up writes the typed time, not the old one.
+    expect(departureToKeep(typed, "2026-12-20T09:00", "2026-12-20T09:00")).toBe("2026-12-20T09:30");
   });
 });
 

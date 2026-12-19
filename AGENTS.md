@@ -111,18 +111,20 @@ folder. For `panel-details.tsx`:
 - Other pure functions and constants go in `<name>.helpers.ts`, or the feature's existing
   module when one fits, with unit tests in `<name>.helpers.test.ts`.
 
-`"use client"` stays on the component that has it. The `shared/ui` primitives count as
-style: use their `variant` and `size` directly, and wrap one in a style component as soon
-as it needs a class; library parts such as Base UI's `Popover.Popup` too. `cn` only joins
-classes and doesn't resolve Tailwind conflicts, so a class that sets what the primitive
-already sets (its width, gap, padding) may silently lose: size a primitive from a wrapping
-element instead, and check the result in the browser. Add primitives
-with `pnpm exec shadcn add <name>` in `site/` (they land in `src/shared/ui`). Route files load
-their data; their markup follows the same rule, in `<feature>/<route>-page.style.tsx`
-beside its view functions in `<route>-page.helpers.ts`, imported only by that route's files
-(`layout/root.style.tsx`, the root layout's, also serves the root error and not-found
-pages). `site/lint/style-file.grit` checks every style file and `component-file.grit` every
-other `.tsx` under `site/src` except tests and `shared/ui`. The rest is left to review.
+`"use client"` stays on the component that has it. The `shared/ui` primitives count as style:
+use their `variant` and `size` directly, and wrap one in a style component as soon as it needs
+a class; library parts such as Base UI's `Popover.Popup` too. `cn` only joins classes and
+doesn't resolve Tailwind conflicts, so a class that sets what the primitive already sets (its
+width, gap, padding) may silently lose: size a primitive from a wrapping element instead, and
+check the result in the browser. Add primitives with `pnpm exec shadcn add <name>` in `site/`
+(they land in `src/shared/ui`, any hook they bring in `src/shared`); delete a new primitive's
+`outline-none`, which hides the focus outline `globals.css` gives links and buttons. Route
+files load their data; their markup follows the same rule, in
+`<feature>/<route>-page.style.tsx` beside its view functions in `<route>-page.helpers.ts`,
+imported only by that route's files (`layout/root.style.tsx`, the root layout's, also serves
+the root error and not-found pages). `site/lint/style-file.grit` checks every style file and
+`component-file.grit` every other `.tsx` under `site/src` except tests and `shared/ui`. The
+rest is left to review.
 
 ## Secrets and personal data
 
