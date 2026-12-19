@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  selectedCity,
-  sliderValue,
-  viewLinks,
-  workspaceHeading,
-} from "@/forecast/forecast-workspace.helpers";
+import { selectedCity, sliderValue, workspaceHeading } from "@/forecast/forecast-workspace.helpers";
 
 const t = (key: string, values?: Record<string, string | number>) =>
   `${key}${values ? ` ${Object.values(values).join("|")}` : ""}`;
@@ -32,13 +27,6 @@ describe("workspaceHeading", () => {
       "forecast.citySubtitle 38.7000, -9.1000|Portugal",
     );
     expect(workspaceHeading("city", [], null, t).title).toBe("forecast.noCityTitle");
-  });
-});
-
-describe("viewLinks", () => {
-  it("marks the current view", () => {
-    expect(viewLinks("city", t).map((link) => link.current)).toEqual([false, true, false]);
-    expect(viewLinks("route", t).map((link) => link.href)).toEqual(["/", "/city", "/route"]);
   });
 });
 

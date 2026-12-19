@@ -35,7 +35,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-/** A detail's entries, `[from, to, value]` with indices into the points; malformed ones dropped. */
+/** One entry of a path detail: its value from one index into the points to another. */
 type Interval = [from: number, to: number, value: unknown];
 
 function intervals(details: unknown, name: string, count: number): Interval[] {
@@ -110,7 +110,9 @@ function countriesOf(entries: Interval[], km: number[]): RouteCountry[] {
 }
 
 function routeOf(path: unknown, index: number): Route | null {
-  if (!isRecord(path) || !isNumber(path.distance) || !isNumber(path.time)) return null;
+  if (!isRecord(path)) return null;
+  const { distance, time } = path;
+  if (!isNumber(distance) || !isNumber(time)) return null;
   const line = coordinates(path);
   if (line.length < 2) return null;
   const lengths = line.slice(1).map((point, i) => haversineKm(line[i] ?? point, point));
@@ -126,7 +128,7 @@ function routeOf(path: unknown, index: number): Route | null {
     lengths,
     intervals(path.details, "time", count),
     // Without time details, time is spread over the route by distance.
-    lengths.map((length) => (totalLength > 0 ? (path.time as number) * (length / totalLength) : 0)),
+    lengths.map((length) => (totalLength > 0 ? time * (length / totalLength) : 0)),
   );
   const km = running(metres).map((value) => value / 1000);
   const seconds = running(milliseconds).map((value) => value / 1000);
@@ -138,8 +140,8 @@ function routeOf(path: unknown, index: number): Route | null {
   }));
   return {
     id: String(index),
-    distanceKm: round(path.distance / 1000, 1),
-    durationSeconds: Math.round(path.time / 1000),
+    distanceKm: round(distance / 1000, 1),
+    durationSeconds: Math.round(time / 1000),
     points: thinPoints(points, POINT_STEP_KM),
     roads: roadsOf(intervals(path.details, "street_ref", count), km),
     countries: countriesOf(intervals(path.details, "country", count), km),

@@ -28,14 +28,8 @@ export function thinPoints(points: RoutePoint[], stepKm: number): RoutePoint[] {
 
 const lerp = (from: number, to: number, share: number) => from + (to - from) * share;
 
-/** Where the route is `km` from the start, between its points; clamped to the route's ends. */
-export function pointAtKm(points: RoutePoint[], km: number): RoutePoint | null {
-  const first = points[0];
-  const last = points.at(-1);
-  if (!first || !last) return null;
-  if (km <= first.km) return first;
-  if (km >= last.km) return last;
-  // Binary search for the last point at or before km.
+/** By binary search, as a route holds a point per km. */
+function lastIndexAtOrBefore(points: RoutePoint[], km: number): number {
   let low = 0;
   let high = points.length - 1;
   while (high - low > 1) {
@@ -43,8 +37,19 @@ export function pointAtKm(points: RoutePoint[], km: number): RoutePoint | null {
     if ((points[middle]?.km ?? 0) <= km) low = middle;
     else high = middle;
   }
+  return low;
+}
+
+/** Where the route is `km` from the start, between its points; clamped to the route's ends. */
+export function pointAtKm(points: RoutePoint[], km: number): RoutePoint | null {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) return null;
+  if (km <= first.km) return first;
+  if (km >= last.km) return last;
+  const low = lastIndexAtOrBefore(points, km);
   const before = points[low] ?? first;
-  const after = points[high] ?? last;
+  const after = points[low + 1] ?? last;
   const span = after.km - before.km;
   const share = span > 0 ? (km - before.km) / span : 0;
   return {

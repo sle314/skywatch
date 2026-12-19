@@ -43,6 +43,8 @@ describe("places in the address", () => {
     expect(parsePlace("Zagreb")).toBeNull();
     expect(parsePlace("Zagreb,Croatia,north,15")).toBeNull();
     expect(parsePlace("Zagreb,Croatia,95,15")).toBeNull();
+    expect(parsePlace("Zagreb,Croatia,45,190")).toBeNull();
+    expect(parsePlace("Zagreb,Croatia,,15")).toBeNull();
     expect(parsePlace(",Croatia,45,15")).toBeNull();
   });
 });

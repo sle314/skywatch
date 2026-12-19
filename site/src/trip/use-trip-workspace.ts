@@ -30,7 +30,9 @@ export function useTripWorkspace(t: TripText) {
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   const router = useRouter();
   const pathname = usePathname();
-  const settings = parseTrip(useSearchParams());
+  const searchParams = useSearchParams();
+  // Parsed once per address, so the places keep their identity for the memos below.
+  const settings = useMemo(() => parseTrip(searchParams), [searchParams]);
   const [opened] = useState(() => new Date());
   const depart = settings.depart ?? nextFullHour(opened);
   // Places being chosen; routes are found for the ones in the address, on "Find routes" only.

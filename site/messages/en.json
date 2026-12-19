@@ -230,7 +230,6 @@
     "forecastFailed": "The forecast couldn't be loaded.",
     "beyond": "No forecast yet",
     "past": "No forecast for past hours",
-    "arrival": "Arrives {time}",
     "rain": "{value} mm"
   }
 }

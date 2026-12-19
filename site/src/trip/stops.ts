@@ -19,7 +19,7 @@ export interface Stop {
   seconds: number;
 }
 
-/** How far from a sample point a town may be: half the spacing, at most 15 km. */
+/** How far from a sample point a town may be. */
 export function townRadiusKm(spacingKm: number): number {
   return Math.min(spacingKm / 2, 15);
 }

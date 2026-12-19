@@ -45,17 +45,18 @@ function cached<T extends { ok: boolean }>(
   return result;
 }
 
-const point = ({ latitude, longitude }: LatLon) => ({ latitude, longitude });
+// Cities and route points carry names and distances the services needn't see.
+const bareLatLon = ({ latitude, longitude }: LatLon) => ({ latitude, longitude });
 
 export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
-  const body = { points: points.map(point) };
+  const body = { points: points.map(bareLatLon) };
   return cached(routesCache, JSON.stringify(body), () =>
     post<RoutingResult>("/api/routes", body, { ok: false, error: "unavailable" }),
   );
 }
 
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
-  const body = { samples: samples.map(point), radiusKm };
+  const body = { samples: samples.map(bareLatLon), radiusKm };
   return cached(townsCache, JSON.stringify(body), () =>
     post<TownsResult>("/api/towns", body, { ok: false, error: "unavailable" }),
   );

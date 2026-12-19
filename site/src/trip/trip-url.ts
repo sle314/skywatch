@@ -30,17 +30,20 @@ export function placeParam(place: City): string {
   );
 }
 
+// Number("") is 0, so a blank coordinate would otherwise land on the equator or the meridian.
+const numberOf = (text: string | undefined) => (text?.trim() ? Number(text) : Number.NaN);
+
 export function parsePlace(value: string | null): City | null {
   if (!value) return null;
   const parts = value.split(",");
   if (parts.length < 4) return null;
-  const longitude = Number(parts.at(-1));
-  const latitude = Number(parts.at(-2));
+  const longitude = numberOf(parts.at(-1));
+  const latitude = numberOf(parts.at(-2));
   const country = parts.at(-3) ?? "";
   const name = parts.slice(0, -3).join(",").trim();
-  const valid =
-    name && Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90;
-  if (!valid || Math.abs(longitude) > 180) return null;
+  // NaN fails both comparisons.
+  const onEarth = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
+  if (!name || !onEarth) return null;
   return { id: `${latitude}-${longitude}`, name, country: country.trim(), latitude, longitude };
 }
 
