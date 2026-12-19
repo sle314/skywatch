@@ -1,7 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import { messages } from "@/i18n/messages";
 import { CONDITIONS } from "@/weather/conditions";
-import messages from "../../messages/en.json";
 
 describe("messages", () => {
   const t = createTranslator({ locale: "en", messages });
@@ -17,6 +17,10 @@ describe("messages", () => {
   it("names each theme", () => {
     expect(t("theme.name", { theme: "light" })).toBe("Light theme");
     expect(t("theme.name", { theme: "system" })).toBe("System theme");
+  });
+
+  it("holds the root error page's texts, kept in their own file", () => {
+    expect(t("error.retry")).toBe("Try again");
   });
 
   it("names every weather condition", () => {

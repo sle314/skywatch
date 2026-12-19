@@ -39,35 +39,29 @@ export type TripText = ConditionText &
     | "day.millimetres"
   >;
 
-/** The departure to keep in the address: the one typed when it is a valid time the address
- * hasn't caught up with yet, else the address's own (null for the default). */
-export function departureToKeep(typed: string, address: string | null, shown: string) {
-  return typed !== shown && departureInstant(typed) !== null ? typed : address;
+/** The departure typed into the field and not yet in the address, or null when the field shows
+ * the address's. */
+export type DepartureDraft = string | null;
+
+const isTime = (draft: DepartureDraft): draft is string =>
+  draft !== null && departureInstant(draft) !== null;
+
+/** The draft once the address's departure is `address`: gone when the address has caught up. An
+ * address on an earlier keystroke can't be told from a link, so both leave the draft alone. */
+export function draftOnAddress(draft: DepartureDraft, address: string): DepartureDraft {
+  return draft === address ? null : draft;
 }
 
-/** The departure field and the departure last written to the address (`pending`, null once the
- * address has it), after the address's departure changes to `address`. The field keeps what is
- * typed while it is being edited or while the address is still on an earlier keystroke, and
- * follows the address otherwise (a link, going back). */
-export function departureOnAddressChange(
-  field: { typed: string; pending: string | null; editing: boolean },
-  address: string,
-): { typed: string; pending: string | null } {
-  const pending = field.pending === address ? null : field.pending;
-  return { typed: field.editing || pending !== null ? field.typed : address, pending };
+/** The draft once the field is left: a time stays until the address has it, anything else (a
+ * half-typed time) gives way to the address's. */
+export function draftOnLeave(draft: DepartureDraft): DepartureDraft {
+  return isTime(draft) ? draft : null;
 }
 
-/** The departure on its way to the address once a valid time is typed and written: none when the
- * address already shows it with nothing else on the way, as the address then never changes to
- * clear it. */
-export function pendingAfterTyping(typed: string, address: string, pending: string | null) {
-  return typed === address && pending === null ? null : typed;
-}
-
-/** What the departure field shows once left: what was typed when it is a time (the address
- * catches up with it), else the trip's departure, so a half-typed time doesn't stay. */
-export function departureOnLeave(typed: string, shown: string): string {
-  return departureInstant(typed) === null ? shown : typed;
+/** The departure every other change writes to the address, so none puts back the one the draft
+ * replaces: the draft when it is a time, else the address's (null for the default). */
+export function departureToKeep(draft: DepartureDraft, address: string | null): string | null {
+  return isTime(draft) ? draft : address;
 }
 
 /** "Zagreb, Croatia" */

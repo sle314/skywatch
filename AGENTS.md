@@ -7,8 +7,8 @@ server code is two route handlers that call the routing and place services for t
 forecast. What it is for is in
 `docs/product.md`, how to run it in `README.md`, ideas for later in `docs/ideas.md`.
 
-| Part | What | Stack |
-|---|---|---|
+| Part    | What    | Stack                                                            |
+| ------- | ------- | ---------------------------------------------------------------- |
 | `site/` | the app | Next.js 16, React 19, Tailwind 4, shadcn/ui (Base UI), next-intl |
 
 The dev site runs on port 3000. The user runs the dev site themselves.
@@ -27,9 +27,10 @@ pnpm build && pnpm e2e          # Playwright, against a production build
 Commit hooks (prek: Biome, tsc) only format, lint and type-check; the pre-push hook runs
 `scripts/check.sh site --quick` and Semgrep; the build and e2e run only in CI and a full
 `scripts/check.sh`. Never skip a hook.
-`.claude/settings.json` blocks reading and editing real `.env` files (`.env`, `.env.local`,
-`.env.*.local`, `.env.production`, `.env.development`, `.env.test`) and `git push`; don't
-work around them, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and
+`.claude/settings.json` denies Claude's Read and Edit tools on real `.env` files (`.env`,
+`.env.local`, `.env.*.local`, `.env.production`, `.env.development`, `.env.test`) and denies
+`git push`. A shell command can still read those files: the rule guards against accidents,
+it is not a wall. Don't work around it, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and
 lints that file and hands back what it can't fix: fix it before moving on.
 
 `site/AGENTS.md` is written by `next dev`; leave it as it is. This Next.js is newer than
@@ -43,9 +44,13 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 - Logic that can be a pure function is one, in a `.helpers.ts` file with unit tests beside it.
 - Comments and logging: read `docs/comment-style.md` before writing or editing code, every
   time. It is short, and it is the only place those rules are written down.
-- Every interface text in `site/messages/en.json` (ICU, next-intl; the Biome rule in
-  `site/lint/interface-text.grit` rejects literal words in JSX); light and dark themes;
-  pages work on phones; loading states for anything fetched.
+- Every interface text in `site/messages/en.json` (ICU, next-intl), except the `error`
+  namespace, which lives in `site/messages/en/error.json` so the root error page can import
+  it alone (a unit test checks no client component imports them all); the Biome rule in
+  `site/lint/interface-text.grit` rejects literal words in JSX. Biome skips `src/shared/ui`,
+  so that rule never checks the primitives: move a new primitive's literal texts (such as a
+  screen-reader-only "Close") to messages by hand.
+- Light and dark themes; pages work on phones; loading states for anything fetched.
 - Outside services go through one small client module per service (timeouts, errors turned
   into typed results), never `fetch` scattered through components. Tests never call real
   services.
@@ -113,10 +118,11 @@ folder. For `panel-details.tsx`:
 
 `"use client"` stays on the component that has it. The `shared/ui` primitives count as style:
 use their `variant` and `size` directly, and wrap one in a style component as soon as it needs
-a class; library parts such as Base UI's `Popover.Popup` too. `cn` only joins classes and
-doesn't resolve Tailwind conflicts, so a class that sets what the primitive already sets (its
-width, gap, padding) may silently lose: size a primitive from a wrapping element instead, and
-check the result in the browser. Add primitives with `pnpm exec shadcn add <name>` in `site/`
+a class; library parts such as Base UI's `Popover.Popup` too. Size a primitive from a
+wrapping element rather than a `className` on it, and check the result in the browser: `cn`
+does let a later class win a Tailwind conflict, but a primitive's classes often sit on inner
+parts a `className` can't reach (a slider's track and thumb), and its own classes are its
+design. Add primitives with `pnpm exec shadcn add <name>` in `site/`
 (they land in `src/shared/ui`, any hook they bring in `src/shared`); delete a new primitive's
 `outline-none`, which hides the focus outline `globals.css` gives links and buttons. Route
 files load their data; their markup follows the same rule, in

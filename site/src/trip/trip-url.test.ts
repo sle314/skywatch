@@ -81,6 +81,7 @@ describe("parseTrip and tripQuery", () => {
     });
     const odd = parseTrip(new URLSearchParams("spacing=1000&route=-1&depart=tomorrow"));
     expect(odd).toMatchObject({ spacing: SPACING_KM.max, route: 0, depart: null });
+    expect(parseTrip(new URLSearchParams("depart=2026-12-20T25:00")).depart).toBeNull();
     expect(parseTrip(new URLSearchParams("spacing=60")).spacing).toBe(50);
     expect(parseTrip(new URLSearchParams("spacing=5")).spacing).toBe(SPACING_KM.min);
   });

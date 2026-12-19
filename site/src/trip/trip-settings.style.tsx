@@ -55,13 +55,11 @@ export function DepartureInput({
   id,
   value,
   onChange,
-  onFocus,
   onBlur,
 }: {
   id: string;
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  onFocus: () => void;
   onBlur: () => void;
 }) {
   return (
@@ -71,7 +69,6 @@ export function DepartureInput({
       step={900}
       value={value}
       onChange={onChange}
-      onFocus={onFocus}
       onBlur={onBlur}
       className="h-9 w-full rounded-lg bg-secondary px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     />

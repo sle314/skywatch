@@ -22,10 +22,10 @@ import {
   tripQuery,
 } from "@/trip/trip-url";
 import {
-  departureOnAddressChange,
-  departureOnLeave,
+  type DepartureDraft,
   departureToKeep,
-  pendingAfterTyping,
+  draftOnAddress,
+  draftOnLeave,
   placeText,
   routeCards,
   stopRows,
@@ -74,21 +74,11 @@ export function useTripWorkspace(t: TripText) {
     setSpacing(settings.spacing);
   }
 
-  // The departure field shows what is typed, each valid time going to the address; an address
-  // still on an earlier keystroke never undoes a later one. State, not a ref, as render reads it.
-  const [typedDepart, setTypedDepart] = useState(depart);
-  const [editingDepart, setEditingDepart] = useState(false);
-  const [pendingDepart, setPendingDepart] = useState<string | null>(null);
-  const [followedDepart, setFollowedDepart] = useState(depart);
-  if (followedDepart !== depart) {
-    const field = { typed: typedDepart, pending: pendingDepart, editing: editingDepart };
-    const next = departureOnAddressChange(field, depart);
-    setFollowedDepart(depart);
-    setTypedDepart(next.typed);
-    setPendingDepart(next.pending);
-  }
+  // The departure field shows the address's, or what is typed until the address has it.
+  const [draftDepart, setDraftDepart] = useState<DepartureDraft>(null);
+  if (draftOnAddress(draftDepart, depart) !== draftDepart) setDraftDepart(null);
   // What every change is written onto, so none puts back a departure still on its way.
-  const current = { ...settings, depart: departureToKeep(typedDepart, settings.depart, depart) };
+  const current = { ...settings, depart: departureToKeep(draftDepart, settings.depart) };
 
   const go = (next: TripSettings) => {
     const query = tripQuery(next);
@@ -162,19 +152,13 @@ export function useTripWorkspace(t: TripText) {
       via: field("via"),
       to: field("to"),
       swap: () => setDraft((current) => ({ ...current, from: current.to, to: current.from })),
-      depart: typedDepart,
+      depart: draftDepart ?? depart,
       changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
         const typed = event.target.value;
-        setTypedDepart(typed);
-        if (departureInstant(typed) === null) return;
-        setPendingDepart(pendingAfterTyping(typed, depart, pendingDepart));
-        go({ ...current, depart: typed });
+        setDraftDepart(typed);
+        if (departureInstant(typed) !== null) go({ ...current, depart: typed });
       },
-      startDepart: () => setEditingDepart(true),
-      endDepart: () => {
-        setEditingDepart(false);
-        setTypedDepart(departureOnLeave(typedDepart, pendingDepart ?? depart));
-      },
+      endDepart: () => setDraftDepart(draftOnLeave),
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
       changeSpacing: (value: number | readonly number[]) =>

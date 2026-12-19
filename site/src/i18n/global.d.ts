@@ -1,8 +1,8 @@
-import type messages from "../../messages/en.json";
+import type { Messages } from "./messages";
 
 declare module "next-intl" {
   interface AppConfig {
     Locale: "en";
-    Messages: typeof messages;
+    Messages: Messages;
   }
 }

@@ -12,11 +12,6 @@
     "body": "There is nothing at this address.",
     "home": "Back to the forecast"
   },
-  "error": {
-    "title": "Something went wrong",
-    "body": "The page could not be loaded. Try again in a moment.",
-    "retry": "Try again"
-  },
   "views": {
     "label": "Forecast views",
     "compare": "Compare cities",

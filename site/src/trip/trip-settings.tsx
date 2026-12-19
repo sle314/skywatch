@@ -32,7 +32,6 @@ export function TripSettingsForm({
   swap,
   depart,
   changeDepart,
-  startDepart,
   endDepart,
   spacing,
   spacingText,
@@ -47,7 +46,6 @@ export function TripSettingsForm({
   swap: () => void;
   depart: string;
   changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
-  startDepart: () => void;
   endDepart: () => void;
   spacing: number;
   spacingText: string;
@@ -69,7 +67,6 @@ export function TripSettingsForm({
           id={DEPARTURE_ID}
           value={depart}
           onChange={changeDepart}
-          onFocus={startDepart}
           onBlur={endDepart}
         />
       </SettingRow>

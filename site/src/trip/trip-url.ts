@@ -68,7 +68,7 @@ export function parseTrip(params: Params): TripSettings {
     from: parsePlace(params.get("from")),
     via: parsePlace(params.get("via")),
     to: parsePlace(params.get("to")),
-    depart: depart && DEPART.test(depart) ? depart : null,
+    depart: depart !== null && departureInstant(depart) !== null ? depart : null,
     spacing: spacingOf(params.get("spacing")),
     route: wholeNumber(params.get("route")) ?? 0,
   };

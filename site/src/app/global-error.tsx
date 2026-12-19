@@ -10,12 +10,12 @@ import {
 } from "@/layout/root.style";
 import { themeScript } from "@/layout/theme";
 import { useGlobalError } from "@/layout/use-global-error";
-import messages from "../../messages/en.json";
+import text from "../../messages/en/error.json";
 import "./globals.css";
 
 // Shown when the root layout itself fails, so without its translation provider: the text is
-// read from the messages file directly.
-const text = messages.error;
+// read from its own messages file. This page loads on every page, so it must not import the
+// other namespaces.
 
 export default function GlobalError({
   error,
