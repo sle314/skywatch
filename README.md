@@ -43,7 +43,8 @@ one, the route view says routing isn't set up and the rest of the site works as 
 | `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy; routes up to about 5,000 km at 25 km spacing, where GeoNames has no such limit) |
 | `OVERPASS_URL` | other Overpass instances to use instead of the public ones, comma-separated |
 
-`/api/towns` allows each IP 120 lookups an hour, counted like the route searches. The stop list credits whichever source named the towns (GeoNames, or OpenStreetMap contributors for Overpass).
+`/api/towns` allows each IP 120 lookups an hour, counted like the route searches. The stop list
+credits whichever source named the towns (GeoNames, or OpenStreetMap contributors for Overpass).
 
 Providers sit behind two interfaces in `site/src/routing/provider.ts` (`RoutingProvider`,
 `PlaceFinder`) that answer the app's own route and town types. Another service (OpenRouteService,
@@ -53,9 +54,9 @@ with a recorded answer in `provider.test.ts`; nothing else changes.
 ### Town list
 
 `site/src/routing/data/towns.tsv` holds GeoNames' places of 5,000 people or more (about 65,000,
-2.7 MB; city districts and abandoned places left out), read by the `geonames` place finder.
-GeoNames publishes it under CC BY 4.0, so the route view credits it under the stop list. To
-refresh it:
+2.7 MB; without those GeoNames marks as city districts or as historical, abandoned or destroyed),
+read by the `geonames` place finder. GeoNames publishes it under CC BY 4.0, so the route view
+credits it under the stop list. To refresh it:
 
 ```sh
 dl="$(mktemp -d)"   # keeps the 15 MB download out of the repo

@@ -26,8 +26,7 @@ export function parsePlaces(text: string): Place[] {
     const latitude = Number(lat);
     const longitude = Number(lon);
     const population = Number(people);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
-    if (!Number.isFinite(population)) return [];
+    if (![latitude, longitude, population].every(Number.isFinite)) return [];
     const kind = population >= CITY_POPULATION ? "city" : "town";
     return [{ id: `geonames-${id}`, name, kind, latitude, longitude, population }];
   });
