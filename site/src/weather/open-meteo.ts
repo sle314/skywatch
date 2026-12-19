@@ -4,6 +4,7 @@ import {
   parseCitySearch,
   parseForecast,
   parseRouteForecast,
+  ROUTE_BATCH,
   routeForecastUrl,
   type Span,
   searchUrl,
@@ -58,18 +59,35 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   return fetched.ok ? { ok: true, value: parseCitySearch(fetched.value) } : fetched;
 }
 
-/** The hourly forecast at many places over `hours` in one request, in the order given. */
-export async function fetchRouteForecast(
+async function fetchRouteBatch(
   places: Pick<City, "latitude" | "longitude">[],
-  hours: Span,
+  days: Span,
   signal?: AbortSignal,
 ): Promise<Fetched<TimedWeather[][]>> {
-  if (places.length === 0) return { ok: true, value: [] };
-  const url = routeForecastUrl(places, hours);
+  const url = routeForecastUrl(places, days);
   const fetched = await getJson(url, "route_forecast_fetch_failed", signal);
   if (!fetched.ok) return fetched;
   const forecast = parseRouteForecast(fetched.value, places.length);
   if (forecast) return { ok: true, value: forecast };
   console.warn("route_forecast_parse_failed", { places: places.length });
   return { ok: false, aborted: false };
+}
+
+/** The hourly forecast at many places over `days`, in the order given, asked `ROUTE_BATCH`
+ * places at a time; it fails if any batch does. */
+export async function fetchRouteForecast(
+  places: Pick<City, "latitude" | "longitude">[],
+  days: Span,
+  signal?: AbortSignal,
+): Promise<Fetched<TimedWeather[][]>> {
+  const batches = Array.from({ length: Math.ceil(places.length / ROUTE_BATCH) }, (_, index) =>
+    places.slice(index * ROUTE_BATCH, (index + 1) * ROUTE_BATCH),
+  );
+  const answers = await Promise.all(batches.map((batch) => fetchRouteBatch(batch, days, signal)));
+  const value: TimedWeather[][] = [];
+  for (const answer of answers) {
+    if (!answer.ok) return answer;
+    value.push(...answer.value);
+  }
+  return { ok: true, value };
 }

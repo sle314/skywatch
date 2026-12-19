@@ -1,7 +1,7 @@
 import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
 import { haversineKm, sampleRoute } from "@/routing/geometry";
 import type { RouteCountry, RoutePoint, Town } from "@/routing/types";
-import type { Span } from "@/weather/open-meteo.helpers";
+import { nearestHour, type Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 /** A place along the trip that gets a forecast. */
@@ -96,19 +96,42 @@ export function tripSpan(stops: Stop[], departure: number): Span {
   return { from: departure, to: departure + (stops.at(-1)?.seconds ?? 0) * 1000 };
 }
 
-const HOUR_MS = 3_600_000;
-
 export type WeatherAt =
   | { status: "found"; weather: TimedWeather }
   | { status: "past" }
   | { status: "beyond" };
 
-/** The forecast hour nearest an instant: before the forecast starts is "past", after it ends
- * (16 days ahead) "beyond". */
-export function weatherAt(hours: TimedWeather[], instant: number): WeatherAt {
-  const hour = Math.round(instant / HOUR_MS) * HOUR_MS;
+/** The forecast hour nearest an instant, from the hours asked over `days`: before them is
+ * "past", after them or missing "beyond" (the forecast reaches 16 days ahead). */
+export function weatherAt(hours: TimedWeather[], instant: number, days: Span): WeatherAt {
+  const hour = nearestHour(instant);
+  if (hour < days.from) return { status: "past" };
   const weather = hours.find((entry) => entry.time === hour);
-  if (weather) return { status: "found", weather };
-  const first = hours[0];
-  return first && hour < first.time ? { status: "past" } : { status: "beyond" };
+  return weather ? { status: "found", weather } : { status: "beyond" };
+}
+
+const arrivesWithin = (stop: Stop, departure: number, days: Span) => {
+  const hour = nearestHour(departure + stop.seconds * 1000);
+  return hour >= days.from && hour <= days.to;
+};
+
+/** The stops worth a forecast: those the car reaches within the days asked about. */
+export function stopsWithin(stops: Stop[], departure: number, days: Span): Stop[] {
+  return stops.filter((stop) => arrivesWithin(stop, departure, days));
+}
+
+/** Every stop's hours, from those fetched for `stopsWithin` in its order; none for the rest. */
+export function hoursByStop(
+  stops: Stop[],
+  departure: number,
+  days: Span,
+  fetched: TimedWeather[][],
+): TimedWeather[][] {
+  let next = 0;
+  return stops.map((stop) => {
+    if (!arrivesWithin(stop, departure, days)) return [];
+    const hours = fetched[next] ?? [];
+    next += 1;
+    return hours;
+  });
 }

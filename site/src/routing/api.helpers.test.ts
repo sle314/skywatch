@@ -52,12 +52,12 @@ describe("crossSite", () => {
 });
 
 describe("clientIp", () => {
-  it("takes the first forwarded hop, else the real IP, else a shared name", () => {
+  it("takes the real IP, else the first forwarded hop, else a shared name", () => {
     const ip = (headers: Record<string, string>) => clientIp(new Headers(headers));
-    expect(ip({ "x-forwarded-for": "203.0.113.9, 10.0.0.1", "x-real-ip": "10.0.0.2" })).toBe(
-      "203.0.113.9",
+    expect(ip({ "x-forwarded-for": "203.0.113.9, 10.0.0.1", "x-real-ip": "198.51.100.4" })).toBe(
+      "198.51.100.4",
     );
-    expect(ip({ "x-real-ip": "198.51.100.4" })).toBe("198.51.100.4");
+    expect(ip({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" })).toBe("203.0.113.9");
     expect(ip({})).toBe("unknown");
   });
 });

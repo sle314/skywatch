@@ -39,8 +39,8 @@ one, the route view says routing isn't set up and the rest of the site works as 
 | Variable | Does |
 |---|---|
 | `ROUTING_PROVIDER` | which adapter plans routes; `graphhopper` (default) |
-| `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2 |
-| `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy) |
+| `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2. `/api/routes` allows each IP 20 searches an hour per server instance, the IP read from headers Vercel sets (another host without such a proxy lets clients fake them) |
+| `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy; routes up to about 5,000 km at 25 km spacing, where GeoNames has no such limit) |
 | `OVERPASS_URL` | another Overpass instance, if wanted |
 
 Providers sit behind two interfaces in `site/src/routing/provider.ts` (`RoutingProvider`,

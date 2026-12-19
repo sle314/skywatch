@@ -103,7 +103,8 @@ describe("stopRows", () => {
       // Ljubljana's forecast ends before the car gets there.
       [weather(departure)],
     ];
-    const rows = stopRows(stops, departure, forecast, t, "UTC");
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
+    const rows = stopRows(stops, departure, { days, hours: forecast }, t, "UTC");
     expect(rows.map((row) => [row.name, row.country, row.km, row.time, row.day])).toEqual([
       ["Zagreb", "Croatia", "0 km", "22:00", "Sat, Dec 19"],
       ["Km 150", "Slovenia", "150 km", "23:23", null],

@@ -32,18 +32,19 @@ describe("overpass", () => {
     expect(String(init.body)).toContain("data=");
   });
 
-  it("splits a long route's samples over several queries, one after another", async () => {
-    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(fixture));
+  it("refuses more samples than one query holds, asking nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    const many = Array.from({ length: QUERY_MAX_SAMPLES }, () => samples).flat();
-    const result = await overpass({}, noWait).nearestTowns(many, 15);
-    expect(fetch).toHaveBeenCalledTimes(many.length / QUERY_MAX_SAMPLES);
-    expect(result.ok && result.towns).toHaveLength(many.length);
-    expect(result.ok && result.towns.slice(-3).map((town) => town?.name ?? null)).toEqual([
-      "Brežice",
-      "Ljubljana",
-      null,
-    ]);
+    const many = Array.from({ length: QUERY_MAX_SAMPLES + 1 }, () => ({
+      latitude: 45,
+      longitude: 15,
+    }));
+    expect(await overpass({}, noWait).nearestTowns(many, 15)).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("asks nothing for no samples", async () => {

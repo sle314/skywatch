@@ -4,6 +4,8 @@ import type { RoutePoint, Town } from "@/routing/types";
 import {
   buildStops,
   countryAt,
+  hoursByStop,
+  stopsWithin,
   townRadiusKm,
   tripSamples,
   tripSpan,
@@ -105,22 +107,53 @@ describe("weatherAt", () => {
     windSpeed: 12,
   });
   const hours = [hour("2026-12-19T00:00Z"), hour("2026-12-19T01:00Z"), hour("2026-12-19T02:00Z")];
+  const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
 
   it("takes the hour nearest the arrival", () => {
-    expect(weatherAt(hours, Date.parse("2026-12-19T01:29Z"))).toEqual({
+    expect(weatherAt(hours, Date.parse("2026-12-19T01:29Z"), days)).toEqual({
       status: "found",
       weather: hours[1],
     });
-    expect(weatherAt(hours, Date.parse("2026-12-19T01:31Z"))).toEqual({
+    expect(weatherAt(hours, Date.parse("2026-12-19T01:31Z"), days)).toEqual({
       status: "found",
       weather: hours[2],
     });
   });
 
   it("says whether an arrival is before or beyond the forecast", () => {
-    expect(weatherAt(hours, Date.parse("2026-12-18T20:00Z"))).toEqual({ status: "past" });
-    expect(weatherAt(hours, Date.parse("2026-12-19T05:00Z"))).toEqual({ status: "beyond" });
-    expect(weatherAt([], 0)).toEqual({ status: "beyond" });
+    expect(weatherAt(hours, Date.parse("2026-12-18T20:00Z"), days)).toEqual({ status: "past" });
+    expect(weatherAt(hours, Date.parse("2026-12-19T05:00Z"), days)).toEqual({ status: "beyond" });
+    expect(weatherAt([], Date.parse("2026-12-18T20:00Z"), days)).toEqual({ status: "past" });
+    expect(weatherAt([], Date.parse("2026-12-21T00:00Z"), days)).toEqual({ status: "beyond" });
+  });
+});
+
+describe("stopsWithin and hoursByStop", () => {
+  // Leaving at 00:00 UTC, the stops are reached at 00:00, 01:40, 03:20, 05:00 and 06:40.
+  const stops = buildStops([0, 150, 300, 450, 600].map(sample), [null, null, null], {
+    from,
+    to,
+    countries,
+  });
+  const departure = Date.parse("2026-12-19T00:00Z");
+  const days = { from: Date.parse("2026-12-19T01:00Z"), to: Date.parse("2026-12-19T05:00Z") };
+
+  it("asks only about the stops reached within the days, and gives each stop its own hours", () => {
+    const asked = stopsWithin(stops, departure, days);
+    expect(asked.map((stop) => stop.km)).toEqual([150, 300, 450]);
+    const fetched = asked.map((stop) => [
+      {
+        time: stop.km,
+        temperature: 0,
+        code: 0,
+        precipitation: 0,
+        precipitationProbability: 0,
+        windSpeed: 0,
+      },
+    ]);
+    expect(
+      hoursByStop(stops, departure, days, fetched).map((hours) => hours[0]?.time ?? null),
+    ).toEqual([null, 150, 300, 450, null]);
   });
 });
 

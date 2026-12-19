@@ -14,8 +14,8 @@ export const OVERPASS_URLS = [
 export const USER_AGENT = "Skywatch route forecast";
 /** Seconds Overpass may spend on the query before giving up. */
 export const QUERY_TIMEOUT_S = 40;
-/** Samples per query: a long route's boxes go in several queries, one after another, so no
- * single query outgrows the timeout. */
+/** The most samples one query may hold, a 5,000 km route at 25 km spacing: more boxes outgrow
+ * the query's timeout, and splitting the query would stretch Overpass's fair use. */
 export const QUERY_MAX_SAMPLES = 200;
 
 /** A city counts as this much nearer than it is, so it wins over a town about as near. */
@@ -78,11 +78,4 @@ export function nearestTowns(samples: LatLon[], towns: Town[], radiusKm: number)
     }
     return best;
   });
-}
-
-/** The list cut into runs of at most `size`, in order. */
-export function chunks<T>(list: T[], size: number): T[][] {
-  return Array.from({ length: Math.ceil(list.length / size) }, (_, index) =>
-    list.slice(index * size, (index + 1) * size),
-  );
 }

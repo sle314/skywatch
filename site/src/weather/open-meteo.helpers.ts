@@ -131,34 +131,45 @@ export interface Span {
   to: number;
 }
 
-/** The UTC hours a trip needs, from its departure's hour to an hour past its last arrival, and
- * within the forecast's range, which Open-Meteo refuses to go beyond. Asking only these keeps
- * each place's weight against the viewer's free limit low. */
-export function forecastHours(trip: Span, now: number): Span {
-  const first = Math.floor(now / DAY_MS) * DAY_MS;
+/** The start of the hour nearest an instant, which is the forecast hour that stands for it. */
+export const nearestHour = (instant: number) => Math.round(instant / HOUR_MS) * HOUR_MS;
+
+const dayStart = (instant: number) => Math.floor(instant / DAY_MS) * DAY_MS;
+
+/**
+ * The whole UTC days a trip's forecast is asked for, as their first and last hour: from the
+ * departure's day to the last arrival's, within the forecast's range, which Open-Meteo refuses
+ * to go beyond. Whole days so a departure moved within them asks nothing new; only the trip's
+ * days, as each place's weight counts against the viewer's free limit.
+ */
+export function forecastDays(trip: Span, now: number): Span {
+  const first = dayStart(now);
   const last = first + MAX_FORECAST_DAYS * DAY_MS - HOUR_MS;
   const clamp = (instant: number) => Math.min(last, Math.max(first, instant));
   return {
-    from: clamp(Math.floor(trip.from / HOUR_MS) * HOUR_MS),
-    to: clamp(Math.ceil(trip.to / HOUR_MS) * HOUR_MS + HOUR_MS),
+    from: clamp(dayStart(trip.from)),
+    to: clamp(dayStart(nearestHour(trip.to)) + DAY_MS - HOUR_MS),
   };
 }
 
-/** "2026-12-19T08:00", as Open-Meteo reads an hour. */
-const utcHour = (instant: number) => new Date(instant).toISOString().slice(0, 16);
+/** "2026-12-19", the UTC day as Open-Meteo reads a date. */
+const utcDate = (instant: number) => new Date(instant).toISOString().slice(0, 10);
 
-/** One request for the hourly forecast at many places over `hours`, timed in UTC so every
- * place's hours line up with instants along a trip. */
+/** Places per request: more make an address too long for some servers and proxies. */
+export const ROUTE_BATCH = 100;
+
+/** One request for the hourly forecast at up to `ROUTE_BATCH` places over `days`, timed in UTC
+ * so every place's hours line up with instants along a trip. */
 export function routeForecastUrl(
   places: Pick<City, "latitude" | "longitude">[],
-  hours: Span,
+  days: Span,
 ): string {
   const params = new URLSearchParams({
     latitude: places.map((place) => place.latitude.toFixed(4)).join(","),
     longitude: places.map((place) => place.longitude.toFixed(4)).join(","),
     hourly: ROUTE_HOURLY.join(","),
-    start_hour: utcHour(hours.from),
-    end_hour: utcHour(hours.to),
+    start_date: utcDate(days.from),
+    end_date: utcDate(days.to),
     timezone: "UTC",
     timeformat: "unixtime",
   });
@@ -193,4 +204,10 @@ export function parseRouteForecast(json: unknown, count: number): TimedWeather[]
   if (locations.length !== count) return null;
   const hours = locations.map(timedHours);
   return hours.every((entry) => entry !== null) ? hours : null;
+}
+
+/** Names one route forecast, its places and days, for sharing and caching it. */
+export function routeForecastKey(places: Pick<City, "latitude" | "longitude">[], days: Span) {
+  const spots = places.map((place) => `${place.latitude.toFixed(4)},${place.longitude.toFixed(4)}`);
+  return `${utcDate(days.from)}/${utcDate(days.to)}/${spots.join(";")}`;
 }

@@ -58,10 +58,12 @@ export function crossSite(headers: Headers): boolean {
   return site !== null && site !== "same-origin" && site !== "none";
 }
 
-/** The client's address as Vercel's proxy reports it, the first hop of `x-forwarded-for`. */
+/** The client's address. Vercel sets both headers from the connection, overwriting what a
+ * client sends; on a host without such a proxy a client can fake them and dodge the limit. */
 export function clientIp(headers: Headers): string {
+  const real = headers.get("x-real-ip")?.trim();
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
+  return real || forwarded || "unknown";
 }
 
 /** Allows each client `limit` requests per fixed window, kept in memory: each server instance

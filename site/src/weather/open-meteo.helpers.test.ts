@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  forecastHours,
+  forecastDays,
   forecastUrl,
   MAX_FORECAST_DAYS,
   PERIOD_HOURS,
   parseCitySearch,
   parseForecast,
   parseRouteForecast,
+  routeForecastKey,
   routeForecastUrl,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
@@ -91,43 +92,55 @@ describe("parseCitySearch", () => {
   });
 });
 
-describe("forecastHours", () => {
+describe("forecastDays", () => {
   const at = (iso: string) => Date.parse(iso);
   const now = at("2026-12-19T09:00Z");
 
-  it("runs from the departure's hour to an hour past the last arrival", () => {
+  it("covers the whole UTC days from the departure to the last arrival", () => {
     expect(
-      forecastHours({ from: at("2026-12-19T10:20Z"), to: at("2026-12-20T11:40Z") }, now),
-    ).toEqual({ from: at("2026-12-19T10:00Z"), to: at("2026-12-20T13:00Z") });
+      forecastDays({ from: at("2026-12-19T10:20Z"), to: at("2026-12-20T11:40Z") }, now),
+    ).toEqual({ from: at("2026-12-19T00:00Z"), to: at("2026-12-20T23:00Z") });
+    // An arrival read as the next day's first hour needs that day too.
+    expect(
+      forecastDays({ from: at("2026-12-19T10:00Z"), to: at("2026-12-20T23:40Z") }, now).to,
+    ).toBe(at("2026-12-21T23:00Z"));
+  });
+
+  it("asks the same for departures moved within the same days", () => {
+    const early = forecastDays({ from: at("2026-12-20T06:00Z"), to: at("2026-12-20T09:00Z") }, now);
+    const late = forecastDays({ from: at("2026-12-20T15:00Z"), to: at("2026-12-20T18:00Z") }, now);
+    expect(late).toEqual(early);
+    const places = [{ latitude: 45.8, longitude: 16 }];
+    expect(routeForecastUrl(places, late)).toBe(routeForecastUrl(places, early));
+    expect(routeForecastKey(places, late)).toBe(routeForecastKey(places, early));
   });
 
   it("stays within the forecast's range, today to its sixteenth day (UTC)", () => {
     const last = at("2027-01-03T23:00Z");
     expect(
-      forecastHours({ from: at("2026-12-18T22:00Z"), to: at("2027-01-10T00:00Z") }, now),
+      forecastDays({ from: at("2026-12-18T22:00Z"), to: at("2027-01-10T00:00Z") }, now),
     ).toEqual({ from: at("2026-12-19T00:00Z"), to: last });
-    // A trip wholly beyond the forecast still asks for one hour, which tells it so.
     expect(
-      forecastHours({ from: at("2027-02-01T00:00Z"), to: at("2027-02-02T00:00Z") }, now),
+      forecastDays({ from: at("2027-02-01T00:00Z"), to: at("2027-02-02T00:00Z") }, now),
     ).toEqual({ from: last, to: last });
   });
 });
 
 describe("routeForecastUrl", () => {
-  it("asks for every place at once, in UTC instants, over the trip's hours only", () => {
+  it("asks for every place at once, in UTC instants, over the trip's days only", () => {
     const url = new URL(
       routeForecastUrl(
         [
           { latitude: 45.81444, longitude: 15.97798 },
           { latitude: 38.71667, longitude: -9.13333 },
         ],
-        { from: Date.parse("2026-12-19T10:00Z"), to: Date.parse("2026-12-20T13:00Z") },
+        { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-20T23:00Z") },
       ),
     );
     expect(url.searchParams.get("latitude")).toBe("45.8144,38.7167");
     expect(url.searchParams.get("longitude")).toBe("15.9780,-9.1333");
-    expect(url.searchParams.get("start_hour")).toBe("2026-12-19T10:00");
-    expect(url.searchParams.get("end_hour")).toBe("2026-12-20T13:00");
+    expect(url.searchParams.get("start_date")).toBe("2026-12-19");
+    expect(url.searchParams.get("end_date")).toBe("2026-12-20");
     expect(url.searchParams.has("forecast_days")).toBe(false);
     expect(url.searchParams.get("timezone")).toBe("UTC");
     expect(url.searchParams.get("timeformat")).toBe("unixtime");

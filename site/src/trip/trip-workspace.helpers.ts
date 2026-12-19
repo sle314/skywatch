@@ -5,6 +5,7 @@ import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
 import { conditionKind, precipitationLevel, temperatureBand } from "@/weather/conditions";
 import { type ConditionText, conditionText } from "@/weather/describe";
+import type { Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 export type TripText = ConditionText &
@@ -88,12 +89,13 @@ const stopName = (stop: Stop, t: TripText) =>
 
 /**
  * The list of stops: where, how far, when the car gets there (with the day whenever it
- * changes), and the weather then. `forecast` holds each stop's hours, or null while loading.
+ * changes), and the weather then. `forecast` holds each stop's hours and the days they were
+ * asked over, or null while loading.
  */
 export function stopRows(
   stops: Stop[],
   departure: number,
-  forecast: TimedWeather[][] | null,
+  forecast: { days: Span; hours: TimedWeather[][] } | null,
   t: TripText,
   timeZone?: string,
 ) {
@@ -103,8 +105,7 @@ export function stopRows(
     const newDay =
       !previous ||
       instantDate(departure + previous.seconds * 1000, timeZone) !== instantDate(arrival, timeZone);
-    const hours = forecast?.[index];
-    const at = hours ? weatherAt(hours, arrival) : null;
+    const at = forecast ? weatherAt(forecast.hours[index] ?? [], arrival, forecast.days) : null;
     return {
       // A town can come up again further on, so its id alone isn't unique.
       id: `${index}:${stop.id}`,

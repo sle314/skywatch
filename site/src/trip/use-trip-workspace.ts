@@ -4,7 +4,14 @@ import { browser } from "react-dom";
 import { sliderValue } from "@/forecast/forecast-workspace.helpers";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError } from "@/routing/types";
-import { buildStops, townRadiusKm, tripSamples, tripSpan } from "@/trip/stops";
+import {
+  buildStops,
+  hoursByStop,
+  stopsWithin,
+  townRadiusKm,
+  tripSamples,
+  tripSpan,
+} from "@/trip/stops";
 import {
   departureInstant,
   nextFullHour,
@@ -16,7 +23,7 @@ import {
 import { placeText, routeCards, stopRows, type TripText } from "@/trip/trip-workspace.helpers";
 import { useLoaded } from "@/trip/use-loaded";
 import { loadRouteForecast } from "@/weather/forecast-store";
-import { forecastHours, routeForecastUrl } from "@/weather/open-meteo.helpers";
+import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 type Places = Pick<TripSettings, "from" | "via" | "to">;
@@ -89,10 +96,12 @@ export function useTripWorkspace(t: TripText) {
     [route, from, to, townList, samples],
   );
   const departure = departureInstant(depart) ?? opened.getTime();
-  const hours = stops ? forecastHours(tripSpan(stops, departure), opened.getTime()) : null;
-  const forecastKey = stops && hours ? routeForecastUrl(stops, hours) : null;
+  const days = stops ? forecastDays(tripSpan(stops, departure), opened.getTime()) : null;
+  // Stops reached before or beyond the forecast's days say so without being asked about.
+  const asked = stops && days ? stopsWithin(stops, departure, days) : [];
+  const forecastKey = days ? routeForecastKey(asked, days) : null;
   const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async () => {
-    const result = stops && hours ? await loadRouteForecast(stops, hours) : null;
+    const result = days ? await loadRouteForecast(asked, days) : null;
     return result?.ok ? result : { ok: false, error: "unavailable" };
   });
   const field = (key: PlaceKey) => {
@@ -150,7 +159,14 @@ export function useTripWorkspace(t: TripText) {
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
       rows: stops
-        ? stopRows(stops, departure, forecast.status === "done" ? forecast.value : null, t)
+        ? stopRows(
+            stops,
+            departure,
+            forecast.status === "done" && days
+              ? { days, hours: hoursByStop(stops, departure, days, forecast.value) }
+              : null,
+            t,
+          )
         : [],
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
