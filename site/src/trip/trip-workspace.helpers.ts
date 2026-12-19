@@ -3,7 +3,7 @@ import { clockTime, countryName, instantDate, instantDay } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
-import { departureInstant } from "@/trip/trip-url";
+import { departureInstant, type TripSettings } from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import {
   type ConditionText,
@@ -33,6 +33,8 @@ export type TripText = ConditionText &
     | "trip.kmFromStart"
     | "trip.beyond"
     | "trip.past"
+    | "trip.timesIn"
+    | "trip.nonStop"
     | "day.degrees"
     | "day.percent"
     | "day.speed"
@@ -80,6 +82,16 @@ export function departureOnLeave(field: DepartureField): DepartureField {
 export function departureToKeep(field: DepartureField, address: string | null): string | null {
   return isTime(field.draft) ? field.draft : address;
 }
+
+export type Places = Pick<TripSettings, "from" | "via" | "to">;
+
+/** Whether two places are at the same spot, or both unset. */
+export const sameSpot = (a: City | null, b: City | null) =>
+  a?.latitude === b?.latitude && a?.longitude === b?.longitude;
+
+/** Whether a trip's start, stop on the way and end are each at the same spot. */
+export const samePlaces = (a: Places, b: Places) =>
+  sameSpot(a.from, b.from) && sameSpot(a.via, b.via) && sameSpot(a.to, b.to);
 
 /** "Zagreb, Croatia" */
 export function placeText(place: City): string {
@@ -149,9 +161,9 @@ export function stopRows(
       instantDate(departure + previous.seconds * 1000, timeZone) !== instantDate(arrival, timeZone);
     const at = forecast ? weatherAt(forecast.hours[index] ?? [], arrival, forecast.days) : null;
     return {
-      // A town can come up again further on, so its id alone isn't unique.
+      // A town the route comes back past is listed again, so its id alone isn't unique.
       id: `${index}:${stop.id}`,
-      edge: stop.kind === "start" || stop.kind === "end",
+      chosen: stop.kind === "start" || stop.kind === "via" || stop.kind === "end",
       name: stopName(stop, t),
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),

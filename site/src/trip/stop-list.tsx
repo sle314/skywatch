@@ -14,6 +14,7 @@ import {
   StopPlace,
   Stops,
   StopsHeading,
+  StopsNote,
   StopsSection,
   StopsSummary,
   StopsTitle,
@@ -35,6 +36,8 @@ export function StopList({
   retry,
   summary,
   rows,
+  timesIn,
+  nonStop,
   credit,
   forecastLoading,
   forecastFailed,
@@ -47,6 +50,8 @@ export function StopList({
   retry: () => void;
   summary: string;
   rows: ReturnType<typeof stopRows>;
+  timesIn: string;
+  nonStop: string;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
   forecastLoading: boolean;
   forecastFailed: boolean;
@@ -80,7 +85,7 @@ export function StopList({
       )}
       <Stops label={t("stops")}>
         {rows.map((row) => (
-          <StopItem key={row.id} edge={row.edge}>
+          <StopItem key={row.id} chosen={row.chosen}>
             {row.day && <StopDay>{row.day}</StopDay>}
             <StopTime>{row.time}</StopTime>
             <StopPlace>
@@ -104,6 +109,8 @@ export function StopList({
           </StopItem>
         ))}
       </Stops>
+      <StopsNote>{timesIn}</StopsNote>
+      <StopsNote>{nonStop}</StopsNote>
       {credit && (
         <TownsCredit>
           {t.rich(credit.message, {

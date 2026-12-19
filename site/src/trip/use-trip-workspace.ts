@@ -13,6 +13,7 @@ import {
   townRadiusKm,
   tripSamples,
   tripSpan,
+  viaOnRoute,
 } from "@/trip/stops";
 import {
   departureInstant,
@@ -27,8 +28,10 @@ import {
   departureOnLeave,
   departureToKeep,
   departureTyped,
+  type Places,
   placeText,
   routeCards,
+  samePlaces,
   stopRows,
   TOWNS_CREDITS,
   type TripText,
@@ -38,13 +41,7 @@ import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
-type Places = Pick<TripSettings, "from" | "via" | "to">;
 type PlaceKey = keyof Places;
-
-const sameSpot = (a: City | null, b: City | null) =>
-  a?.latitude === b?.latitude && a?.longitude === b?.longitude;
-const samePlaces = (a: Places, b: Places) =>
-  sameSpot(a.from, b.from) && sameSpot(a.via, b.via) && sameSpot(a.to, b.to);
 
 export function useTripWorkspace(t: TripText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
@@ -123,14 +120,18 @@ export function useTripWorkspace(t: TripText) {
     () => named ?? (unnamed ? samples.slice(1, -1).map(() => null) : null),
     [named, unnamed, samples],
   );
-  const stops = useMemo(
-    () =>
-      route && from && to && townList
-        ? buildStops(samples, townList, { from, to, countries: route.countries })
-        : null,
-    [route, from, to, townList, samples],
-  );
+  const stops = useMemo(() => {
+    if (!route || !from || !to || !townList) return null;
+    return buildStops(samples, townList, {
+      from,
+      to,
+      via: via ? viaOnRoute(route, via) : null,
+      countries: route.countries,
+    });
+  }, [route, from, via, to, townList, samples]);
   const departure = departureInstant(depart) ?? now.getTime();
+  // Times are the viewer's clock, wherever the stops are.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const days = stops ? forecastDays(tripSpan(stops, departure), now.getTime()) : null;
   // Stops reached before or beyond the forecast's days say so without being asked about.
   const asked = stops && days ? stopsWithin(stops, departure, days) : [];
@@ -205,8 +206,11 @@ export function useTripWorkspace(t: TripText) {
               ? { days, hours: hoursByStop(stops, departure, days, forecast.value) }
               : null,
             t,
+            timeZone,
           )
         : [],
+      timesIn: t("trip.timesIn", { zone: timeZone }),
+      nonStop: t("trip.nonStop"),
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",

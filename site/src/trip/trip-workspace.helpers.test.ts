@@ -11,6 +11,8 @@ import {
   durationText,
   placeText,
   routeCards,
+  samePlaces,
+  sameSpot,
   stopRows,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
@@ -25,6 +27,26 @@ const route = (id: string, roads: [string, number][], codes: string[]): Route =>
   points: [],
   roads: roads.map(([name, km]) => ({ name, km })),
   countries: codes.map((code, index) => ({ code, fromKm: index * 100 })),
+});
+
+describe("sameSpot and samePlaces", () => {
+  const zagreb = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
+  const renamed = { ...zagreb, id: "other", name: "Agram" };
+  const split = { ...zagreb, longitude: 16.44 };
+
+  it("compares places by where they are, not their names", () => {
+    expect(sameSpot(zagreb, renamed)).toBe(true);
+    expect(sameSpot(zagreb, split)).toBe(false);
+    expect(sameSpot(null, null)).toBe(true);
+    expect(sameSpot(zagreb, null)).toBe(false);
+  });
+
+  it("needs the start, the stop on the way and the end all at the same spots", () => {
+    const trip = { from: zagreb, via: null, to: split };
+    expect(samePlaces(trip, { from: renamed, via: null, to: { ...split } })).toBe(true);
+    expect(samePlaces(trip, { ...trip, via: zagreb })).toBe(false);
+    expect(samePlaces(trip, { ...trip, to: zagreb })).toBe(false);
+  });
 });
 
 describe("placeText", () => {
@@ -82,7 +104,8 @@ describe("the departure field", () => {
   it("puts back the last time written, or the address's, when left half-typed", () => {
     expect(departureOnLeave(typed("")).draft).toBeNull();
     expect(departureOnLeave(typed(at("9"))).draft).toBeNull();
-    expect(departureOnLeave(typed("2026-02-31T25:00")).draft).toBeNull();
+    expect(departureOnLeave(typed("2026-02-31T10:00")).draft).toBeNull();
+    expect(departureOnLeave(typed("2026-02-28T25:00")).draft).toBeNull();
     expect(departureOnLeave(typed(at("09:00"), "")).draft).toBe(at("09:00"));
     expect(departureOnLeave(typed(at("09:30"))).draft).toBe(at("09:30"));
   });
@@ -177,7 +200,10 @@ describe("stopRows", () => {
       ["Km 150", "Slovenia", "150 km", "23:23", null],
       ["Ljubljana", "Slovenia", "140 km", "00:00", "Sun, Dec 20"],
     ]);
-    expect(rows[0]?.edge).toBe(true);
+    expect(rows.map((row) => row.chosen)).toEqual([true, false, false]);
+    expect(stopRows([stop("via", "Novo Mesto", 70, 3000)], departure, null, t)[0]?.chosen).toBe(
+      true,
+    );
     expect(rows[1]?.weather).toEqual({
       kind: "rain",
       condition: "Slight rain",

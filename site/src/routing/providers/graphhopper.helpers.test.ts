@@ -17,6 +17,7 @@ describe("routeRequestBody", () => {
     expect(body["alternative_route.max_paths"]).toBe(3);
     expect(body.details).toEqual(["time", "distance", "street_ref", "country"]);
     expect(body.points_encoded).toBe(false);
+    expect(body.instructions).toBe(true);
   });
 
   it("asks for one path through a stop between", () => {
@@ -56,6 +57,74 @@ describe("parseRoutes", () => {
       { code: "HR", fromKm: 0 },
       { code: "SI", fromKm: 40.1 },
     ]);
+  });
+
+  describe("the stop on the way", () => {
+    const throughVia = () => {
+      const path = structuredClone(fixture.paths[0]) as Record<string, unknown>;
+      path.snapped_waypoints = {
+        type: "LineString",
+        coordinates: [
+          [15.9819, 45.8131],
+          [15.5001, 45.9001],
+          [14.5058, 46.0569],
+        ],
+      };
+      return path;
+    };
+
+    it("is reached where the instruction saying so starts", () => {
+      expect(routes?.[0]?.via).toBeUndefined();
+      const path = throughVia();
+      path.instructions = [
+        { sign: 0, interval: [0, 2], distance: 30_000, time: 1_200_000 },
+        { sign: 2, interval: [2, 3], distance: 10_100, time: 600_000 },
+        { sign: 5, interval: [3, 3], distance: 0, time: 0 },
+        { sign: 4, interval: [7, 7], distance: 0, time: 0 },
+      ];
+      // Snapped near the sixth point, so only the instruction gives the fourth.
+      path.snapped_waypoints = {
+        type: "LineString",
+        coordinates: [
+          [15.9819, 45.8131],
+          [14.9, 46],
+          [14.5058, 46.0569],
+        ],
+      };
+      const [route] = parseRoutes({ paths: [path] }) ?? [];
+      // The fourth point, where the first time interval ends.
+      expect(route?.via).toEqual({ km: 40.1, seconds: 1800 });
+    });
+
+    it("falls back to the path's point it was snapped to", () => {
+      const [route] = parseRoutes({ paths: [throughVia()] }) ?? [];
+      expect(route?.via).toEqual({ km: 40.1, seconds: 1800 });
+    });
+
+    it("takes the later of two passes by the spot it was snapped to", () => {
+      const coordinates = [
+        [15, 45],
+        [15.1, 45],
+        [15.2, 45],
+        [15.1, 45],
+        [15.1, 45.1],
+      ];
+      const path = {
+        distance: 40_000,
+        time: 1_800_000,
+        points: { type: "LineString", coordinates },
+        snapped_waypoints: {
+          type: "LineString",
+          coordinates: [
+            [15, 45],
+            [15.1, 45],
+            [15.1, 45.1],
+          ],
+        },
+      };
+      const [route] = parseRoutes({ paths: [path] }) ?? [];
+      expect(route?.via?.km).toBe(route?.points[3]?.km);
+    });
   });
 
   it("spreads time by distance when there are no time details", () => {

@@ -1,4 +1,5 @@
 import { localDay } from "@/i18n/format";
+import { nextHourStart } from "@/shared/clock";
 import type { City } from "@/weather/types";
 
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
@@ -48,7 +49,7 @@ export function parsePlace(value: string | null): City | null {
   return { id: `${latitude}-${longitude}`, name, country: country.trim(), latitude, longitude };
 }
 
-const DEPART = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const DEPART = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 function wholeNumber(value: string | null): number | null {
   if (value === null || !/^\d+$/.test(value)) return null;
@@ -86,18 +87,34 @@ export function tripQuery(settings: TripSettings): string {
   return params.toString();
 }
 
-/** The next full hour after `now`, as local wall time, e.g. "2026-12-19T10:00". */
-export function nextFullHour(now: Date): string {
-  const next = new Date(now);
-  next.setMinutes(0, 0, 0);
-  next.setHours(next.getHours() + 1);
-  return `${localDay(next)}T${String(next.getHours()).padStart(2, "0")}:00`;
+/** A moment as local wall time to the minute, e.g. "2026-12-19T10:00". */
+function wallTime(moment: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${localDay(moment)}T${two(moment.getHours())}:${two(moment.getMinutes())}`;
 }
 
-/** The instant a local wall time stands for where the viewer is, or null when it isn't one. */
+/** The next full hour after `now`, as local wall time, e.g. "2026-12-19T10:00". A wall time in
+ * the hour the clocks go back over reads as its first pass, so during that pass the next hour
+ * that reads as still ahead is the one after (03:00, not a 02:00 already gone). */
+export function nextFullHour(now: Date): string {
+  let hour = nextHourStart(now);
+  let text = wallTime(new Date(hour));
+  while ((departureInstant(text) ?? hour) <= now.getTime()) {
+    hour += 3_600_000;
+    text = wallTime(new Date(hour));
+  }
+  return text;
+}
+
+/** The instant a local wall time stands for where the viewer is, or null when it isn't one: a
+ * date that doesn't exist (31 February) or a part out of range (24:00) is refused, as Date would
+ * roll it over. A time in the hour the clocks skip stands, moved on by that hour, as Date does. */
 export function departureInstant(depart: string): number | null {
-  if (!DEPART.test(depart)) return null;
-  // Without an offset, a date-time string is read as local time.
-  const instant = new Date(depart).getTime();
-  return Number.isNaN(instant) ? null : instant;
+  const parts = DEPART.exec(depart)?.slice(1).map(Number);
+  if (!parts) return null;
+  const [year = 0, month = 0, day = 0, hour = 0, minute = 0] = parts;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return null;
+  if (hour > 23 || minute > 59) return null;
+  return new Date(year, month - 1, day, hour, minute).getTime();
 }

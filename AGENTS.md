@@ -70,8 +70,11 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   in `provider.ts`, and add a recorded answer to `provider.test.ts`, whose contract test checks
   every registered adapter's output. Today: GraphHopper (key `GRAPHHOPPER_API_KEY`, never sent
   to the browser or logged; every search costs credits, so routes are only fetched on "Find
-  routes" or a shared link, and `/api/routes` allows each IP 20 searches an hour, counted in
-  memory per server instance, not globally: a firewall rule at the host can limit on top; the IP
+  routes" or a shared link, and `/api/routes` allows each IP 10 searches an hour and all clients
+  together 100 a UTC day (then answering `quotaExceeded`, about 200 of the free 500 credits),
+  both counted in memory per server instance, not globally: a restart or another instance starts
+  at zero, so the daily budget limits a burst, not the day's credits, and GraphHopper's own limit
+  (also `quotaExceeded`) holds beyond it; a firewall rule at the host can limit on top; the IP
   comes from `x-real-ip` / `x-forwarded-for`, which Vercel sets and a client can fake on a host
   without such a proxy) for routes; for towns, GeoNames by default: no service, a list of
   the world's places of 5,000 people or more bundled at `routing/data/towns.tsv` (CC BY 4.0,

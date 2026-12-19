@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { msUntilNextTick, tickStart } from "@/shared/clock";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { msUntilNextTick, nextHourStart, tickStart } from "@/shared/clock";
 
 describe("msUntilNextTick", () => {
   it("counts to the next local midnight, across a month's end", () => {
@@ -20,5 +20,26 @@ describe("tickStart", () => {
     expect(tickStart(new Date(2026, 11, 19, 11, 0), "hour")).not.toBe(tickStart(morning, "hour"));
     expect(tickStart(new Date(2026, 11, 19, 23, 59), "day")).toBe(tickStart(morning, "day"));
     expect(tickStart(new Date(2026, 11, 20, 0, 0), "day")).not.toBe(tickStart(morning, "day"));
+  });
+});
+
+describe("on the night the clocks go back", () => {
+  // Zagreb goes from 03:00 summer time back to 02:00 at 01:00 UTC on 25 October 2026, so the
+  // local hour from 02:00 comes twice.
+  beforeEach(() => {
+    vi.stubEnv("TZ", "Europe/Zagreb");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const firstPass = new Date(Date.UTC(2026, 9, 25, 0, 30));
+  const secondPass = new Date(Date.UTC(2026, 9, 25, 1, 30));
+
+  it("moves on an hour at a time through the repeated hour", () => {
+    expect([firstPass.getHours(), secondPass.getHours()]).toEqual([2, 2]);
+    expect(msUntilNextTick(firstPass, "hour")).toBe(30 * 60_000);
+    expect(nextHourStart(firstPass)).toBe(Date.UTC(2026, 9, 25, 1));
+    expect(tickStart(secondPass, "hour")).toBe(Date.UTC(2026, 9, 25, 1));
+    expect(tickStart(secondPass, "hour")).not.toBe(tickStart(firstPass, "hour"));
   });
 });

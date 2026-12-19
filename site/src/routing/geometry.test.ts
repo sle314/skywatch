@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { haversineKm, pointAtKm, sampleRoute, thinPoints } from "@/routing/geometry";
+import { haversineKm, nearestPoint, pointAtKm, sampleRoute, thinPoints } from "@/routing/geometry";
 import type { RoutePoint } from "@/routing/types";
 
 const point = (km: number, seconds = km * 36): RoutePoint => ({
@@ -15,6 +15,15 @@ describe("haversineKm", () => {
     const ljubljana = { latitude: 46.0569, longitude: 14.5058 };
     expect(haversineKm(zagreb, ljubljana)).toBeCloseTo(117.2, 0);
     expect(haversineKm(zagreb, zagreb)).toBe(0);
+  });
+});
+
+describe("nearestPoint", () => {
+  it("finds the route's point nearest a place, the earlier of two passes", () => {
+    const there = [0, 10, 20].map((km) => point(km));
+    const back = [10, 0].map((km) => ({ ...point(km), km: 40 - km }));
+    expect(nearestPoint([...there, ...back], { latitude: 45.01, longitude: 15.11 })?.km).toBe(10);
+    expect(nearestPoint([], { latitude: 45, longitude: 15 })).toBeNull();
   });
 });
 
@@ -38,6 +47,22 @@ describe("pointAtKm", () => {
     expect(at?.km).toBe(20);
     expect(at?.seconds).toBe(900);
     expect(at?.longitude).toBeCloseTo(15.2);
+  });
+
+  it("goes the short way across the antimeridian", () => {
+    const east = { latitude: -17, longitude: 179.5, km: 0, seconds: 0 };
+    const west = { latitude: -17, longitude: -179.5, km: 100, seconds: 3600 };
+    expect(pointAtKm([east, west], 25)?.longitude).toBeCloseTo(179.75);
+    expect(pointAtKm([east, west], 75)?.longitude).toBeCloseTo(-179.75);
+    expect(
+      pointAtKm(
+        [
+          { ...west, km: 0 },
+          { ...east, km: 100 },
+        ],
+        50,
+      )?.longitude,
+    ).toBeCloseTo(-180);
   });
 
   it("clamps to the ends", () => {

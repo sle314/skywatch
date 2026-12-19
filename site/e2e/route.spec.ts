@@ -21,7 +21,7 @@ const routeCards = (page: Page) =>
 const stops = (page: Page) => page.getByRole("list", { name: trip.stops }).getByRole("listitem");
 
 test("finds routes and shows the weather at each town on the way", async ({ page }) => {
-  await fakeOpenMeteo(page);
+  const openMeteo = await fakeOpenMeteo(page);
   const calls = await fakeRouteApi(page);
   await page.goto("/route");
   await expect(page.getByRole("heading", { name: trip.title, level: 1 })).toBeVisible();
@@ -83,15 +83,20 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(page).toHaveURL(/spacing=200/);
   await expect(stops(page)).toHaveCount(15);
 
-  // Back to a route and spacing already seen: nothing is asked again.
   await page.keyboard.press("Home");
   await expect(spacingValue(page, "25 km")).toBeVisible();
   await expect(stops(page)).toHaveCount(114);
+  await expect(stops(page).first()).toContainText("Clear");
+  const forecastRequests = openMeteo.requests;
+
+  // Back to a route and spacing already seen: nothing is asked again, the forecast neither.
   await page.keyboard.press("ArrowRight");
   await expect(spacingValue(page, "50 km")).toBeVisible();
   await cards.first().click();
   await expect(stops(page)).toHaveCount(55);
+  await expect(stops(page).first()).toContainText("Clear");
   expect(calls).toEqual({ routes: 1, towns: 4 });
+  expect(openMeteo.requests).toBe(forecastRequests);
 });
 
 test("a shared trip loads by itself, and says where the forecast ends", async ({ page }) => {

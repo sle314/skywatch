@@ -11,7 +11,11 @@ export const ROUTE_ALTERNATIVES = 3;
 export const MAX_TOWN_SAMPLES = 1000;
 export const MAX_TOWN_RADIUS_KM = 25;
 /** Route searches one client may make per window, as each spends the routing provider's credits. */
-export const ROUTE_SEARCH_LIMIT = { searches: 20, windowMs: 60 * 60 * 1000 };
+export const ROUTE_SEARCH_LIMIT = { searches: 10, windowMs: 60 * 60 * 1000 };
+/** Route searches all clients together may make per UTC day on one server instance, about 200
+ * of GraphHopper's free 500 credits. Each instance counts from zero when it starts, so this
+ * limits a burst, not the day's credits. */
+export const ROUTE_SEARCH_DAILY_BUDGET = 100;
 /** Town lookups one client may make per window: a trip asks once per route and spacing, and an
  * Overpass place finder would otherwise relay anyone's queries under this site's fair use. */
 export const TOWNS_LOOKUP_LIMIT = { lookups: 120, windowMs: 60 * 60 * 1000 };
@@ -108,6 +112,31 @@ export function rateLimiter({
     /** How many clients are remembered. */
     get size() {
       return windows.size;
+    },
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Allows `limit` requests per UTC day across all clients, kept in memory per server instance. */
+export function dailyBudget(limit: number) {
+  let day = -1;
+  let count = 0;
+  return {
+    /** Counts a request, saying whether the day's budget still covers it. */
+    allow(now: number): boolean {
+      const today = Math.floor(now / DAY_MS);
+      if (today !== day) {
+        day = today;
+        count = 0;
+      }
+      if (count >= limit) return false;
+      count += 1;
+      return true;
+    },
+    /** Hands back a request counted at `now` that turned out to cost nothing. */
+    giveBack(now: number) {
+      if (Math.floor(now / DAY_MS) === day) count = Math.max(0, count - 1);
     },
   };
 }

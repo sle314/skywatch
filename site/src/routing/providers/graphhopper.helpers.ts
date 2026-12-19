@@ -19,7 +19,8 @@ export function routeRequestBody(points: LatLon[], alternatives: number) {
     points: points.map((point) => [point.longitude, point.latitude]),
     profile: "car",
     points_encoded: false,
-    instructions: false,
+    // Only to find where the route reaches a stop on the way; they cost no extra credits.
+    instructions: true,
     details: ["time", "distance", "street_ref", "country"],
   };
   if (points.length === 2 && alternatives > 1) {
@@ -82,6 +83,46 @@ function coordinates(path: Record<string, unknown>): LatLon[] {
   });
 }
 
+/** GraphHopper's instruction sign for reaching a stop on the way. */
+const REACHED_VIA = 5;
+
+/** The index into the path's points where an instruction says it reached the stop on the way. */
+function viaInstructionIndex(path: Record<string, unknown>, count: number): number | null {
+  if (!Array.isArray(path.instructions)) return null;
+  for (const instruction of path.instructions) {
+    if (!isRecord(instruction) || instruction.sign !== REACHED_VIA) continue;
+    const from = Array.isArray(instruction.interval) ? instruction.interval[0] : null;
+    if (isNumber(from) && from >= 0 && from < count) return from;
+  }
+  return null;
+}
+
+/** The index of the path's point nearest the middle waypoint GraphHopper snapped the stop on
+ * the way to; the last of equally near points, as a route can pass the spot before reaching it. */
+function snappedViaIndex(path: Record<string, unknown>, line: LatLon[]): number | null {
+  const waypoints = coordinates({ points: path.snapped_waypoints });
+  const via = waypoints.length === 3 ? waypoints[1] : undefined;
+  if (!via) return null;
+  let nearest = 0;
+  line.forEach((point, i) => {
+    if (haversineKm(point, via) <= haversineKm(line[nearest] ?? point, via)) nearest = i;
+  });
+  return nearest;
+}
+
+/** Where the route reaches its stop on the way: from its instructions, else from where the stop
+ * was snapped to the path. */
+function viaOf(
+  path: Record<string, unknown>,
+  line: LatLon[],
+  km: number[],
+  seconds: number[],
+): Route["via"] {
+  const index = viaInstructionIndex(path, line.length) ?? snappedViaIndex(path, line);
+  if (index === null) return undefined;
+  return { km: round(km[index] ?? 0, 2), seconds: Math.round(seconds[index] ?? 0) };
+}
+
 function roadsOf(entries: Interval[], km: number[]): RouteRoad[] {
   const roads = new Map<string, number>();
   for (const [from, to, value] of entries) {
@@ -136,6 +177,7 @@ function routeOf(path: unknown, index: number): Route | null {
     km: round(km[i] ?? 0, 2),
     seconds: Math.round(seconds[i] ?? 0),
   }));
+  const via = viaOf(path, line, km, seconds);
   return {
     id: String(index),
     distanceKm: round(distance / 1000, 1),
@@ -143,6 +185,7 @@ function routeOf(path: unknown, index: number): Route | null {
     points: thinPoints(points, POINT_STEP_KM),
     roads: roadsOf(intervals(path.details, "street_ref", count), km),
     countries: countriesOf(intervals(path.details, "country", count), km),
+    ...(via ? { via } : {}),
   };
 }
 

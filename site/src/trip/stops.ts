@@ -1,15 +1,15 @@
 import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
-import { haversineKm, sampleRoute } from "@/routing/geometry";
-import type { RouteCountry, RoutePoint, Town } from "@/routing/types";
+import { haversineKm, nearestPoint, pointAtKm, sampleRoute } from "@/routing/geometry";
+import type { Route, RouteCountry, RoutePoint, Town } from "@/routing/types";
 import { nearestHour, type Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 /** A place along the trip that gets a forecast. */
 export interface Stop {
   id: string;
-  /** "start" and "end" are the trip's own places, "town" the nearest one to a point on the way,
-   * "mark" a point with no town near, named by its km. */
-  kind: "start" | "end" | "town" | "mark";
+  /** "start", "via" and "end" are the trip's own places, "town" the nearest one to a point on the
+   * way, "mark" a point with no town near, named by its km. */
+  kind: "start" | "via" | "end" | "town" | "mark";
   name: string;
   /** The country the route is in there, ISO 3166-1 alpha-2 ("" unknown). */
   countryCode: string;
@@ -40,20 +40,60 @@ export function countryAt(countries: RouteCountry[], km: number): string {
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** How far along the route either side of the stop on the way its shape is judged. */
+const TURN_WINDOW_KM = 10;
+/** Closer than this, the route's points either side of the stop on the way mean it turned back:
+ * a route passing straight through has them about twice the window apart. Judged by shape, not
+ * heading, so a loop or roundabout at the turnaround still counts. */
+const TURNED_BACK_KM = 10;
+
+/** Where the route meets its stop on the way, and whether it turns back there. */
+export interface ViaOnRoute {
+  city: City;
+  at: RoutePoint;
+  turnsBack: boolean;
+}
+
+/** The stop on the way on `route`: where the provider says the route reaches it, else the
+ * route's point nearest it. */
+export function viaOnRoute(route: Pick<Route, "points" | "via">, city: City): ViaOnRoute | null {
+  const reached = route.via ? pointAtKm(route.points, route.via.km) : null;
+  const at =
+    reached && route.via
+      ? { ...reached, seconds: route.via.seconds }
+      : nearestPoint(route.points, city);
+  if (!at) return null;
+  // Clamped to the route's ends.
+  const before = pointAtKm(route.points, at.km - TURN_WINDOW_KM);
+  const after = pointAtKm(route.points, at.km + TURN_WINDOW_KM);
+  const turnsBack =
+    before !== null && after !== null && haversineKm(before, after) < TURNED_BACK_KM;
+  return { city, at, turnsBack };
+}
+
 /**
  * The trip's stops: its start, the town nearest each sample between (`towns[i]` belongs to
- * `samples[i + 1]`), and its end. A town that is nearest to several samples in a row is kept
- * once, at the sample that passes closest; a town named like the start or end is left out.
+ * `samples[i + 1]`), its stop on the way, and its end. Each leg lists a town once, at the first
+ * samples it wins (the closest of those in a row): a big town can win samples on both sides of a
+ * smaller one, and a ring road keeps winning its city. Only when the route turns back at the stop
+ * on the way, the one turnaround the trip knows of, may the way back list a town again. A town
+ * named like one of the trip's own places within a spacing of it as the crow flies is left out,
+ * as that place stands for it.
  */
 export function buildStops(
   samples: RoutePoint[],
   towns: (Town | null)[],
-  trip: { from: City; to: City; countries: RouteCountry[] },
+  trip: {
+    from: City;
+    to: City;
+    via?: ViaOnRoute | null;
+    countries: RouteCountry[];
+  },
 ): Stop[] {
   const first = samples[0];
   const last = samples.at(-1);
   if (!first || !last) return [];
-  const place = (city: City, point: RoutePoint, kind: "start" | "end"): Stop => ({
+  const place = (city: City, point: RoutePoint, kind: "start" | "via" | "end"): Stop => ({
     id: kind,
     kind,
     name: city.name,
@@ -63,11 +103,24 @@ export function buildStops(
     km: point.km,
     seconds: point.seconds,
   });
+  // Samples are evenly spaced but for the last.
+  const spacingKm = (samples[1]?.km ?? last.km) - first.km;
+  // As the crow flies, so a namesake on a winding approach still counts as near.
+  const own = [trip.from, trip.to, ...(trip.via ? [trip.via.city] : [])];
+  const standsFor = (town: Town) =>
+    own.some((city) => sameName(town.name, city.name) && haversineKm(town, city) <= spacingKm);
+  const via = trip.via;
 
   const between: { stop: Stop; distance: number }[] = [];
+  let listed = new Set<string>();
+  let backLeg = false;
   samples.slice(1, -1).forEach((sample, index) => {
     const town = towns[index] ?? null;
-    if (town && (sameName(town.name, trip.from.name) || sameName(town.name, trip.to.name))) return;
+    if (town && standsFor(town)) return;
+    if (via?.turnsBack && !backLeg && sample.km >= via.at.km) {
+      backLeg = true;
+      listed = new Set();
+    }
     const stop: Stop = {
       id: town ? town.id : `km-${Math.round(sample.km)}`,
       kind: town ? "town" : "mark",
@@ -79,20 +132,26 @@ export function buildStops(
       seconds: sample.seconds,
     };
     const distance = town ? haversineKm(sample, town) : 0;
-    const previous = between.at(-1);
-    if (previous?.stop.id === stop.id) {
-      if (distance < previous.distance) between[between.length - 1] = { stop, distance };
-    } else if (!between.some((entry) => entry.stop.id === stop.id)) {
-      // A big town can win samples on both sides of a smaller one; it is listed once, first.
+    if (!listed.has(stop.id)) {
+      listed.add(stop.id);
       between.push({ stop, distance });
+      return;
+    }
+    // Still the same run of samples: keep the one passing closest.
+    const previous = between.at(-1);
+    if (previous?.stop.id === stop.id && distance < previous.distance) {
+      between[between.length - 1] = { stop, distance };
     }
   });
 
-  return [
-    place(trip.from, first, "start"),
-    ...between.map(({ stop }) => stop),
-    place(trip.to, last, "end"),
-  ];
+  const stops = [place(trip.from, first, "start"), ...between.map(({ stop }) => stop)];
+  if (trip.via) {
+    const via = place(trip.via.city, trip.via.at, "via");
+    const after = stops.findIndex((stop) => stop.km > via.km);
+    stops.splice(after === -1 ? stops.length : after, 0, via);
+  }
+  stops.push(place(trip.to, last, "end"));
+  return stops;
 }
 
 /** From the departure to the arrival at the last stop. */

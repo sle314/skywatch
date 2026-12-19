@@ -24,6 +24,7 @@ if [[ "$part" == all || "$part" == site ]]; then
   step "site: tests";   pnpm test
   if [[ "$quick" != --quick ]]; then
     step "site: build";         pnpm build
+    step "site: traces";        "$root/scripts/check-traces.sh"
     step "site: browser tests"; pnpm e2e
   fi
 fi

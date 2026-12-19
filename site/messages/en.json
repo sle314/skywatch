@@ -227,6 +227,8 @@
     "loadingForecast": "Loading the forecast",
     "forecastFailed": "The forecast couldn't be loaded.",
     "beyond": "No forecast yet",
-    "past": "No forecast for past hours"
+    "past": "No forecast for past hours",
+    "timesIn": "Times in {zone}",
+    "nonStop": "Arrival times assume driving without breaks or overnight stops."
   }
 }

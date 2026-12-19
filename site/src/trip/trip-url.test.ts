@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   departureInstant,
   nextFullHour,
@@ -93,9 +93,52 @@ describe("departure", () => {
     expect(nextFullHour(new Date(2026, 11, 31, 23, 0))).toBe("2027-01-01T00:00");
   });
 
+  it("gives an hour still ahead on the night the clocks go back", () => {
+    // Zagreb goes from 03:00 summer time back to 02:00 at 01:00 UTC, so "02:00" reads as the
+    // first pass: from 02:30 summer time that is gone, and 03:00 is next.
+    vi.stubEnv("TZ", "Europe/Zagreb");
+    try {
+      const firstPass = new Date(Date.UTC(2026, 9, 25, 0, 30));
+      const next = nextFullHour(firstPass);
+      expect(next).toBe("2026-10-25T03:00");
+      expect(departureInstant(next)).toBeGreaterThan(firstPass.getTime());
+      expect(nextFullHour(new Date(Date.UTC(2026, 9, 24, 23, 30)))).toBe("2026-10-25T02:00");
+      expect(nextFullHour(new Date(Date.UTC(2026, 9, 25, 1, 30)))).toBe("2026-10-25T03:00");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("reads local wall time as an instant", () => {
     expect(departureInstant("2026-12-19T10:00")).toBe(new Date(2026, 11, 19, 10, 0).getTime());
     expect(departureInstant("2026-12-19")).toBeNull();
     expect(departureInstant("2026-13-45T10:00")).toBeNull();
+  });
+
+  it("lets a time in the hour the clocks skip stand, moved on by that hour", () => {
+    // Zagreb skips from 02:00 to 03:00 winter time at 01:00 UTC on 29 March 2026.
+    vi.stubEnv("TZ", "Europe/Zagreb");
+    try {
+      // 02:30 is read as 03:30 summer time, 01:30 UTC.
+      expect(departureInstant("2026-03-29T02:30")).toBe(Date.UTC(2026, 2, 29, 1, 30));
+      expect(parseTrip(new URLSearchParams("depart=2026-03-29T02:30")).depart).toBe(
+        "2026-03-29T02:30",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("accepts the 29th of February only in a leap year", () => {
+    expect(departureInstant("2028-02-29T10:00")).toBe(new Date(2028, 1, 29, 10).getTime());
+    expect(departureInstant("2026-02-29T10:00")).toBeNull();
+  });
+
+  it("refuses a date or time that would roll over to another", () => {
+    expect(departureInstant("2026-02-31T10:00")).toBeNull();
+    expect(departureInstant("2026-02-28T24:00")).toBeNull();
+    expect(departureInstant("2026-02-28T10:60")).toBeNull();
+    expect(parseTrip(new URLSearchParams("depart=2026-02-31T10:00")).depart).toBeNull();
+    expect(parseTrip(new URLSearchParams("depart=2026-02-28T24:00")).depart).toBeNull();
   });
 });

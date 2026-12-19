@@ -16,6 +16,8 @@ The list of towns with their arrival weather is built (see `docs/product.md`). S
   on y. The stops already carry their arrival and hourly forecast to draw it from.
 - Advice: compare departure times across the forecast days and suggest when to leave to
   avoid the worst weather.
+- Driving hours per day (overnight gaps) for multi-day trips.
+- Show each stop's local time.
 
 ## Accounts
 

@@ -11,10 +11,17 @@ it.
 Built with Next.js 16, React 19, Tailwind 4, shadcn/ui on Base UI, next-intl, Biome, Vitest and
 Playwright, checked in CI and deployed to Vercel from GitHub Actions.
 
-## Run it
+## Requirements
 
-Requires Node 26 (`.node-version`), pnpm 12 (pinned in `site/package.json`; `corepack
-enable` provides it), Docker (for Semgrep) and uv (for prek, the git hook runner).
+- Node 26: with [mise](https://mise.jdx.dev), the committed `mise.toml` selects it in this
+  folder without any user config (`mise trust && mise install` once per checkout). CI and
+  Vercel read `.node-version`; change both together.
+- pnpm 12, pinned in `site/package.json`. Node 26 no longer bundles corepack, so
+  `npm install -g corepack && corepack enable` provides it.
+- Docker, for Semgrep.
+- uv, for prek, the git hook runner.
+
+## Run it
 
 ```sh
 cd site
@@ -39,7 +46,7 @@ one, the route view says routing isn't set up and the rest of the site works as 
 | Variable | Does |
 |---|---|
 | `ROUTING_PROVIDER` | which adapter plans routes; `graphhopper` (default) |
-| `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2. `/api/routes` allows each IP 20 searches an hour per server instance, the IP read from headers Vercel sets (another host without such a proxy lets clients fake them) |
+| `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2. `/api/routes` allows each IP 10 searches an hour and all clients 100 a UTC day, both counted per server instance (a restart or another instance starts at zero, so the daily budget limits a burst, not the day's credits; GraphHopper's own limit answers "limit reached" beyond it), the IP read from headers Vercel sets (another host without such a proxy lets clients fake them) |
 | `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy; routes up to about 5,000 km at 25 km spacing, where GeoNames has no such limit) |
 | `OVERPASS_URL` | other Overpass instances to use instead of the public ones, comma-separated |
 

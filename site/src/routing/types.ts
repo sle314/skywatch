@@ -30,13 +30,16 @@ export interface Route {
   durationSeconds: number;
   /** Roughly one point per km, start and end included. */
   points: RoutePoint[];
+  /** Where the route reaches its stop on the way, when there is one and the provider says. */
+  via?: { km: number; seconds: number };
   /** In the order the route first takes them. */
   roads: RouteRoad[];
   /** In the order the route crosses them. */
   countries: RouteCountry[];
 }
 
-/** `quotaExceeded` is the routing provider's own limit, `tooMany` this site's limit per client. */
+/** `quotaExceeded` is the routing provider's own limit or this site's daily budget, `tooMany` this
+ * site's limit per client. */
 export type RoutingError =
   | "notConfigured"
   | "badInput"

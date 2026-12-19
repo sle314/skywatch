@@ -73,6 +73,8 @@ describe("routing providers", () => {
       alternatives: 3,
     });
     expect(result.ok).toBe(true);
+    // An empty answer would pass every check below without testing the adapter's reading.
+    expect(result.ok && result.routes.length).toBeGreaterThan(0);
     if (result.ok) result.routes.forEach(expectRoute);
   });
 
@@ -111,6 +113,7 @@ describe("place finders", () => {
     );
     expect(result.ok && result.towns).toHaveLength(points.length);
     expect(result.ok && result.source).toBe(recorded?.source);
+    expect(result.ok && result.towns.some((town) => town !== null)).toBe(true);
     if (result.ok) result.towns.forEach(expectTown);
   });
 

@@ -55,12 +55,12 @@ export function Stops({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function StopItem({ edge, children }: { edge: boolean; children: ReactNode }) {
+export function StopItem({ chosen, children }: { chosen: boolean; children: ReactNode }) {
   return (
     <li
       className={cn(
         "grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)] sm:px-4",
-        edge && "bg-secondary/50",
+        chosen && "bg-secondary/50",
       )}
     >
       {children}
@@ -118,6 +118,10 @@ export function StopNote({ children }: { children: string }) {
       {children}
     </span>
   );
+}
+
+export function StopsNote({ children }: { children: string }) {
+  return <p className="px-1 text-xs text-muted-foreground">{children}</p>;
 }
 
 export function TownsCredit({ children }: { children: ReactNode }) {
