@@ -1,4 +1,4 @@
-import { ArrowDownUp, Search } from "lucide-react";
+import { ArrowDownUp, RotateCcw, Search } from "lucide-react";
 import type { ChangeEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { Slider } from "@/shared/ui/slider";
@@ -126,6 +126,15 @@ export function FindButton({
   return (
     <Button size="lg" disabled={disabled} onClick={onClick}>
       <Search aria-hidden="true" />
+      {children}
+    </Button>
+  );
+}
+
+export function StartOverButton({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <Button variant="ghost" onClick={onClick}>
+      <RotateCcw aria-hidden="true" />
       {children}
     </Button>
   );

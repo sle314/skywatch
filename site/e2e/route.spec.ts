@@ -149,3 +149,96 @@ test("lists places by km when towns can't be looked up, and retries", async ({ p
   await expect(stops(page).nth(1)).toContainText("Town 1");
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });
+
+const tripKept = (page: Page) => page.evaluate(() => localStorage.getItem("weather-trip"));
+
+test("keeps the trip when switching views and between visits", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  const calls = await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  const address = page.url();
+
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(page).toHaveURL(address);
+  await expect(routeCards(page)).toHaveCount(2);
+  await expect(stops(page)).toHaveCount(55);
+  // The session's answers are used again, so no route is searched twice.
+  expect(calls.routes).toBe(1);
+
+  // A full load empties those answers, so each of these searches again.
+  await page.reload();
+  await expect(stops(page)).toHaveCount(55);
+  expect(calls.routes).toBe(2);
+  await page.goto("/route");
+  await expect(page).toHaveURL(address);
+  await expect(stops(page)).toHaveCount(55);
+  expect(calls.routes).toBe(3);
+});
+
+test("keeps the trip when the Route link is clicked on it", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  const address = page.url();
+
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole("main").getByText("Zagreb, Croatia")).toBeVisible();
+  await expect(routeCards(page)).toHaveCount(2);
+  await expect(stops(page)).toHaveCount(55);
+});
+
+test("keeps each tab's own trip when switching views", async ({ page, context }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+
+  const other = await context.newPage();
+  await fakeOpenMeteo(other);
+  await fakeRouteApi(other);
+  await other.goto(`${sharedTrip}&spacing=200`);
+  await expect(spacingValue(other, "200 km")).toBeVisible();
+
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(page).toHaveURL(/from=Zagreb/);
+  await expect(page).not.toHaveURL(/spacing=200/);
+  await expect(spacingValue(page, "50 km")).toBeVisible();
+});
+
+test("keeps a shared link just opened over an older trip", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  await page.goto(`${sharedTrip}&spacing=200`);
+  await expect(spacingValue(page, "200 km")).toBeVisible();
+
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(page).toHaveURL(/spacing=200/);
+  await expect(spacingValue(page, "200 km")).toBeVisible();
+});
+
+test("starts over with New trip", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  expect(await tripKept(page)).toContain("from=Zagreb");
+
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(page).toHaveURL(/\/route$/);
+  await expect(page.getByRole("searchbox", { name: trip.startSearch })).toHaveValue("");
+  await expect(page.getByRole("searchbox", { name: trip.endSearch })).toHaveValue("");
+  await expect(routeCards(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: trip.newTrip })).toHaveCount(0);
+  expect(await tripKept(page)).toBeNull();
+});

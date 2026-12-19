@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadRoutes, loadTowns } from "@/routing/route-api";
+import { holdsRoutes, loadRoutes, loadTowns } from "@/routing/route-api";
 
 const zagreb = { latitude: 45.81, longitude: 15.98 };
 const lisbon = { latitude: 38.72, longitude: -9.14 };
@@ -31,6 +31,30 @@ describe("loadRoutes", () => {
     expect(await loadRoutes(points)).toEqual({ ok: false, error: "quotaExceeded" });
     await loadRoutes(points);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells which points this page holds found routes for, once they are found", async () => {
+    const madrid = { latitude: 40.42, longitude: -3.7 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true, routes: [] })),
+    );
+    expect(holdsRoutes([madrid, lisbon])).toBe(false);
+    const answer = loadRoutes([madrid, lisbon]);
+    expect(holdsRoutes([madrid, lisbon])).toBe(false);
+    await answer;
+    expect(holdsRoutes([madrid, lisbon])).toBe(true);
+    expect(holdsRoutes([lisbon, madrid])).toBe(false);
+  });
+
+  it("holds no routes for a search that failed", async () => {
+    const paris = { latitude: 48.86, longitude: 2.35 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: false, error: "quotaExceeded" })),
+    );
+    await loadRoutes([paris, lisbon]);
+    expect(holdsRoutes([paris, lisbon])).toBe(false);
   });
 
   it("is unavailable when the app can't be reached", async () => {

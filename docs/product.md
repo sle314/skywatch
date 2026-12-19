@@ -31,6 +31,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   for the chosen one, the nearest town about every N km is listed with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind).
   Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
-  address, so it can be bookmarked and shared; a shared link finds its routes by itself.
+  address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
+  trip is kept between views and visits, like the cities (a departure already past moves to
+  the next full hour); New trip starts over.
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

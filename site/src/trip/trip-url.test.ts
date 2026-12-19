@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   departureInstant,
+  holdsTrip,
   nextFullHour,
   parsePlace,
   parseTrip,
   placeParam,
+  restoredQuery,
   SPACING_KM,
   tripQuery,
 } from "@/trip/trip-url";
@@ -140,5 +142,37 @@ describe("departure", () => {
     expect(departureInstant("2026-02-28T10:60")).toBeNull();
     expect(parseTrip(new URLSearchParams("depart=2026-02-31T10:00")).depart).toBeNull();
     expect(parseTrip(new URLSearchParams("depart=2026-02-28T24:00")).depart).toBeNull();
+  });
+});
+
+describe("a kept trip", () => {
+  const kept = `from=${encodeURIComponent(placeParam(zagreb))}&to=${encodeURIComponent(placeParam(lisbon))}`;
+  const now = new Date(2026, 11, 19, 9, 0).getTime();
+
+  it("drops a departure already past, so the trip leaves at the next hour", () => {
+    const restored = restoredQuery(`${kept}&depart=2026-12-19T08%3A00&spacing=100`, now);
+    expect(parseTrip(new URLSearchParams(restored))).toMatchObject({
+      from: zagreb,
+      to: lisbon,
+      depart: null,
+      spacing: 100,
+    });
+    expect(
+      parseTrip(new URLSearchParams(restoredQuery(`${kept}&depart=2026-12-19T09%3A00`, now)))
+        .depart,
+    ).toBeNull();
+  });
+
+  it("keeps a departure still ahead", () => {
+    const restored = restoredQuery(`${kept}&depart=2026-12-19T10%3A00&route=1`, now);
+    expect(parseTrip(new URLSearchParams(restored))).toMatchObject({
+      depart: "2026-12-19T10:00",
+      route: 1,
+    });
+  });
+
+  it("is a trip only when it names a place", () => {
+    expect(holdsTrip(parseTrip(new URLSearchParams(kept)))).toBe(true);
+    expect(holdsTrip(parseTrip(new URLSearchParams("spacing=100")))).toBe(false);
   });
 });

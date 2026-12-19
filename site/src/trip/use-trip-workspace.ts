@@ -1,4 +1,4 @@
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ChangeEvent, use, useMemo, useState } from "react";
 import { browser } from "react-dom";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
@@ -17,8 +17,8 @@ import {
 } from "@/trip/stops";
 import {
   departureInstant,
+  holdsTrip,
   nextFullHour,
-  parseTrip,
   type TripSettings,
   tripQuery,
 } from "@/trip/trip-url";
@@ -37,22 +37,25 @@ import {
   type TripText,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
+import { useKeptTrip } from "@/trip/use-kept-trip";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 type PlaceKey = keyof Places;
 
+const NO_PLACES: Places = { from: null, via: null, to: null };
+
 export function useTripWorkspace(t: TripText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  // Parsed once per address, so the places keep their identity for the memos below.
-  const settings = useMemo(() => parseTrip(searchParams), [searchParams]);
   // Moves on each hour, so the default departure on a page left open isn't in the past.
   const now = useClock("hour");
+  // The address's trip, or the kept one while the view brings it back; parsed once per address, so
+  // the places keep their identity for the memos below.
+  const { settings, forget } = useKeptTrip();
   const depart = settings.depart ?? nextFullHour(now);
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
@@ -173,6 +176,12 @@ export function useTripWorkspace(t: TripText) {
       commitSpacing: (value: number | readonly number[]) =>
         go({ ...current, spacing: sliderValue(value, settings.spacing) }),
       canFind: ready,
+      canStartOver: holdsTrip(settings) || holdsTrip(draft),
+      startOver: () => {
+        forget();
+        setDraft(NO_PLACES);
+        setDepartField(UNTOUCHED);
+      },
       // Finding the same places again only retries a failed search.
       find: () => {
         if (!ready) return;

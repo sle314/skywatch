@@ -118,3 +118,21 @@ export function departureInstant(depart: string): number | null {
   if (hour > 23 || minute > 59) return null;
   return new Date(year, month - 1, day, hour, minute).getTime();
 }
+
+/** Whether any place is named, so there is a trip to show or keep. */
+export function holdsTrip(places: Pick<TripSettings, "from" | "via" | "to">): boolean {
+  return places.from !== null || places.via !== null || places.to !== null;
+}
+
+/** The points a route is searched through, or null until both a start and a destination are set. */
+export function routePoints({ from, via, to }: Pick<TripSettings, "from" | "via" | "to">) {
+  return from && to ? [from, ...(via ? [via] : []), to] : null;
+}
+
+/** A kept trip's query as it should come back at `now`: a departure already past is dropped,
+ * so the trip leaves at the next full hour instead of showing no forecast anywhere. */
+export function restoredQuery(query: string, now: number): string {
+  const settings = parseTrip(new URLSearchParams(query));
+  const instant = settings.depart === null ? null : departureInstant(settings.depart);
+  return tripQuery(instant !== null && instant <= now ? { ...settings, depart: null } : settings);
+}

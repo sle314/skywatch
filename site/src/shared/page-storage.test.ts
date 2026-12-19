@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pageStorage } from "@/shared/page-storage";
+import { pageStorage, tabStorage } from "@/shared/page-storage";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -29,6 +29,7 @@ describe("pageStorage", () => {
       else Reflect.deleteProperty(globalThis, "localStorage");
     }
     expect(warn).toHaveBeenCalledWith("storage_unavailable", {
+      storage: "localStorage",
       error: "The operation is insecure.",
     });
   });
@@ -36,5 +37,35 @@ describe("pageStorage", () => {
   it("is null where the browser leaves storage out", () => {
     vi.stubGlobal("localStorage", null);
     expect(pageStorage()).toBeNull();
+  });
+});
+
+describe("tabStorage", () => {
+  it("hands back the tab's storage, not the page's", () => {
+    const tab = { getItem: () => null };
+    vi.stubGlobal("sessionStorage", tab);
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(tabStorage()).toBe(tab);
+  });
+
+  it("is null when the browser blocks site data", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const original = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    });
+    try {
+      expect(tabStorage()).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(globalThis, "sessionStorage", original);
+      else Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
+    expect(warn).toHaveBeenCalledWith("storage_unavailable", {
+      storage: "sessionStorage",
+      error: "The operation is insecure.",
+    });
   });
 });

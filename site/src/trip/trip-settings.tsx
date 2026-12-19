@@ -9,6 +9,7 @@ import {
   SettingsPanel,
   SpacingSlider,
   SpacingValue,
+  StartOverButton,
   SwapButton,
 } from "@/trip/trip-settings.style";
 import { SPACING_KM } from "@/trip/trip-url";
@@ -39,6 +40,8 @@ export function TripSettingsForm({
   commitSpacing,
   canFind,
   find,
+  canStartOver,
+  startOver,
 }: {
   from: Field;
   via: Field;
@@ -53,6 +56,8 @@ export function TripSettingsForm({
   commitSpacing: (value: number | readonly number[]) => void;
   canFind: boolean;
   find: () => void;
+  canStartOver: boolean;
+  startOver: () => void;
 }) {
   const t = useTranslations("trip");
   return (
@@ -86,6 +91,7 @@ export function TripSettingsForm({
       <FindButton disabled={!canFind} onClick={find}>
         {t("find")}
       </FindButton>
+      {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
     </SettingsPanel>
   );
 }

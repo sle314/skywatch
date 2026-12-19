@@ -201,6 +201,7 @@
     "spacing": "Town every",
     "spacingValue": "{km} km",
     "find": "Find routes",
+    "newTrip": "New trip",
     "needPlaces": "Choose a start and a destination, then find routes.",
     "routes": "Routes",
     "findingRoutes": "Finding routes",

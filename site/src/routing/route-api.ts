@@ -50,11 +50,28 @@ function cached<T extends { ok: boolean }>(
 // Cities and route points carry names and distances the services needn't see.
 const bareLatLon = ({ latitude, longitude }: LatLon) => ({ latitude, longitude });
 
+const routesBody = (points: LatLon[]) => ({ points: points.map(bareLatLon) });
+
+// The searches answered with routes; the cache also holds those still on their way.
+const routesFound = new Set<string>();
+
 export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
-  const body = { points: points.map(bareLatLon) };
-  return cached(routesCache, JSON.stringify(body), () =>
-    post<RoutingResult>("/api/routes", body, { ok: false, error: "unavailable" }),
-  );
+  const body = routesBody(points);
+  const key = JSON.stringify(body);
+  return cached(routesCache, key, async () => {
+    const result = await post<RoutingResult>("/api/routes", body, {
+      ok: false,
+      error: "unavailable",
+    });
+    if (result.ok) routesFound.add(key);
+    return result;
+  });
+}
+
+/** Whether this page holds routes found through `points`, so showing them asks the service
+ * nothing. Not while a search is on its way: it may yet fail, and showing it would search again. */
+export function holdsRoutes(points: LatLon[]): boolean {
+  return routesFound.has(JSON.stringify(routesBody(points)));
 }
 
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {

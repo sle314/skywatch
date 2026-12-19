@@ -25,7 +25,6 @@ The list of towns with their arrival weather is built (see `docs/product.md`). S
 - Make the departure time optional: without one, the route is just its list of towns.
 - Treat the spacing as approximate: prefer a bigger town a little further on (109 km instead of
   100 km) over a small one at exactly the spacing.
-- Keep the route when switching views, as the compared cities are kept; today it resets.
 
 ## Accounts
 
