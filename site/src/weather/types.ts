@@ -37,3 +37,16 @@ export interface DayForecast {
   periods: HourForecast[];
   hours: HourForecast[];
 }
+
+/** The weather at one hour, timed as an instant, for places along a route. */
+export interface TimedWeather {
+  /** Epoch milliseconds at the start of the hour. */
+  time: number;
+  temperature: number;
+  /** WMO weather interpretation code. */
+  code: number;
+  /** Millimetres in the hour. */
+  precipitation: number;
+  precipitationProbability: number;
+  windSpeed: number;
+}

@@ -1,0 +1,36 @@
+import { MapPin, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/shared/ui/button";
+
+export function PlaceFieldRoot({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-1.5">{children}</div>;
+}
+
+export function PlaceCaption({ children }: { children: string }) {
+  return (
+    <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
+      {children}
+    </span>
+  );
+}
+
+export function PlaceChip({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-9 items-center gap-2 rounded-lg bg-secondary py-1 pr-1 pl-3">
+      <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary" />
+      {children}
+    </div>
+  );
+}
+
+export function PlaceName({ children }: { children: string }) {
+  return <span className="min-w-0 flex-1 truncate text-sm font-medium">{children}</span>;
+}
+
+export function ClearPlace({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+      <X aria-hidden="true" />
+    </Button>
+  );
+}

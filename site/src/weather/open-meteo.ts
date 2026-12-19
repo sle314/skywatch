@@ -3,9 +3,11 @@ import {
   MIN_SEARCH_LENGTH,
   parseCitySearch,
   parseForecast,
+  parseRouteForecast,
+  routeForecastUrl,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
-import type { City, DayForecast } from "@/weather/types";
+import type { City, DayForecast, TimedWeather } from "@/weather/types";
 
 // Open-Meteo is free and needs no key; this module is the only place that calls it.
 
@@ -53,4 +55,18 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   if (query.trim().length < MIN_SEARCH_LENGTH) return { ok: true, value: [] };
   const fetched = await getJson(searchUrl(query.trim()), "city_search_failed", signal);
   return fetched.ok ? { ok: true, value: parseCitySearch(fetched.value) } : fetched;
+}
+
+/** The hourly forecast at many places in one request, in the order given. */
+export async function fetchRouteForecast(
+  places: Pick<City, "latitude" | "longitude">[],
+  signal?: AbortSignal,
+): Promise<Fetched<TimedWeather[][]>> {
+  if (places.length === 0) return { ok: true, value: [] };
+  const fetched = await getJson(routeForecastUrl(places), "route_forecast_fetch_failed", signal);
+  if (!fetched.ok) return fetched;
+  const hours = parseRouteForecast(fetched.value, places.length);
+  if (hours) return { ok: true, value: hours };
+  console.warn("route_forecast_parse_failed", { places: places.length });
+  return { ok: false, aborted: false };
 }

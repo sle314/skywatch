@@ -1,0 +1,128 @@
+import { expect, type Page, test } from "@playwright/test";
+import messages from "../messages/en.json" with { type: "json" };
+import { fakeOpenMeteo } from "./open-meteo";
+import { fakeRouteApi } from "./routes-api";
+
+// The fixtures' clock is 09:00 on 2026-12-19, read here in Zagreb's time zone.
+test.use({ timezoneId: "Europe/Zagreb" });
+
+const trip = messages.trip;
+const sharedTrip =
+  "/route?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
+
+async function choose(page: Page, field: string, query: string, label: string) {
+  await page.getByRole("searchbox", { name: field }).fill(query);
+  await page.getByRole("button", { name: label }).click();
+}
+
+const spacingValue = (page: Page, text: string) =>
+  page.getByRole("region", { name: trip.settings }).getByText(text, { exact: true });
+
+const stops = (page: Page) => page.getByRole("list", { name: trip.stops }).getByRole("listitem");
+
+test("finds routes and shows the weather at each town on the way", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  const calls = await fakeRouteApi(page);
+  await page.goto("/route");
+  await expect(page.getByRole("heading", { name: trip.title, level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: messages.forecast.routeLink })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const find = page.getByRole("button", { name: trip.find });
+  await expect(find).toBeDisabled();
+
+  await choose(page, trip.startSearch, "Zagreb", "Choose Zagreb, Croatia");
+  await choose(page, trip.endSearch, "Lisbon", "Choose Lisbon, Portugal");
+  await expect(page.getByText("Zagreb, Croatia")).toBeVisible();
+  expect(calls.routes).toBe(0);
+  await find.click();
+
+  const cards = page.getByRole("radio");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toHaveAttribute("aria-checked", "true");
+  await expect(cards.first()).toContainText("2,693 km");
+  await expect(cards.first()).toContainText("25 h 40 min");
+  await expect(cards.first()).toContainText("Via A1");
+  await expect(cards.first()).toContainText(
+    "Croatia → Slovenia → Italy → France → Spain → Portugal",
+  );
+  await expect(cards.nth(1)).toContainText("Via A26");
+  await expect(page).toHaveURL(/from=Zagreb.*to=Lisbon.*depart=2026-12-19T10%3A00/);
+
+  // Leaving at 10:00, every 50 km: the start, 53 points on the way, the end.
+  await expect(stops(page)).toHaveCount(55);
+  const start = stops(page).first();
+  await expect(start).toContainText("Sat, Dec 19");
+  await expect(start).toContainText("10:00");
+  await expect(start).toContainText("Zagreb");
+  await expect(start).toContainText("Clear");
+  await expect(stops(page).nth(1)).toContainText("Town 1");
+  await expect(stops(page).nth(1)).toContainText("Croatia");
+  await expect(stops(page).nth(5)).toContainText("Km 250");
+  // The day is named at the first stop reached on it.
+  await expect(stops(page).filter({ hasText: "Sun, Dec 20" })).toHaveCount(1);
+  const end = stops(page).last();
+  await expect(end).toContainText("11:40");
+  await expect(end).toContainText("Lisbon");
+  await expect(end).toContainText("2,693 km");
+
+  await cards.nth(1).click();
+  await expect(cards.nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect(page).toHaveURL(/route=1/);
+  await expect(stops(page).last()).toContainText("2,811 km");
+
+  const spacing = page.getByRole("slider", { name: trip.spacing });
+  await spacing.focus();
+  await page.keyboard.press("End");
+  await expect(spacingValue(page, "200 km")).toBeVisible();
+  await expect(page).toHaveURL(/spacing=200/);
+  await expect(stops(page)).toHaveCount(15);
+
+  // Back to a route and spacing already seen: nothing is asked again.
+  await page.keyboard.press("Home");
+  await expect(spacingValue(page, "25 km")).toBeVisible();
+  await expect(stops(page)).toHaveCount(114);
+  await page.keyboard.press("ArrowRight");
+  await expect(spacingValue(page, "50 km")).toBeVisible();
+  await cards.first().click();
+  await expect(stops(page)).toHaveCount(55);
+  expect(calls).toEqual({ routes: 1, towns: 4 });
+});
+
+test("a shared trip loads by itself, and says where the forecast ends", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  // The fixtures' forecast ends with 2026-12-22 (UTC).
+  await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00`);
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByText("Zagreb, Croatia")).toBeVisible();
+  await expect(page.getByLabel(trip.departure)).toHaveValue("2026-12-22T12:00");
+  const start = stops(page).first();
+  await expect(start).toContainText("Moderate rain");
+  await expect(start).toContainText("2.4 mm");
+  await expect(start).toContainText("85%");
+  await expect(stops(page).last()).toContainText(trip.beyond);
+});
+
+test("explains when route planning isn't set up", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page, { routesError: "notConfigured" });
+  await page.goto(sharedTrip);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(trip.notConfigured);
+  await expect(page.getByRole("button", { name: trip.retry })).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(0);
+});
+
+test("lists places by km when towns can't be looked up, and retries", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page, { failTownsOnce: true });
+  await page.goto(sharedTrip);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(trip.townsFailed);
+  await expect(stops(page)).toHaveCount(55);
+  await expect(stops(page).nth(1)).toContainText("Km 50");
+  await expect(stops(page).nth(1)).toContainText("Clear");
+  await page.getByRole("button", { name: trip.retry }).click();
+  await expect(stops(page).nth(1)).toContainText("Town 1");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});

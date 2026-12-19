@@ -2,10 +2,13 @@ import { coordinates } from "@/cities/coordinates";
 import type { Translate } from "@/i18n";
 import type { City } from "@/weather/types";
 
-export function searchResultsView(results: City[], t: Translate<"cities.addCity">) {
+export type SearchText = Translate<"cities.addCity" | "trip.choose">;
+
+/** The results to show; `choose` names them for picking one place rather than adding to a list. */
+export function searchResultsView(results: City[], t: SearchText, choose = false) {
   return results.map((city) => ({
     city,
-    label: t("cities.addCity", { name: city.name, country: city.country }),
+    label: t(choose ? "trip.choose" : "cities.addCity", { name: city.name, country: city.country }),
     coordinates: coordinates(city, 2),
   }));
 }

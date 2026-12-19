@@ -20,7 +20,8 @@
     "retry": "Try again"
   },
   "pages": {
-    "city": "Single city"
+    "city": "Single city",
+    "route": "Route forecast"
   },
   "forecast": {
     "loading": "Loading your cities",
@@ -33,6 +34,7 @@
     "views": "Forecast views",
     "compareLink": "Compare cities",
     "cityLink": "Single city",
+    "routeLink": "Route",
     "days": "Forecast days",
     "daysValue": "{days}d",
     "previousDay": "Previous day",
@@ -184,5 +186,50 @@
     "deleted": "Deleted {name}",
     "duplicate": "A list with this name already exists. Choose another name or update the saved list.",
     "storageFailed": "Could not save changes. Browser storage may be full or unavailable."
+  },
+  "trip": {
+    "loading": "Loading the route planner",
+    "title": "Route forecast",
+    "subtitle": "The weather in each town on the way, at the hour you get there",
+    "settings": "Trip",
+    "start": "Start",
+    "startSearch": "Search a start…",
+    "via": "Via (optional)",
+    "viaSearch": "Search a place to pass…",
+    "end": "Destination",
+    "endSearch": "Search a destination…",
+    "choose": "Choose {name}, {country}",
+    "clear": "Clear {name}",
+    "swap": "Swap start and destination",
+    "departure": "Departure",
+    "spacing": "Town every",
+    "spacingValue": "{km} km",
+    "find": "Find routes",
+    "needPlaces": "Choose a start and a destination, then find routes.",
+    "routes": "Routes",
+    "findingRoutes": "Finding routes",
+    "routeName": "Route {number}",
+    "distance": "{km, number, integer} km",
+    "durationHours": "{hours} h {minutes} min",
+    "durationMinutes": "{minutes} min",
+    "roads": "Via {roads}",
+    "noRoads": "Local roads",
+    "notConfigured": "Route planning isn't set up on this site yet.",
+    "badInput": "No driving route was found between these places.",
+    "quotaExceeded": "The route planner has reached its limit for today. Try again later.",
+    "unavailable": "The route planner isn't answering right now.",
+    "retry": "Try again",
+    "stops": "Along the way",
+    "stopsSummary": "{count, plural, one {# place} other {# places}}, one about every {km} km",
+    "findingTowns": "Finding the towns along the route",
+    "townsFailed": "Town names couldn't be looked up, so places are shown by km.",
+    "kmMark": "Km {km, number, integer}",
+    "kmFromStart": "{km, number, integer} km",
+    "loadingForecast": "Loading the forecast",
+    "forecastFailed": "The forecast couldn't be loaded.",
+    "beyond": "No forecast yet",
+    "past": "No forecast for past hours",
+    "arrival": "Arrives {time}",
+    "rain": "{value} mm"
   }
 }

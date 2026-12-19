@@ -1,0 +1,62 @@
+import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
+
+// The browser's client for the app's own /api/routes and /api/towns. Answers are kept for the
+// session, so going back to a route or spacing already seen asks no service again; failures are
+// forgotten so a retry asks.
+
+const TIMEOUT_MS = 60_000;
+
+const routesCache = new Map<string, Promise<RoutingResult>>();
+const townsCache = new Map<string, Promise<TownsResult>>();
+
+async function post<T extends { ok: boolean }>(path: string, body: object, failed: T): Promise<T> {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const json: unknown = await response.json();
+    if (typeof json === "object" && json !== null && "ok" in json) return json as T;
+    console.warn("api_answer_malformed", { path, status: response.status });
+    return failed;
+  } catch (error) {
+    console.warn("api_request_failed", {
+      path,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return failed;
+  }
+}
+
+function cached<T extends { ok: boolean }>(
+  cache: Map<string, Promise<T>>,
+  key: string,
+  load: () => Promise<T>,
+): Promise<T> {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const result = load().then((answer) => {
+    if (!answer.ok) cache.delete(key);
+    return answer;
+  });
+  cache.set(key, result);
+  return result;
+}
+
+const point = ({ latitude, longitude }: LatLon) => ({ latitude, longitude });
+
+export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
+  const body = { points: points.map(point) };
+  return cached(routesCache, JSON.stringify(body), () =>
+    post<RoutingResult>("/api/routes", body, { ok: false, error: "unavailable" }),
+  );
+}
+
+export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
+  const body = { samples: samples.map(point), radiusKm };
+  return cached(townsCache, JSON.stringify(body), () =>
+    post<TownsResult>("/api/towns", body, { ok: false, error: "unavailable" }),
+  );
+}

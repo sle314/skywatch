@@ -1,0 +1,103 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
+import overpassTowns from "@/routing/fixtures/overpass-towns.json" with { type: "json" };
+import { PLACE_FINDERS, placeFinder, ROUTING_PROVIDERS, routingProvider } from "@/routing/provider";
+import type { Route, Town } from "@/routing/types";
+
+// Every registered provider needs a recorded answer here, so its output is checked against the
+// app's own shapes.
+const ROUTING_ANSWERS: Record<string, { env: Record<string, string>; answer: unknown }> = {
+  graphhopper: { env: { GRAPHHOPPER_API_KEY: "test" }, answer: graphhopperRoutes },
+};
+const PLACE_ANSWERS: Record<string, { env: Record<string, string>; answer: unknown }> = {
+  overpass: { env: {}, answer: overpassTowns },
+};
+
+const points = [
+  { latitude: 45.8131, longitude: 15.9819 },
+  { latitude: 46.0569, longitude: 14.5058 },
+];
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function expectRoute(route: Route) {
+  expect(typeof route.id).toBe("string");
+  expect(route.distanceKm).toBeGreaterThan(0);
+  expect(route.durationSeconds).toBeGreaterThan(0);
+  expect(route.points.length).toBeGreaterThanOrEqual(2);
+  expect(route.points[0]).toMatchObject({ km: 0, seconds: 0 });
+  route.points.forEach((point, index) => {
+    expect(Math.abs(point.latitude)).toBeLessThanOrEqual(90);
+    expect(Math.abs(point.longitude)).toBeLessThanOrEqual(180);
+    const previous = route.points[index - 1];
+    if (previous) {
+      expect(point.km).toBeGreaterThanOrEqual(previous.km);
+      expect(point.seconds).toBeGreaterThanOrEqual(previous.seconds);
+    }
+  });
+  for (const road of route.roads)
+    expect(road).toEqual({ name: expect.any(String), km: expect.any(Number) });
+  for (const country of route.countries) expect(country.code).toMatch(/^[A-Z]{2}$/);
+}
+
+function expectTown(town: Town | null) {
+  if (town === null) return;
+  expect(town).toEqual({
+    id: expect.any(String),
+    name: expect.any(String),
+    kind: expect.stringMatching(/^(city|town)$/),
+    latitude: expect.any(Number),
+    longitude: expect.any(Number),
+  });
+}
+
+describe("routing providers", () => {
+  it.each(Object.keys(ROUTING_PROVIDERS))("%s answers the app's own routes", async (name) => {
+    const recorded = ROUTING_ANSWERS[name];
+    expect(recorded, `a recorded answer for ${name}`).toBeDefined();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(recorded?.answer)),
+    );
+    const result = await routingProvider({ ...recorded?.env, ROUTING_PROVIDER: name }).findRoutes({
+      points,
+      alternatives: 3,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) result.routes.forEach(expectRoute);
+  });
+
+  it("defaults to GraphHopper and refuses an unknown provider", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(await routingProvider({}).findRoutes({ points, alternatives: 3 })).toEqual({
+      ok: false,
+      error: "notConfigured",
+    });
+    expect(
+      await routingProvider({ ROUTING_PROVIDER: "nope" }).findRoutes({ points, alternatives: 3 }),
+    ).toEqual({ ok: false, error: "notConfigured" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("place finders", () => {
+  it.each(Object.keys(PLACE_FINDERS))("%s answers the app's own towns", async (name) => {
+    const recorded = PLACE_ANSWERS[name];
+    expect(recorded, `a recorded answer for ${name}`).toBeDefined();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(recorded?.answer)),
+    );
+    const result = await placeFinder({ ...recorded?.env, PLACE_FINDER: name }).nearestTowns(
+      points,
+      15,
+    );
+    expect(result.ok && result.towns).toHaveLength(points.length);
+    if (result.ok) result.towns.forEach(expectTown);
+  });
+});

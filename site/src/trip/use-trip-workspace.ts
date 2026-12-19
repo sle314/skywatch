@@ -1,0 +1,158 @@
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type ChangeEvent, use, useMemo, useState } from "react";
+import { browser } from "react-dom";
+import { sliderValue } from "@/forecast/forecast-workspace.helpers";
+import { sampleRoute } from "@/routing/geometry";
+import { loadRoutes, loadTowns } from "@/routing/route-api";
+import type { Route, RoutingError, Town, TownsError } from "@/routing/types";
+import { buildStops, townRadiusKm } from "@/trip/stops";
+import {
+  departureInstant,
+  nextFullHour,
+  parseTrip,
+  SPACING_KM,
+  type TripSettings,
+  tripQuery,
+} from "@/trip/trip-url";
+import { placeText, routeCards, stopRows, type TripText } from "@/trip/trip-workspace.helpers";
+import { useLoaded } from "@/trip/use-loaded";
+import { loadRouteForecast } from "@/weather/forecast-store";
+import type { City, TimedWeather } from "@/weather/types";
+
+type Places = Pick<TripSettings, "from" | "via" | "to">;
+type PlaceKey = keyof Places;
+
+const sameSpot = (a: City | null, b: City | null) =>
+  a?.latitude === b?.latitude && a?.longitude === b?.longitude;
+
+export function useTripWorkspace(t: TripText) {
+  // The departure defaults to the next hour where the viewer is, so only the browser can render.
+  use(browser("The departure time defaults to the next hour in the viewer's time zone."));
+  const router = useRouter();
+  const pathname = usePathname();
+  const settings = parseTrip(useSearchParams());
+  const [opened] = useState(() => new Date());
+  const depart = settings.depart ?? nextFullHour(opened);
+  // Places being chosen; routes are found for the ones in the address, on "Find routes" only.
+  const [draft, setDraft] = useState<Places>(() => ({
+    from: settings.from,
+    via: settings.via,
+    to: settings.to,
+  }));
+
+  const go = (next: TripSettings) => {
+    const query = tripQuery(next);
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  const { from, via, to } = settings;
+  const points = from && to ? [from, ...(via ? [via] : []), to] : null;
+  const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
+  const routes = useLoaded<Route[], RoutingError>(routesKey, async () => {
+    const result = await loadRoutes(points ?? []);
+    return result.ok ? { ok: true, value: result.routes } : result;
+  });
+  const found = routes.status === "done" ? routes.value : [];
+  const selected = Math.min(settings.route, Math.max(0, found.length - 1));
+  const route = found[selected] ?? null;
+
+  const samples = useMemo(
+    () => (route ? sampleRoute(route.points, settings.spacing) : []),
+    [route, settings.spacing],
+  );
+  const radiusKm = townRadiusKm(settings.spacing);
+  const townsKey = route ? `${routesKey}|${route.id}|${settings.spacing}` : null;
+  const towns = useLoaded<(Town | null)[], TownsError>(townsKey, async () => {
+    const result = await loadTowns(samples.slice(1, -1), radiusKm);
+    return result.ok ? { ok: true, value: result.towns } : result;
+  });
+
+  // Without town names the trip is still listed, by km along the way.
+  const named = towns.status === "done" ? towns.value : null;
+  const unnamed = towns.status === "failed";
+  const townList = useMemo(
+    () => named ?? (unnamed ? samples.slice(1, -1).map(() => null) : null),
+    [named, unnamed, samples],
+  );
+  const stops = useMemo(
+    () =>
+      route && from && to && townList
+        ? buildStops(samples, townList, { from, to, countries: route.countries })
+        : null,
+    [route, from, to, townList, samples],
+  );
+  const forecastKey = stops
+    ? stops.map((stop) => `${stop.latitude.toFixed(4)},${stop.longitude.toFixed(4)}`).join(";")
+    : null;
+  const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async () => {
+    const result = await loadRouteForecast(stops ?? []);
+    return result.ok ? result : { ok: false, error: "unavailable" };
+  });
+
+  const departure = departureInstant(depart) ?? opened.getTime();
+  const field = (key: PlaceKey) => {
+    const place = draft[key];
+    return {
+      place: place ? placeText(place) : null,
+      clearLabel: place ? t("trip.clear", { name: place.name }) : "",
+      pick: (city: City) => setDraft((current) => ({ ...current, [key]: city })),
+      clear: () => setDraft((current) => ({ ...current, [key]: null })),
+    };
+  };
+  const ready = Boolean(draft.from && draft.to);
+  const changed = !(
+    sameSpot(draft.from, from) &&
+    sameSpot(draft.via, via) &&
+    sameSpot(draft.to, to)
+  );
+
+  return {
+    heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
+    settings: {
+      from: field("from"),
+      via: field("via"),
+      to: field("to"),
+      swap: () => setDraft((current) => ({ ...current, from: current.to, to: current.from })),
+      depart,
+      changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
+        if (departureInstant(event.target.value) !== null) {
+          go({ ...settings, depart: event.target.value });
+        }
+      },
+      spacing: settings.spacing,
+      spacingText: t("trip.spacingValue", { km: settings.spacing }),
+      changeSpacing: (value: number | readonly number[]) =>
+        go({ ...settings, spacing: sliderValue(value, SPACING_KM.default) }),
+      canFind: ready,
+      // Finding the same places again only retries a failed search.
+      find: () => {
+        if (!ready) return;
+        if (changed) go({ ...settings, ...draft, depart, route: 0 });
+        else if (routes.status === "failed") routes.retry();
+      },
+    },
+    routes: {
+      idle: routes.status === "idle",
+      loading: routes.status === "loading",
+      error: routes.status === "failed" ? t(`trip.${routes.error}`) : null,
+      retryable: routes.status === "failed" && routes.error !== "notConfigured",
+      retry: routes.retry,
+      found: found.length > 0,
+      cards: routeCards(found, selected, t),
+      select: (index: number) => go({ ...settings, route: index }),
+    },
+    stops: {
+      shown: route !== null,
+      loading: towns.status === "loading",
+      failed: towns.status === "failed",
+      retry: towns.retry,
+      summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
+      rows: stops
+        ? stopRows(stops, departure, forecast.status === "done" ? forecast.value : null, t)
+        : [],
+      forecastLoading: forecast.status === "loading",
+      forecastFailed: forecast.status === "failed",
+      retryForecast: forecast.retry,
+    },
+  };
+}

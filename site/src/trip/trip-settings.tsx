@@ -1,0 +1,81 @@
+import { useTranslations } from "next-intl";
+import type { ChangeEvent } from "react";
+import { PlaceField } from "@/trip/place-field";
+import {
+  DepartureInput,
+  FindButton,
+  SettingLabel,
+  SettingRow,
+  SettingsPanel,
+  SpacingSlider,
+  SpacingValue,
+  SwapButton,
+} from "@/trip/trip-settings.style";
+import { SPACING_KM } from "@/trip/trip-url";
+import type { City } from "@/weather/types";
+
+const DEPARTURE_ID = "trip-departure";
+const SPACING_LABEL = "trip-spacing-label";
+
+interface Field {
+  place: string | null;
+  clearLabel: string;
+  pick: (city: City) => void;
+  clear: () => void;
+}
+
+/** Where the trip starts and ends, when it leaves, and how far apart its towns are. */
+export function TripSettingsForm({
+  from,
+  via,
+  to,
+  swap,
+  depart,
+  changeDepart,
+  spacing,
+  spacingText,
+  changeSpacing,
+  canFind,
+  find,
+}: {
+  from: Field;
+  via: Field;
+  to: Field;
+  swap: () => void;
+  depart: string;
+  changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
+  spacing: number;
+  spacingText: string;
+  changeSpacing: (value: number | readonly number[]) => void;
+  canFind: boolean;
+  find: () => void;
+}) {
+  const t = useTranslations("trip");
+  return (
+    <SettingsPanel label={t("settings")}>
+      <PlaceField label={t("start")} searchLabel={t("startSearch")} {...from} />
+      <SwapButton label={t("swap")} onClick={swap} />
+      <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
+      <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
+      <SettingRow>
+        <SettingLabel htmlFor={DEPARTURE_ID}>{t("departure")}</SettingLabel>
+        <DepartureInput id={DEPARTURE_ID} value={depart} onChange={changeDepart} />
+      </SettingRow>
+      <SettingRow>
+        <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>
+        <SpacingSlider
+          value={spacing}
+          min={SPACING_KM.min}
+          max={SPACING_KM.max}
+          step={SPACING_KM.step}
+          labelledBy={SPACING_LABEL}
+          onChange={changeSpacing}
+        />
+        <SpacingValue>{spacingText}</SpacingValue>
+      </SettingRow>
+      <FindButton disabled={!canFind} onClick={find}>
+        {t("find")}
+      </FindButton>
+    </SettingsPanel>
+  );
+}

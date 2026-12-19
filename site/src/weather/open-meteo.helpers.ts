@@ -1,4 +1,4 @@
-import type { City, DayForecast, HourForecast } from "@/weather/types";
+import type { City, DayForecast, HourForecast, TimedWeather } from "@/weather/types";
 
 /** Open-Meteo's longest forecast. It is always fetched whole, so changing how many days are
  * shown never fetches again. */
@@ -114,4 +114,56 @@ export function parseCitySearch(json: unknown): City[] {
       },
     ];
   });
+}
+
+const ROUTE_HOURLY = [
+  "temperature_2m",
+  "weather_code",
+  "precipitation",
+  "precipitation_probability",
+  "wind_speed_10m",
+] as const;
+
+/** One request for the hourly forecast at many places, timed in UTC so every place's hours
+ * line up with instants along a trip. */
+export function routeForecastUrl(places: Pick<City, "latitude" | "longitude">[]): string {
+  const params = new URLSearchParams({
+    latitude: places.map((place) => place.latitude.toFixed(4)).join(","),
+    longitude: places.map((place) => place.longitude.toFixed(4)).join(","),
+    hourly: ROUTE_HOURLY.join(","),
+    forecast_days: String(MAX_FORECAST_DAYS),
+    timezone: "UTC",
+    timeformat: "unixtime",
+  });
+  return `https://api.open-meteo.com/v1/forecast?${params}`;
+}
+
+function timedHours(location: unknown): TimedWeather[] | null {
+  const hourly = isRecord(location) ? location.hourly : null;
+  if (!isRecord(hourly) || !Array.isArray(hourly.time)) return null;
+  return hourly.time.flatMap((time: unknown, index): TimedWeather[] => {
+    const value = (field: (typeof ROUTE_HOURLY)[number]) => numberAt(hourly[field], index);
+    const temperature = value("temperature_2m");
+    const code = value("weather_code");
+    if (typeof time !== "number" || temperature === null || code === null) return [];
+    return [
+      {
+        time: time * 1000,
+        temperature: Math.round(temperature),
+        code,
+        precipitation: value("precipitation") ?? 0,
+        precipitationProbability: Math.round(value("precipitation_probability") ?? 0),
+        windSpeed: Math.round(value("wind_speed_10m") ?? 0),
+      },
+    ];
+  });
+}
+
+/** Each place's hours, in the order asked, or null when the answer doesn't hold `count` places.
+ * Open-Meteo answers one place as an object and several as a list. */
+export function parseRouteForecast(json: unknown, count: number): TimedWeather[][] | null {
+  const locations = Array.isArray(json) ? json : [json];
+  if (locations.length !== count) return null;
+  const hours = locations.map(timedHours);
+  return hours.every((entry) => entry !== null) ? hours : null;
 }

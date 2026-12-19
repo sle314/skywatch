@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  clockTime,
+  countryName,
   daysFrom,
   hourOfDay,
+  instantDate,
+  instantDay,
   localDay,
   longDay,
   mediumDay,
@@ -28,5 +32,24 @@ describe("calendar days", () => {
     const moment = new Date(2026, 11, 30, 23, 30);
     expect(localDay(moment)).toBe("2026-12-30");
     expect(daysFrom(moment, 3)).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
+  });
+});
+
+describe("instants", () => {
+  const instant = Date.parse("2026-12-19T23:30:00Z");
+
+  it("shows an instant's time and day in a given zone", () => {
+    expect(clockTime(instant, "UTC")).toBe("23:30");
+    expect(clockTime(instant, "Europe/Zagreb")).toBe("00:30");
+    expect(instantDay(instant, "UTC")).toBe("Sat, Dec 19");
+    expect(instantDay(instant, "Europe/Zagreb")).toBe("Sun, Dec 20");
+    expect(instantDate(instant, "Europe/Zagreb")).toBe("2026-12-20");
+  });
+});
+
+describe("countryName", () => {
+  it("names a country from its code, or keeps the code", () => {
+    expect(countryName("HR")).toBe("Croatia");
+    expect(countryName("not a code")).toBe("not a code");
   });
 });

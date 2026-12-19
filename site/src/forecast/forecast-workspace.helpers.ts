@@ -3,6 +3,8 @@ import type { Translate } from "@/i18n";
 import type { City } from "@/weather/types";
 
 export type ForecastView = "compare" | "city";
+/** Every view the switcher offers: the two forecast views and the route forecast. */
+export type SiteView = ForecastView | "route";
 
 export const DEFAULT_DAYS = 10;
 
@@ -41,12 +43,13 @@ export function workspaceHeading(
 
 /** The view's links, the current one marked. */
 export function viewLinks(
-  view: ForecastView,
-  t: Translate<"forecast.compareLink" | "forecast.cityLink">,
+  view: SiteView,
+  t: Translate<"forecast.compareLink" | "forecast.cityLink" | "forecast.routeLink">,
 ) {
   return [
     { view: "compare", href: "/", label: t("forecast.compareLink"), current: view === "compare" },
     { view: "city", href: "/city", label: t("forecast.cityLink"), current: view === "city" },
+    { view: "route", href: "/route", label: t("forecast.routeLink"), current: view === "route" },
   ] as const;
 }
 

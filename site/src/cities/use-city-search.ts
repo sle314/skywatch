@@ -1,5 +1,5 @@
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
-import { searchResultsView } from "@/cities/city-search.helpers";
+import { type SearchText, searchResultsView } from "@/cities/city-search.helpers";
 import type { Translate } from "@/i18n";
 import { searchCities } from "@/weather/open-meteo";
 import { MIN_SEARCH_LENGTH } from "@/weather/open-meteo.helpers";
@@ -13,7 +13,11 @@ type Search =
   | { status: "failed" }
   | { status: "done"; results: City[] };
 
-export function useCitySearch(onAdd: (city: City) => void, t: Translate<"cities.addCity">) {
+export function useCitySearch(
+  onAdd: (city: City) => void,
+  t: SearchText & Translate<"cities.search">,
+  { label, choose = false }: { label?: string; choose?: boolean } = {},
+) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search>({ status: "idle" });
   const [open, setOpen] = useState(false);
@@ -50,6 +54,7 @@ export function useCitySearch(onAdd: (city: City) => void, t: Translate<"cities.
   const shown = open && search.status !== "idle";
   return {
     rootRef: root,
+    label: label ?? t("cities.search"),
     query,
     change: (event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
     focus: () => setOpen(true),
@@ -57,7 +62,7 @@ export function useCitySearch(onAdd: (city: City) => void, t: Translate<"cities.
     failed: shown && search.status === "failed",
     results:
       shown && search.status === "done" && search.results.length > 0
-        ? searchResultsView(search.results, t)
+        ? searchResultsView(search.results, t, choose)
         : null,
     empty: shown && search.status === "done" && search.results.length === 0,
     pick: (city: City) => {

@@ -5,6 +5,8 @@ import {
   PERIOD_HOURS,
   parseCitySearch,
   parseForecast,
+  parseRouteForecast,
+  routeForecastUrl,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
@@ -85,5 +87,73 @@ describe("parseCitySearch", () => {
   it("skips malformed results and copes with none", () => {
     expect(parseCitySearch({ results: [{ name: "No place" }] })).toEqual([]);
     expect(parseCitySearch({ generationtime_ms: 1 })).toEqual([]);
+  });
+});
+
+describe("routeForecastUrl", () => {
+  it("asks for every place at once, in UTC instants", () => {
+    const url = new URL(
+      routeForecastUrl([
+        { latitude: 45.81444, longitude: 15.97798 },
+        { latitude: 38.71667, longitude: -9.13333 },
+      ]),
+    );
+    expect(url.searchParams.get("latitude")).toBe("45.8144,38.7167");
+    expect(url.searchParams.get("longitude")).toBe("15.9780,-9.1333");
+    expect(url.searchParams.get("timezone")).toBe("UTC");
+    expect(url.searchParams.get("timeformat")).toBe("unixtime");
+    expect(url.searchParams.get("hourly")?.split(",")).toEqual([
+      "temperature_2m",
+      "weather_code",
+      "precipitation",
+      "precipitation_probability",
+      "wind_speed_10m",
+    ]);
+  });
+});
+
+describe("parseRouteForecast", () => {
+  const location = (temperature: (number | null)[]) => ({
+    hourly: {
+      time: [1_766_102_400, 1_766_106_000],
+      temperature_2m: temperature,
+      weather_code: [61, 3],
+      precipitation: [0.4, 0],
+      precipitation_probability: [70, null],
+      wind_speed_10m: [12.6, 8.2],
+    },
+  });
+
+  it("reads each place's hours as instants, in order", () => {
+    const hours = parseRouteForecast([location([4.4, 5.6]), location([null, 1])], 2);
+    expect(hours?.[0]).toEqual([
+      {
+        time: 1_766_102_400_000,
+        temperature: 4,
+        code: 61,
+        precipitation: 0.4,
+        precipitationProbability: 70,
+        windSpeed: 13,
+      },
+      {
+        time: 1_766_106_000_000,
+        temperature: 6,
+        code: 3,
+        precipitation: 0,
+        precipitationProbability: 0,
+        windSpeed: 8,
+      },
+    ]);
+    // An hour without a temperature is left out.
+    expect(hours?.[1]).toHaveLength(1);
+  });
+
+  it("reads one place answered as an object", () => {
+    expect(parseRouteForecast(location([1, 2]), 1)).toHaveLength(1);
+  });
+
+  it("rejects an answer with the wrong number of places", () => {
+    expect(parseRouteForecast([location([1, 2])], 2)).toBeNull();
+    expect(parseRouteForecast([{ error: true }], 1)).toBeNull();
   });
 });

@@ -1,0 +1,49 @@
+import "server-only";
+import { graphHopper } from "@/routing/providers/graphhopper";
+import { overpass } from "@/routing/providers/overpass";
+import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
+
+/** Plans driving routes. An adapter turns one service's answer into the app's own `Route`s and
+ * keeps that service's limits to itself. */
+export interface RoutingProvider {
+  /** `points` are the start, any stops between, and the end; `alternatives` is the most routes
+   * wanted, which a provider may not reach. */
+  findRoutes(request: { points: LatLon[]; alternatives: number }): Promise<RoutingResult>;
+}
+
+/** Finds the city or town nearest each sample point, within `radiusKm`. */
+export interface PlaceFinder {
+  nearestTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult>;
+}
+
+export type Env = Record<string, string | undefined>;
+
+// To add a provider: write its adapter in providers/, then name it here.
+export const ROUTING_PROVIDERS: Record<string, (env: Env) => RoutingProvider> = {
+  graphhopper: graphHopper,
+};
+
+export const PLACE_FINDERS: Record<string, (env: Env) => PlaceFinder> = {
+  overpass,
+};
+
+const notConfigured: RoutingProvider = {
+  findRoutes: async () => ({ ok: false, error: "notConfigured" }),
+};
+
+/** The routing provider `ROUTING_PROVIDER` names, GraphHopper when it is unset. */
+export function routingProvider(env: Env = process.env): RoutingProvider {
+  const name = env.ROUTING_PROVIDER?.trim() || "graphhopper";
+  const create = ROUTING_PROVIDERS[name];
+  if (create) return create(env);
+  console.error("routing_provider_unknown", { name });
+  return notConfigured;
+}
+
+/** The place finder `PLACE_FINDER` names, Overpass when it is unset. */
+export function placeFinder(env: Env = process.env): PlaceFinder {
+  const name = env.PLACE_FINDER?.trim() || "overpass";
+  const create = PLACE_FINDERS[name] ?? overpass;
+  if (!PLACE_FINDERS[name]) console.error("place_finder_unknown", { name });
+  return create(env);
+}

@@ -1,8 +1,10 @@
 # Working on skywatch
 
 Skywatch shows the coming days' weather for many cities side by side, five times a day,
-from Open-Meteo's free forecast. It runs in the browser: the cities and saved city lists live
-in its `localStorage`, and there is no backend or database. What it is for is in
+from Open-Meteo's free forecast, and the weather along a driving route. It runs in the browser:
+the cities and saved city lists live in its `localStorage`, and there is no database. The only
+server code is two route handlers that call the routing and place services for the route
+forecast. What it is for is in
 `docs/product.md`, how to run it in `README.md`, ideas for later in `docs/ideas.md`.
 
 | Part | What | Stack |
@@ -45,11 +47,25 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 - Outside services go through one small client module per service (timeouts, errors turned
   into typed results), never `fetch` scattered through components. Tests never call real
   services.
-- Open-Meteo (forecast and geocoding) is the only one: free, no API key, called from the
-  browser only through `site/src/weather/open-meteo.ts` (URLs and parsing in
-  `open-meteo.helpers.ts`; `forecast-store.ts` shares one request per place). Unit tests use
-  fixtures or fakes; e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`)
+- Open-Meteo (forecast and geocoding): free, no API key, called from the browser only
+  through `site/src/weather/open-meteo.ts` (URLs and parsing in `open-meteo.helpers.ts`;
+  `forecast-store.ts` shares one request per place, and one per route's places). Unit tests
+  use fixtures or fakes; e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`)
   and never reaches the network.
+- Routing and towns for the route forecast go through the server only, behind provider-neutral
+  interfaces in `site/src/routing/provider.ts`: `RoutingProvider.findRoutes` and
+  `PlaceFinder.nearestTowns`, answering the app's own types (`routing/types.ts`). Each service
+  is one server-only adapter in `routing/providers/` (its request and answer shapes stay in
+  there, with its limits); `provider.ts` picks one from `ROUTING_PROVIDER` / `PLACE_FINDER`. To
+  add one: write the adapter (and its `.helpers.ts` and tests with a fake `fetch`), register it
+  in `provider.ts`, and add a recorded answer to `provider.test.ts`, whose contract test checks
+  every registered adapter's output. Today: GraphHopper (key `GRAPHHOPPER_API_KEY`, never sent
+  to the browser or logged; every search costs credits, so routes are only fetched on "Find
+  routes" or a shared link) and OpenStreetMap Overpass (free, no key, fair use: one request per
+  route and spacing, a generic User-Agent, at most one retry). The browser reaches them through
+  `/api/routes` and `/api/towns` (POST, never cached on the server; `routing/route-api.ts` keeps
+  answers for the session). Tests never call them: unit tests fake `fetch`, e2e answers the
+  browser's calls to `/api/*` with `page.route` (`e2e/routes-api.ts`).
 - Ask before adding a dependency.
 
 ## Site components

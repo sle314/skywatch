@@ -14,16 +14,23 @@ import {
 import { useCitySearch } from "@/cities/use-city-search";
 import type { City } from "@/weather/types";
 
-/** Finds places by name and adds the one picked. */
-export function CitySearch({ onAdd }: { onAdd: (city: City) => void }) {
+/** Finds places by name and adds the one picked; with `choose`, picks one place for a field
+ * named `label`. */
+export function CitySearch({
+  onAdd,
+  label,
+  choose,
+}: {
+  onAdd: (city: City) => void;
+  label?: string;
+  choose?: boolean;
+}) {
   const t = useTranslations();
-  const { rootRef, query, change, focus, searching, failed, results, empty, pick } = useCitySearch(
-    onAdd,
-    t,
-  );
+  const search = useCitySearch(onAdd, t, { label, choose });
+  const { rootRef, query, change, focus, searching, failed, results, empty, pick } = search;
   return (
     <SearchRoot ref={rootRef}>
-      <SearchField value={query} label={t("cities.search")} onChange={change} onFocus={focus} />
+      <SearchField value={query} label={search.label} onChange={change} onFocus={focus} />
       {searching && (
         <SearchPopup>
           <SearchNote>{t("cities.searching")}</SearchNote>

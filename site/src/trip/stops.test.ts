@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import type { RoutePoint, Town } from "@/routing/types";
+import { buildStops, countryAt, townRadiusKm, weatherAt } from "@/trip/stops";
+import type { TimedWeather } from "@/weather/types";
+
+const from = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
+const to = { id: "l", name: "Ljubljana", country: "Slovenia", latitude: 46.05, longitude: 14.51 };
+const countries = [
+  { code: "HR", fromKm: 0 },
+  { code: "SI", fromKm: 40 },
+];
+
+const sample = (km: number): RoutePoint => ({
+  latitude: 45.9,
+  longitude: 15.98 - km / 100,
+  km,
+  seconds: km * 40,
+});
+const town = (name: string, longitude: number, kind: Town["kind"] = "town"): Town => ({
+  id: name,
+  name,
+  kind,
+  latitude: 45.9,
+  longitude,
+});
+
+describe("townRadiusKm", () => {
+  it("is half the spacing, at most 15 km", () => {
+    expect(townRadiusKm(25)).toBe(12.5);
+    expect(townRadiusKm(200)).toBe(15);
+  });
+});
+
+describe("countryAt", () => {
+  it("finds the country the route is in", () => {
+    expect(countryAt(countries, 10)).toBe("HR");
+    expect(countryAt(countries, 40)).toBe("SI");
+    expect(countryAt([], 10)).toBe("");
+  });
+});
+
+describe("buildStops", () => {
+  const samples = [0, 25, 50, 75, 100, 117].map(sample);
+
+  it("puts the trip's own places first and last, with towns or km marks between", () => {
+    const towns = [
+      town("Zaprešić", 15.7),
+      null,
+      town("Novo Mesto", 15.2),
+      town("Grosuplje", 14.65),
+    ];
+    const stops = buildStops(samples, towns, { from, to, countries });
+    expect(stops.map((stop) => [stop.kind, stop.name, stop.country, stop.km])).toEqual([
+      ["start", "Zagreb", "Croatia", 0],
+      ["town", "Zaprešić", "HR", 25],
+      ["mark", "", "SI", 50],
+      ["town", "Novo Mesto", "SI", 75],
+      ["town", "Grosuplje", "SI", 100],
+      ["end", "Ljubljana", "Slovenia", 117],
+    ]);
+    expect(stops[0]).toMatchObject({ latitude: from.latitude, seconds: 0 });
+    expect(stops[1]).toMatchObject({ longitude: 15.7, seconds: 1000 });
+    expect(stops[2]?.id).toBe("km-50");
+  });
+
+  it("keeps a town once, where the route passes closest", () => {
+    const brezice = town("Brežice", 15.45);
+    const stops = buildStops(samples, [brezice, brezice, null, null], { from, to, countries });
+    expect(stops.filter((stop) => stop.name === "Brežice").map((stop) => stop.km)).toEqual([50]);
+  });
+
+  it("leaves out towns named like the start or the end", () => {
+    const stops = buildStops(
+      samples,
+      [town("zagreb", 15.9, "city"), null, null, town("Ljubljana", 14.5)],
+      {
+        from,
+        to,
+        countries,
+      },
+    );
+    expect(stops.map((stop) => stop.kind)).toEqual(["start", "mark", "mark", "end"]);
+  });
+
+  it("is empty without samples", () => {
+    expect(buildStops([], [], { from, to, countries })).toEqual([]);
+  });
+});
+
+describe("weatherAt", () => {
+  const hour = (iso: string): TimedWeather => ({
+    time: Date.parse(iso),
+    temperature: 5,
+    code: 61,
+    precipitation: 1.2,
+    precipitationProbability: 80,
+    windSpeed: 12,
+  });
+  const hours = [hour("2026-12-19T00:00Z"), hour("2026-12-19T01:00Z"), hour("2026-12-19T02:00Z")];
+
+  it("takes the hour nearest the arrival", () => {
+    expect(weatherAt(hours, Date.parse("2026-12-19T01:29Z"))).toEqual({
+      status: "found",
+      weather: hours[1],
+    });
+    expect(weatherAt(hours, Date.parse("2026-12-19T01:31Z"))).toEqual({
+      status: "found",
+      weather: hours[2],
+    });
+  });
+
+  it("says whether an arrival is before or beyond the forecast", () => {
+    expect(weatherAt(hours, Date.parse("2026-12-18T20:00Z"))).toEqual({ status: "past" });
+    expect(weatherAt(hours, Date.parse("2026-12-19T05:00Z"))).toEqual({ status: "beyond" });
+    expect(weatherAt([], 0)).toEqual({ status: "beyond" });
+  });
+});

@@ -1,0 +1,100 @@
+import { useTranslations } from "next-intl";
+import { Chance, ConditionIcon, Temperature } from "@/forecast/weather-marks";
+import { Button } from "@/shared/ui/button";
+import {
+  ListError,
+  ListSpinner,
+  StopCondition,
+  StopCountry,
+  StopDay,
+  StopItem,
+  StopKm,
+  StopName,
+  StopNote,
+  StopPlace,
+  Stops,
+  StopsHeading,
+  StopsSection,
+  StopsSummary,
+  StopsTitle,
+  StopTime,
+  StopWeather,
+  WeatherFigure,
+} from "@/trip/stop-list.style";
+import type { stopRows } from "@/trip/trip-workspace.helpers";
+
+/** The places along the chosen route, each with its arrival time and the weather then. */
+export function StopList({
+  shown,
+  loading,
+  failed,
+  retry,
+  summary,
+  rows,
+  forecastLoading,
+  forecastFailed,
+  retryForecast,
+}: {
+  shown: boolean;
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+  summary: string;
+  rows: ReturnType<typeof stopRows>;
+  forecastLoading: boolean;
+  forecastFailed: boolean;
+  retryForecast: () => void;
+}) {
+  const t = useTranslations("trip");
+  if (!shown) return null;
+  return (
+    <StopsSection>
+      <StopsHeading>
+        <StopsTitle>{t("stops")}</StopsTitle>
+        <StopsSummary>{summary}</StopsSummary>
+      </StopsHeading>
+      {loading && <ListSpinner label={t("findingTowns")} />}
+      {failed && (
+        <ListError message={t("townsFailed")}>
+          <Button size="sm" variant="outline" onClick={retry}>
+            {t("retry")}
+          </Button>
+        </ListError>
+      )}
+      {forecastLoading && <ListSpinner label={t("loadingForecast")} />}
+      {forecastFailed && (
+        <ListError message={t("forecastFailed")}>
+          <Button size="sm" variant="outline" onClick={retryForecast}>
+            {t("retry")}
+          </Button>
+        </ListError>
+      )}
+      <Stops label={t("stops")}>
+        {rows.map((row) => (
+          <StopItem key={row.id} edge={row.edge}>
+            {row.day && <StopDay>{row.day}</StopDay>}
+            <StopTime>{row.time}</StopTime>
+            <StopPlace>
+              <StopName>{row.name}</StopName>
+              <StopCountry>{row.country}</StopCountry>
+              <StopKm>{row.km}</StopKm>
+            </StopPlace>
+            {row.weather && (
+              <StopWeather>
+                <ConditionIcon kind={row.weather.kind} />
+                <StopCondition>{row.weather.condition}</StopCondition>
+                <Temperature band={row.weather.temperature.band} size="sm">
+                  {row.weather.temperature.text}
+                </Temperature>
+                <WeatherFigure>{row.weather.rain}</WeatherFigure>
+                <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
+                <WeatherFigure>{row.weather.wind}</WeatherFigure>
+              </StopWeather>
+            )}
+            {row.note && <StopNote>{row.note}</StopNote>}
+          </StopItem>
+        ))}
+      </Stops>
+    </StopsSection>
+  );
+}

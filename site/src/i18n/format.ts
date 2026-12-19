@@ -40,3 +40,37 @@ export function daysFrom(moment: Date, count: number): string[] {
     return localDay(day);
   });
 }
+
+// Moments along a trip are instants, shown where the viewer is unless a zone is given (tests).
+const clockFormat = (timeZone?: string) =>
+  new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  });
+const dayFormat = (timeZone?: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone });
+const isoDayFormat = (timeZone?: string) =>
+  new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+
+/** "14:30" */
+export const clockTime = (instant: number, timeZone?: string) =>
+  clockFormat(timeZone).format(instant);
+/** "Sun, Dec 20" */
+export const instantDay = (instant: number, timeZone?: string) =>
+  dayFormat(timeZone).format(instant);
+/** The calendar day an instant falls on, e.g. "2026-12-20". */
+export const instantDate = (instant: number, timeZone?: string) =>
+  isoDayFormat(timeZone).format(instant);
+
+const regionNames = new Intl.DisplayNames(locale, { type: "region", fallback: "code" });
+
+/** "Croatia" for "HR"; the code itself when the browser doesn't know it. */
+export function countryName(code: string): string {
+  try {
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}

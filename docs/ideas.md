@@ -10,15 +10,10 @@ Things to maybe do later, one line each.
 
 ## Route forecast
 
-Weather along a trip (e.g. Zagreb to Portugal), to pick the day and time to travel.
+The list of towns with their arrival weather is built (see `docs/product.md`). Still to do:
 
-- Settings: start and end place, start date and time, and the spacing between towns on the
-  route in km.
-- Route: from a routing service; when it offers alternatives that make sense, a picker for
-  which one to take.
-- Towns: one every N km along the chosen route, each with the time the car gets there.
-- Forecast: each town's weather at its arrival hour, as a list and a graph with time along x
-  (towns marked at their times) and rain, or whatever else matters, on y.
+- A graph with time along x (towns marked at their times) and rain, or whatever else matters,
+  on y. The stops already carry their arrival and hourly forecast to draw it from.
 - Advice: compare departure times across the forecast days and suggest when to leave to
   avoid the worst weather.
 

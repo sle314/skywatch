@@ -1,0 +1,50 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T08:00:00Z",
+    "copyright": "OpenStreetMap contributors (ODbL)"
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 240109189,
+      "lat": 46.05,
+      "lon": 14.5069,
+      "tags": {
+        "name": "Ljubljana",
+        "name:en": "Ljubljana",
+        "place": "city",
+        "population": "295504"
+      }
+    },
+    {
+      "type": "node",
+      "id": 31278741,
+      "lat": 45.9047,
+      "lon": 15.5917,
+      "tags": { "name": "Brežice", "place": "town" }
+    },
+    {
+      "type": "node",
+      "id": 1667395,
+      "lat": 45.8665,
+      "lon": 15.693,
+      "tags": { "name": "Zaprešić", "place": "town" }
+    },
+    {
+      "type": "node",
+      "id": 99,
+      "lat": 45.95,
+      "lon": 15.2,
+      "tags": { "place": "town" }
+    },
+    {
+      "type": "node",
+      "id": 26845700,
+      "lat": 45.4408,
+      "lon": 12.3155,
+      "tags": { "name": "Venezia", "name:en": "Venice", "place": "city" }
+    }
+  ]
+}

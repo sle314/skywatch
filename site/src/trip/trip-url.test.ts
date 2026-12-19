@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import {
+  departureInstant,
+  nextFullHour,
+  parsePlace,
+  parseTrip,
+  placeParam,
+  SPACING_KM,
+  tripQuery,
+} from "@/trip/trip-url";
+
+const zagreb = {
+  id: "45.81444-15.97798",
+  name: "Zagreb",
+  country: "Croatia",
+  latitude: 45.81444,
+  longitude: 15.97798,
+};
+const lisbon = {
+  id: "38.71667--9.13333",
+  name: "Lisbon",
+  country: "Portugal",
+  latitude: 38.71667,
+  longitude: -9.13333,
+};
+
+describe("places in the address", () => {
+  it("round-trips a place", () => {
+    expect(placeParam(zagreb)).toBe("Zagreb,Croatia,45.81444,15.97798");
+    expect(parsePlace(placeParam(lisbon))).toEqual(lisbon);
+  });
+
+  it("reads the numbers from the end, so names may hold commas", () => {
+    expect(parsePlace("Washington, D.C.,United States,38.9,-77.04")).toMatchObject({
+      name: "Washington, D.C.",
+      country: "United States",
+    });
+    expect(parsePlace("Nowhere,,1,2")).toMatchObject({ name: "Nowhere", country: "" });
+  });
+
+  it("rejects what isn't a place", () => {
+    expect(parsePlace(null)).toBeNull();
+    expect(parsePlace("Zagreb")).toBeNull();
+    expect(parsePlace("Zagreb,Croatia,north,15")).toBeNull();
+    expect(parsePlace("Zagreb,Croatia,95,15")).toBeNull();
+    expect(parsePlace(",Croatia,45,15")).toBeNull();
+  });
+});
+
+describe("parseTrip and tripQuery", () => {
+  it("round-trips the settings, leaving defaults out", () => {
+    const settings = {
+      from: zagreb,
+      via: null,
+      to: lisbon,
+      depart: "2026-12-20T08:00",
+      spacing: 75,
+      route: 1,
+    };
+    const query = tripQuery(settings);
+    expect(query).toBe(
+      "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333" +
+        "&depart=2026-12-20T08%3A00&spacing=75&route=1",
+    );
+    expect(parseTrip(new URLSearchParams(query))).toEqual(settings);
+    expect(
+      tripQuery({ ...settings, from: null, to: null, depart: null, spacing: 50, route: 0 }),
+    ).toBe("");
+  });
+
+  it("falls back to defaults for missing or odd values", () => {
+    expect(parseTrip(new URLSearchParams())).toEqual({
+      from: null,
+      via: null,
+      to: null,
+      depart: null,
+      spacing: SPACING_KM.default,
+      route: 0,
+    });
+    const odd = parseTrip(new URLSearchParams("spacing=1000&route=-1&depart=tomorrow"));
+    expect(odd).toMatchObject({ spacing: SPACING_KM.max, route: 0, depart: null });
+    expect(parseTrip(new URLSearchParams("spacing=60")).spacing).toBe(50);
+    expect(parseTrip(new URLSearchParams("spacing=5")).spacing).toBe(SPACING_KM.min);
+  });
+});
+
+describe("departure", () => {
+  it("defaults to the next full hour, local time", () => {
+    expect(nextFullHour(new Date(2026, 11, 19, 9, 10))).toBe("2026-12-19T10:00");
+    expect(nextFullHour(new Date(2026, 11, 31, 23, 0))).toBe("2027-01-01T00:00");
+  });
+
+  it("reads local wall time as an instant", () => {
+    expect(departureInstant("2026-12-19T10:00")).toBe(new Date(2026, 11, 19, 10, 0).getTime());
+    expect(departureInstant("2026-12-19")).toBeNull();
+    expect(departureInstant("2026-13-45T10:00")).toBeNull();
+  });
+});

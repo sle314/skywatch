@@ -11,12 +11,11 @@ import {
   DaysValue,
   TitleBlock,
   TitleRow,
-  ViewLink,
-  ViewNav,
   ViewSubtitle,
   ViewTitle,
 } from "@/forecast/forecast-controls.style";
-import { type ForecastView, viewLinks } from "@/forecast/forecast-workspace.helpers";
+import type { ForecastView } from "@/forecast/forecast-workspace.helpers";
+import { ViewSwitcher } from "@/forecast/view-switcher";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 
 const DAYS_LABEL = "forecast-days-label";
@@ -39,7 +38,6 @@ export function ForecastControls({
   menu: ReactNode;
 }) {
   const t = useTranslations();
-  const links = viewLinks(view, t);
   return (
     <ControlsBar>
       <TitleRow>
@@ -50,13 +48,7 @@ export function ForecastControls({
         </TitleBlock>
       </TitleRow>
       <ControlsRow>
-        <ViewNav label={t("forecast.views")}>
-          {links.map((link) => (
-            <ViewLink key={link.view} href={link.href} view={link.view} current={link.current}>
-              {link.label}
-            </ViewLink>
-          ))}
-        </ViewNav>
+        <ViewSwitcher view={view} />
         <DaysControl>
           <DaysLabel id={DAYS_LABEL}>{t("forecast.days")}</DaysLabel>
           <DaysSlider

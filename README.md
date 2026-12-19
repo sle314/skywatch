@@ -2,7 +2,9 @@
 
 Weather for many cities side by side: the coming days at five times a day, from
 [Open-Meteo](https://open-meteo.com/) (free, no API key). Cities and saved city lists stay in
-the browser. `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on
+the browser. The route forecast (`/route`) shows the weather at each town along a drive, at the
+hour you get there; it plans routes with [GraphHopper](https://www.graphhopper.com/) and finds
+towns with OpenStreetMap's [Overpass API](https://overpass-api.de/). `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on
 it.
 
 Built with Next.js 16, React 19, Tailwind 4, shadcn/ui on Base UI, next-intl, Biome, Vitest and
@@ -28,6 +30,23 @@ pnpm dev            # http://localhost:3000
 
 After cloning, `uvx prek install` sets up the commit and push hooks.
 
+### Route forecast services
+
+Routes need a routing provider's key in `site/.env.local` (see `site/.env.example`); without
+one, the route view says routing isn't set up and the rest of the site works as before.
+
+| Variable | Does |
+|---|---|
+| `ROUTING_PROVIDER` | which adapter plans routes; `graphhopper` (default) |
+| `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2 |
+| `PLACE_FINDER` | which adapter finds towns; `overpass` (default, free, no key) |
+| `OVERPASS_URL` | another Overpass instance, if wanted |
+
+Providers sit behind two interfaces in `site/src/routing/provider.ts` (`RoutingProvider`,
+`PlaceFinder`) that answer the app's own route and town types. Another service (OpenRouteService,
+TomTom, OSRM…) is one adapter file in `site/src/routing/providers/`, registered in `provider.ts`
+with a recorded answer in `provider.test.ts`; nothing else changes.
+
 ## Deploy
 
 A push to `main` runs the checks, then `.github/workflows/deploy.yml` builds on Vercel and
@@ -37,3 +56,6 @@ off (`site/vercel.json`), so nothing unchecked deploys. Once:
 1. `cd site && npx vercel link` (creates the Vercel project; set its root directory to `site`).
 2. In GitHub, add an environment `production` with the secrets `VERCEL_TOKEN`,
    `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the last two are in `site/.vercel/project.json`).
+3. In the Vercel project's settings, add `GRAPHHOPPER_API_KEY` as an environment variable for
+   Production (and Preview if wanted). It is read at request time, so it needs no rebuild of
+   the code, only a redeploy to take effect.

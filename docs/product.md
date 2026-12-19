@@ -23,5 +23,13 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return
   trip), remove. Named city lists can be saved, loaded, updated and deleted; they stay in
   this browser.
+- **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
+  optionally a place to pass, the departure (the next full hour by default) and how far apart
+  the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
+  show as cards (distance, driving time, the roads that set each apart, the countries crossed);
+  for the chosen one, the nearest town about every N km is listed with the time the car gets
+  there and the forecast then (condition, temperature, rain in mm and its chance, wind).
+  Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
+  address, so it can be bookmarked and shared; a shared link finds its routes by itself.
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

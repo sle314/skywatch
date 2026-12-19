@@ -37,7 +37,8 @@ describe("workspaceHeading", () => {
 
 describe("viewLinks", () => {
   it("marks the current view", () => {
-    expect(viewLinks("city", t).map((link) => link.current)).toEqual([false, true]);
+    expect(viewLinks("city", t).map((link) => link.current)).toEqual([false, true, false]);
+    expect(viewLinks("route", t).map((link) => link.href)).toEqual(["/", "/city", "/route"]);
   });
 });
 

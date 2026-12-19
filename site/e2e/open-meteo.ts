@@ -24,12 +24,37 @@ const FORECASTS: Record<string, string> = {
   [String(oslo.latitude)]: "forecast-oslo",
 };
 
+const FIRST_HOUR = Date.parse("2026-12-19T00:00:00Z") / 1000;
+const HOURS = 4 * 24;
+
+/** One place's hours for the route forecast, like the fixtures four days from 2026-12-19 (UTC):
+ * clear for two days, then rain. */
+function routeForecast() {
+  const hours = Array.from({ length: HOURS }, (_, hour) => hour);
+  const wet = (hour: number) => hour >= 48;
+  return {
+    hourly: {
+      time: hours.map((hour) => FIRST_HOUR + hour * 3600),
+      temperature_2m: hours.map((hour) => (wet(hour) ? 8.2 : 12.6)),
+      weather_code: hours.map((hour) => (wet(hour) ? 63 : 0)),
+      precipitation: hours.map((hour) => (wet(hour) ? 2.4 : 0)),
+      precipitation_probability: hours.map((hour) => (wet(hour) ? 85 : 5)),
+      wind_speed_10m: hours.map(() => 14),
+    },
+  };
+}
+
 /** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to that
  * morning. Tests never reach the real service. */
 export async function fakeOpenMeteo(page: Page, { failForecasts = false } = {}) {
   await page.clock.setFixedTime(new Date("2026-12-19T09:00:00"));
   await page.route("https://*.open-meteo.com/**", async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === "/v1/forecast" && url.searchParams.get("timeformat") === "unixtime") {
+      const count = (url.searchParams.get("latitude") ?? "").split(",").length;
+      const places = Array.from({ length: count }, routeForecast);
+      return route.fulfill({ json: count === 1 ? places[0] : places });
+    }
     if (url.pathname === "/v1/forecast") {
       const name = FORECASTS[url.searchParams.get("latitude") ?? ""];
       if (failForecasts || !name) return route.fulfill({ status: 500, body: "{}" });
@@ -37,7 +62,11 @@ export async function fakeOpenMeteo(page: Page, { failForecasts = false } = {}) 
     }
     if (url.pathname === "/v1/search") {
       const query = (url.searchParams.get("name") ?? "").toLowerCase();
-      const name = query.startsWith("lis") ? "search-lisbon" : "search-oslo";
+      const name = query.startsWith("lis")
+        ? "search-lisbon"
+        : query.startsWith("zag")
+          ? "search-zagreb"
+          : "search-oslo";
       return route.fulfill({ contentType: "application/json", body: fixture(name) });
     }
     return route.abort();
