@@ -41,7 +41,7 @@ one, the route view says routing isn't set up and the rest of the site works as 
 | `ROUTING_PROVIDER` | which adapter plans routes; `graphhopper` (default) |
 | `GRAPHHOPPER_API_KEY` | GraphHopper key, server only. The free non-commercial plan gives 500 credits a day; a search costs about 2. `/api/routes` allows each IP 20 searches an hour per server instance, the IP read from headers Vercel sets (another host without such a proxy lets clients fake them) |
 | `PLACE_FINDER` | which adapter finds towns: `geonames` (default, the bundled list, no service) or `overpass` (OpenStreetMap's public Overpass API, free, no key, often busy; routes up to about 5,000 km at 25 km spacing, where GeoNames has no such limit) |
-| `OVERPASS_URL` | another Overpass instance, if wanted |
+| `OVERPASS_URL` | other Overpass instances to use instead of the public ones, comma-separated |
 
 `/api/towns` allows each IP 120 lookups an hour, counted like the route searches. The stop list credits whichever source named the towns (GeoNames, or OpenStreetMap contributors for Overpass).
 

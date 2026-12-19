@@ -49,7 +49,8 @@ export function useTripWorkspace(t: TripText) {
   const settings = useMemo(() => parseTrip(searchParams), [searchParams]);
   const [opened] = useState(() => new Date());
   const depart = settings.depart ?? nextFullHour(opened);
-  // Places being chosen; routes are found for the ones in the address, on "Find routes" only.
+  // Places being chosen; routes are found only for the ones in the address, which "Find routes"
+  // or a shared link sets.
   const addressPlaces: Places = { from: settings.from, via: settings.via, to: settings.to };
   const [draft, setDraft] = useState<Places>(addressPlaces);
   // When the address's places change (a link, a find), the fields show them again.

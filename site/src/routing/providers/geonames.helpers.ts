@@ -9,7 +9,7 @@ export interface Place extends Town {
 }
 
 /** A place this big or bigger is a city; the rest are towns. */
-export const CITY_POPULATION = 100_000;
+const CITY_POPULATION = 100_000;
 /** The smallest place in the file. */
 const MIN_POPULATION = 5_000;
 const CELL_DEGREES = 0.5;

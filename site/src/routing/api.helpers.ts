@@ -1,8 +1,8 @@
 import type { LatLon, RoutingError, TownsError } from "@/routing/types";
 import { isRecord } from "@/shared/json";
 
-// What the app's own /api/routes and /api/towns accept and answer, shared by the handlers and
-// the browser's client for them.
+// What the app's own /api/routes and /api/towns accept and answer: the handlers check requests
+// against these limits, and the browser keeps its town samples within them.
 
 /** Start, at most one stop between, and end. */
 export const MAX_ROUTE_POINTS = 3;
