@@ -1,6 +1,6 @@
 # Ideas
 
-Things to maybe do later, one line each.
+Things to maybe do later.
 
 - Remember the chosen number of days between visits (it resets to 10 today).
 - In the comparison, use each city's own calendar day: places many time zones apart can be a
