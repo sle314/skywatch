@@ -116,21 +116,20 @@ function routeOf(path: unknown, index: number): Route | null {
   if (line.length < 2) return null;
   const lengths = line.slice(1).map((point, i) => haversineKm(line[i] ?? point, point));
   const count = line.length;
-  // Distances in metres and times in milliseconds, per segment, along the line.
-  const metres = perSegment(
+  const segmentMetres = perSegment(
     lengths,
     intervals(path.details, "distance", count),
     lengths.map((length) => length * 1000),
   );
   const totalLength = lengths.reduce((sum, length) => sum + length, 0);
-  const milliseconds = perSegment(
+  const segmentMilliseconds = perSegment(
     lengths,
     intervals(path.details, "time", count),
     // Without time details, time is spread over the route by distance.
     lengths.map((length) => (totalLength > 0 ? time * (length / totalLength) : 0)),
   );
-  const km = running(metres).map((value) => value / 1000);
-  const seconds = running(milliseconds).map((value) => value / 1000);
+  const km = running(segmentMetres).map((value) => value / 1000);
+  const seconds = running(segmentMilliseconds).map((value) => value / 1000);
   const points: RoutePoint[] = line.map((point, i) => ({
     latitude: round(point.latitude, 5),
     longitude: round(point.longitude, 5),

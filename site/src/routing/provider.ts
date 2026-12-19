@@ -45,7 +45,8 @@ export function routingProvider(env: Env = process.env): RoutingProvider {
 /** The place finder `PLACE_FINDER` names, the bundled GeoNames list when it is unset or unknown. */
 export function placeFinder(env: Env = process.env): PlaceFinder {
   const name = env.PLACE_FINDER?.trim() || "geonames";
-  const create = PLACE_FINDERS[name] ?? geoNames;
-  if (!PLACE_FINDERS[name]) console.error("place_finder_unknown", { name });
-  return create(env);
+  const create = PLACE_FINDERS[name];
+  if (create) return create(env);
+  console.error("place_finder_unknown", { name });
+  return geoNames(env);
 }

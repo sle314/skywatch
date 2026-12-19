@@ -42,17 +42,21 @@ export function daysFrom(moment: Date, count: number): string[] {
 }
 
 // Moments along a trip are instants, shown where the viewer is unless a zone is given (tests).
-const clockFormat = (timeZone?: string) =>
-  new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  });
-const dayFormat = (timeZone?: string) =>
-  new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone });
-const isoDayFormat = (timeZone?: string) =>
-  new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+// One formatter per zone, as a long trip formats thousands of instants each render.
+function perZone(options: Intl.DateTimeFormatOptions, locales: string = locale) {
+  const made = new Map<string | undefined, Intl.DateTimeFormat>();
+  return (timeZone?: string) => {
+    let format = made.get(timeZone);
+    if (!format) {
+      format = new Intl.DateTimeFormat(locales, { ...options, timeZone });
+      made.set(timeZone, format);
+    }
+    return format;
+  };
+}
+const clockFormat = perZone({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const dayFormat = perZone({ weekday: "short", month: "short", day: "numeric" });
+const isoDayFormat = perZone({ year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
 
 /** "14:30" */
 export const clockTime = (instant: number, timeZone?: string) =>

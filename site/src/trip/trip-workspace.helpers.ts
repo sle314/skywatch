@@ -12,7 +12,6 @@ export type TripText = ConditionText &
   Translate<
     | "trip.title"
     | "trip.subtitle"
-    | "trip.choose"
     | "trip.clear"
     | "trip.spacingValue"
     | "trip.routeName"
