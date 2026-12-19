@@ -13,17 +13,7 @@ import {
   RouteCard,
   RouteCards,
 } from "@/trip/route-picker.style";
-
-interface Card {
-  id: string;
-  index: number;
-  selected: boolean;
-  name: string;
-  distance: string;
-  duration: string;
-  roads: string;
-  countries: string;
-}
+import type { routeCards } from "@/trip/trip-workspace.helpers";
 
 /** The routes found, as cards to pick one from; or why there are none. */
 export function RoutePicker({
@@ -42,7 +32,7 @@ export function RoutePicker({
   retryable: boolean;
   retry: () => void;
   found: boolean;
-  cards: Card[];
+  cards: ReturnType<typeof routeCards>;
   select: (index: number) => void;
 }) {
   const t = useTranslations("trip");

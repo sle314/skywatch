@@ -13,6 +13,7 @@ export type SavedListsText = Translate<
   | "savedLists.deleted"
   | "savedLists.duplicate"
   | "savedLists.storageFailed"
+  | "savedLists.unreadable"
 >;
 
 export function savedListsView(lists: SavedCityList[], t: SavedListsText) {

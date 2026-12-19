@@ -109,6 +109,20 @@ test("a shared trip loads by itself, and says where the forecast ends", async ({
   await expect(stops(page).last()).toContainText(trip.beyond);
 });
 
+test("moves every arrival when another departure is typed", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page).last()).toContainText("11:40");
+  await page.getByLabel(trip.departure).fill("2026-12-20T08:00");
+  await expect(page).toHaveURL(/depart=2026-12-20T08%3A00/);
+  const start = stops(page).first();
+  await expect(start).toContainText("Sun, Dec 20");
+  await expect(start).toContainText("08:00");
+  await expect(stops(page).filter({ hasText: "Mon, Dec 21" })).toHaveCount(1);
+  await expect(stops(page).last()).toContainText("09:40");
+});
+
 test("explains when route planning isn't set up", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page, { routesError: "notConfigured" });

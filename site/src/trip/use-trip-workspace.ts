@@ -4,6 +4,7 @@ import { browser } from "react-dom";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
 import { sliderValue } from "@/shared/slider-value";
+import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
 import {
   buildStops,
@@ -21,6 +22,7 @@ import {
   tripQuery,
 } from "@/trip/trip-url";
 import {
+  departureOnLeave,
   departureToKeep,
   placeText,
   routeCards,
@@ -48,8 +50,9 @@ export function useTripWorkspace(t: TripText) {
   const searchParams = useSearchParams();
   // Parsed once per address, so the places keep their identity for the memos below.
   const settings = useMemo(() => parseTrip(searchParams), [searchParams]);
-  const [opened] = useState(() => new Date());
-  const depart = settings.depart ?? nextFullHour(opened);
+  // Moves on each hour, so the default departure on a page left open isn't in the past.
+  const now = useClock("hour");
+  const depart = settings.depart ?? nextFullHour(now);
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
   const addressPlaces: Places = { from: settings.from, via: settings.via, to: settings.to };
@@ -125,8 +128,8 @@ export function useTripWorkspace(t: TripText) {
         : null,
     [route, from, to, townList, samples],
   );
-  const departure = departureInstant(depart) ?? opened.getTime();
-  const days = stops ? forecastDays(tripSpan(stops, departure), opened.getTime()) : null;
+  const departure = departureInstant(depart) ?? now.getTime();
+  const days = stops ? forecastDays(tripSpan(stops, departure), now.getTime()) : null;
   // Stops reached before or beyond the forecast's days say so without being asked about.
   const asked = stops && days ? stopsWithin(stops, departure, days) : [];
   const forecastKey = days ? routeForecastKey(asked, days) : null;
@@ -160,7 +163,10 @@ export function useTripWorkspace(t: TripText) {
         if (departureInstant(typed) !== null) go({ ...current, depart: typed });
       },
       startDepart: () => setEditingDepart(true),
-      endDepart: () => setEditingDepart(false),
+      endDepart: () => {
+        setEditingDepart(false);
+        setTypedDepart(departureOnLeave(typedDepart, depart));
+      },
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
       changeSpacing: (value: number | readonly number[]) =>

@@ -21,6 +21,13 @@ export class DuplicateListNameError extends Error {
   }
 }
 
+/** The stored lists aren't a list at all, so changing them would destroy what is there. */
+export class SavedListsUnreadableError extends Error {
+  constructor() {
+    super("saved_lists_unreadable");
+  }
+}
+
 const inRange = (value: unknown, limit: number): value is number =>
   typeof value === "number" && Math.abs(value) <= limit;
 
@@ -84,22 +91,30 @@ export function saveCities(storage: CityStorage, cities: City[]): void {
   storage.setItem(CITIES_KEY, JSON.stringify(cities));
 }
 
-/** The saved lists that can still be read; one that can't is skipped, not the others. */
-export function loadSavedCityLists(storage: CityStorage): SavedCityList[] {
-  return (readArray(storage, LISTS_KEY) ?? []).filter(isSavedList);
+/** The entries that are whole lists; one that isn't is skipped, not the others. */
+function readableLists(entries: unknown[]): SavedCityList[] {
+  return entries.filter((entry, index): entry is SavedCityList => {
+    if (isSavedList(entry)) return true;
+    console.warn("saved_list_invalid", { index });
+    return false;
+  });
 }
 
-/** The saved lists to change, or an error when storage holds something unreadable under their
- * key, which saving would destroy. */
+/** The saved lists that can still be read, or null when what is stored isn't a list of them. */
+export function loadSavedCityLists(storage: CityStorage): SavedCityList[] | null {
+  const entries = readArray(storage, LISTS_KEY);
+  return entries === null ? null : readableLists(entries);
+}
+
 function listsToChange(storage: CityStorage): SavedCityList[] {
-  const lists = readArray(storage, LISTS_KEY);
-  if (lists === null) throw new Error("saved_lists_unreadable");
-  return lists.filter(isSavedList);
+  const lists = loadSavedCityLists(storage);
+  if (lists === null) throw new SavedListsUnreadableError();
+  return lists;
 }
 
 /** Saves a new list, or replaces the one with `id`. Throws `DuplicateListNameError` when
- * another list has the name (in any case), or an error when the stored lists can't be read or
- * the browser refuses. */
+ * another list has the name (in any case), `SavedListsUnreadableError`, or the browser's error
+ * when it refuses. */
 export function saveCityList(
   storage: CityStorage,
   name: string,

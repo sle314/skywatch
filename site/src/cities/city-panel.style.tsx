@@ -126,7 +126,7 @@ export function SelectCityButton({
       type="button"
       onClick={onClick}
       aria-current={selected ? "true" : undefined}
-      className="flex min-w-0 flex-1 items-start gap-2 rounded text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="flex min-w-0 flex-1 items-start gap-2 rounded text-left focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">{children}</span>

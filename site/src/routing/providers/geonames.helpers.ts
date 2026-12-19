@@ -72,11 +72,12 @@ function placesAround(index: PlaceIndex, point: LatLon, radiusKm: number): Place
   const lonSpan = Math.min(LON_CELLS - 1, Math.ceil((2 * dLon) / CELL_DEGREES) + 1);
   const fromLon = lonCell(point.longitude - dLon);
   const found: Place[] = [];
-  for (let lat = fromLat; lat <= toLat; lat++)
+  for (let lat = fromLat; lat <= toLat; lat++) {
     for (let step = 0; step <= lonSpan; step++) {
       const cell = index.get(lat * LON_CELLS + ((fromLon + step) % LON_CELLS));
       if (cell) found.push(...cell);
     }
+  }
   return found;
 }
 

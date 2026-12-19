@@ -1,6 +1,5 @@
 import type { Translate } from "@/i18n";
 import { mediumDay } from "@/i18n/format";
-import type { DayForecast } from "@/weather/types";
 import type { ForecastState } from "@/weather/use-forecast";
 
 /** Placeholder cards shown while loading, at most this many. */
@@ -21,8 +20,8 @@ export function cityViewView(
     empty: state.status === "done" && shown.length === 0,
     detail,
     cards:
-      shown.length && !detail
-        ? shown.map((day: DayForecast) => ({
+      shown.length > 0 && !detail
+        ? shown.map((day) => ({
             day,
             label: t("forecast.openDay", { day: mediumDay(day.date) }),
           }))

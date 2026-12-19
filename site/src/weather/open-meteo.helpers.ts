@@ -100,8 +100,9 @@ export function parseCitySearch(json: unknown): City[] {
   return results.flatMap((result: unknown) => {
     if (!isRecord(result)) return [];
     const { name, country, latitude, longitude } = result;
-    if (typeof name !== "string" || typeof latitude !== "number" || typeof longitude !== "number")
+    if (typeof name !== "string" || typeof latitude !== "number" || typeof longitude !== "number") {
       return [];
+    }
     return [
       {
         id: `${latitude}-${longitude}`,

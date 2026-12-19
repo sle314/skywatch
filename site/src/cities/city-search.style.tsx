@@ -67,7 +67,7 @@ export function ResultButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none"
+      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-secondary focus-visible:bg-secondary focus-visible:-outline-offset-2"
     >
       <Plus aria-hidden="true" className="size-3 text-muted-foreground" />
       {children}

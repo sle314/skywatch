@@ -9,6 +9,7 @@ import {
   selectedCity,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
+import { pageStorage } from "@/shared/page-storage";
 import { sliderValue } from "@/shared/slider-value";
 import type { City } from "@/weather/types";
 
@@ -18,7 +19,10 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [cities, setCities] = useState<City[]>(() => loadCities(localStorage));
+  const [cities, setCities] = useState<City[]>(() => {
+    const storage = pageStorage();
+    return storage ? loadCities(storage) : [];
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [days, setDays] = useState(DEFAULT_DAYS);
 

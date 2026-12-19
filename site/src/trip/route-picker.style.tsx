@@ -66,7 +66,7 @@ export function RouteCard({
         aria-pressed={selected}
         onClick={onClick}
         className={cn(
-          "flex size-full flex-col gap-1.5 rounded-xl bg-card p-4 text-left ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          "flex size-full flex-col gap-1.5 rounded-xl bg-card p-4 text-left ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
           selected ? "ring-2 ring-primary" : "ring-foreground/10 hover:bg-secondary/60",
         )}
       >

@@ -10,6 +10,7 @@ import {
   recallCityList,
   removeCity,
   reverseCities,
+  SavedListsUnreadableError,
   saveCities,
   saveCityList,
 } from "@/cities/city-lists";
@@ -86,7 +87,7 @@ describe("saved lists", () => {
   it("stores multiple named lists and recalls their exact city order later", () => {
     saveCityList(storage, "Outbound", cities);
     saveCityList(storage, "Return", reverseCities(cities));
-    const saved = loadSavedCityLists(storage);
+    const saved = loadSavedCityLists(storage) ?? [];
     expect(saved.map((list) => list.name)).toEqual(["Outbound", "Return"]);
     expect(saved[0] && recallCityList(saved[0])).toEqual(cities);
     expect(saved[1] && recallCityList(saved[1])).toEqual([rome, paris, london]);
@@ -98,7 +99,7 @@ describe("saved lists", () => {
     const recalled = recallCityList(saved);
     if (recalled[0]) recalled[0].name = "Changed";
     recalled.reverse();
-    expect(loadSavedCityLists(storage)[0]?.cities).toEqual(cities);
+    expect(loadSavedCityLists(storage)?.[0]?.cities).toEqual(cities);
     expect(saved.cities).toEqual(cities);
   });
 
@@ -107,9 +108,9 @@ describe("saved lists", () => {
     if (!first) throw new Error("not saved");
     saveCityList(storage, "Other", [london]);
     saveCityList(storage, "Trip", reverseCities(cities), first.id);
-    expect(loadSavedCityLists(storage)[0]?.cities).toEqual(reverseCities(cities));
+    expect(loadSavedCityLists(storage)?.[0]?.cities).toEqual(reverseCities(cities));
     expect(deleteCityList(storage, first.id).map((list) => list.name)).toEqual(["Other"]);
-    expect(loadSavedCityLists(storage)[0]?.cities).toEqual([london]);
+    expect(loadSavedCityLists(storage)?.[0]?.cities).toEqual([london]);
   });
 
   it("rejects empty lists and duplicate names without overwriting a saved trip", () => {
@@ -121,33 +122,37 @@ describe("saved lists", () => {
     expect(() => saveCityList(storage, "  ", cities)).toThrow();
     expect(() => saveCityList(storage, "x".repeat(81), cities)).toThrow();
     expect(loadSavedCityLists(storage)).toHaveLength(1);
-    expect(loadSavedCityLists(storage)[0]?.cities).toEqual(cities);
+    expect(loadSavedCityLists(storage)?.[0]?.cities).toEqual(cities);
   });
 
   it("trims names", () => {
     expect(saveCityList(storage, "  Trip  ", cities)[0]?.name).toBe("Trip");
   });
 
-  it("skips an unreadable list and keeps the others when saving", () => {
+  it("skips an unreadable list, warning once for it, and keeps the others when saving", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const [trip] = saveCityList(storage, "Trip", cities);
     const broken = { id: "broken", name: "", cities: [] };
     storage.items.set("weather-saved-city-lists", JSON.stringify([trip, broken]));
     expect(loadSavedCityLists(storage)).toEqual([trip]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith("saved_list_invalid", { index: 1 });
     saveCityList(storage, "Other", [london]);
-    expect(loadSavedCityLists(storage).map((list) => list.name)).toEqual(["Trip", "Other"]);
+    expect(loadSavedCityLists(storage)?.map((list) => list.name)).toEqual(["Trip", "Other"]);
   });
 
   it("never writes over stored lists it can't parse", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     storage.items.set("weather-saved-city-lists", "invalid");
-    expect(loadSavedCityLists(storage)).toEqual([]);
+    expect(loadSavedCityLists(storage)).toBeNull();
     expect(warn).toHaveBeenCalledWith("stored_value_unreadable", {
       key: "weather-saved-city-lists",
     });
-    expect(() => saveCityList(storage, "Trip", cities)).toThrow("saved_lists_unreadable");
-    expect(() => deleteCityList(storage, "any")).toThrow("saved_lists_unreadable");
+    expect(() => saveCityList(storage, "Trip", cities)).toThrow(SavedListsUnreadableError);
+    expect(() => deleteCityList(storage, "any")).toThrow(SavedListsUnreadableError);
     storage.items.set("weather-saved-city-lists", "{}");
-    expect(() => saveCityList(storage, "Trip", cities)).toThrow("saved_lists_unreadable");
+    expect(loadSavedCityLists(storage)).toBeNull();
+    expect(() => saveCityList(storage, "Trip", cities)).toThrow(SavedListsUnreadableError);
     expect(storage.items.get("weather-saved-city-lists")).toBe("{}");
   });
 

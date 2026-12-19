@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import {
+  departureOnLeave,
   departureToKeep,
   durationText,
   placeText,
@@ -36,6 +37,15 @@ describe("departureToKeep", () => {
     expect(departureToKeep("2026-12-20T09:00", null, "2026-12-20T08:00")).toBe("2026-12-20T09:00");
     expect(departureToKeep("2026-12-20T08:00", null, "2026-12-20T08:00")).toBeNull();
     expect(departureToKeep("", "2026-12-20T07:00", "2026-12-20T07:00")).toBe("2026-12-20T07:00");
+  });
+});
+
+describe("departureOnLeave", () => {
+  it("keeps a typed time and puts the trip's back over anything else", () => {
+    expect(departureOnLeave("2026-12-20T09:00", "2026-12-20T08:00")).toBe("2026-12-20T09:00");
+    expect(departureOnLeave("", "2026-12-20T08:00")).toBe("2026-12-20T08:00");
+    expect(departureOnLeave("2026-12-20T9", "2026-12-20T08:00")).toBe("2026-12-20T08:00");
+    expect(departureOnLeave("2026-02-31T25:00", "2026-12-20T08:00")).toBe("2026-12-20T08:00");
   });
 });
 

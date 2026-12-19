@@ -17,7 +17,7 @@ test("compares added cities day by day", async ({ page }) => {
 
   await addCity(page, "Lisbon", "Add Lisbon, Portugal");
   await addCity(page, "Oslo", "Add Oslo, Norway");
-  await expect(page.getByText("Compare 2 locations on the same day")).toBeVisible();
+  await expect(page.getByText("2 locations on the same day")).toBeVisible();
 
   const rows = page.getByRole("main").getByRole("listitem");
   await expect(page.getByRole("heading", { name: "Saturday" })).toBeVisible();

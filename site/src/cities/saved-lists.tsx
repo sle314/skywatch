@@ -60,6 +60,7 @@ export function SavedLists({
         )}
         <Note>{t("savedLists.loadNote")}</Note>
         {lists.empty && <EmptyLists>{t("savedLists.empty")}</EmptyLists>}
+        {lists.unreadable && <EmptyLists>{t("savedLists.unreadable")}</EmptyLists>}
         <ListStack>
           {lists.rows.map((row) => (
             <ListCard key={row.list.id}>

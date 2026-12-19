@@ -117,7 +117,7 @@ as it needs a class; library parts such as Base UI's `Popover.Popup` too. `cn` o
 classes and doesn't resolve Tailwind conflicts, so a class that sets what the primitive
 already sets (its width, gap, padding) may silently lose: size a primitive from a wrapping
 element instead, and check the result in the browser. Add primitives
-with `pnpm dlx shadcn@latest add <name>` (they land in `src/shared/ui`). Route files load
+with `pnpm exec shadcn add <name>` in `site/` (they land in `src/shared/ui`). Route files load
 their data; their markup follows the same rule, in `<feature>/<route>-page.style.tsx`
 beside its view functions in `<route>-page.helpers.ts`, imported only by that route's files
 (`layout/root.style.tsx`, the root layout's, also serves the root error and not-found

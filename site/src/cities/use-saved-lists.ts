@@ -5,17 +5,20 @@ import {
   loadSavedCityLists,
   recallCityList,
   type SavedCityList,
+  SavedListsUnreadableError,
   saveCityList,
   validName,
 } from "@/cities/city-lists";
 import { type SavedListsText, savedListsView } from "@/cities/saved-lists.helpers";
+import { pageStorage } from "@/shared/page-storage";
 import type { City } from "@/weather/types";
 
 type Status = { text: string; failed: boolean } | null;
 
 export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, t: SavedListsText) {
   const [open, setOpen] = useState(false);
-  const [lists, setLists] = useState<SavedCityList[]>([]);
+  // Null when the saved lists can't be read: storage is blocked or holds something else.
+  const [lists, setLists] = useState<SavedCityList[] | null>([]);
   const [name, setName] = useState("");
   const [status, setStatus] = useState<Status>(null);
 
@@ -25,15 +28,15 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
       setStatus({ text: done, failed: false });
       return true;
     } catch (error) {
-      if (!(error instanceof DuplicateListNameError)) {
-        console.warn("city_list_save_failed", {
-          error: error instanceof Error ? error.message : String(error),
-        });
+      if (error instanceof DuplicateListNameError) {
+        setStatus({ text: t("savedLists.duplicate"), failed: true });
+        return false;
       }
-      const text =
-        error instanceof DuplicateListNameError
-          ? t("savedLists.duplicate")
-          : t("savedLists.storageFailed");
+      console.warn("city_list_save_failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      const unreadable = lists === null || error instanceof SavedListsUnreadableError;
+      const text = unreadable ? t("savedLists.unreadable") : t("savedLists.storageFailed");
       setStatus({ text, failed: true });
       return false;
     }
@@ -47,7 +50,8 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
     openChange: (next: boolean) => {
       setOpen(next);
       if (next) {
-        setLists(loadSavedCityLists(localStorage));
+        const storage = pageStorage();
+        setLists(storage && loadSavedCityLists(storage));
         setName("");
         setStatus(null);
       }
@@ -57,8 +61,9 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
     canSave: hasCities && validName(name) !== null,
     hasCities,
     status,
-    rows: savedListsView(lists, t),
-    empty: lists.length === 0,
+    rows: savedListsView(lists ?? [], t),
+    empty: lists?.length === 0,
+    unreadable: lists === null,
     save: (event: FormEvent) => {
       event.preventDefault();
       const trimmed = validName(name);

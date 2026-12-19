@@ -10,7 +10,8 @@ describe("messages", () => {
     expect(t("cities.count", { count: 1 })).toBe("1 location");
     expect(t("cities.count", { count: 1200 })).toBe("1,200 locations");
     expect(t("forecast.compareSubtitle", { count: 0 })).toBe("Add a city to compare forecasts");
-    expect(t("forecast.compareSubtitle", { count: 3 })).toBe("Compare 3 locations on the same day");
+    expect(t("forecast.compareSubtitle", { count: 3 })).toBe("3 locations on the same day");
+    expect(t("forecast.compareSubtitle", { count: 1 })).toBe("1 location on the same day");
   });
 
   it("names each theme", () => {

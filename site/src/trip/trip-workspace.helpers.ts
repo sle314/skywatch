@@ -45,6 +45,12 @@ export function departureToKeep(typed: string, address: string | null, shown: st
   return typed !== shown && departureInstant(typed) !== null ? typed : address;
 }
 
+/** What the departure field shows once left: what was typed when it is a time, else the trip's
+ * departure, so a half-typed time doesn't stay in the field. */
+export function departureOnLeave(typed: string, shown: string): string {
+  return departureInstant(typed) === null ? shown : typed;
+}
+
 /** "Zagreb, Croatia" */
 export function placeText(place: City): string {
   return place.country ? `${place.name}, ${place.country}` : place.name;

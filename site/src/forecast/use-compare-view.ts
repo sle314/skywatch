@@ -1,6 +1,6 @@
 import { cityDayView, compareViewView } from "@/forecast/compare-view.helpers";
 import { daysFrom } from "@/i18n/format";
-import { useToday } from "@/shared/use-today";
+import { useClock } from "@/shared/use-clock";
 import type { City } from "@/weather/types";
 import { useForecast } from "@/weather/use-forecast";
 
@@ -10,7 +10,7 @@ export function useCompareView(
   chosen: string | null,
   onSelectDate: (date: string) => void,
 ) {
-  const today = useToday();
+  const today = useClock("day");
   const day = compareViewView(daysFrom(today, days), chosen);
   return {
     ...day,

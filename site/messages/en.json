@@ -30,7 +30,7 @@
   "forecast": {
     "loading": "Loading your cities",
     "compareTitle": "All cities",
-    "compareSubtitle": "{count, plural, =0 {Add a city to compare forecasts} one {# location on the same day} other {Compare # locations on the same day}}",
+    "compareSubtitle": "{count, plural, =0 {Add a city to compare forecasts} one {# location on the same day} other {# locations on the same day}}",
     "cityTitle": "{name}",
     "citySubtitle": "{coordinates} · {country}",
     "noCityTitle": "Weather",
@@ -174,6 +174,7 @@
     "needCities": "Add cities before saving a list.",
     "loadNote": "Loading replaces your current cities. Changes and reversing do not alter a saved list unless you update it.",
     "empty": "No saved lists yet.",
+    "unreadable": "Saved lists can't be read in this browser, so they can't be shown or changed. Its storage may be blocked or hold something unreadable.",
     "summary": "{count, plural, one {# location} other {# locations}} · {route}",
     "load": "Load",
     "loadList": "Load {name}",

@@ -9,7 +9,7 @@ import {
   ProblemText,
 } from "@/layout/root.style";
 import { themeScript } from "@/layout/theme";
-import { useErrorPage } from "@/layout/use-error-page";
+import { useGlobalError } from "@/layout/use-global-error";
 import messages from "../../messages/en.json";
 import "./globals.css";
 
@@ -24,7 +24,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  useErrorPage(error);
+  useGlobalError(error);
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
