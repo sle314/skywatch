@@ -3,9 +3,6 @@ import messages from "../messages/en.json" with { type: "json" };
 import { fakeOpenMeteo } from "./open-meteo";
 import { fakeRouteApi } from "./routes-api";
 
-// The fixtures' clock is 09:00 on 2026-12-19, read here in Zagreb's time zone.
-test.use({ timezoneId: "Europe/Zagreb" });
-
 const trip = messages.trip;
 const sharedTrip =
   "/route?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";

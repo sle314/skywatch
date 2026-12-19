@@ -6,7 +6,12 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
+  // One time zone everywhere, so the pinned clock reads the same on any runner.
+  use: {
+    baseURL: "http://localhost:3100",
+    timezoneId: "Europe/Zagreb",
+    trace: "retain-on-failure",
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: "pnpm start --port 3100",
