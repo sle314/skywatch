@@ -3,7 +3,7 @@ import type { DayForecast } from "@/weather/types";
 import type { ForecastState } from "@/weather/use-forecast";
 
 /** The day shown for every city: the chosen one when it is among `dates`, else the first. */
-export function compareDayOf(dates: string[], chosen: string | null) {
+export function compareViewView(dates: string[], chosen: string | null) {
   const index = Math.max(0, chosen ? dates.indexOf(chosen) : 0);
   const current = dates[index] ?? "";
   return {
@@ -15,9 +15,9 @@ export function compareDayOf(dates: string[], chosen: string | null) {
   };
 }
 
-export function cityDayOf(state: ForecastState, date: string) {
+export function cityDayView(state: ForecastState, date: string) {
   const day: DayForecast | null =
-    state.status === "done" ? (state.days.find((entry) => entry.date === date) ?? null) : null;
+    state.status === "done" ? (state.value.find((entry) => entry.date === date) ?? null) : null;
   return {
     loading: state.status === "loading",
     failed: state.status === "failed",

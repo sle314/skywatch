@@ -1,5 +1,4 @@
 import { useTranslations } from "next-intl";
-import { Chance, ConditionIcon, Temperature } from "@/forecast/weather-marks";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
 import {
@@ -25,6 +24,7 @@ import {
   WeatherFigure,
 } from "@/trip/stop-list.style";
 import type { stopRows, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
+import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
 /** The places along the chosen route, each with its arrival time and the weather then. */
 export function StopList({

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { BANDS, CHANCES, LOOKS } from "@/forecast/weather-looks";
 import { cn } from "@/shared/utils";
 import type { ChanceLevel, ConditionKind } from "@/weather/conditions";
+import { BANDS, CHANCES, LOOKS } from "@/weather/weather-looks";
 
 export function ConditionIconBox({ kind }: { kind: ConditionKind }) {
   const { icon: Icon, color, tint } = LOOKS[kind];

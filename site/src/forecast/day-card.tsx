@@ -21,8 +21,8 @@ import {
   RangeSeparator,
   WeatherTag,
 } from "@/forecast/day-card.style";
-import { Chance, ConditionIcon, Temperature } from "@/forecast/weather-marks";
 import type { DayForecast } from "@/weather/types";
+import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
 /** One day's five periods at a glance. */
 export function DayCard({

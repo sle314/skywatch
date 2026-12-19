@@ -1,7 +1,6 @@
-import type { ForecastView } from "@/forecast/forecast-workspace.helpers";
 import type { Translate } from "@/i18n";
 
-export type SiteView = ForecastView | "route";
+export type SiteView = "compare" | "city" | "route";
 
 /** The views' links, the current one marked. */
 export function viewSwitcherView(

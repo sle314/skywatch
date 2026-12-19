@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
-import { type SiteView, viewSwitcherView } from "@/forecast/view-switcher.helpers";
-import { ViewLink, ViewNav } from "@/forecast/view-switcher.style";
+import { type SiteView, viewSwitcherView } from "@/layout/view-switcher.helpers";
+import { ViewLink, ViewNav } from "@/layout/view-switcher.style";
 
 /** Links between the comparison, the single city and the route forecast. */
 export function ViewSwitcher({ view }: { view: SiteView }) {

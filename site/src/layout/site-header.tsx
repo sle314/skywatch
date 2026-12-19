@@ -3,23 +3,12 @@ import { SiteHeaderBar, SiteHeaderRow, SiteNameLink } from "@/layout/site-header
 import { ThemeToggle } from "@/layout/theme-toggle";
 
 export async function SiteHeader() {
-  const t = await getTranslations();
+  const t = await getTranslations("site");
   return (
     <SiteHeaderBar>
       <SiteHeaderRow>
-        <SiteNameLink href="/">{t("site.name")}</SiteNameLink>
-        <ThemeToggle
-          labels={{
-            system: t("theme.system"),
-            light: t("theme.light"),
-            dark: t("theme.dark"),
-          }}
-          toggleLabels={{
-            system: t("theme.toggle", { current: t("theme.system") }),
-            light: t("theme.toggle", { current: t("theme.light") }),
-            dark: t("theme.toggle", { current: t("theme.dark") }),
-          }}
-        />
+        <SiteNameLink href="/">{t("name")}</SiteNameLink>
+        <ThemeToggle />
       </SiteHeaderRow>
     </SiteHeaderBar>
   );

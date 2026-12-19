@@ -34,3 +34,11 @@ export function temperatureMark(celsius: number, t: Translate<"day.degrees">) {
 export function chanceMark(probability: number, t: Translate<"day.percent">) {
   return { text: t("day.percent", { value: probability }), level: precipitationLevel(probability) };
 }
+
+/** Rain to a tenth of a millimetre, without a trailing zero: 0, 0.4, 12. */
+export const rainAmount = (millimetres: number) => Math.round(millimetres * 10) / 10;
+
+/** "0.4 mm" */
+export function rainText(millimetres: number, t: Translate<"day.millimetres">) {
+  return t("day.millimetres", { value: rainAmount(millimetres) });
+}

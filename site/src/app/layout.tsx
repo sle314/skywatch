@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Only the namespaces client components read are sent to the browser.
-  const { error, forecast, day, detail, conditions, compass, cities, savedLists, trip } =
+  const { theme, error, forecast, day, detail, conditions, compass, cities, savedLists, trip } =
     await getMessages();
   return (
     <RootHtml sans={sans} mono={mono}>
@@ -35,6 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <RootBody>
         <NextIntlClientProvider
           messages={{
+            theme,
             error,
             forecast,
             day,

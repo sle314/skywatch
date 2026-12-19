@@ -15,7 +15,7 @@ import {
   ViewTitle,
 } from "@/forecast/forecast-controls.style";
 import type { ForecastView } from "@/forecast/forecast-workspace.helpers";
-import { ViewSwitcher } from "@/forecast/view-switcher";
+import { ViewSwitcher } from "@/layout/view-switcher";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 
 const DAYS_LABEL = "forecast-days-label";

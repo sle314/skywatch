@@ -1,7 +1,7 @@
 import { Globe, MapPin, Route } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { SiteView } from "@/forecast/view-switcher.helpers";
+import type { SiteView } from "@/layout/view-switcher.helpers";
 import { cn } from "@/shared/utils";
 
 export function ViewNav({ label, children }: { label: string; children: ReactNode }) {

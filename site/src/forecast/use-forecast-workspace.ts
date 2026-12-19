@@ -7,9 +7,9 @@ import {
   type ForecastView,
   type HeadingText,
   selectedCity,
-  sliderValue,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
+import { sliderValue } from "@/shared/slider-value";
 import type { City } from "@/weather/types";
 
 export function useForecastWorkspace(view: ForecastView, t: HeadingText) {

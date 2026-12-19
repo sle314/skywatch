@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
+import type { ChanceLevel, ConditionKind } from "@/weather/conditions";
 import {
   ChanceText,
   ConditionIconBox,
   ConditionIconInline,
   TemperatureText,
-} from "@/forecast/weather-marks.style";
-import type { ChanceLevel, ConditionKind } from "@/weather/conditions";
+} from "@/weather/weather-marks.style";
 
 /** The icon for a kind of weather, on a tinted square or inline with text. */
 export function ConditionIcon({ kind, boxed = false }: { kind: ConditionKind; boxed?: boolean }) {

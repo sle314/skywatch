@@ -13,6 +13,11 @@ describe("messages", () => {
     expect(t("forecast.compareSubtitle", { count: 3 })).toBe("Compare 3 locations on the same day");
   });
 
+  it("names each theme", () => {
+    expect(t("theme.name", { theme: "light" })).toBe("Light theme");
+    expect(t("theme.name", { theme: "system" })).toBe("System theme");
+  });
+
   it("names every weather condition", () => {
     for (const name of Object.values(CONDITIONS)) {
       expect(t(`conditions.${name}`)).not.toContain("conditions.");

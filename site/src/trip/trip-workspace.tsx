@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ViewSwitcher } from "@/forecast/view-switcher";
+import { ViewSwitcher } from "@/layout/view-switcher";
 import { RoutePicker } from "@/trip/route-picker";
 import { StopList } from "@/trip/stop-list";
 import { TripSettingsForm } from "@/trip/trip-settings";

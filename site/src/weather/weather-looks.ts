@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { ChanceLevel, ConditionKind } from "@/weather/conditions";
 
-// Class lookups shared by the forecast's style files.
+// Class lookups shared by the style files that colour weather.
 
 export const LOOKS: Record<ConditionKind, { icon: LucideIcon; color: string; tint: string }> = {
   snow: { icon: Snowflake, color: "text-sky-500", tint: "bg-sky-500/10" },

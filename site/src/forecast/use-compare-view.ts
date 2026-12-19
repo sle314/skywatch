@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cityDayOf, compareDayOf } from "@/forecast/compare-view.helpers";
+import { cityDayView, compareViewView } from "@/forecast/compare-view.helpers";
 import { daysFrom } from "@/i18n/format";
 import type { City } from "@/weather/types";
 import { useForecast } from "@/weather/use-forecast";
@@ -12,7 +12,7 @@ export function useCompareView(
 ) {
   // Today, as of when the page opened, where the viewer is.
   const [opened] = useState(() => new Date());
-  const day = compareDayOf(daysFrom(opened, days), chosen);
+  const day = compareViewView(daysFrom(opened, days), chosen);
   return {
     ...day,
     empty: cities.length === 0,
@@ -23,5 +23,5 @@ export function useCompareView(
 
 export function useCityDay(city: City, date: string) {
   const forecast = useForecast(city);
-  return { ...cityDayOf(forecast, date), retry: forecast.retry };
+  return { ...cityDayView(forecast, date), retry: forecast.retry };
 }

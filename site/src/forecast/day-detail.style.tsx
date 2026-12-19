@@ -10,9 +10,9 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SummaryKey } from "@/forecast/day-detail.helpers";
-import { washOf } from "@/forecast/weather-looks";
 import { cn } from "@/shared/utils";
 import type { ConditionKind } from "@/weather/conditions";
+import { washOf } from "@/weather/weather-looks";
 
 export function DetailPanel({ children }: { children: ReactNode }) {
   return <section className="flex-1 overflow-y-auto">{children}</section>;

@@ -6,13 +6,13 @@ import type { ForecastState } from "@/weather/use-forecast";
 /** Placeholder cards shown while loading, at most this many. */
 const PLACEHOLDERS = 6;
 
-export function cityViewOf(
+export function cityViewView(
   state: ForecastState,
   days: number,
   date: string | null,
   t: Translate<"forecast.openDay">,
 ) {
-  const shown = state.status === "done" ? state.days.slice(0, days) : [];
+  const shown = state.status === "done" ? state.value.slice(0, days) : [];
   const detail = shown.find((day) => day.date === date) ?? null;
   return {
     loading: state.status === "loading",

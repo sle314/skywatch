@@ -1,9 +1,10 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ChangeEvent, use, useMemo, useState } from "react";
 import { browser } from "react-dom";
-import { sliderValue } from "@/forecast/forecast-workspace.helpers";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
+import { sliderValue } from "@/shared/slider-value";
+import { useLoaded } from "@/shared/use-loaded";
 import {
   buildStops,
   hoursByStop,
@@ -26,7 +27,6 @@ import {
   TOWNS_CREDITS,
   type TripText,
 } from "@/trip/trip-workspace.helpers";
-import { useLoaded } from "@/trip/use-loaded";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";

@@ -9,7 +9,14 @@ import {
   temperatureBand,
   uvLevel,
 } from "@/weather/conditions";
-import { type ConditionText, chanceMark, conditionText, temperatureMark } from "@/weather/describe";
+import {
+  type ConditionText,
+  chanceMark,
+  conditionText,
+  rainAmount,
+  rainText,
+  temperatureMark,
+} from "@/weather/describe";
 import type { DayForecast, HourForecast } from "@/weather/types";
 
 export type SummaryKey = "range" | "total" | "chance" | "wind" | "pressure" | "uv";
@@ -20,7 +27,7 @@ export type DayDetailText = ConditionText &
     | "day.percent"
     | "day.speed"
     | "day.range"
-    | "detail.millimetres"
+    | "day.millimetres"
     | "detail.hectopascals"
     | "detail.kilometres"
     | "detail.windAndGusts"
@@ -57,7 +64,7 @@ function summaries(hours: HourForecast[], t: DayDetailText) {
     {
       key: "total",
       label: t("detail.totalPrecipitation"),
-      value: t("detail.millimetres", { value: total.toFixed(1) }),
+      value: rainText(total, t),
       highlight: total > 0,
     },
     {
@@ -109,7 +116,7 @@ function hourRow(hour: HourForecast, t: DayDetailText) {
     dewPoint: temperatureMark(hour.dewPoint, t),
     chance: chanceMark(hour.precipitationProbability, t),
     precipitation: {
-      text: hour.precipitation.toFixed(1),
+      text: String(rainAmount(hour.precipitation)),
       tone: hour.precipitation > 0 ? ("wet" as const) : ("plain" as const),
     },
     humidity: t("day.percent", { value: hour.humidity }),

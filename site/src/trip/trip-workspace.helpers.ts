@@ -4,7 +4,13 @@ import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
 import { conditionKind } from "@/weather/conditions";
-import { type ConditionText, chanceMark, conditionText, temperatureMark } from "@/weather/describe";
+import {
+  type ConditionText,
+  chanceMark,
+  conditionText,
+  rainText,
+  temperatureMark,
+} from "@/weather/describe";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
@@ -26,10 +32,10 @@ export type TripText = ConditionText &
     | "trip.kmFromStart"
     | "trip.beyond"
     | "trip.past"
-    | "trip.rain"
     | "day.degrees"
     | "day.percent"
     | "day.speed"
+    | "day.millimetres"
   >;
 
 /** "Zagreb, Croatia" */
@@ -71,7 +77,7 @@ function weatherView(weather: TimedWeather, t: TripText) {
     kind: conditionKind(weather.code),
     condition: conditionText(weather.code, t),
     temperature: temperatureMark(weather.temperature, t),
-    rain: t("trip.rain", { value: Math.round(weather.precipitation * 10) / 10 }),
+    rain: rainText(weather.precipitation, t),
     chance: chanceMark(weather.precipitationProbability, t),
     wind: t("day.speed", { value: weather.windSpeed }),
   };

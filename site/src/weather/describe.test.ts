@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chanceMark, conditionText, periodName, temperatureMark } from "@/weather/describe";
+import {
+  chanceMark,
+  conditionText,
+  periodName,
+  rainAmount,
+  rainText,
+  temperatureMark,
+} from "@/weather/describe";
 
 describe("periodName", () => {
   it("names the five key hours", () => {
@@ -34,5 +41,12 @@ describe("marks", () => {
   it("pairs a chance of rain's text with its level", () => {
     expect(chanceMark(75, t)).toEqual({ text: "day.percent:75", level: "high" });
     expect(chanceMark(5, t)).toEqual({ text: "day.percent:5", level: "none" });
+  });
+});
+
+describe("rain", () => {
+  it("rounds to a tenth of a millimetre without a trailing zero", () => {
+    expect([0, 0.04, 0.44, 12].map(rainAmount)).toEqual([0, 0, 0.4, 12]);
+    expect(rainText(0.36, (key, values) => `${key}:${values?.value}`)).toBe("day.millimetres:0.4");
   });
 });

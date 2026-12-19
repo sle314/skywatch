@@ -35,8 +35,8 @@ import {
   Warning,
   WindDirection,
 } from "@/forecast/day-detail.style";
-import { Chance, ConditionIcon, Temperature } from "@/forecast/weather-marks";
 import type { DayForecast } from "@/weather/types";
+import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
 /** Every hour of one day, with the day's totals above. */
 export function DayDetail({ day, onBack }: { day: DayForecast; onBack: () => void }) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { viewSwitcherView } from "@/forecast/view-switcher.helpers";
+import { viewSwitcherView } from "@/layout/view-switcher.helpers";
 
 const t = (key: string) => key;
 

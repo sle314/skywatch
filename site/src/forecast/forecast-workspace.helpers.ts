@@ -1,8 +1,9 @@
 import { coordinates } from "@/cities/coordinates";
 import type { Translate } from "@/i18n";
+import type { SiteView } from "@/layout/view-switcher.helpers";
 import type { City } from "@/weather/types";
 
-export type ForecastView = "compare" | "city";
+export type ForecastView = Exclude<SiteView, "route">;
 
 export const DEFAULT_DAYS = 10;
 
@@ -37,9 +38,4 @@ export function workspaceHeading(
     title: t("forecast.cityTitle", { name: city.name }),
     subtitle: t("forecast.citySubtitle", { coordinates: coordinates(city), country: city.country }),
   };
-}
-
-/** A slider's value, which Base UI gives as a number or a one-thumb array. */
-export function sliderValue(value: number | readonly number[], fallback: number): number {
-  return typeof value === "number" ? value : (value[0] ?? fallback);
 }

@@ -14,7 +14,7 @@ describe("dayDetailView", () => {
   it("sums up the day and flags what stands out", () => {
     expect(view.date).toBe("December 19, 2026");
     const total = view.summaries.find((summary) => summary.key === "total");
-    expect(total).toMatchObject({ value: "detail.millimetres:14.4", highlight: true });
+    expect(total).toMatchObject({ value: "day.millimetres:14.4", highlight: true });
     expect(view.summaries.find((summary) => summary.key === "uv")?.highlight).toBe(false);
   });
 

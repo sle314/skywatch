@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectedCity, sliderValue, workspaceHeading } from "@/forecast/forecast-workspace.helpers";
+import { selectedCity, workspaceHeading } from "@/forecast/forecast-workspace.helpers";
 
 const t = (key: string, values?: Record<string, string | number>) =>
   `${key}${values ? ` ${Object.values(values).join("|")}` : ""}`;
@@ -27,13 +27,5 @@ describe("workspaceHeading", () => {
       "forecast.citySubtitle 38.7000, -9.1000|Portugal",
     );
     expect(workspaceHeading("city", [], null, t).title).toBe("forecast.noCityTitle");
-  });
-});
-
-describe("sliderValue", () => {
-  it("reads one number either way", () => {
-    expect(sliderValue(7, 10)).toBe(7);
-    expect(sliderValue([4], 10)).toBe(4);
-    expect(sliderValue([], 10)).toBe(10);
   });
 });

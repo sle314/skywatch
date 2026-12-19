@@ -1,8 +1,8 @@
 import { Droplets, Thermometer, Wind } from "lucide-react";
 import type { ReactNode } from "react";
-import { washOf } from "@/forecast/weather-looks";
 import { cn } from "@/shared/utils";
 import type { ConditionKind } from "@/weather/conditions";
+import { washOf } from "@/weather/weather-looks";
 
 const CARD = "block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
 

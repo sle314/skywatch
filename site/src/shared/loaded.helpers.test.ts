@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadedState, type Settled } from "@/trip/loaded.helpers";
+import { loadedState, type Settled } from "@/shared/loaded.helpers";
 
 const settled = (key: string, attempt: number, ok: boolean): Settled<string, string> => ({
   key,

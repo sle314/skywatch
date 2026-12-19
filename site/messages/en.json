@@ -1,13 +1,11 @@
 {
   "site": {
     "name": "Skywatch",
-    "description": "Compare the coming days' weather, five times a day, for every place you care about."
+    "description": "Compare the coming days' weather, five times a day, for every place you care about, and along the drive between them."
   },
   "theme": {
     "toggle": "Change theme: {current}",
-    "system": "System theme",
-    "light": "Light theme",
-    "dark": "Dark theme"
+    "name": "{theme, select, light {Light theme} dark {Dark theme} other {System theme}}"
   },
   "notFound": {
     "title": "Not found",
@@ -56,6 +54,7 @@
     "range": "{min}° – {max}°",
     "percent": "{value}%",
     "speed": "{value} km/h",
+    "millimetres": "{value} mm",
     "morning": "Morning",
     "midday": "Midday",
     "afternoon": "Afternoon",
@@ -73,7 +72,6 @@
     "windGusts": "Wind / gusts",
     "averagePressure": "Avg pressure",
     "maxUv": "Max UV",
-    "millimetres": "{value} mm",
     "hectopascals": "{value} hPa",
     "kilometres": "{value} km",
     "windAndGusts": "{wind} / {gusts}",
@@ -231,7 +229,6 @@
     "loadingForecast": "Loading the forecast",
     "forecastFailed": "The forecast couldn't be loaded.",
     "beyond": "No forecast yet",
-    "past": "No forecast for past hours",
-    "rain": "{value} mm"
+    "past": "No forecast for past hours"
   }
 }

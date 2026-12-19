@@ -9,6 +9,7 @@ import {
   ProblemText,
 } from "@/layout/root.style";
 import { themeScript } from "@/layout/theme";
+import { useErrorPage } from "@/layout/use-error-page";
 import messages from "../../messages/en.json";
 import "./globals.css";
 
@@ -16,7 +17,14 @@ import "./globals.css";
 // read from the messages file directly.
 const text = messages.error;
 
-export default function GlobalError({ retry }: { retry: () => void }) {
+export default function GlobalError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
+  useErrorPage(error);
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
