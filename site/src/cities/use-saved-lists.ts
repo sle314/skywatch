@@ -1,0 +1,91 @@
+import { type ChangeEvent, type FormEvent, useState } from "react";
+import {
+  DuplicateListNameError,
+  deleteCityList,
+  loadSavedCityLists,
+  recallCityList,
+  type SavedCityList,
+  saveCityList,
+  validName,
+} from "@/cities/city-lists";
+import { type SavedListsText, savedListsView } from "@/cities/saved-lists.helpers";
+import type { City } from "@/weather/types";
+
+type Status = { text: string; failed: boolean } | null;
+
+export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, t: SavedListsText) {
+  const [open, setOpen] = useState(false);
+  const [lists, setLists] = useState<SavedCityList[]>([]);
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState<Status>(null);
+
+  const write = (change: () => SavedCityList[], done: string) => {
+    try {
+      setLists(change());
+      setStatus({ text: done, failed: false });
+      return true;
+    } catch (error) {
+      if (!(error instanceof DuplicateListNameError)) {
+        console.warn("city_list_save_failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      const text =
+        error instanceof DuplicateListNameError
+          ? t("savedLists.duplicate")
+          : t("savedLists.storageFailed");
+      setStatus({ text, failed: true });
+      return false;
+    }
+  };
+
+  const confirmed = (question: string) => window.confirm(question);
+  const hasCities = cities.length > 0;
+
+  return {
+    open,
+    openChange: (next: boolean) => {
+      setOpen(next);
+      if (next) {
+        setLists(loadSavedCityLists(localStorage));
+        setName("");
+        setStatus(null);
+      }
+    },
+    name,
+    changeName: (event: ChangeEvent<HTMLInputElement>) => setName(event.target.value),
+    canSave: hasCities && validName(name) !== null,
+    hasCities,
+    status,
+    rows: savedListsView(lists, t),
+    empty: lists.length === 0,
+    save: (event: FormEvent) => {
+      event.preventDefault();
+      const trimmed = validName(name);
+      if (!hasCities || trimmed === null) return;
+      const saved = write(
+        () => saveCityList(localStorage, trimmed, cities),
+        t("savedLists.saved", { name: trimmed }),
+      );
+      if (saved) setName("");
+    },
+    load: (list: SavedCityList) => {
+      onLoad(recallCityList(list));
+      setOpen(false);
+    },
+    update: (list: SavedCityList) => {
+      if (!confirmed(t("savedLists.confirmUpdate", { name: list.name }))) return;
+      write(
+        () => saveCityList(localStorage, list.name, cities, list.id),
+        t("savedLists.updated", { name: list.name }),
+      );
+    },
+    remove: (list: SavedCityList) => {
+      if (!confirmed(t("savedLists.confirmDelete", { name: list.name }))) return;
+      write(
+        () => deleteCityList(localStorage, list.id),
+        t("savedLists.deleted", { name: list.name }),
+      );
+    },
+  };
+}

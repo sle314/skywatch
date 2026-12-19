@@ -1,0 +1,101 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    uses: ./.github/workflows/site.yml
+  semgrep:
+    uses: ./.github/workflows/semgrep.yml
+  # Decided outside the concurrency group: a newer run arriving there cancels the pending
+  # deploy, so an older run could take its place, see main has moved, and deploy nothing.
+  newest:
+    needs: [site, semgrep]
+    # A dispatch from another branch runs the checks and stops.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    outputs:
+      current: ${{ steps.head.outputs.current }}
+    steps:
+      - name: Is this still the newest main?
+        id: head
+        run: &is-newest-main |
+          newest=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)
+          if [ "${newest%%[[:space:]]*}" = "$GITHUB_SHA" ]; then current=true; else current=false; fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+      - if: steps.head.outputs.current != 'true'
+        run: echo "::notice::main has moved past this commit; its own run deploys it"
+  deploy:
+    needs: newest
+    if: needs.newest.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # Until the Vercel secrets are set (README "Deploy"), the checks still run and nothing deploys.
+      - name: Is this still the newest main, after waiting for the deploy before it?
+        id: head
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::No VERCEL_TOKEN in the production environment, so nothing was deployed"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          newest=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)
+          if [ "${newest%%[[:space:]]*}" = "$GITHUB_SHA" ]; then current=true; else current=false; fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - if: steps.head.outputs.current == 'true'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+      # Built without the production domains, so a job cancelled or timed out mid-build
+      # leaves a deployment that never goes live.
+      - name: Build on Vercel
+        id: build
+        if: steps.head.outputs.current == 'true'
+        # --non-interactive pins the JSON shape, which the CLI changes when it detects an AI agent.
+        run: |
+          result=$(npx --yes vercel@69.4.0 deploy --prod --skip-domain --yes --json --non-interactive)
+          url=$(jq -r '.deployment.url // empty' <<< "$result")
+          if [[ "$url" != https://* ]]; then
+            echo "::error::vercel deploy returned no https deployment URL"
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        env:
+          # The token is in this step: run no install scripts from the CLI's dependencies.
+          npm_config_ignore_scripts: "true"
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Is this still the newest main, after the build?
+        id: built
+        if: steps.head.outputs.current == 'true'
+        run: *is-newest-main
+      - name: Put the build live
+        if: steps.built.outputs.current == 'true'
+        run: npx --yes vercel@69.4.0 promote "$DEPLOYMENT_URL" --yes
+        env:
+          npm_config_ignore_scripts: "true"
+          DEPLOYMENT_URL: ${{ steps.build.outputs.url }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - if: steps.built.outputs.current != 'true'
+        run: echo "::notice::main has moved past this commit; its own run deploys it"

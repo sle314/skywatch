@@ -1,0 +1,21 @@
+import { createTranslator } from "next-intl";
+import { describe, expect, it } from "vitest";
+import { CONDITIONS } from "@/weather/conditions";
+import messages from "../../messages/en.json";
+
+describe("messages", () => {
+  const t = createTranslator({ locale: "en", messages });
+
+  it("pluralises counts", () => {
+    expect(t("cities.count", { count: 1 })).toBe("1 location");
+    expect(t("cities.count", { count: 1200 })).toBe("1,200 locations");
+    expect(t("forecast.compareSubtitle", { count: 0 })).toBe("Add a city to compare forecasts");
+    expect(t("forecast.compareSubtitle", { count: 3 })).toBe("Compare 3 locations on the same day");
+  });
+
+  it("names every weather condition", () => {
+    for (const name of Object.values(CONDITIONS)) {
+      expect(t(`conditions.${name}`)).not.toContain("conditions.");
+    }
+  });
+});

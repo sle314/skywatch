@@ -1,0 +1,46 @@
+// Interface text lives in messages/en.json so every word can be translated; flag literal text.
+language js
+
+or {
+  JsxText() as $text where {
+    $text <: r"(?s).*\p{L}.*",
+    register_diagnostic(span=$text, message="Put interface text in messages/en.json")
+  },
+  JsxExpressionChild(expression=$value) where {
+    $value <: JsStringLiteralExpression(),
+    $value <: r"(?s).*\p{L}.*",
+    register_diagnostic(span=$value, message="Put interface text in messages/en.json")
+  },
+  JsxExpressionChild(expression=$value) where {
+    $value <: JsTemplateExpression(elements=$elements),
+    $elements <: some JsTemplateChunkElement() as $chunk where { $chunk <: r"(?s).*\p{L}.*" },
+    register_diagnostic(span=$value, message="Put interface text in messages/en.json")
+  },
+  JsxAttribute(name=$name, initializer=JsxAttributeInitializerClause(value=JsxExpressionAttributeValue(expression=$value))) where {
+    $name <: or {
+      `aria-label`,
+      `title`,
+      `alt`,
+      `placeholder`
+    },
+    or {
+      and { $value <: JsStringLiteralExpression(), $value <: r"(?s).*\p{L}.*" },
+      and {
+        $value <: JsTemplateExpression(elements=$elements),
+        $elements <: some JsTemplateChunkElement() as $chunk where { $chunk <: r"(?s).*\p{L}.*" }
+      }
+    },
+    register_diagnostic(span=$value, message="Put interface text in messages/en.json")
+  },
+  JsxAttribute(name=$name, initializer=JsxAttributeInitializerClause(value=$value)) where {
+    $name <: or {
+      `aria-label`,
+      `title`,
+      `alt`,
+      `placeholder`
+    },
+    $value <: JsxString(),
+    $value <: r"(?s).*\p{L}.*",
+    register_diagnostic(span=$value, message="Put interface text in messages/en.json")
+  }
+}

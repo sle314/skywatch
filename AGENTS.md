@@ -1,0 +1,107 @@
+# Working on skywatch
+
+Skywatch shows the coming days' weather for many cities side by side, five times a day,
+from Open-Meteo's free forecast. It runs in the browser: the cities and saved city lists live
+in its `localStorage`, and there is no backend or database. What it is for is in
+`docs/product.md`, how to run it in `README.md`, ideas for later in `docs/ideas.md`.
+
+| Part | What | Stack |
+|---|---|---|
+| `site/` | the app | Next.js 16, React 19, Tailwind 4, shadcn/ui (Base UI), next-intl |
+
+The dev site runs on port 3000. The user runs the dev site themselves.
+
+## Commands
+
+`scripts/check.sh` runs everything CI runs, in order (`scripts/check.sh site` or `semgrep` for
+one part, `--quick` to leave out the build and browser tests). Run it before calling work done.
+
+```sh
+# site/
+pnpm check                      # Biome, TypeScript, Vitest
+pnpm build && pnpm e2e          # Playwright, against a production build
+```
+
+Commit hooks (prek: Biome, tsc) only format and lint; the tests, build and e2e run in CI,
+`scripts/check.sh` and the pre-push hook. Never skip a hook.
+`.claude/settings.json` blocks reading real `.env` files and `git push`; don't work around
+them, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and lints that file
+and hands back what it can't fix: fix it before moving on.
+
+`site/AGENTS.md` is written by `next dev`; leave it as it is. This Next.js is newer than
+most training data: read `site/node_modules/next/dist/docs/` before using a Next API.
+
+## Code
+
+- Modern, modular, DRY; small files with one job each.
+- Types all the way: no `any`, `@ts-ignore` or `biome-ignore` to silence a checker (a
+  `biome-ignore` with a real reason, like the constant theme script, is the exception).
+- Logic that can be a pure function is one, in a `.helpers.ts` file with unit tests beside it.
+- Comments and logging: read `docs/comment-style.md` before writing or editing code, every
+  time. It is short, and it is the only place those rules are written down.
+- Every interface text in `site/messages/en.json` (ICU, next-intl; the Biome rule in
+  `site/lint/interface-text.grit` rejects literal words in JSX); light and dark themes;
+  pages work on phones; loading states for anything fetched.
+- Outside services go through one small client module per service (timeouts, errors turned
+  into typed results), never `fetch` scattered through components. Tests never call real
+  services.
+- Open-Meteo (forecast and geocoding) is the only one: free, no API key, called from the
+  browser only through `site/src/weather/open-meteo.ts` (URLs and parsing in
+  `open-meteo.helpers.ts`; `forecast-store.ts` shares one request per place). Unit tests use
+  fixtures or fakes; e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`)
+  and never reaches the network.
+- Ask before adding a dependency.
+
+## Site components
+
+A component's logic and its look live in separate files, side by side in its feature
+folder. For `panel-details.tsx`:
+
+- `panel-details.tsx` puts the parts together. Each component in it gets its texts
+  (`useTranslations`, or `getTranslations` when it is async), any React context
+  (`use(Context)`), and everything else from one call named after it: `usePanelDetails()`
+  from `use-panel-details.ts` if it needs state or effects, otherwise, when there is
+  anything to work out, `panelDetailsView(…)` from `panel-details.helpers.ts`, given what
+  it awaited or was handed, client or server alike. Its body and JSX only map lists to
+  elements, branch on a flag or a missing value it was handed, and pass props on, handlers
+  included; an inline callback that only binds a value to a handler is fine
+  (`onClick={() => select(row.id)}`). No state, effects, router calls, comparisons,
+  arithmetic, string building, reshaping data (the hook or view function returns it
+  ready), `className` or `style`.
+- `panel-details.style.tsx` holds its style components: small components named for their
+  role (`PanelTitle`, `RetryButton`, not `GreySmallText`), each putting the Tailwind
+  classes on one element. Differences are props (`<Bar empty />`, `<Swatch series={2} />`,
+  with the class lookup in the style file), never a `className` passed in. No hooks,
+  `"use client"`, `await` or data loading. Only its own `panel-details.tsx` imports it; a
+  route's style file only that route's files.
+- `use-panel-details.ts` holds the state, effects, refs, router calls and anything worked
+  out from them, and returns named values and handlers (`{ isOpen, open, close }`). A
+  file with several components has one hook or view function per component, all in its
+  one `use-<name>.ts` or `<name>.helpers.ts`.
+- Other pure functions and constants go in `<name>.helpers.ts`, or the feature's existing
+  module when one fits, with unit tests in `<name>.helpers.test.ts`.
+
+`"use client"` stays on the component that has it. The `shared/ui` primitives count as
+style: use their `variant` and `size` directly, and wrap one in a style component as soon
+as it needs a class; library parts such as Base UI's `Popover.Popup` too. Add primitives
+with `pnpm dlx shadcn@latest add <name>` (they land in `src/shared/ui`). Route files load
+their data; their markup follows the same rule, in `<feature>/<route>-page.style.tsx`
+beside its view functions in `<route>-page.helpers.ts`, imported only by that route's files
+(`layout/root.style.tsx`, the root layout's, also serves the root error and not-found
+pages). `site/lint/style-file.grit` checks every style file and `component-file.grit` every
+other `.tsx` under `site/src` except tests and `shared/ui`. The rest is left to review.
+
+## Secrets and personal data
+
+- Don't print or commit secrets. `.env*` files are git-ignored; read the `*.example` files
+  for variable names. Ask before changing a real `.env` file.
+- Keep personal details (names, emails, accounts) out of code, docs and commits.
+
+## Git
+
+- Work on `main`, one logical commit at a time, with a message that says what and why.
+- No AI attribution in commits or PRs (no `Co-Authored-By`, no "Generated with").
+- Never push, force-push or open a PR unless the user asks. A push to `main` deploys the
+  site once CI passes.
+- Don't declare work done until the checks for the part you changed pass; say plainly what
+  was run and what wasn't.

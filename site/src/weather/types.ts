@@ -1,0 +1,39 @@
+export interface City {
+  /** Unique per place: its coordinates, as the geocoder gives them. */
+  id: string;
+  name: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** The weather at one hour of one day, in the place's own time. */
+export interface HourForecast {
+  hour: number;
+  temperature: number;
+  feelsLike: number;
+  dewPoint: number;
+  /** WMO weather interpretation code. */
+  code: number;
+  humidity: number;
+  precipitationProbability: number;
+  /** Millimetres in the hour. */
+  precipitation: number;
+  windSpeed: number;
+  windGusts: number;
+  /** Degrees, where the wind comes from. */
+  windDirection: number;
+  pressure: number;
+  cloudCover: number;
+  /** Kilometres. */
+  visibility: number;
+  uvIndex: number;
+}
+
+export interface DayForecast {
+  /** Calendar day in the place's own time zone, e.g. "2026-12-19". */
+  date: string;
+  /** The day's key hours (see `PERIOD_HOURS`), earliest first. */
+  periods: HourForecast[];
+  hours: HourForecast[];
+}

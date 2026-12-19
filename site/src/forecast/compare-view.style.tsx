@@ -1,0 +1,103 @@
+import { ChevronLeft, ChevronRight, LoaderCircle, MapPin } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/shared/ui/button";
+
+export function ComparePanel({ children }: { children: ReactNode }) {
+  return <section className="flex flex-1 flex-col overflow-y-auto">{children}</section>;
+}
+
+export function DayStepper({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky top-0 z-10 flex items-center justify-center gap-1.5 border-b bg-card px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+      {children}
+    </div>
+  );
+}
+
+export function StepButton({
+  direction,
+  label,
+  disabled,
+  onClick,
+}: {
+  direction: "previous" | "next";
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  return (
+    <Button variant="ghost" size="icon" aria-label={label} disabled={disabled} onClick={onClick}>
+      <Icon aria-hidden="true" />
+    </Button>
+  );
+}
+
+export function StepperDay({ children }: { children: ReactNode }) {
+  return (
+    <div aria-live="polite" className="min-w-32 text-center sm:min-w-44">
+      {children}
+    </div>
+  );
+}
+
+export function StepperWeekday({ children }: { children: string }) {
+  return <h2 className="text-xs font-semibold tracking-tight sm:text-sm">{children}</h2>;
+}
+
+export function StepperDate({ children }: { children: string }) {
+  return <p className="font-mono text-[10px] text-muted-foreground sm:text-xs">{children}</p>;
+}
+
+export function CityRows({ children }: { children: ReactNode }) {
+  return <ul className="flex-1 space-y-4 p-3 sm:space-y-6 sm:p-6">{children}</ul>;
+}
+
+export function NoCities({ children }: { children: string }) {
+  return (
+    <p className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+export function CityRowHeading({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="mb-2 flex items-center gap-2 px-1">
+      <MapPin aria-hidden="true" className="size-4 text-muted-foreground" />
+      {children}
+    </h3>
+  );
+}
+
+export function CityRowName({ children }: { children: string }) {
+  return <span className="text-sm font-semibold tracking-tight">{children}</span>;
+}
+
+export function CityRowCountry({ children }: { children: string }) {
+  return <span className="text-xs font-normal text-muted-foreground">{children}</span>;
+}
+
+export function RowNote({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl bg-card ring-1 ring-foreground/10">
+      {children}
+    </div>
+  );
+}
+
+export function RowSpinner({ label }: { label: string }) {
+  return (
+    <span role="status" aria-label={label}>
+      <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-muted-foreground" />
+    </span>
+  );
+}
+
+export function RowText({ failed = false, children }: { failed?: boolean; children: string }) {
+  return (
+    <p className={failed ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+      {children}
+    </p>
+  );
+}

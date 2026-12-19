@@ -1,0 +1,33 @@
+# Run by prek (`uvx prek install`): fast per-file fixes on commit, the site's quick checks on push.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - id: biome
+        name: biome
+        entry: bash -c 'cd site && pnpm exec biome check --write --no-errors-on-unmatched'
+        language: system
+        files: ^site/
+        pass_filenames: false
+      - id: tsc
+        name: tsc
+        entry: bash -c 'cd site && pnpm typecheck'
+        language: system
+        files: ^site/.*\.(ts|tsx)$
+        pass_filenames: false
+      # CI still builds and runs the browser tests before any deploy.
+      - id: check-site
+        name: site checks
+        entry: scripts/check.sh site --quick
+        language: system
+        files: ^site/
+        pass_filenames: false
+        stages: [pre-push]
+      - id: semgrep
+        name: semgrep
+        entry: scripts/semgrep.sh
+        language: system
+        always_run: true
+        pass_filenames: false
+        stages: [pre-push]

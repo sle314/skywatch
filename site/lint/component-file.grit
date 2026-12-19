@@ -1,0 +1,27 @@
+// A component composes style components and calls one hook or view function for the rest.
+language js
+
+pattern react_or_next_hook() {
+  r"(?:useState|useReducer|useEffect|useEffectEvent|useLayoutEffect|useInsertionEffect|useRef|useImperativeHandle|useMemo|useCallback|useTransition|useDeferredValue|useOptimistic|useActionState|useFormStatus|useSyncExternalStore|useLinkStatus|useRouter|usePathname|useSearchParams|useParams|useSelectedLayoutSegment|useSelectedLayoutSegments)"
+}
+
+or {
+  JsCallExpression(callee=$callee) as $call where {
+    $callee <: or {
+      react_or_next_hook(),
+      JsStaticMemberExpression(member=react_or_next_hook())
+    },
+    register_diagnostic(span=$call, message="Move state and effects into use-<name>.ts")
+  },
+  JsNamedImportSpecifier(name=$imported) as $specifier where {
+    $imported <: react_or_next_hook(),
+    register_diagnostic(span=$specifier, message="Move state and effects into use-<name>.ts")
+  },
+  JsxAttribute(name=$name) as $attribute where {
+    $name <: or {
+      `className`,
+      `style`
+    },
+    register_diagnostic(span=$attribute, message="Classes and styles go in <name>.style.tsx")
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "id": 2267057,
+      "name": "Lisbon",
+      "latitude": 38.71667,
+      "longitude": -9.13333,
+      "country": "Portugal"
+    },
+    {
+      "id": 4331,
+      "name": "Lisbon",
+      "latitude": 44.03,
+      "longitude": -70.1,
+      "country": "United States"
+    }
+  ],
+  "generationtime_ms": 0.5
+}

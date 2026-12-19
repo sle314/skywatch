@@ -1,0 +1,117 @@
+import type { City, DayForecast, HourForecast } from "@/weather/types";
+
+/** Open-Meteo's longest forecast. It is always fetched whole, so changing how many days are
+ * shown never fetches again. */
+export const MAX_FORECAST_DAYS = 16;
+export const MIN_SEARCH_LENGTH = 2;
+
+/** The hours shown as a day's five periods: morning, midday, afternoon, evening and night. */
+export const PERIOD_HOURS = [6, 10, 14, 18, 22] as const;
+
+const HOURLY = {
+  temperature: "temperature_2m",
+  feelsLike: "apparent_temperature",
+  dewPoint: "dew_point_2m",
+  code: "weathercode",
+  humidity: "relative_humidity_2m",
+  precipitationProbability: "precipitation_probability",
+  precipitation: "precipitation",
+  windSpeed: "wind_speed_10m",
+  windGusts: "wind_gusts_10m",
+  windDirection: "wind_direction_10m",
+  pressure: "surface_pressure",
+  cloudCover: "cloud_cover",
+  visibility: "visibility",
+  uvIndex: "uv_index",
+} as const satisfies Record<Exclude<keyof HourForecast, "hour">, string>;
+
+type Field = keyof typeof HOURLY;
+
+export function forecastUrl(city: Pick<City, "latitude" | "longitude">): string {
+  const params = new URLSearchParams({
+    latitude: String(city.latitude),
+    longitude: String(city.longitude),
+    hourly: Object.values(HOURLY).join(","),
+    forecast_days: String(MAX_FORECAST_DAYS),
+    timezone: "auto",
+  });
+  return `https://api.open-meteo.com/v1/forecast?${params}`;
+}
+
+export function searchUrl(query: string): string {
+  const params = new URLSearchParams({ name: query, count: "8", language: "en", format: "json" });
+  return `https://geocoding-api.open-meteo.com/v1/search?${params}`;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const numberAt = (series: unknown, index: number): number | null => {
+  const value = Array.isArray(series) ? series[index] : null;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+};
+
+/** The forecast's days, or null when the response is not a forecast. Hours without a
+ * temperature or weather code, which the far end of the forecast can have, are left out. */
+export function parseForecast(json: unknown): DayForecast[] | null {
+  const hourly = isRecord(json) ? json.hourly : null;
+  if (!isRecord(hourly) || !Array.isArray(hourly.time)) return null;
+  const days = new Map<string, HourForecast[]>();
+  hourly.time.forEach((time: unknown, index) => {
+    if (typeof time !== "string") return;
+    const value = (field: Field) => numberAt(hourly[HOURLY[field]], index);
+    const temperature = value("temperature");
+    const code = value("code");
+    if (temperature === null || code === null) return;
+    // Local time without an offset, e.g. "2026-12-19T06:00", so it is read as text.
+    const [date = "", clock = ""] = time.split("T");
+    const rounded = (field: Field) => Math.round(value(field) ?? 0);
+    const hours = days.get(date) ?? [];
+    hours.push({
+      hour: Number.parseInt(clock.slice(0, 2), 10),
+      temperature: Math.round(temperature),
+      feelsLike: rounded("feelsLike"),
+      dewPoint: rounded("dewPoint"),
+      code,
+      humidity: rounded("humidity"),
+      precipitationProbability: rounded("precipitationProbability"),
+      precipitation: value("precipitation") ?? 0,
+      windSpeed: rounded("windSpeed"),
+      windGusts: rounded("windGusts"),
+      windDirection: value("windDirection") ?? 0,
+      pressure: rounded("pressure"),
+      cloudCover: rounded("cloudCover"),
+      visibility: Math.round((value("visibility") ?? 0) / 1000),
+      uvIndex: value("uvIndex") ?? 0,
+    });
+    days.set(date, hours);
+  });
+  return [...days].map(([date, hours]) => {
+    const sorted = hours.toSorted((a, b) => a.hour - b.hour);
+    return {
+      date,
+      hours: sorted,
+      periods: sorted.filter((hour) => (PERIOD_HOURS as readonly number[]).includes(hour.hour)),
+    };
+  });
+}
+
+/** The places a geocoder response lists; anything malformed is skipped. */
+export function parseCitySearch(json: unknown): City[] {
+  const results = isRecord(json) && Array.isArray(json.results) ? json.results : [];
+  return results.flatMap((result: unknown) => {
+    if (!isRecord(result)) return [];
+    const { name, country, latitude, longitude } = result;
+    if (typeof name !== "string" || typeof latitude !== "number" || typeof longitude !== "number")
+      return [];
+    return [
+      {
+        id: `${latitude}-${longitude}`,
+        name,
+        country: typeof country === "string" ? country : "",
+        latitude,
+        longitude,
+      },
+    ];
+  });
+}

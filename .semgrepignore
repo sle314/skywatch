@@ -1,0 +1,4 @@
+# Tests take no outside input.
+site/e2e/
+*.test.ts
+*.test.tsx

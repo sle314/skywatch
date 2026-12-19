@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Written by tools, never by hand: collapsed in diffs and left out of language stats.
+site/pnpm-lock.yaml linguist-generated

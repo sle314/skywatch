@@ -1,0 +1,42 @@
+// Style components only put classes on elements; behaviour and data belong to the component.
+language js
+
+or {
+  JsCallExpression(callee=$callee) as $call where {
+    $callee <: or {
+      r"use[A-Z]\w*",
+      JsStaticMemberExpression(member=r"use[A-Z]\w*")
+    },
+    register_diagnostic(span=$call, message="Hooks go in the component's use-<name>.ts")
+  },
+  JsDirective() as $directive where {
+    $directive <: r".*use client.*",
+    register_diagnostic(span=$directive, message="Keep use client on the component, not its style file")
+  },
+  JsAwaitExpression() as $await where {
+    register_diagnostic(span=$await, message="Load data in the component, not its style file")
+  },
+  or {
+    JsFunctionDeclaration(),
+    JsFunctionExpression(),
+    JsArrowFunctionExpression()
+  } as $function where {
+    $function <: r"(?s)async\b.*",
+    register_diagnostic(span=$function, message="Load data in the component, not its style file")
+  },
+  JsModuleSource() as $source where {
+    $source <: r"[\"'](?:.*/db(?:/.*)?|.*/queries)[\"']",
+    register_diagnostic(span=$source, message="Load data in the component, not its style file")
+  },
+  TsPropertySignatureTypeMember(name=$name) where {
+    $name <: `className`,
+    register_diagnostic(span=$name, message="Style components take variant props, not className")
+  },
+  or {
+    JsObjectBindingPatternShorthandProperty(identifier=$name),
+    JsObjectBindingPatternProperty(member=$name)
+  } where {
+    $name <: r"className",
+    register_diagnostic(span=$name, message="Style components take variant props, not className")
+  }
+}
