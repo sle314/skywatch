@@ -38,8 +38,7 @@ export interface Route {
   countries: RouteCountry[];
 }
 
-/** `quotaExceeded` is the routing provider's own limit or this site's daily budget, `tooMany` this
- * site's limit per client. */
+/** `quotaExceeded` is the routing provider's own limit, `tooMany` this site's limit per client. */
 export type RoutingError =
   | "notConfigured"
   | "badInput"

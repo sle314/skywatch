@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as postRoutes } from "@/app/api/routes/route";
 import { POST as postTowns } from "@/app/api/towns/route";
-import {
-  ROUTE_SEARCH_DAILY_BUDGET,
-  ROUTE_SEARCH_LIMIT,
-  TOWNS_LOOKUP_LIMIT,
-} from "@/routing/api.helpers";
+import { ROUTE_SEARCH_LIMIT, TOWNS_LOOKUP_LIMIT } from "@/routing/api.helpers";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
 
 const zagreb = { latitude: 45.8131, longitude: 15.9819 };
@@ -22,7 +18,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 describe("POST /api/routes", () => {
@@ -77,93 +72,6 @@ describe("POST /api/routes", () => {
     const response = await postRoutes(post({ points: [zagreb, ljubljana] }));
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ ok: false, error: "quotaExceeded" });
-  });
-
-  describe("the day's budget", () => {
-    const from = (client: string) =>
-      post({ points: [zagreb, ljubljana] }, { "x-forwarded-for": client });
-    // Each test on a day no other searched on, so the budget starts full.
-    const onDay = (day: number, hour = 12) =>
-      vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2040, 0, day, hour) });
-    const answering = () => {
-      vi.stubEnv("GRAPHHOPPER_API_KEY", "test");
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => Response.json(graphhopperRoutes)),
-      );
-    };
-    const spend = async (prefix: string) => {
-      for (let search = 0; search < ROUTE_SEARCH_DAILY_BUDGET; search++) {
-        expect((await postRoutes(from(`${prefix}-${search}`))).status).toBe(200);
-      }
-    };
-
-    it("stops all clients together once spent, until the next UTC day", async () => {
-      answering();
-      onDay(1, 23);
-      await spend("a");
-      const refused = await postRoutes(from("a-new"));
-      expect(refused.status).toBe(429);
-      expect(await refused.json()).toEqual({ ok: false, error: "quotaExceeded" });
-      vi.setSystemTime(Date.UTC(2040, 0, 2));
-      expect((await postRoutes(from("a-new"))).status).toBe(200);
-    });
-
-    it("counts no search that never reached the provider", async () => {
-      vi.stubEnv("GRAPHHOPPER_API_KEY", "");
-      onDay(3);
-      for (let search = 0; search <= ROUTE_SEARCH_DAILY_BUDGET; search++) {
-        expect((await postRoutes(from(`b-${search}`))).status).toBe(503);
-      }
-      answering();
-      await spend("c");
-    });
-
-    it("counts no search the provider refused the key for", async () => {
-      vi.stubEnv("GRAPHHOPPER_API_KEY", "test");
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => new Response("{}", { status: 401 })),
-      );
-      onDay(6);
-      for (let search = 0; search <= ROUTE_SEARCH_DAILY_BUDGET; search++) {
-        expect((await postRoutes(from(`e-${search}`))).status).toBe(503);
-      }
-      answering();
-      await spend("f");
-    });
-
-    it("counts a search the provider failed to answer, as it may have cost credits", async () => {
-      vi.stubEnv("GRAPHHOPPER_API_KEY", "test");
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => new Response("{}", { status: 502 })),
-      );
-      onDay(7);
-      for (let search = 0; search < ROUTE_SEARCH_DAILY_BUDGET; search++) {
-        expect((await postRoutes(from(`g-${search}`))).status).toBe(502);
-      }
-      answering();
-      const refused = await postRoutes(from("g-new"));
-      expect(await refused.json()).toEqual({ ok: false, error: "quotaExceeded" });
-    });
-
-    it("uses none of a client's own searches when it refuses one", async () => {
-      answering();
-      onDay(4, 23);
-      await spend("d");
-      vi.setSystemTime(Date.UTC(2040, 0, 4, 23, 30));
-      for (let search = 0; search <= ROUTE_SEARCH_LIMIT.searches; search++) {
-        expect((await postRoutes(from("d-late"))).status).toBe(429);
-      }
-      // Within the hour of those refusals, the client has all its own searches left.
-      vi.setSystemTime(Date.UTC(2040, 0, 5, 0, 10));
-      for (let search = 0; search < ROUTE_SEARCH_LIMIT.searches; search++) {
-        expect((await postRoutes(from("d-late"))).status).toBe(200);
-      }
-    });
   });
 });
 

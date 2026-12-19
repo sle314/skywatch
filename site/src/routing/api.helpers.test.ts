@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   clientIp,
   crossSite,
-  dailyBudget,
   MAX_TOWN_SAMPLES,
   rateLimiter,
   routesRequest,
@@ -90,33 +89,5 @@ describe("rateLimiter", () => {
     expect(limiter.size).toBe(2);
     // Full of live clients, the oldest, "b", made room.
     expect(limiter.allow("b", HOUR + 3)).toBe(true);
-  });
-});
-
-describe("dailyBudget", () => {
-  const DAY = 86_400_000;
-
-  it("allows the limit per UTC day across all callers, and again from the next midnight", () => {
-    const budget = dailyBudget(2);
-    const evening = 20_000 * DAY + 20 * 3_600_000;
-    expect([0, 1, 2].map((minute) => budget.allow(evening + minute * 60_000))).toEqual([
-      true,
-      true,
-      false,
-    ]);
-    expect(budget.allow(20_001 * DAY - 1)).toBe(false);
-    expect(budget.allow(20_001 * DAY)).toBe(true);
-  });
-
-  it("takes back a request handed back the same day, not one from the day before", () => {
-    const budget = dailyBudget(1);
-    expect(budget.allow(0)).toBe(true);
-    budget.giveBack(0);
-    expect(budget.allow(1)).toBe(true);
-    expect(budget.allow(2)).toBe(false);
-    budget.giveBack(DAY - 1);
-    expect(budget.allow(DAY)).toBe(true);
-    budget.giveBack(DAY - 1);
-    expect(budget.allow(DAY + 1)).toBe(false);
   });
 });
