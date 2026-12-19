@@ -44,10 +44,11 @@ function routeForecast() {
   };
 }
 
-/** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to that
- * morning. Tests never reach the real service. */
+/** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to 09:00
+ * that morning in Zagreb. An instant, not a local time: the runner's time zone differs (UTC
+ * in CI). Tests never reach the real service. */
 export async function fakeOpenMeteo(page: Page, { failForecasts = false } = {}) {
-  await page.clock.setFixedTime(new Date("2026-12-19T09:00:00"));
+  await page.clock.setFixedTime(new Date("2026-12-19T08:00:00Z"));
   await page.route("https://*.open-meteo.com/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/v1/forecast" && url.searchParams.get("timeformat") === "unixtime") {
