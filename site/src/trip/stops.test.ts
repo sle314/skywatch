@@ -79,6 +79,18 @@ describe("buildStops", () => {
     expect(stops.filter((stop) => stop.name === "Brežice").map((stop) => stop.km)).toEqual([50]);
   });
 
+  it("lists a town once even when another wins a sample in between", () => {
+    const novoMesto = town("Novo Mesto", 15.2, "city");
+    const stops = buildStops(samples, [novoMesto, town("Trebnje", 15.0), novoMesto, null], {
+      from,
+      to,
+      countries,
+    });
+    const ids = stops.map((stop) => stop.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(stops.filter((stop) => stop.name === "Novo Mesto").map((stop) => stop.km)).toEqual([25]);
+  });
+
   it("leaves out towns named like the start or the end", () => {
     const stops = buildStops(
       samples,

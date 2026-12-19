@@ -46,11 +46,11 @@ describe("parsePlaces", () => {
 });
 
 describe("pull", () => {
-  it("grows by half for every tenfold population", () => {
+  it("grows by a quarter for every tenfold population", () => {
     expect(pull(5_000)).toBe(1);
     expect(pull(1_000)).toBe(1);
-    expect(pull(50_000)).toBeCloseTo(1.5);
-    expect(pull(500_000)).toBeCloseTo(2);
+    expect(pull(50_000)).toBeCloseTo(1.25);
+    expect(pull(500_000)).toBeCloseTo(1.5);
   });
 });
 
@@ -84,7 +84,7 @@ describe("nearestPlaces", () => {
   it("prefers a bigger place about as near, not one much farther", () => {
     const sample = { latitude: 45, longitude: 15 };
     // 0.01° of longitude is about 0.79 km here.
-    const city = place("City", 500_000, 45, 15.08);
+    const city = place("City", 500_000, 45, 15.06);
     const closeTown = place("Close town", 5_000, 45, 15.03);
     const nearTown = place("Near town", 5_000, 45, 15.05);
     expect(nearestPlaces(indexPlaces([city, nearTown]), [sample], 15)[0]?.name).toBe("City");

@@ -80,8 +80,12 @@ export function buildStops(
     };
     const distance = town ? haversineKm(sample, town) : 0;
     const previous = between.at(-1);
-    if (previous?.stop.id !== stop.id) between.push({ stop, distance });
-    else if (distance < previous.distance) between[between.length - 1] = { stop, distance };
+    if (previous?.stop.id === stop.id) {
+      if (distance < previous.distance) between[between.length - 1] = { stop, distance };
+    } else if (!between.some((entry) => entry.stop.id === stop.id)) {
+      // A big town can win samples on both sides of a smaller one; it is listed once, first.
+      between.push({ stop, distance });
+    }
   });
 
   return [

@@ -82,11 +82,11 @@ function placesAround(index: PlaceIndex, point: LatLon, radiusKm: number): Place
 
 /**
  * How much nearer a place counts than it is, so a bigger place wins over a smaller one about as
- * near: 1 at 5,000 people, 1.5 at 50,000, 2 at 500,000, 2.5 at 5 million. A city of 500,000 10 km
- * away ties a town of 5,000 5 km away.
+ * near, but not one far nearer the road: 1 at 5,000 people, 1.25 at 50,000, 1.5 at 500,000,
+ * 1.75 at 5 million. A city of 500,000 7.5 km away ties a town of 5,000 5 km away.
  */
 export function pull(population: number): number {
-  return 1 + Math.log10(Math.max(population, MIN_POPULATION) / MIN_POPULATION) / 2;
+  return 1 + Math.log10(Math.max(population, MIN_POPULATION) / MIN_POPULATION) / 4;
 }
 
 /** Each sample's nearest place within `radiusKm`, weighed by `pull`; null when none is that
