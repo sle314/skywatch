@@ -100,4 +100,11 @@ describe("nearestPlaces", () => {
       nearestPlaces(indexPlaces([edge]), [{ latitude: 45.499, longitude: 15.499 }], 5)[0]?.name,
     ).toBe("Edge");
   });
+
+  it("finds a place over the pole, however far east or west", () => {
+    // About 89 km away, across the North Pole.
+    const overThePole = place("Over the pole", 10_000, 89.8, 180);
+    const sample = { latitude: 89.4, longitude: 0 };
+    expect(nearestPlaces(indexPlaces([overThePole]), [sample], 100)[0]?.name).toBe("Over the pole");
+  });
 });

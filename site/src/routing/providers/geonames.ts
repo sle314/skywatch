@@ -33,9 +33,9 @@ export function geoNames(_env: Env, file = TOWNS_FILE): PlaceFinder {
   return {
     async nearestTowns(samples, radiusKm): Promise<TownsResult> {
       if (samples.length === 0) return { ok: true, towns: [], source: "geonames" };
+      let index: PlaceIndex;
       try {
-        const towns = nearestPlaces(await placeIndex(file), samples, radiusKm);
-        return { ok: true, towns, source: "geonames" };
+        index = await placeIndex(file);
       } catch (error) {
         console.error("towns_file_unreadable", {
           provider: "geonames",
@@ -43,6 +43,7 @@ export function geoNames(_env: Env, file = TOWNS_FILE): PlaceFinder {
         });
         return { ok: false, error: "unavailable" };
       }
+      return { ok: true, towns: nearestPlaces(index, samples, radiusKm), source: "geonames" };
     },
   };
 }

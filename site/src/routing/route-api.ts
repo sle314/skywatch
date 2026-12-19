@@ -4,7 +4,8 @@ import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
 // session, so going back to a route or spacing already seen asks no service again; failures are
 // forgotten so a retry asks.
 
-const TIMEOUT_MS = 60_000;
+// Longer than the server's slowest answer: Overpass's two tries and the wait between them.
+const TIMEOUT_MS = 100_000;
 
 const routesCache = new Map<string, Promise<RoutingResult>>();
 const townsCache = new Map<string, Promise<TownsResult>>();

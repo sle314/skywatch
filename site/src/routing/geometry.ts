@@ -1,7 +1,7 @@
 import type { LatLon, RoutePoint } from "@/routing/types";
 
-const EARTH_RADIUS_KM = 6371.0088;
-const radians = (degrees: number) => (degrees * Math.PI) / 180;
+export const EARTH_RADIUS_KM = 6371.0088;
+export const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /** Great-circle distance in km. */
 export function haversineKm(a: LatLon, b: LatLon): number {

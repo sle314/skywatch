@@ -1,4 +1,4 @@
-import { haversineKm } from "@/routing/geometry";
+import { EARTH_RADIUS_KM, haversineKm, radians } from "@/routing/geometry";
 import type { LatLon, Town } from "@/routing/types";
 
 // GeoNames' places of 5,000 people or more, bundled as a tab-separated file
@@ -10,12 +10,11 @@ export interface Place extends Town {
 
 /** A place this big or bigger is a city; the rest are towns. */
 const CITY_POPULATION = 100_000;
-/** The smallest place in the file. */
+/** GeoNames' cutoff for the file; the few smaller places in it, mostly seats, count as this big. */
 const MIN_POPULATION = 5_000;
 const CELL_DEGREES = 0.5;
 const LAT_CELLS = 180 / CELL_DEGREES;
 const LON_CELLS = 360 / CELL_DEGREES;
-const KM_PER_DEGREE = 111.32;
 
 /** The places in the bundled file: `id, name, country, latitude, longitude, population` per
  * line, `#` lines skipped. A malformed line is skipped rather than failing the whole file. */
@@ -53,13 +52,23 @@ export function indexPlaces(places: Place[]): PlaceIndex {
   return index;
 }
 
+const degrees = (angle: number) => (angle * 180) / Math.PI;
+
+/** How far east and west, in degrees, a circle `reach` radians wide around `latitude` goes. */
+function longitudeReach(latitude: number, reach: number): number {
+  // A circle that reaches a pole spans every longitude.
+  if (Math.abs(latitude) + degrees(reach) >= 90) return 180;
+  return degrees(Math.asin(Math.min(1, Math.sin(reach) / Math.cos(radians(latitude)))));
+}
+
 /** The places in every cell a circle of `radiusKm` around the point may reach. */
 function placesAround(index: PlaceIndex, point: LatLon, radiusKm: number): Place[] {
-  const dLat = radiusKm / KM_PER_DEGREE;
-  const cos = Math.cos((point.latitude * Math.PI) / 180);
-  const dLon = cos > 0.01 ? radiusKm / (KM_PER_DEGREE * cos) : 180;
+  const reach = radiusKm / EARTH_RADIUS_KM;
+  const dLat = degrees(reach);
+  const dLon = longitudeReach(point.latitude, reach);
   const fromLat = latCell(point.latitude - dLat);
   const toLat = latCell(point.latitude + dLat);
+  // One cell spare, so rounding at either edge never drops a cell.
   const lonSpan = Math.min(LON_CELLS - 1, Math.ceil((2 * dLon) / CELL_DEGREES) + 1);
   const fromLon = lonCell(point.longitude - dLon);
   const found: Place[] = [];

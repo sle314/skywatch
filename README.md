@@ -58,9 +58,10 @@ GeoNames publishes it under CC BY 4.0, so the route view credits it under the st
 refresh it:
 
 ```sh
-curl -LO https://download.geonames.org/export/dump/cities5000.zip
-unzip cities5000.zip
-python3 -I scripts/towns-data.py cities5000.txt   # rewrites site/src/routing/data/towns.tsv
+dl="$(mktemp -d)"   # keeps the 15 MB download out of the repo
+curl -L -o "$dl/cities5000.zip" https://download.geonames.org/export/dump/cities5000.zip
+unzip "$dl/cities5000.zip" -d "$dl"
+python3 -I scripts/towns-data.py "$dl/cities5000.txt"   # rewrites site/src/routing/data/towns.tsv
 ```
 
 ## Deploy
