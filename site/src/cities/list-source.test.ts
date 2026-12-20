@@ -114,6 +114,24 @@ describe("before the header says", () => {
 describe("signed out or accounts off", () => {
   beforeEach(() => signedIn.publish(null));
 
+  it("renames a list in place, refusing another list's name but not its own in another case", async () => {
+    const lists = source();
+    await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
+    await lists.create({ name: "Other", cities: [oslo] }, "other");
+    expect(await lists.update({ name: "Holiday", cities: [lisbon] }, "trip")).toEqual({
+      ok: true,
+      lists: [{ ...trip, name: "Holiday" }, other],
+    });
+    expect(await lists.update({ name: "other", cities: [lisbon] }, "trip")).toEqual({
+      ok: false,
+      error: "duplicate",
+    });
+    expect(await lists.update({ name: "OTHER", cities: [oslo] }, "other")).toEqual({
+      ok: true,
+      lists: [{ ...trip, name: "Holiday" }, { ...other, name: "OTHER" }],
+    });
+  });
+
   it("reads and writes this browser, calling no action", async () => {
     const lists = source();
     const saved = await lists.create({ name: "Trip", cities: [lisbon] }, "trip");

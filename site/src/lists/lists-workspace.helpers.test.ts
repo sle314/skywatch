@@ -13,6 +13,8 @@ describe("listsPageView", () => {
         { id: "1", name: "Trip", cities: [lisbon, { ...oslo, day: 2 }], start: "2026-12-21" },
         { id: "2", name: "Home", cities: [oslo] },
       ],
+      new Set(["2"]),
+      false,
       t,
     );
     expect(rows.map((row) => row.list.id)).toEqual(["1", "2"]);
@@ -21,11 +23,34 @@ describe("listsPageView", () => {
       firstDay: "lists.firstDay Mon, Dec 21",
       openLabel: "lists.openList Trip",
       deleteLabel: "lists.deleteList Trip",
+      unsaved: null,
+      canEdit: true,
+      edit: "lists.edit",
+      editLabel: "lists.editList Trip",
     });
     expect(rows[1]).toMatchObject({ summary: "savedLists.summary 1|1|Oslo", firstDay: null });
   });
 
+  it("marks a list with a draft being edited, to continue", () => {
+    const [row] = listsPageView(
+      [{ id: "1", name: "Trip", cities: [lisbon] }],
+      new Set(["1"]),
+      false,
+      t,
+    );
+    expect(row).toMatchObject({
+      unsaved: "lists.unsavedChanges",
+      edit: "lists.continueEditing",
+      editLabel: "lists.continueEditingList Trip",
+    });
+  });
+
+  it("offers no editing of lists held for an account out of reach", () => {
+    const [row] = listsPageView([{ id: "1", name: "Trip", cities: [lisbon] }], new Set(), true, t);
+    expect(row?.canEdit).toBe(false);
+  });
+
   it("has no cards for no lists", () => {
-    expect(listsPageView([], t)).toEqual([]);
+    expect(listsPageView([], new Set(), false, t)).toEqual([]);
   });
 });

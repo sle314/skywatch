@@ -7,7 +7,7 @@ export type MergeStep = { moved: true } | { moved: false; list: CheckedList };
 
 /** What a list holds beyond its id and name, in a form two copies can be compared by: a
  * database may give the places' fields back in another order, and day 0 back as no day. */
-export function listContent(list: SavedCityList): string {
+export function listContent(list: Pick<SavedCityList, "start" | "cities">): string {
   return JSON.stringify([
     list.start ?? null,
     list.cities.map((city) => [

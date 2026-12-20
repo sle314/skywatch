@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import {
   type ListsAnswer,
   listSource,
@@ -20,6 +20,7 @@ import {
   type ListErrorText,
   listErrorText,
   type PlacedAnswer,
+  rereadHere,
   showsHeld,
   thrownAnswer,
   withoutHeld,
@@ -86,6 +87,38 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
     };
   }, [active, place, account]);
 
+  /** Reads the lists again without showing them loading, so a change written next builds on
+   * what is stored now: the answer (a failed one leaves the lists shown as they were, for the
+   * change to report), or null, writing nothing, when lists are no longer kept where this view
+   * read them (its own note says why). */
+  const reread = async (): Promise<ListsAnswer | null> => {
+    const from = listSource.where();
+    if (from.place === "unknown" || !isFromHere({ place, account }, from)) return null;
+    setBusy(true);
+    let answer: ListsAnswer;
+    try {
+      answer = await listSource.read();
+    } catch (error) {
+      answer = thrownAnswer(error, from.place);
+    } finally {
+      setBusy(false);
+    }
+    const read = { ...from, answer };
+    const here = rereadHere({ place, account }, read, listSource.where());
+    if (here?.ok) setLoaded(read);
+    return here;
+  };
+
+  // Another tab may have changed the lists while this one was hidden.
+  const rereadOnShow = useEffectEvent(() => {
+    if (document.visibilityState === "visible" && shown !== LOADING && !busy) void reread();
+  });
+  useEffect(() => {
+    if (!active) return;
+    document.addEventListener("visibilitychange", rereadOnShow);
+    return () => document.removeEventListener("visibilitychange", rereadOnShow);
+  }, [active]);
+
   /** Runs one change, showing `done` for its answer or why it failed; true when it succeeded. */
   const change = async (run: () => Promise<ListsAnswer>, done: (answer: ListsAnswer) => string) => {
     const from = listSource.where();
@@ -123,6 +156,7 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
 
   return {
     place,
+    where: { place, account },
     shown,
     lists: shown?.ok ? shown.lists : [],
     // A change made before the lists arrive would be overwritten by them.
@@ -148,10 +182,12 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
       setRefusals([]);
     },
     change,
+    reread,
     confirmed,
-    remove: (list: SavedCityList) => {
-      if (!confirmed(t("savedLists.confirmDelete", { name: list.name }))) return;
-      change(
+    /** Deletes the list after asking; true once it is gone. */
+    remove: async (list: SavedCityList) => {
+      if (!confirmed(t("savedLists.confirmDelete", { name: list.name }))) return false;
+      return change(
         async () => (holding ? listSource.removeHeld(list.id) : listSource.remove(list.id)),
         () => t("savedLists.deleted", { name: list.name }),
       );

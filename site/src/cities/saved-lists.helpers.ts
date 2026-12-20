@@ -204,3 +204,12 @@ export const isFromHere = (from: ListWhere, now: ListWhere) =>
  * from elsewhere. */
 export const answerHere = (loaded: PlacedAnswer | null, now: ListWhere): ListsAnswer | null =>
   loaded && isFromHere(loaded, now) ? loaded.answer : null;
+
+/** A read made again before a change (`read`), for the change to build on: its answer, failed or
+ * not; null when lists are no longer kept where the view read them (`viewed`), as when the session
+ * was found expired or switched, so the change is dropped rather than written elsewhere. */
+export const rereadHere = (
+  viewed: ListWhere,
+  read: PlacedAnswer,
+  now: ListWhere,
+): ListsAnswer | null => (isFromHere(viewed, read) && isFromHere(read, now) ? read.answer : null);

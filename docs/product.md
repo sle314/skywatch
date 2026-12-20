@@ -53,7 +53,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   longer list saved before the limit still loads.
 - **Saved lists** (`/lists`, the fourth view in the nav): every saved city list as a card, with
   what it holds and its first day; Open in Compare replaces the cities being compared with the
-  list's, on its first day, and Delete removes it after asking. Signed in, Move to my account and
+  list's, on its first day, and Delete removes it after asking. Edit opens the list's editor
+  (`/lists?edit=<id>`): its name and first day (or none), saved only on Save changes; Cancel asks
+  before dropping changes. Leaving the editor any other way keeps the changes in this tab, the
+  list's card saying "Unsaved changes" until they are saved or cancelled; a list changed
+  elsewhere meanwhile is taken over when nothing was edited, else Save says it replaces that
+  change. Lists held for an account out of reach can't be edited. Signed in, Move to my account and
   the notes on lists held or moved for the account are here too. The page reads the lists again
   each time it shows, so a list saved elsewhere appears on coming back.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and

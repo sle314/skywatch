@@ -8,6 +8,7 @@ import {
   keptNote,
   listDraft,
   listErrorText,
+  rereadHere,
   savedListsView,
   savedText,
   showsHeld,
@@ -154,6 +155,16 @@ describe("answers from where lists were kept", () => {
   it("shows an answer from elsewhere as still loading", () => {
     expect(answerHere(fromAccount, browser)).toBeNull();
     expect(answerHere(null, accountA)).toBeNull();
+  });
+
+  it("gives a change the read made again, failed or not, only while lists stay where it was viewed", () => {
+    const failed = { ...accountA, answer: { ok: false as const, error: "unavailable" as const } };
+    expect(rereadHere(accountA, fromAccount, accountA)).toBe(fromAccount.answer);
+    expect(rereadHere(accountA, failed, accountA)).toBe(failed.answer);
+    // The session found expired during the read: the edit must not land in this browser.
+    expect(rereadHere(accountA, fromAccount, browser)).toBeNull();
+    // Already expired when the read started, which then read this browser's lists.
+    expect(rereadHere(accountA, { ...browser, answer: fromAccount.answer }, browser)).toBeNull();
   });
 });
 

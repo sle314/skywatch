@@ -74,6 +74,10 @@ export function ListFirstDay({ children }: { children: string }) {
   return <p className="mt-1 text-xs text-muted-foreground">{children}</p>;
 }
 
+export function ListUnsaved({ children }: { children: string }) {
+  return <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{children}</p>;
+}
+
 export function CardActions({ children }: { children: ReactNode }) {
   return <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">{children}</div>;
 }

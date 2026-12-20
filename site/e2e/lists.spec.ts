@@ -166,3 +166,160 @@ for (const [width, beside] of [
     else expect(sliderBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
   });
 }
+
+const editor = (page: Page) => page.getByRole("form", { name: /^Edit / });
+const nameField = (page: Page) => editor(page).getByLabel(lists.name);
+
+test("renames a list and sets its first day", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip, home]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Edit Trip" }).click();
+  await expect(page).toHaveURL(/\/lists\?edit=trip$/);
+  const save = editor(page).getByRole("button", { name: lists.saveChanges });
+  await expect(save).toBeDisabled();
+  await nameField(page).fill("Holiday");
+  await editor(page).getByLabel(lists.startField).fill("2026-12-24");
+  await save.click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(page.getByText("Updated Holiday")).toBeVisible();
+  const first = cards(page).first();
+  await expect(first.getByRole("heading", { name: "Holiday" })).toBeVisible();
+  await expect(first).toContainText("First day: Thu, Dec 24");
+  await expect(first).not.toContainText(lists.unsavedChanges);
+
+  // A name another list has is refused, and says why.
+  await page.getByRole("button", { name: "Edit Holiday" }).click();
+  await nameField(page).fill("home");
+  await editor(page).getByRole("button", { name: lists.saveChanges }).click();
+  await expect(page.getByText(messages.savedLists.duplicate)).toBeVisible();
+  await expect(page).toHaveURL(/\?edit=trip$/);
+});
+
+test("asks before Cancel drops changes", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists?edit=trip");
+  await nameField(page).fill("Holiday");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await editor(page).getByRole("button", { name: lists.cancel }).click();
+  await expect(nameField(page)).toHaveValue("Holiday");
+  page.once("dialog", (dialog) => dialog.accept());
+  await editor(page).getByRole("button", { name: lists.cancel }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(cards(page).first().getByRole("heading", { name: "Trip" })).toBeVisible();
+  await expect(cards(page).first()).not.toContainText(lists.unsavedChanges);
+});
+
+/** Stores `saved` as the lists, as another tab saving them would. */
+async function storeLists(page: Page, saved: object[]) {
+  await page.evaluate(({ key, text }) => localStorage.setItem(key, text), {
+    key: LISTS_KEY,
+    text: JSON.stringify(saved),
+  });
+}
+
+const storedLists = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), LISTS_KEY);
+
+test("never saves over a list changed or deleted in another tab unseen", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip, home]);
+  await page.goto("/lists?edit=trip");
+  await nameField(page).fill("Holiday");
+  const saveChanges = editor(page).getByRole("button", { name: lists.saveChanges });
+
+  // Changed elsewhere: Save changes shows that first, and writes only when pressed again.
+  await storeLists(page, [{ ...trip, cities: [lisbon] }, home]);
+  await saveChanges.click();
+  await expect(editor(page).getByText(lists.changedElsewhere)).toBeVisible();
+  await expect(page).toHaveURL(/\?edit=trip$/);
+  expect((await storedLists(page))[0].name).toBe("Trip");
+  // Changed once more before that press: held again, and the note says so.
+  await storeLists(page, [{ ...trip, cities: [oslo] }, home]);
+  await saveChanges.click();
+  await expect(editor(page).getByText(lists.changedAgain)).toBeVisible();
+  expect((await storedLists(page))[0].name).toBe("Trip");
+  await saveChanges.click();
+  await expect(page).toHaveURL(/\/lists$/);
+  const [saved] = await storedLists(page);
+  expect(saved.name).toBe("Holiday");
+  expect(saved.cities).toHaveLength(2);
+
+  // Changed while the tab was hidden: shown as it is shown again, before any Save.
+  await page.goto("/lists?edit=home");
+  await nameField(page).fill("House");
+  await storeLists(page, [{ ...home, cities: [lisbon] }]);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(editor(page).getByText(lists.changedElsewhere)).toBeVisible();
+
+  // Deleted elsewhere: nothing is written back.
+  await storeLists(page, []);
+  await saveChanges.click();
+  await expect(page.getByText(lists.gone)).toBeVisible();
+  expect(await storedLists(page)).toEqual([]);
+});
+
+test("keeps the focus in the form when Clear first day disables itself", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists?edit=trip");
+  const clear = editor(page).getByRole("button", { name: lists.clearStart, exact: true });
+  await clear.click();
+  await expect(clear).toBeDisabled();
+  await expect(editor(page).getByLabel(lists.startField)).toBeFocused();
+  await expect(editor(page).getByLabel(lists.startField)).toHaveValue("");
+});
+
+test("says when the list asked for isn't there", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists?edit=gone");
+  await expect(page.getByText(lists.gone)).toBeVisible();
+  await page.getByRole("link", { name: lists.back }).click();
+  await expect(cards(page)).toHaveCount(1);
+});
+
+test("keeps an edited draft when leaving the editor by any way", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip, home]);
+  await page.goto("/lists?edit=trip");
+  await nameField(page).fill("Holiday");
+
+  // To Compare and back.
+  await nav(page).getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.goBack();
+  await expect(nameField(page)).toHaveValue("Holiday");
+
+  // The nav's Lists link shows the cards, the list marked.
+  await nav(page).getByRole("link", { name: messages.views.lists }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(cards(page).first()).toContainText(lists.unsavedChanges);
+  await page.getByRole("button", { name: "Continue editing Trip" }).click();
+  await expect(nameField(page)).toHaveValue("Holiday");
+
+  // Through every other view, so Next drops the Lists page, and back.
+  for (const [view, path] of [
+    [messages.views.compare, /\/(\?.*)?$/],
+    [messages.views.city, /\/city/],
+    [messages.views.route, /\/route/],
+  ] as const) {
+    await nav(page).getByRole("link", { name: view }).click();
+    await expect(page).toHaveURL(path);
+  }
+  await expect(page.getByRole("form", { name: /^Edit /, includeHidden: true })).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("weather-list-drafts"))).toContain(
+    "Holiday",
+  );
+  await nav(page).getByRole("link", { name: messages.views.lists }).click();
+  await expect(cards(page).first()).toContainText(lists.unsavedChanges);
+  await page.getByRole("button", { name: "Continue editing Trip" }).click();
+  await expect(nameField(page)).toHaveValue("Holiday");
+
+  // Another list starts its own draft.
+  await page.goto("/lists?edit=home");
+  await expect(nameField(page)).toHaveValue("Home");
+  await page.goto("/lists?edit=trip");
+  await expect(nameField(page)).toHaveValue("Holiday");
+});
