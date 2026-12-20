@@ -4,6 +4,8 @@ import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
 import { DayHours } from "@/trip/day-hours";
+import { DayStrip } from "@/trip/day-strip";
+import type { DayStripView } from "@/trip/day-strip.helpers";
 import {
   DayFact,
   DayFacts,
@@ -52,6 +54,11 @@ import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 /** A day of the trip, its foot's Remove ready to drop the night it ends at. */
 type ListedDay = Omit<TripDay, "removeNight"> & {
   removeNight: (NonNullable<TripDay["removeNight"]> & { remove: () => void }) | null;
+  /** The day's rain and temperature, null without one; `stripLoading` while its forecast loads,
+   * `stripMissing` saying why the forecast in has none for it. */
+  strip: DayStripView | null;
+  stripMissing: string | null;
+  stripLoading: boolean;
 };
 
 /** The places along the chosen route, a section per day of driving, each with its arrival time
@@ -165,6 +172,7 @@ export function StopList({
                 <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
               </DayFacts>
             </DayHeader>
+            <DayStrip strip={day.strip} missing={day.stripMissing} loading={day.stripLoading} />
             <Stops label={day.label}>
               {day.rows.map((row) => (
                 <StopItem key={row.id} chosen={row.chosen} timed={timed}>

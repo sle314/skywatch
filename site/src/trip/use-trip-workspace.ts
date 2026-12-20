@@ -13,6 +13,7 @@ import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
+import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
 import { hoursByStop, isChosenNight, stopsWithin, tripSpan } from "@/trip/stops";
@@ -62,7 +63,7 @@ import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
-export function useTripWorkspace(t: GraphText & SummaryText) {
+export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   const router = useRouter();
@@ -214,10 +215,23 @@ export function useTripWorkspace(t: GraphText & SummaryText) {
     nightFocus.focusAfter(null);
     changeNights(nights.filter((other) => other !== night));
   };
+  // Each day's strip, in the same order as the days; a trip without a departure has none, as its
+  // rows show no weather.
+  const strips = stops && times && weather ? dayStrips(stops, timeline, times, weather, t) : null;
+  // A day the forecast doesn't reach keeps a strip's place, saying so, in line with its neighbours.
+  const stripsMissing =
+    strips && times && weather ? missingStrips(strips, timeline, times, weather.days, t) : null;
+  const stripLoading = timed && forecast.status === "loading";
   // Each day ending at a chosen night drops it from its foot.
-  const listedDays = drivingDays.map((day) => {
+  const listedDays = drivingDays.map((day, index) => {
     const end = day.removeNight;
-    return { ...day, removeNight: end && { ...end, remove: () => toggleListedNight(end.index) } };
+    return {
+      ...day,
+      removeNight: end && { ...end, remove: () => toggleListedNight(end.index) },
+      strip: strips?.[index] ?? null,
+      stripMissing: stripsMissing?.[index] ?? null,
+      stripLoading,
+    };
   });
   // The settings' rows of days ending at a chosen night say so.
   const chosenDays = chosenDayRows(drivingDays, t).map((row) =>

@@ -114,6 +114,16 @@ describe("rainScale", () => {
   });
 });
 
+describe("rainScale in a panel given", () => {
+  it("draws between its edges, on the same rounded top", () => {
+    const scale = rainScale([point({ rain: 3.4 })], { top: 26, bottom: 40 });
+    expect(scale.top).toBe(4);
+    expect(scale.y(0)).toBe(40);
+    expect(scale.y(4)).toBe(26);
+    expect(scale.y(2)).toBe(33);
+  });
+});
+
 describe("temperatureScale", () => {
   it("ticks round degrees around the coldest and warmest, at most five", () => {
     const scale = temperatureScale([point({ temperature: 4.2 }), point({ temperature: 11.6 })]);
@@ -135,6 +145,14 @@ describe("temperatureScale", () => {
   it("spans at least 4 degrees when every stop is as warm", () => {
     const scale = temperatureScale([point({ temperature: 12.6 })]);
     expect(scale.ticks).toEqual([10, 12, 14, 16]);
+  });
+  it("draws between the edges of a panel given", () => {
+    const points = [point({ temperature: 4.2 }), point({ temperature: 11.6 })];
+    const scale = temperatureScale(points, { top: 2, bottom: 22 });
+    expect(scale.ticks).toEqual(temperatureScale(points).ticks);
+    expect(scale.y(4)).toBe(22);
+    expect(scale.y(12)).toBe(2);
+    expect(scale.y(8)).toBe(12);
   });
 });
 

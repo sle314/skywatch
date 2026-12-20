@@ -86,7 +86,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   closer than a third of N to the via place or the end) with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
   or the chance left out where the forecast gives none).
-  Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
+  Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
+  a small strip under its heading: its stops' temperature as a line over their rain as bars
+  (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
+  out, summed up beneath in a line or two ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
+  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure already past moves to
   the next full hour); one whose routes the page doesn't already hold (a new visit or tab)

@@ -579,6 +579,142 @@ test("puts the routes and their tools in one row, the days in the first screen",
   expect(firstRow && firstRow.y + firstRow.height).toBeLessThanOrEqual(900);
 });
 
+test("draws each day's rain and temperature on one scale", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const caption = /^-?\d+( to -?\d+)? °C, /;
+  for (const index of [0, 1, 2]) {
+    const day = daySections(page).nth(index);
+    await expect(day.getByText(caption)).toBeVisible();
+    await expect(day.locator('svg[preserveAspectRatio="none"] path')).toHaveAttribute(
+      "d",
+      /^M[\d.]+ [\d.]+ L/,
+    );
+  }
+  await expect(
+    stopsRegion(page)
+      .getByText(/, 2\.4 mm at .+$/)
+      .first(),
+  ).toBeVisible();
+
+  // Without a departure the rows show no weather, and the days no strip.
+  await openSettings(page);
+  await page.getByRole("checkbox", { name: trip.timed }).uncheck();
+  await expect(page).toHaveURL(/depart=none/);
+  await expect(stopsRegion(page).getByText(caption)).toHaveCount(0);
+});
+
+test("keeps a strip's place on a day the forecast doesn't reach", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  // The fixtures' forecast ends with 2026-12-22 (UTC): day 1 is in it, the others aren't.
+  await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const [first, second] = [daySections(page).nth(0), daySections(page).nth(1)];
+  await expect(first.getByText(/^-?\d+( to -?\d+)? °C, /)).toBeVisible();
+  // Besides its rows' notes, the day says it once more in its strip's place.
+  const beyond = (within: typeof first) => within.getByText(trip.beyond, { exact: true });
+  await expect(beyond(second).first()).toBeVisible();
+  expect((await beyond(second).count()) - (await beyond(second.getByRole("list")).count())).toBe(1);
+  // Its rows start level with the day's beside it, its one-line note held two lines high as a
+  // caption is.
+  const [firstRow, secondRow] = await Promise.all(
+    [first, second].map((day) => day.getByRole("listitem").first().boundingBox()),
+  );
+  expect(secondRow?.y).toBeCloseTo(firstRow?.y ?? 0, 0);
+});
+
+test("fits each day's strip in its card on a phone, its caption whole in two lines", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
+  const day = daySections(page).first();
+  const strip = day.locator('svg[preserveAspectRatio="none"]');
+  const caption = day.getByText(/^-?\d+( to -?\d+)? °C, /);
+  await expect(caption).toBeVisible();
+  const [card, drawing, line] = await Promise.all(
+    [day, strip, caption].map((each) => each.boundingBox()),
+  );
+  expect(
+    card && drawing && drawing.x >= card.x && drawing.x + drawing.width <= card.x + card.width,
+  ).toBe(true);
+  // Two lines high whatever its length, so every strip is as high.
+  expect(line?.height).toBeCloseTo(32, 0);
+  // A longer one, as a day with snow at a second stop and a forecast ending partway gets, wraps
+  // whole onto its second line, leaving the rows where they were.
+  const firstRow = day.getByRole("listitem").first();
+  const rowBefore = await firstRow.boundingBox();
+  await caption.evaluate((each) => {
+    each.textContent = "8 to 13 °C, 2.4 mm at City 148, snow at City 76; forecast until City 200";
+  });
+  const lines = await caption.evaluate((each) => {
+    const range = document.createRange();
+    range.selectNodeContents(each);
+    return { count: range.getClientRects().length, cut: each.scrollHeight > each.clientHeight };
+  });
+  expect(lines).toEqual({ count: 2, cut: false });
+  expect((await firstRow.boundingBox())?.y).toBe(rowBefore?.y);
+});
+
+test("keeps the rain bars on the line's scale at a larger root font size", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "20px";
+  });
+  const drawings = stopsRegion(page).locator('div:has(> svg[preserveAspectRatio="none"])');
+  await expect(drawings.locator("> div").first()).toBeVisible();
+  // Every bar stands on the drawing's foot, the line's box growing with the font.
+  const feet = await drawings.evaluateAll((all) =>
+    all.flatMap((drawing) => {
+      const box = drawing.getBoundingClientRect();
+      return [...drawing.querySelectorAll(":scope > div")].map((bar) => ({
+        foot: bar.getBoundingClientRect().bottom - box.bottom,
+        height: box.height,
+      }));
+    }),
+  );
+  expect(feet.length).toBeGreaterThan(0);
+  for (const { foot, height } of feet) {
+    expect(foot).toBeCloseTo(0, 0);
+    expect(height).toBe(50);
+  }
+});
+
+test("holds the strip's place while the forecast loads", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("https://*.open-meteo.com/v1/forecast**", async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
+  const day = daySections(page).first();
+  const firstRow = day.getByRole("listitem").first();
+  await expect(firstRow).toBeVisible();
+  // Measured from the day's top, as the note that the forecast is loading goes from above it.
+  const rowOffset = async () => {
+    const [section, row] = await Promise.all([day.boundingBox(), firstRow.boundingBox()]);
+    return section && row ? row.y - section.y : null;
+  };
+  const before = await rowOffset();
+  answer();
+  await expect(day.getByText(/^-?\d+( to -?\d+)? °C, /)).toBeVisible();
+  expect(await rowOffset()).toBe(before);
+});
+
 test("moves every arrival when another departure is typed", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);

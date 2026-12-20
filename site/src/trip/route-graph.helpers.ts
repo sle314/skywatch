@@ -217,22 +217,36 @@ export function timeAxis(timeline: TimelineStop[], times: StopTimes) {
   };
 }
 
-/** The rain panel's scale: 0 to a round number at or above the wettest hour, at least 2 mm. */
-export function rainScale(points: GraphPoint[]) {
+/** A panel's top and bottom edge, in the drawing's units. */
+export interface PanelEdges {
+  top: number;
+  bottom: number;
+}
+
+/** The rain panel's scale: 0 to a round number at or above the wettest hour, at least 2 mm,
+ * drawn between `panel`'s edges (the graph's own rain panel by default). */
+export function rainScale(
+  points: GraphPoint[],
+  panel: PanelEdges = { top: GRAPH.rainTop, bottom: GRAPH.rainBottom },
+) {
   const peak = Math.max(0, ...points.map((point) => point.rain ?? 0));
   const top =
     RAIN_TOPS.find((each) => each >= peak) ?? Math.ceil(peak / LARGEST_RAIN_TOP) * LARGEST_RAIN_TOP;
-  const height = GRAPH.rainBottom - GRAPH.rainTop;
+  const height = panel.bottom - panel.top;
   return {
     top,
     ticks: [0, top / 2, top],
-    y: (mm: number) => round(GRAPH.rainBottom - (Math.min(mm, top) / top) * height),
+    y: (mm: number) => round(panel.bottom - (Math.min(mm, top) / top) * height),
   };
 }
 
 /** The temperature panel's scale: whole steps of 1, 2, 5… degrees around the coldest and the
- * warmest, at most five ticks, spanning at least 4 degrees. */
-export function temperatureScale(points: GraphPoint[]) {
+ * warmest, at most five ticks, spanning at least 4 degrees, drawn between `panel`'s edges (the
+ * graph's own temperature panel by default). */
+export function temperatureScale(
+  points: GraphPoint[],
+  panel: PanelEdges = { top: GRAPH.temperatureTop, bottom: GRAPH.temperatureBottom },
+) {
   const values = points.map((point) => point.temperature);
   let low = Math.min(...values);
   let high = Math.max(...values);
@@ -250,13 +264,12 @@ export function temperatureScale(points: GraphPoint[]) {
     { length: (top - bottom) / step + 1 },
     (_, index) => bottom + index * step,
   );
-  const height = GRAPH.temperatureBottom - GRAPH.temperatureTop;
+  const height = panel.bottom - panel.top;
   return {
     bottom,
     top,
     ticks,
-    y: (celsius: number) =>
-      round(GRAPH.temperatureBottom - ((celsius - bottom) / (top - bottom)) * height),
+    y: (celsius: number) => round(panel.bottom - ((celsius - bottom) / (top - bottom)) * height),
   };
 }
 

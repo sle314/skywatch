@@ -11,7 +11,7 @@ type DayRow = StopRow & { heading: string | null; night: ReturnType<typeof night
 
 /** The first and last stop of each day of driving, the night's stop closing one day and
  * opening the next. */
-function dayBounds(timeline: TimelineStop[]): [number, number][] {
+export function dayBounds(timeline: TimelineStop[]): [number, number][] {
   const nights = timeline.flatMap((stop, index) => (stop.overnight ? [index] : []));
   const starts = [0, ...nights];
   const ends = [...nights, timeline.length - 1];
