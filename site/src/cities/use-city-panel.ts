@@ -1,15 +1,8 @@
-import {
-  type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { moveCity, reverseCities } from "@/cities/city-lists";
-import { type CityPanelText, cityPanelView, dragTransform } from "@/cities/city-panel.helpers";
+import { type CityPanelText, cityPanelView } from "@/cities/city-panel.helpers";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
+import { useSortableRow, useSortableSensors } from "@/cities/use-sortable-row";
 import type { City } from "@/weather/types";
 
 export interface CityPanelProps {
@@ -30,12 +23,7 @@ export function useCityPanel(
   { cities, selectedId, onSelect, onAdd, onReorder, onPicked }: CityPanelProps,
   t: CityPanelText,
 ) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    // A short hold, so a swipe still scrolls the list on touch screens.
-    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useSortableSensors();
   return {
     sensors,
     ...cityPanelView(cities, selectedId, t),
@@ -55,14 +43,5 @@ export function useCityPanel(
 }
 
 export function useCityRow(id: string) {
-  const sortable = useSortable({ id });
-  return {
-    rowRef: sortable.setNodeRef,
-    handleRef: sortable.setActivatorNodeRef,
-    attributes: sortable.attributes,
-    listeners: sortable.listeners,
-    transform: dragTransform(sortable.transform),
-    transition: sortable.transition,
-    dragging: sortable.isDragging,
-  };
+  return useSortableRow(id);
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import {
+  dayChoices,
   draftOf,
   draftOnRead,
   editedDraft,
@@ -13,6 +15,7 @@ import {
   isEdited,
   isEditing,
   mayWrite,
+  placeAfterRemoving,
 } from "@/lists/list-editor.helpers";
 
 const t = (key: string, values?: Record<string, string | number>) =>
@@ -215,6 +218,77 @@ describe("editorNotice", () => {
   });
 });
 
+describe("the editor's places", () => {
+  it("are dirty by a place's day and by their order", () => {
+    expect(
+      isDirty(
+        {
+          ...draftOf(list),
+          cities: [
+            { ...lisbon, day: 1 },
+            { ...oslo, day: 2 },
+          ],
+        },
+        list,
+      ),
+    ).toBe(true);
+    expect(isDirty({ ...draftOf(list), cities: [{ ...oslo, day: 2 }, lisbon] }, list)).toBe(true);
+  });
+
+  it("name the place in each of its controls' labels", () => {
+    const [first] = editorView(freshDraft(list), found, false, t).places;
+    expect(first).toMatchObject({
+      reorderLabel: "cities.reorder Lisbon",
+      visitLabel: "lists.visitDay Lisbon",
+      removeLabel: "cities.remove Lisbon",
+    });
+  });
+
+  it("turn Save off with no place left, and say so", () => {
+    const editor = { ...freshDraft(list), draft: { ...draftOf(list), cities: [] } };
+    const view = editorView(editor, found, false, t);
+    expect(view.canSave).toBe(false);
+    expect(view.needsPlace).toBe("lists.needsPlace");
+  });
+
+  it("offer days to one past the last, dated only with a first day", () => {
+    const far = { name: "Far", cities: [{ ...lisbon, day: 30 }], start: "2026-12-19" };
+    const choices = dayChoices(far, 30, t);
+    expect(choices).toHaveLength(32);
+    expect(choices.at(-1)?.label).toBe("forecast.dayLabel 32|Tue, Jan 19");
+    expect(dayChoices({ ...far, start: undefined }, 30, t)[0]?.label).toBe("forecast.dayNumber 1");
+    expect(dayChoices({ name: "Last", cities: [{ ...lisbon, day: 99 }] }, 99, t)).toHaveLength(100);
+  });
+
+  it("keep a day past the forecast as it is", () => {
+    const view = editorView(
+      freshDraft({ ...list, cities: [{ ...lisbon, day: 20 }] }),
+      found,
+      false,
+      t,
+    );
+    expect(view.places[0]?.day).toBe("20");
+    expect(view.places[0]?.options.some((option) => option.value === "20")).toBe(true);
+  });
+
+  it("stop taking more at the limit", () => {
+    const many = Array.from({ length: MAX_LIST_CITIES }, (_, index) => ({
+      ...lisbon,
+      id: `c${index}`,
+    }));
+    const view = editorView(freshDraft({ ...list, cities: many }), found, false, t);
+    expect(view.canAdd).toBe(false);
+    expect(view.limit).toBe(`lists.limit ${MAX_LIST_CITIES}`);
+  });
+
+  it("offer Same day for all only when a place has a day", () => {
+    expect(editorView(freshDraft(list), found, false, t).hasDays).toBe(true);
+    expect(editorView(freshDraft({ ...list, cities: [lisbon] }), found, false, t).hasDays).toBe(
+      false,
+    );
+  });
+});
+
 describe("isEditing", () => {
   const at = (url: string) => new URL(url, "https://example.test");
 
@@ -228,5 +302,15 @@ describe("isEditing", () => {
 
   it("holds at the editor's own address", () => {
     expect(isEditing(at(editHref("a b/c")), "a b/c")).toBe(true);
+  });
+});
+
+describe("placeAfterRemoving", () => {
+  it("is the next place, else the one before, else none", () => {
+    expect(placeAfterRemoving(["a", "b", "c"], "a")).toBe("b");
+    expect(placeAfterRemoving(["a", "b", "c"], "b")).toBe("c");
+    expect(placeAfterRemoving(["a", "b", "c"], "c")).toBe("b");
+    expect(placeAfterRemoving(["a"], "a")).toBeNull();
+    expect(placeAfterRemoving(["a"], "x")).toBeNull();
   });
 });

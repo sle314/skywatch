@@ -1,5 +1,5 @@
 import { Plus, Search } from "lucide-react";
-import type { ChangeEvent, ReactNode, Ref } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode, Ref } from "react";
 
 export function SearchRoot({ ref, children }: { ref: Ref<HTMLDivElement>; children: ReactNode }) {
   return (
@@ -14,11 +14,13 @@ export function SearchField({
   label,
   onChange,
   onFocus,
+  onKeyDown,
 }: {
   value: string;
   label: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onFocus: () => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
     <label className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 focus-within:ring-3 focus-within:ring-ring/50">
@@ -28,6 +30,7 @@ export function SearchField({
         value={value}
         onChange={onChange}
         onFocus={onFocus}
+        onKeyDown={onKeyDown}
         aria-label={label}
         placeholder={label}
         autoComplete="off"

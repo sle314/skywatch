@@ -57,6 +57,7 @@
     "sameDay": "Same day for all",
     "visitDay": "Visit on",
     "dayLabel": "Day {number} · {date}",
+    "dayNumber": "Day {number}",
     "dayBeyond": "No forecast yet for {date}"
   },
   "day": {
@@ -253,7 +254,12 @@
     "heldNoEdit": "This list is kept in this browser until your account can be reached, and can't be edited until then.",
     "unreachable": "Your account can't be reached; try again later.",
     "changedElsewhere": "This list was changed elsewhere; saving replaces it.",
-    "changedAgain": "This list was changed elsewhere again; saving replaces that change."
+    "changedAgain": "This list was changed elsewhere again; saving replaces that change.",
+    "reverse": "Reverse",
+    "visitDay": "Visit {name} on",
+    "addPlace": "Add a place…",
+    "limit": "A list holds at most {max} places.",
+    "needsPlace": "A list needs at least one place; delete the list instead."
   },
   "trip": {
     "loading": "Loading the route planner",

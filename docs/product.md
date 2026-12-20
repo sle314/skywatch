@@ -54,7 +54,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 - **Saved lists** (`/lists`, the fourth view in the nav): every saved city list as a card, with
   what it holds and its first day; Open in Compare replaces the cities being compared with the
   list's, on its first day, and Delete removes it after asking. Edit opens the list's editor
-  (`/lists?edit=<id>`): its name and first day (or none), saved only on Save changes; Cancel asks
+  (`/lists?edit=<id>`): its name, first day (or none) and places (each place's day, from the
+  forecast's 16 days on to one past the list's last, dated from the first day when there is
+  one; drag or keyboard to reorder, remove, reverse, Same day for all, search to add, up to 250),
+  saved only on Save changes, which a list with no place can't use; Cancel asks
   before dropping changes. Leaving the editor any other way keeps the changes in this tab, the
   list's card saying "Unsaved changes" until they are saved or cancelled; a list changed
   elsewhere meanwhile is taken over when nothing was edited, else Save says it replaces that

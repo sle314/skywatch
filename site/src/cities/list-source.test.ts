@@ -128,7 +128,10 @@ describe("signed out or accounts off", () => {
     });
     expect(await lists.update({ name: "OTHER", cities: [oslo] }, "other")).toEqual({
       ok: true,
-      lists: [{ ...trip, name: "Holiday" }, { ...other, name: "OTHER" }],
+      lists: [
+        { ...trip, name: "Holiday" },
+        { ...other, name: "OTHER" },
+      ],
     });
   });
 

@@ -323,3 +323,66 @@ test("keeps an edited draft when leaving the editor by any way", async ({ page }
   await page.goto("/lists?edit=trip");
   await expect(nameField(page)).toHaveValue("Holiday");
 });
+
+test("edits a list's places: their days, order, removing and adding", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists?edit=trip");
+  const places = editor(page).getByRole("list", { name: lists.places }).getByRole("listitem");
+  await expect(places).toHaveCount(2);
+
+  await editor(page)
+    .getByRole("combobox", { name: "Visit Lisbon on", exact: true })
+    .selectOption({ label: "Day 2 · Tue, Dec 22" });
+
+  // Keyboard dragging: pick up Oslo, move it up one place, drop.
+  const handle = editor(page).getByRole("button", { name: "Reorder Oslo" });
+  await handle.focus();
+  await page.keyboard.press("Space");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await expect(async () => {
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("status").filter({ hasText: lisbon.id })).toHaveCount(1, {
+      timeout: 200,
+    });
+  }).toPass();
+  await page.keyboard.press("Space");
+  await expect(places.first()).toContainText("Oslo");
+
+  await editor(page).getByRole("searchbox", { name: lists.addPlace }).fill("Zagreb");
+  await page.getByRole("button", { name: "Add Zagreb, Croatia" }).click();
+  await expect(places).toHaveCount(3);
+  await editor(page).getByRole("button", { name: "Remove Lisbon" }).click();
+  await expect(places).toHaveCount(2);
+
+  await editor(page).getByRole("button", { name: lists.saveChanges }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(cards(page).first()).toContainText("2 locations over 3 days · Oslo → Zagreb");
+});
+
+test("Enter in Add a place saves nothing, and removing a place keeps the focus", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists?edit=trip");
+  const places = editor(page).getByRole("list", { name: lists.places }).getByRole("listitem");
+  // With a change to save, Enter would submit the form.
+  await nameField(page).fill("Holiday");
+  const search = editor(page).getByRole("searchbox", { name: lists.addPlace });
+  await search.fill("Zagreb");
+  await search.press("Enter");
+  await page.getByRole("button", { name: "Add Zagreb, Croatia" }).click();
+  await expect(places).toHaveCount(3);
+  await expect(page).toHaveURL(/\/lists\?edit=trip$/);
+
+  // The next row's Remove, else the one before's, else Add a place.
+  const remove = (name: string) => editor(page).getByRole("button", { name: `Remove ${name}` });
+  await remove("Lisbon").click();
+  await expect(remove("Oslo")).toBeFocused();
+  await remove("Zagreb").click();
+  await expect(remove("Oslo")).toBeFocused();
+  await remove("Oslo").click();
+  await expect(places).toHaveCount(0);
+  await expect(search).toBeFocused();
+});

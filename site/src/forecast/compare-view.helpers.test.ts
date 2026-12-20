@@ -36,6 +36,19 @@ const t = (key: string, values?: Record<string, string | number>) =>
   `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
 
 describe("dayOptions", () => {
+  it("offers days on to a later one asked for, capped at the last a list holds", () => {
+    expect(dayOptions("2026-12-19", 0, t, 20)).toHaveLength(21);
+    expect(dayOptions("2026-12-19", 0, t, 150)).toHaveLength(100);
+    expect(dayOptions("2026-12-19", 40, t, 20).at(-1)?.value).toBe("40");
+  });
+
+  it("names days without dates when the trip has no first day", () => {
+    expect(dayOptions(null, 0, t)[2]).toEqual({
+      value: "2",
+      label: 'forecast.dayNumber {"number":3}',
+    });
+  });
+
   it("offers the forecast's 16 days, dated from the stepper's day", () => {
     const options = dayOptions("2026-12-19", 0, t);
     expect(options).toHaveLength(16);

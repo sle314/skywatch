@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { KeyboardEvent } from "react";
 import {
   ResultButton,
   ResultCoordinates,
@@ -20,17 +21,25 @@ export function CitySearch({
   onPick,
   label,
   choose,
+  onKeyDown,
 }: {
   onPick: (city: City) => void;
   label?: string;
   choose?: boolean;
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const t = useTranslations();
   const search = useCitySearch(onPick, t, { label, choose });
   const { rootRef, query, change, focus, searching, failed, results, empty, pick } = search;
   return (
     <SearchRoot ref={rootRef}>
-      <SearchField value={query} label={search.label} onChange={change} onFocus={focus} />
+      <SearchField
+        value={query}
+        label={search.label}
+        onChange={change}
+        onFocus={focus}
+        onKeyDown={onKeyDown}
+      />
       {searching && (
         <SearchPopup>
           <SearchNote>{t("cities.searching")}</SearchNote>

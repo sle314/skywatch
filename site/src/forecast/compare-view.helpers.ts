@@ -1,12 +1,14 @@
 import { hasDays } from "@/cities/city-lists";
-import type { ListCity } from "@/cities/list-validation";
+import { type ListCity, MAX_DAY } from "@/cities/list-validation";
 import type { Translate } from "@/i18n";
 import { laterDate, mediumDay, weekday, weekdayDate } from "@/i18n/format";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 import type { DayForecast } from "@/weather/types";
 import type { ForecastState } from "@/weather/use-forecast";
 
-export type CityDayText = Translate<"forecast.dayLabel" | "forecast.dayBeyond">;
+export type CityDayText = Translate<
+  "forecast.dayLabel" | "forecast.dayNumber" | "forecast.dayBeyond"
+>;
 
 /** The day shown for every city: the chosen one when it is among `dates`, else the first. */
 export function compareViewView(dates: string[], chosen: string | null) {
@@ -21,14 +23,19 @@ export function compareViewView(dates: string[], chosen: string | null) {
   };
 }
 
-/** "Day 3 · Mon, Dec 21" for the place visited `day` days after the stepper's `date`. */
-const dayLabel = (date: string, day: number, t: CityDayText) =>
-  t("forecast.dayLabel", { number: day + 1, date: weekdayDate(laterDate(date, day)) });
+/** "Day 3 · Mon, Dec 21" for the place visited `day` days after the first `date`; "Day 3" when
+ * the trip has no first day. */
+const dayLabel = (date: string | null, day: number, t: CityDayText) =>
+  date
+    ? t("forecast.dayLabel", { number: day + 1, date: weekdayDate(laterDate(date, day)) })
+    : t("forecast.dayNumber", { number: day + 1 });
 
-/** The days a place can be set to: the forecast's, plus its own when it lies past them. */
-export function dayOptions(date: string, own: number, t: CityDayText) {
-  const days = Array.from({ length: MAX_FORECAST_DAYS }, (_, day) => day);
-  if (own >= MAX_FORECAST_DAYS) days.push(own);
+/** The days a place can be set to: the forecast's, and on to day `through` (a list planned
+ * further ahead, at most the last day a list can hold), plus its own when it lies past them. */
+export function dayOptions(date: string | null, own: number, t: CityDayText, through = 0) {
+  const last = Math.min(MAX_DAY, Math.max(MAX_FORECAST_DAYS - 1, through));
+  const days = Array.from({ length: last + 1 }, (_, day) => day);
+  if (own > last) days.push(own);
   return days.map((day) => ({ value: String(day), label: dayLabel(date, day, t) }));
 }
 

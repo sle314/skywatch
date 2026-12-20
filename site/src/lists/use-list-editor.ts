@@ -1,8 +1,26 @@
+import type { DragEndEvent } from "@dnd-kit/core";
 import { useRouter } from "next/navigation";
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { CityListDraft } from "@/cities/city-lists";
+import {
+  addCity,
+  clearDays,
+  moveCity,
+  removeCity,
+  reverseCities,
+  setCityDay,
+} from "@/cities/city-lists";
 import { listSource } from "@/cities/list-source";
+import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import type { ListLibrary } from "@/cities/use-list-library";
+import { useSortableRow, useSortableSensors } from "@/cities/use-sortable-row";
 import type { Translate } from "@/i18n";
 import { dropDraftHere, keepDraft, keptDraft } from "@/lists/list-drafts";
 import {
@@ -20,8 +38,10 @@ import {
   isEditing,
   LISTS_PAGE,
   mayWrite,
+  placeAfterRemoving,
 } from "@/lists/list-editor.helpers";
 import { tabStorage } from "@/shared/page-storage";
+import type { City } from "@/weather/types";
 
 export type ListEditorText = EditorText & Translate<"lists.confirmCancel" | "savedLists.updated">;
 
@@ -32,6 +52,7 @@ export function useListEditor(
   t: ListEditorText,
 ) {
   const router = useRouter();
+  const sensors = useSortableSensors();
   const { place, account } = library.where;
   const whereKey = `${place}|${account}`;
   const read = editorRead(id, library);
@@ -71,6 +92,8 @@ export function useListEditor(
     latest.current = editor;
   });
   const startField = useRef<HTMLInputElement>(null);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const addPlace = useRef<HTMLDivElement>(null);
 
   const view = editorView(editor, read, !library.canChange, t);
   const edit = (change: (draft: CityListDraft) => CityListDraft) => {
@@ -95,6 +118,47 @@ export function useListEditor(
       startField.current?.focus();
       edit((draft) => draftOf({ ...draft, start: undefined }));
     },
+    sensors,
+    dragEnd: ({ active, over }: DragEndEvent) => {
+      if (over)
+        edit((draft) => ({
+          ...draft,
+          cities: moveCity(draft.cities, String(active.id), String(over.id)),
+        }));
+    },
+    changeDay: (id: string, event: ChangeEvent<HTMLSelectElement>) =>
+      edit((draft) => ({
+        ...draft,
+        cities: setCityDay(draft.cities, id, Number(event.target.value)),
+      })),
+    removeButton: (id: string) => (button: HTMLButtonElement) => {
+      removeButtons.current.set(id, button);
+      return () => {
+        removeButtons.current.delete(id);
+      };
+    },
+    remove: (id: string) => {
+      // The row goes with its button: the focus moves on rather than drop to the page.
+      const next = placeAfterRemoving(view.ids, id);
+      const target = next
+        ? removeButtons.current.get(next)
+        : addPlace.current?.querySelector("input");
+      target?.focus();
+      edit((draft) => ({ ...draft, cities: removeCity(draft.cities, id) }));
+    },
+    reverse: () => edit((draft) => ({ ...draft, cities: reverseCities(draft.cities) })),
+    sameDay: () => edit((draft) => ({ ...draft, cities: clearDays(draft.cities) })),
+    addPlace,
+    /** Enter in the place search would submit the form, saving and closing the editor. */
+    keepEnter: (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === "Enter") event.preventDefault();
+    },
+    add: (city: City) =>
+      edit((draft) =>
+        draft.cities.length < MAX_LIST_CITIES
+          ? { ...draft, cities: addCity(draft.cities, city) }
+          : draft,
+      ),
     save: async (event: FormEvent) => {
       event.preventDefault();
       if (!editor || !view.canSave) return;
@@ -125,4 +189,9 @@ export function useListEditor(
 function keptEditor(id: string, where: ListLibrary["where"]): EditorDraft | null {
   const kept = keptDraft(tabStorage(), id, where);
   return kept && { draft: kept.draft, base: kept.base, changedElsewhere: null };
+}
+
+/** One place's row in the editor, dragged by its handle. */
+export function useEditorPlace(id: string) {
+  return useSortableRow(id);
 }

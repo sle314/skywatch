@@ -1,8 +1,9 @@
 import { listContent } from "@/accounts/merge-lists";
-import type { CityListDraft } from "@/cities/city-lists";
+import { type CityListDraft, hasDays, lastDay } from "@/cities/city-lists";
 import type { ListsAnswer } from "@/cities/list-source";
 import type { SavedCityList } from "@/cities/list-validation";
-import { isIsoDate, validName } from "@/cities/list-validation";
+import { isIsoDate, MAX_LIST_CITIES, validName } from "@/cities/list-validation";
+import { type CityDayText, dayOptions } from "@/forecast/compare-view.helpers";
 import type { Translate } from "@/i18n";
 
 export const LISTS_PAGE = "/lists";
@@ -15,6 +16,14 @@ export function isEditing(location: { pathname: string; search: string }, id: st
   return (
     location.pathname === LISTS_PAGE && new URLSearchParams(location.search).get("edit") === id
   );
+}
+
+/** The place whose row takes the focus when `removed` goes: the next one, else the one before;
+ * null when none is left. */
+export function placeAfterRemoving(ids: string[], removed: string): string | null {
+  const at = ids.indexOf(removed);
+  if (at === -1) return null;
+  return ids[at + 1] ?? ids[at - 1] ?? null;
 }
 
 /** A saved list as the editor's draft: what Save changes writes, without its id. */
@@ -121,16 +130,27 @@ export function editorRead(
   return list ? { kind: "found", list } : { kind: "gone" };
 }
 
-export type EditorText = Translate<
-  | "lists.gone"
-  | "lists.heldNoEdit"
-  | "lists.editTitle"
-  | "lists.noFirstDay"
-  | "lists.placeCount"
-  | "lists.changedElsewhere"
-  | "lists.changedAgain"
-  | "lists.unreachable"
->;
+export type EditorText = CityDayText &
+  Translate<
+    | "cities.reorder"
+    | "cities.remove"
+    | "lists.limit"
+    | "lists.needsPlace"
+    | "lists.gone"
+    | "lists.heldNoEdit"
+    | "lists.editTitle"
+    | "lists.noFirstDay"
+    | "lists.placeCount"
+    | "lists.changedElsewhere"
+    | "lists.changedAgain"
+    | "lists.visitDay"
+    | "lists.unreachable"
+  >;
+
+/** The days a place in the draft can be set to: dated from its first day when it has one, and
+ * on to one past its last day, so a trip can grow a day at a time. */
+export const dayChoices = (draft: CityListDraft, own: number, t: CityDayText) =>
+  dayOptions(draft.start ?? null, own, t, lastDay(draft.cities) + 1);
 
 /** What the editor says in place of its form, or null when there is a draft to show. */
 export function editorNotice(
@@ -163,23 +183,35 @@ export function editorView(
   const draft = editor?.draft ?? null;
   const dirty = draft !== null && list !== null && isDirty(draft, list);
   const named = draft !== null && validName(draft.name) !== null;
+  const cities = draft?.cities ?? [];
   return {
     title: t("lists.editTitle", { name: list?.name ?? draft?.name ?? "" }),
     name: draft?.name ?? "",
     start: draft?.start ?? "",
     hasStart: Boolean(draft?.start),
     startHint: draft?.start ? null : t("lists.noFirstDay"),
-    places: (draft?.cities ?? []).map((city, index) => ({
-      key: `${index}-${city.id}`,
+    ids: cities.map((city) => city.id),
+    places: cities.map((city) => ({
+      id: city.id,
       name: city.name,
       country: city.country,
+      day: String(city.day ?? 0),
+      options: draft ? dayChoices(draft, city.day ?? 0, t) : [],
+      reorderLabel: t("cities.reorder", { name: city.name }),
+      visitLabel: t("lists.visitDay", { name: city.name }),
+      removeLabel: t("cities.remove", { name: city.name }),
     })),
-    placeCount: t("lists.placeCount", { count: draft?.cities.length ?? 0 }),
+    canReverse: cities.length > 1,
+    hasDays: draft !== null && hasDays(draft.cities),
+    canAdd: cities.length < MAX_LIST_CITIES,
+    limit: cities.length >= MAX_LIST_CITIES ? t("lists.limit", { max: MAX_LIST_CITIES }) : null,
+    needsPlace: draft !== null && draft.cities.length === 0 ? t("lists.needsPlace") : null,
+    placeCount: t("lists.placeCount", { count: cities.length }),
     changedElsewhere: editor?.changedElsewhere
       ? t(editor.changedAgain ? "lists.changedAgain" : "lists.changedElsewhere")
       : null,
     unreachable: read.kind === "unreachable" ? t("lists.unreachable") : null,
     dirty,
-    canSave: dirty && named && (draft?.cities.length ?? 0) > 0 && !busy,
+    canSave: dirty && named && cities.length > 0 && !busy,
   };
 }
