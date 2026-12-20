@@ -18,8 +18,8 @@ import {
 } from "@/trip/save-route-list.style";
 import { useSaveRouteList } from "@/trip/use-save-route-list";
 
-/** Saves the route's named stops as a city list kept in this browser, each on the day it is
- * reached, and offers to open it in Compare cities. */
+/** Saves the route's named stops as a city list, in the account when signed in and in this
+ * browser otherwise, each on the day it is reached, and offers to open it in Compare cities. */
 export function SaveRouteList({ draft }: { draft: CityListDraft }) {
   const t = useTranslations();
   const save = useSaveRouteList(draft, t);
@@ -32,6 +32,12 @@ export function SaveRouteList({ draft }: { draft: CityListDraft }) {
           <DialogDescription>{t("trip.saveListDescription")}</DialogDescription>
         </DialogHeader>
         <CloseButton label={t("savedLists.close")} />
+        {save.kept.failed ? (
+          <StatusMessage failed>{save.kept.text}</StatusMessage>
+        ) : (
+          <Note>{save.kept.text}</Note>
+        )}
+        {save.expired && <StatusMessage failed>{t("savedLists.signedOut")}</StatusMessage>}
         {save.countsDays && <Note>{t("trip.saveListDays")}</Note>}
         <SaveListForm onSubmit={save.save}>
           <NameLabel>{t("savedLists.name")}</NameLabel>

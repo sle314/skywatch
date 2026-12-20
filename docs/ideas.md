@@ -19,8 +19,3 @@ Still to do:
 - Show each stop's local time.
 - Drop `towns` from the `/api/towns` answer once no open page can still be running the
   script from before `candidates` (one release after it).
-
-## Accounts
-
-- Google login, so city lists are saved per account in a database instead of the browser
-  (a free hosted Postgres such as Neon, plus a small backend in the app).

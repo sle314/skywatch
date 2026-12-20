@@ -99,6 +99,10 @@ test("saves, loads, updates and deletes a city list", async ({ page }) => {
 
   await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
   const dialog = page.getByRole("dialog", { name: messages.savedLists.title });
+  // Accounts are off in e2e: the header says no one is signed in, so the lists are this
+  // browser's, and the dialog doesn't wait on an account.
+  await expect(dialog.getByText(messages.savedLists.keptInBrowser)).toBeVisible();
+  await expect(dialog.getByText(messages.savedLists.loading)).toHaveCount(0);
   await dialog.getByLabel(messages.savedLists.name).fill("Trip");
   await dialog.getByRole("button", { name: messages.savedLists.save }).click();
   await expect(dialog.getByText("Saved Trip")).toBeVisible();
@@ -113,6 +117,10 @@ test("saves, loads, updates and deletes a city list", async ({ page }) => {
   await expect(desktop(page).getByText("1 location")).toBeVisible();
 
   await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
+  // Nothing is offered to move anywhere while signed out.
+  await expect(dialog.getByRole("button", { name: messages.savedLists.moveToAccount })).toHaveCount(
+    0,
+  );
   await dialog.getByRole("button", { name: "Load Trip" }).click();
   await expect(dialog).toBeHidden();
   await expect(desktop(page).getByText("2 locations")).toBeVisible();

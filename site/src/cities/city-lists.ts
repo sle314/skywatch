@@ -10,7 +10,7 @@ import {
   readList,
   type SavedCityList,
 } from "@/cities/list-validation";
-import { isRecord } from "@/shared/json";
+import { isRecord, parseJson } from "@/shared/json";
 import type { City } from "@/weather/types";
 
 /** The parts of `localStorage` used here, so tests can hand in a fake. */
@@ -62,14 +62,6 @@ function readArray(storage: CityStorage, key: string): unknown[] | null {
   if (Array.isArray(parsed)) return parsed;
   console.warn("stored_value_unreadable", { key });
   return null;
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }
 
 /** The cities and first day in the text stored under `CITIES_KEY` (one key, so another tab's

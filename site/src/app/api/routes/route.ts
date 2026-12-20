@@ -4,11 +4,11 @@ import {
   ERROR_STATUS,
   ROUTE_ALTERNATIVES,
   ROUTE_SEARCH_LIMIT,
-  rateLimiter,
   routesRequest,
 } from "@/routing/api.helpers";
 import { routingProvider } from "@/routing/provider";
 import type { RoutingResult } from "@/routing/types";
+import { rateLimiter } from "@/shared/rate-limiter";
 
 // Counted in memory per server instance, not globally: it slows one client down, GraphHopper's own
 // daily limit (answered as quotaExceeded) caps the credits spent, and a firewall rule at the host

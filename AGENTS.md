@@ -2,9 +2,11 @@
 
 Skywatch shows the coming days' weather for many cities side by side, five times a day,
 from Open-Meteo's free forecast, and the weather along a driving route. It runs in the browser:
-the cities and saved city lists live in its `localStorage`, and there is no database. The only
-server code is two route handlers that call the routing and place services for the route
-forecast, and Google sign-in (Auth.js at `/api/auth`), offered only when its keys are set. What
+the cities live in its `localStorage`, and so do saved city lists, except for a visitor signed
+in with Google, whose lists are kept in a Postgres database (Neon). The only server code is two
+route handlers that call the routing and place services for the route forecast, Google sign-in
+(Auth.js at `/api/auth`) and the saved-list Server Actions (`accounts/list-actions.ts`), both
+working only when the account keys are set (see Accounts below). What
 it is for is in `docs/product.md`, how to run it in `README.md`, ideas for later in
 `docs/ideas.md`.
 
@@ -16,8 +18,9 @@ The dev site runs on port 3000. The user runs the dev site themselves.
 
 ## Commands
 
-`scripts/check.sh` runs everything CI runs, in order (`scripts/check.sh site` or `semgrep` for
-one part, `--quick` to leave out the build and browser tests). Run it before calling work done.
+`scripts/check.sh` runs everything CI runs but `scripts/db-check.sh` (see Accounts), in order
+(`scripts/check.sh site` or `semgrep` for one part, `--quick` to leave out the build and browser
+tests). Run it before calling work done.
 
 ```sh
 # site/
@@ -56,14 +59,16 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   into typed results), never `fetch` scattered through components. Tests never call real
   services.
 - Open-Meteo (forecast and geocoding): free, no API key, called from the browser only
-  through `site/src/weather/open-meteo.ts`, at most 3 requests at a time across the page
-  (URLs and parsing in `open-meteo.helpers.ts`;
+  through `site/src/weather/open-meteo.ts`, at most 3 requests at a time across the page, a
+  city search going ahead of waiting forecast batches (URLs and parsing in `open-meteo.helpers.ts`;
   `forecast-store.ts` shares one request per place, asks for the places asked at the same time
   (a comparison's rows) together, 20 places a request, and a route's places together, as many
   a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a few days, 40
   over all 16), for a route only the trip's whole UTC days and the
-  stops reached within them, and the whole 16 days only when advice on when to leave is asked,
-  since each place counts against the viewer's free limit). Unit tests use fixtures or fakes;
+  stops reached within them (without a departure, today's UTC day for every stop, for the
+  graph's weather now), and the whole 16 days only when advice on when to leave is asked,
+  since each place counts against the viewer's free limit; a route's forecast is called off once
+  no view still waits for it, through `useLoaded`'s signal). Unit tests use fixtures or fakes;
   e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`) and never reaches the
   network.
 - Routing and towns for the route forecast go through the server only, behind provider-neutral
@@ -92,7 +97,58 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   session). Tests never call them: unit
   tests fake `fetch`, e2e answers the browser's calls to `/api/*` with `page.route`
   (`e2e/routes-api.ts`).
-- Database (Neon Postgres, for account lists; nothing calls it yet): server only, through
+- Ask before adding a dependency.
+
+## Accounts
+
+Signed-in visitors' saved city lists live in their account; everyone else's, and everyone's
+working cities, stay in the browser. Everything here is off (no sign-in button, `/api/auth`
+404, lists in the browser) unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and
+`DATABASE_URL` are all set.
+
+- List actions: `site/src/accounts/list-actions.ts` (`"use server"`) exports only
+  `accountLists`, `saveAccountList`, `deleteAccountList` and `moveBrowserList`, as every
+  export is a public POST endpoint. Each asks `currentOwner()` first and answers
+  `{ signedIn: false }` with nothing read or written when there is no owner, takes its
+  arguments as `unknown` and checks them (a list with `checkedList` in
+  `cities/list-validation.ts`, the delete id as a non-empty string within `MAX_LIST_ID`),
+  allows each owner 600 reads and 120 writes an hour (`shared/rate-limiter.ts`, per server
+  instance; a move counts as a read, and as a write only when it saves), and answers a typed
+  `AccountListsAnswer` (`accounts/account-lists.ts`): the lists or a reason, with the account's
+  fingerprint (`account-fingerprint.ts`, an HMAC of the owner id keyed with `AUTH_SECRET`),
+  never the owner id itself and never a thrown error. Save, delete and move also take the
+  fingerprint of the account the page shows and answer `{ signedIn: false }`, touching nothing,
+  when it isn't the signed-in one's (signed in to another account in another tab). A move is `all`, `mergeLists`, then
+  `save`, one list per call (an action's body is capped at 1 MB). The store comes from
+  `serverListStore()` (`server-list-store.ts`, null with accounts off). Add an action there
+  only with the same checks: `list-actions.test.ts` calls every export signed out.
+- The browser learns who is signed in from the header: `AccountMenu` renders `AccountState`
+  (it shows nothing) in every case, with the account's fingerprint or null (always null with
+  accounts off), which publishes into `accounts/signed-in-store.ts` (`unknown` until then).
+  `cities/list-source.ts` picks the browser or the account per call from it; signed in, a
+  failed call is an error, except a new list (`create`) the account can't be reached for
+  (`unavailable`): it is held in this browser for that account, in its own key by the account's
+  fingerprint (`cities/held-lists.ts`), never among the browser's own lists, so it is never shown
+  signed out or to another account nor offered by Move, and its name is checked only against
+  that account's other held lists. A read that can't reach the account answers the lists held for
+  it, flagged `heldHere` (the dialog then turns Update off, and Delete only drops a list from
+  what is held, `removeHeld`); a read that reaches it moves them in first (`mergeLists` and all,
+  reporting each move and any new name, e.g. "Trip (2)"; a refused list stays held, with its
+  reason and a Remove button (`removeHeld`), for the next read), and so does `moveHeldOnLoad`,
+  which `use-account-state.ts` calls once per page load beside the session refresh (no call when
+  nothing is held); `listSource` keeps a move's report until the next `read` hands it to the
+  dialog. A held-lists value that can't be read is set aside under `…-held-unreadable` (the latest
+  only, logged `held_lists_unreadable`) and the store starts empty, so holding works again. Reads made at
+  once share one call, so a list moves once. An `update` or `remove` it can't be reached for is
+  refused, never kept here. Lists in the browser from before signing in are never
+  moved without the Move button. An action answering signed
+  out, or for another account than the header's (signed in elsewhere), flips the state to
+  `expired` and its answer is dropped; so does the header publishing a different account than
+  before, and `expired` holds until the page is loaded again. The dialogs tag each answer with
+  the place and account it came from (`listSource.where()`) and drop it when either changed.
+  Unit tests hand `createListSource` fake actions; the action tests mock `accounts/session.ts`
+  and `accounts/server-list-store.ts` with the memory store.
+- Database (Neon Postgres, for account lists): server only, through
   `@neondatabase/serverless`'s HTTP driver behind the small `Db` port in
   `site/src/accounts/db.ts` (`neon-db.ts` builds it, an 8 s timeout per call). Stores
   implement `ListStore` (`accounts/list-store.ts`), run `checkedList` in `save` and answer
@@ -102,15 +158,24 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   stored as `name_key`, never SQL `lower()`. `DATABASE_URL` comes from the environment only
   (`site/.env.example`); never log it or rows' contents. Schema changes are new files in
   `site/db/migrations/` (never edit one applied), applied by `pnpm db:migrate`
-  (`site/db/migrate.ts`, logic in `accounts/migrations.ts`). Unit tests fake the `Db` or
-  Neon's `fetch`; `scripts/db-check.sh` (Docker, opt-in, not in CI) runs the contract and the
-  migrations against a throwaway Postgres: run it after changing SQL or a migration.
-- Google sign-in (saved lists don't use it yet): Auth.js (`next-auth` v5), wired in
+  (`site/db/migrate.ts`, logic in `accounts/migrations.ts`), which each deploy runs before its
+  build (`deploy.yml`, when GitHub's `production` environment has `DATABASE_URL`): a migration
+  must work with the code still live. Unit tests fake the `Db` or
+  Neon's `fetch`; `scripts/db-check.sh` (Docker, not in `check.sh`; CI runs it on every run)
+  runs the contract and the migrations against a throwaway Postgres: run it after changing SQL
+  or a migration. `migrate` applies each file under a transaction-scoped advisory lock, checking
+  again under it, so two runs at once take turns, also through Neon's pooled URL.
+- Google sign-in: Auth.js (`next-auth` v5), wired in
   `site/src/accounts/auth.ts` (server only, JWT sessions in an encrypted cookie, no database
-  adapter, scopes `openid profile`); its callbacks are pure functions in `auth.helpers.ts`,
+  adapter, scopes `openid profile`; a session lasts 30 days from the last visit, as
+  `AccountState` reads `/api/auth/session` once per page load while signed in
+  (`session-refresh.ts`) and Auth.js re-signs the cookie on that read, which a Server Component
+  can't); its callbacks are pure functions in `auth.helpers.ts`,
   tested without loading Auth.js. The owner id is `google:<Google's sub>`, from
   `account.providerAccountId`, never `token.sub` (a new random id at each sign-in without an
-  adapter). Server code asks `currentOwner()` / `accountState()` (`accounts/session.ts`), which
+  adapter). The `session` callback answers only the expiry, as `/api/auth/session` serves it to
+  the browser; on the server `auth()` hands back the token as `user` (`sessionToken`). Server
+  code asks `currentOwner()` / `accountState()` (`accounts/session.ts`), which
   answer null / off without calling `auth()` unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`,
   `AUTH_GOOGLE_SECRET` and `DATABASE_URL` are all set, and signed out (logged as
   `session_read_failed`) when `auth()` throws; tests mock `accounts/auth.ts`. Reading
@@ -118,7 +183,6 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   the header's `AccountMenu` does. Auth.js's own unstyled pages are never shown: `pages` sends
   them to `/`, where a failed or cancelled sign-in's `?error=` shows a dismissible notice beside
   the sign-in button. e2e runs with the four variables empty.
-- Ask before adding a dependency.
 
 ## Site components
 

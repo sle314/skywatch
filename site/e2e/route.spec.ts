@@ -161,7 +161,7 @@ test("advises when to leave only when asked, and leaves then", async ({ page }) 
   await advice.getByRole("button", { name: trip.adviseButton }).click();
   await expect(
     advice.getByText(
-      "Your departure is about as good as the best, leaving Sat, Dec 19 at 10:00; it ranks 1 of 22.",
+      "Your departure, Sat, Dec 19 at 10:00, gives the best weather on the way of the 22 compared.",
     ),
   ).toBeVisible();
   await expect(advice.getByText(trip.adviceYours, { exact: true })).toBeVisible();
@@ -301,11 +301,18 @@ test("keeps the trip when switching views and between visits", async ({ page }) 
   // The session's answers are used again, so no route is searched twice.
   expect(calls.routes).toBe(1);
 
-  // A full load empties those answers, so each of these searches again.
+  // A full load empties those answers: the address's places are searched again, as a link's are.
   await page.reload();
   await expect(stops(page)).toHaveCount(55);
   expect(calls.routes).toBe(2);
+  // A kept trip coming back without them waits for Find routes, its places in the fields.
   await page.goto("/route");
+  await expect(page.getByRole("main").getByText("Zagreb, Croatia")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toBeVisible();
+  await expect(page.getByText(trip.notSearched)).toBeVisible();
+  await expect(page).toHaveURL(/\/route$/);
+  expect(calls.routes).toBe(2);
+  await page.getByRole("button", { name: trip.find }).click();
   await expect(page).toHaveURL(address);
   await expect(stops(page)).toHaveCount(55);
   expect(calls.routes).toBe(3);
@@ -383,6 +390,8 @@ async function saveRoute(page: Page) {
   await expect(saveDialog(page).getByLabel(messages.savedLists.name)).toHaveValue(
     "Zagreb → Lisbon",
   );
+  // Accounts are off in e2e, so the list is kept in this browser.
+  await expect(saveDialog(page).getByText(messages.savedLists.keptInBrowser)).toBeVisible();
   await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
   await expect(saveDialog(page).getByText("Saved Zagreb → Lisbon")).toBeVisible();
 }
@@ -468,7 +477,7 @@ test("spreads the drive over days, with a night on the way at the end of each", 
   await expect(stops(page).last()).toContainText("Lisbon");
   const settings = page.getByRole("region", { name: trip.settings });
   await expect(settings.getByRole("textbox", { name: "Hours driven on day 1" })).toHaveValue("4");
-  await expect(settings.getByText("then 8 h a day")).toBeVisible();
+  await expect(settings.getByText("then 8 h a day, 2 more days")).toBeVisible();
 
   await saveRoute(page);
   await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();

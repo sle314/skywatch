@@ -2,13 +2,13 @@ import {
   clientIp,
   crossSite,
   ERROR_STATUS,
-  rateLimiter,
   TOWNS_LOOKUP_LIMIT,
   townsAnswer,
   townsRequest,
 } from "@/routing/api.helpers";
 import { placeFinder } from "@/routing/provider";
 import type { TownsAnswer } from "@/routing/types";
+import { rateLimiter } from "@/shared/rate-limiter";
 
 // Per server instance, like the route searches' limit.
 const lookups = rateLimiter({

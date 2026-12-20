@@ -4,7 +4,7 @@ import {
   accountsEnabled,
   accountToken,
   ownerId,
-  SESSION_SECONDS,
+  sessionToken,
 } from "@/accounts/auth.helpers";
 
 const keys = {
@@ -14,7 +14,6 @@ const keys = {
   DATABASE_URL: "postgresql://example",
 };
 
-const SIGN_IN = Date.UTC(2026, 11, 20, 9);
 const google = { provider: "google", providerAccountId: "108234567890" };
 // What Auth.js hands the callback at sign-in without an adapter: `sub` is a fresh random id.
 const signInToken = {
@@ -45,61 +44,75 @@ describe("ownerId", () => {
 
 describe("accountToken", () => {
   it("takes the owner from the account at sign-in, not the random sub", () => {
-    const token = accountToken({ token: signInToken, account: google }, SIGN_IN);
-    expect(token).toEqual({
+    expect(accountToken({ token: signInToken, account: google })).toEqual({
       ownerId: "google:108234567890",
       name: "Ana",
       picture: "https://lh3.example/a.png",
-      signedInAt: SIGN_IN / 1000,
     });
   });
 
   it("gives the same owner at every sign-in", () => {
-    const again = accountToken(
-      { token: { ...signInToken, sub: "another-random" }, account: google },
-      SIGN_IN + 86_400_000,
-    );
+    const again = accountToken({
+      token: { ...signInToken, sub: "another-random" },
+      account: google,
+    });
     expect(again?.ownerId).toBe("google:108234567890");
   });
 
-  it("keeps the token on later calls, without an account", () => {
-    const token = accountToken({ token: signInToken, account: google }, SIGN_IN);
-    expect(accountToken({ token: { ...token } }, SIGN_IN + 3_600_000)).toEqual(token);
-  });
-
-  it("ends the session 30 days after sign-in, however often it was read", () => {
-    const token = accountToken({ token: signInToken, account: google }, SIGN_IN);
-    const end = SIGN_IN + SESSION_SECONDS * 1000;
-    expect(accountToken({ token: { ...token } }, end - 1000)).not.toBeNull();
-    expect(accountToken({ token: { ...token } }, end)).toBeNull();
+  it("keeps the token on later calls, however long after signing in", () => {
+    const token = accountToken({ token: signInToken, account: google });
+    // What Auth.js decodes from the cookie: the token with its own claims beside it.
+    const decoded = { ...token, iat: 1, exp: 2, jti: "x" };
+    expect(accountToken({ token: decoded })).toEqual(token);
   });
 
   it("ends a session whose token has no owner", () => {
-    expect(accountToken({ token: signInToken }, SIGN_IN)).toBeNull();
-    expect(accountToken({ token: { ownerId: "", signedInAt: 1 } }, SIGN_IN)).toBeNull();
-    expect(accountToken({ token: { ownerId: "google:1" } }, SIGN_IN)).toBeNull();
+    expect(accountToken({ token: signInToken })).toBeNull();
+    expect(accountToken({ token: { ownerId: "" } })).toBeNull();
   });
 });
 
 describe("accountSession", () => {
-  it("holds only the id, name and avatar, and the fixed expiry", () => {
-    const token = accountToken({ token: signInToken, account: google }, SIGN_IN);
-    expect(accountSession({ token: { ...token, sub: "x", email: "ana@example.org" } })).toEqual({
-      user: { id: "google:108234567890", name: "Ana", image: "https://lh3.example/a.png" },
-      expires: "2027-01-19T09:00:00.000Z",
-    });
+  const renewed = "2027-01-19T09:00:00.000Z";
+
+  it("holds only the renewed expiry, nothing naming the person", () => {
+    const token = accountToken({ token: signInToken, account: google });
+    const session = { expires: renewed, user: { name: "Ana", email: "ana@example.org" } };
+    expect(
+      accountSession({ session, token: { ...token, sub: "x", email: "ana@example.org" } }),
+    ).toEqual({ expires: renewed });
   });
 
-  it("reads a missing name or avatar as null", () => {
-    const token = accountToken({ token: {}, account: google }, SIGN_IN);
-    expect(accountSession({ token: { ...token } }).user).toEqual({
-      id: "google:108234567890",
-      name: null,
-      image: null,
+  it("reads an expiry handed as a date", () => {
+    const token = accountToken({ token: signInToken, account: google }) ?? {};
+    expect(accountSession({ session: { expires: new Date(renewed) }, token })).toEqual({
+      expires: renewed,
     });
   });
 
   it("refuses a token without an owner rather than answer a partial session", () => {
-    expect(() => accountSession({ token: signInToken })).toThrow();
+    expect(() => accountSession({ session: { expires: renewed }, token: signInToken })).toThrow();
+  });
+});
+
+describe("sessionToken", () => {
+  it("reads the token auth() hands server code as the session's user", () => {
+    const token = accountToken({ token: signInToken, account: google });
+    const answer = token && accountSession({ session: { expires: "2027-01-19" }, token });
+    expect(sessionToken({ user: token, ...answer })).toEqual(token);
+  });
+
+  it("reads a missing name or avatar as null", () => {
+    expect(sessionToken({ user: { ownerId: "google:1" } })).toEqual({
+      ownerId: "google:1",
+      name: null,
+      picture: null,
+    });
+  });
+
+  it("is null when signed out or the user isn't a token", () => {
+    expect(sessionToken(null)).toBeNull();
+    expect(sessionToken({ user: { name: "Ana" } })).toBeNull();
+    expect(sessionToken({ user: "google:1" })).toBeNull();
   });
 });

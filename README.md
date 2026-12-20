@@ -1,12 +1,12 @@
 # Skywatch
 
 Weather for many cities side by side: the coming days at five times a day, from
-[Open-Meteo](https://open-meteo.com/) (free, no API key). Cities and saved city lists stay in
-the browser. The route forecast (`/route`) shows the weather at each town along a drive, at the
-hour you get there; it plans routes with [GraphHopper](https://www.graphhopper.com/) and names
-the towns on the way from a bundled list of [GeoNames](https://www.geonames.org/) places (CC BY
-4.0). `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on
-it.
+[Open-Meteo](https://open-meteo.com/) (free, no API key). Cities stay in the browser, and so do
+saved city lists unless you sign in with Google, which keeps them in your account. The route
+forecast (`/route`) shows the weather at each town along a drive, at the hour you get there; it
+plans routes with [GraphHopper](https://www.graphhopper.com/) and names the towns on the way
+from a bundled list of [GeoNames](https://www.geonames.org/) places (CC BY 4.0).
+`docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on it.
 
 Built with Next.js 16, React 19, Tailwind 4, shadcn/ui on Base UI, next-intl, Biome, Vitest and
 Playwright, checked in CI and deployed to Vercel from GitHub Actions.
@@ -34,8 +34,8 @@ pnpm dev            # http://localhost:3000
 | `pnpm check` | Biome, TypeScript, Vitest |
 | `pnpm build && pnpm e2e` | Playwright against a production build (Open-Meteo faked from `e2e/fixtures`) |
 | `pnpm format` | Biome fixes |
-| `scripts/check.sh` | everything CI runs (`--quick` skips build and e2e) |
-| `scripts/db-check.sh` | the account list store against a real Postgres in Docker (opt-in, see below) |
+| `scripts/check.sh` | everything CI runs but `db-check.sh` (`--quick` skips build and e2e) |
+| `scripts/db-check.sh` | the account list store against a real Postgres in Docker (see below) |
 | `pnpm db:migrate` | applies new migrations to the database at `DATABASE_URL` |
 
 After cloning, `uvx prek install` sets up the commit and push hooks.
@@ -76,10 +76,10 @@ python3 -I scripts/towns-data.py "$dl/cities5000.txt"   # rewrites site/src/rout
 
 ### Accounts database
 
-Saved lists will move to the signed-in account (not wired up yet); they are kept in a
+A signed-in visitor's saved lists are kept in a
 [Neon](https://neon.com/) Postgres database, reached from the server only through
-`@neondatabase/serverless` over HTTP. Without `DATABASE_URL` the store is off and lists stay in
-the browser.
+`@neondatabase/serverless` over HTTP. Without `DATABASE_URL` (or any of the sign-in variables) accounts
+are off and lists stay in the browser.
 
 | Variable | Does |
 |---|---|
@@ -88,25 +88,31 @@ the browser.
 Once per database:
 
 1. In Neon, create a free project in AWS eu-central-1 (Frankfurt, beside Vercel's `fra1`) and
-   copy the pooled connection string as `DATABASE_URL` into `site/.env.local` and into the
-   Vercel project's environment variables for Production (it takes effect on the next deploy).
+   copy the pooled connection string as `DATABASE_URL` into `site/.env.local`, into the
+   Vercel project's environment variables for Production (it takes effect on the next deploy),
+   and as the secret `DATABASE_URL` of the GitHub environment `production` (see Deploy), which
+   lets each deploy apply the migrations.
 2. `scripts/db-check.sh` (needs Docker): applies `site/db/migrations` to a throwaway
    `postgres:17-alpine` container and runs the list store's contract
    (`site/src/accounts/list-store.contract.ts`) through the store's own code and SQL, via
-   `psql` inside the container. Not part of `scripts/check.sh` or CI.
-3. `cd site && pnpm db:migrate` applies the migrations not yet applied (recorded in
+   `psql` inside the container. Not part of `scripts/check.sh`; CI runs it on every run.
+3. Optional: `cd site && pnpm db:migrate` applies the migrations not yet applied (recorded in
    `schema_migrations`) to the database at `DATABASE_URL`, read from the environment or
-   `.env.local`. Run it again after adding a migration, before deploying code that needs it.
+   `.env.local`. Each deploy runs it before building, when GitHub has the secret; by hand it is
+   for a database without one, or to migrate ahead of a deploy. Two runs at once take turns (an
+   advisory lock).
 
 A migration is a new `site/db/migrations/NNNN_name.sql`, applied in name order, each in its own
-transaction; never edit one already applied.
+transaction; never edit one already applied. A deploy applies it before its build goes live, and
+keeps it if the build fails, so it must also work with the code already live (add before you
+drop).
 
 ### Google sign-in
 
 The header offers "Sign in with Google" ([Auth.js](https://authjs.dev/), `next-auth` v5) once
 all four account variables are set; with any one missing there is no sign-in and `/api/auth`
 answers 404. Sessions live in an encrypted cookie only (no database tables), for 30 days from
-signing in. Google is asked for `openid profile` only: the account is known by Google's own id
+the last visit: each page load while signed in renews it. Google is asked for `openid profile` only: the account is known by Google's own id
 for the person, and no email address is received.
 
 | Variable | Does |
@@ -134,13 +140,16 @@ the site without sign-in even where `.env.local` holds the keys.
 
 ## Deploy
 
-A push to `main` runs the checks, then `.github/workflows/deploy.yml` builds on Vercel and
-puts the build live, as long as `main` hasn't moved on meanwhile. Vercel's own Git builds are
+A push to `main` runs the checks, then `.github/workflows/deploy.yml` applies new database
+migrations (with accounts set up), builds on Vercel and puts the build live, as long as `main`
+hasn't moved on meanwhile. Vercel's own Git builds are
 off (`site/vercel.json`), so nothing unchecked deploys. Once:
 
 1. `cd site && npx vercel link` (creates the Vercel project; set its root directory to `site`).
 2. In GitHub, add an environment `production` with the secrets `VERCEL_TOKEN`,
    `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the last two are in `site/.vercel/project.json`).
+   With accounts, add `DATABASE_URL` there too (Accounts database, step 1); without it the
+   deploy skips the migrations with a notice.
 3. In the Vercel project's settings, add `GRAPHHOPPER_API_KEY` as an environment variable for
    Production (and Preview if wanted). It is read at request time, so it needs no rebuild of
    the code, only a redeploy to take effect.

@@ -26,8 +26,25 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   14:00, 18:00, 22:00); a card opens the day's 24 hours with totals.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return
   trip; days are mirrored so the return trip runs forward), remove. The cities are the same
-  in every view. Named city lists can be saved, loaded, updated and deleted; they stay in
-  this browser. A list keeps each place's day and, when it has days, the trip's first day
+  in every view (and stay in this browser). Named city lists can be saved, loaded, updated
+  and deleted: signed in with Google, lists are kept in the account and shown on any browser
+  signed in to it; otherwise in this browser. Signed in with lists still in this browser,
+  "Move to my account" moves each one (one the account already holds is not copied again; one
+  under a name the account uses gets a free name such as "Trip (2)"), and a list the account
+  can't take stays in the browser with the reason (once the account holds 100 lists, the move
+  stops there and the rest stay too). Signing out shows this browser's lists again, as does
+  signing in to another account in another tab, with a note to reload. When the account can't be reached, the
+  dialog says so and shows the lists saved in this browser for that account meanwhile, and a new
+  list saved then is kept in this browser for now (the route view's save says so too), apart
+  from the browser's own lists: nobody signed out, or signed in to another account, on this
+  browser sees it. Meanwhile those lists can be deleted but not updated, and the account's own
+  lists wait until it answers. The next time it does (when the dialog reads the lists, or at the
+  next page load while signed in, whichever view), those lists move into it without asking; the
+  dialog says how many, and names one the account already used the name of ("Trip is now in your
+  account as Trip (2)"); one it refuses (full, say) stays held, with the reason and a button
+  to remove it, and is tried again. A move made on page load is told the next time the dialog
+  opens. A sign-in lasts 30 days from the last visit. Sign-in is offered only when the site is set up for it. A
+  list keeps each place's day and, when it has days, the trip's first day
   (the day it was loaded on, or the day Compare shows whenever its days or places change
   there, moved by stepping), which loading in Compare selects again (a past one opens on
   today, one beyond the forecast on its last day); Compare opened without a date shows the
@@ -36,11 +53,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   longer list saved before the limit still loads.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
   optionally a place to pass, the departure (the next full hour by default; optional: without
-  one the route is its list of towns, with no times or weather) and how far apart
+  one the route is its list of towns, with no times, and its graph the weather now) and how far apart
   the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
   (one when passing a via place) show as cards (distance, driving time, the roads that set each
   apart, the countries crossed);
-  for the chosen one, a town about every N km is listed (within 15% of it, a bigger town a
+  for the chosen one, a town about every N km is listed (within 25% of it, a bigger town a
   little further preferred over a small one on the mark, a km mark where none is near; never
   closer than a third of N to the via place or the end) with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
@@ -48,19 +65,25 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure already past moves to
-  the next full hour); New trip starts over. Save as city list keeps the named towns (not km
+  the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
+  comes back in the form, "Not searched yet", until Find routes, as only that or a link with
+  the places searches routes. New trip starts over. Save as city list keeps the named towns (not km
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
   first day, as loading it from the lists would; a place reached past day 100 goes on day 100.
   A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Route graph** (on `/route`, with a departure, once the forecast is in): above the stops,
+- **Route graph** (on `/route`, once the forecast is in): above the stops,
   the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight
   starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
-  ending "; forecast until Lyon" when the forecast stops short of the trip's end, and never
-  saying dry while a stop's rain amount is unknown), and "Show as
-  table" lists the same figures per stop.
+  ending "; forecast until Lyon" when the forecast stops short of the trip's end, and "; 2 stops
+  without a forecast" when stops before that are left off, speaking then only for the stops
+  shown; never saying dry while a stop's rain amount is unknown), and "Show as
+  table" lists the same figures per stop. Without a departure it shows each stop's weather for
+  the current hour along a km axis (each town named with its km from the start), from today's
+  forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
+  the wettest stop without an hour; the table gives each stop's km instead of its arrival.
 - **When to leave** (on `/route`, once the stops are listed): "When to leave?" asks for the
   whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00
   to 20:00 on each day whose whole trip (with its days of driving) the forecast holds, by the
@@ -68,19 +91,21 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   no chance), snow and freezing rain counting double, storms, strong wind and fog added, each
   stop for the driving time it stands for. It names the best departure (the earlier on a tie),
   the best on each of the next two other days, and where the departure set ranks, or that it is
-  about as good (close to the best and the same word on its weather), or that its trip runs
+  the best, or about as good (close to the best and the same word on its weather), or that its trip runs
   past the forecast or reaches an hour the forecast leaves out or gives no rain amount for,
   which no departure is compared on; "Leave then" sets that departure.
   Without a departure, the same advice without a rank. Nothing is asked until pressed.
 - **Driving per day** (on `/route`): without it, arrivals assume driving without stops. List
   the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
-  later days, say 4 h, then 8 h a day): each day ends at the last stop reached within its hours
-  and a tenth, or at a town before it within the day's last quarter of hours (at least its last
-  hour) rather than a km mark (the next stop when none is that near), the night
-  is spent there, and the next day leaves at the departure's time of day, or on arrival if a
+  later days, say 4 h, then 8 h a day): each night is at a town: the last one reached within
+  the day's hours and a tenth, when at least halfway through them (or within its last hour);
+  else the first one after, within half the day's hours more; only with no town that near, at
+  the last km mark within the hours (the next stop when there is none). The night is spent
+  there, and the next day leaves at the departure's time of day, or on arrival if a
   long stretch such as a ferry gets in later. Rows show the date as it changes and "Night here"
   with the next morning's departure; without a departure, "Day 2" where each day starts. The
   hours are in the address, written on leaving the daily hours or pressing Enter (a day left
-  blank is dropped), and the settings say how many days the trip takes past those listed.
+  blank is dropped), and the settings say how many days the trip takes past those listed
+  ("then 8 h a day, 2 more days").
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

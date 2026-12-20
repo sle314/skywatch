@@ -1,15 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  DuplicateListNameError,
-  InvalidListError,
-  ListTooLongError,
-  SavedListsUnreadableError,
-} from "@/cities/city-lists";
-import {
+  answerHere,
+  browserListsNote,
+  heldMovedNotes,
+  heldNote,
+  isFromHere,
+  keptNote,
   listDraft,
-  listWriteError,
+  listErrorText,
   savedListsView,
+  savedText,
+  showsHeld,
+  thrownAnswer,
   updateDraft,
+  withoutHeld,
 } from "@/cities/saved-lists.helpers";
 import { loadedTrip, tripStart } from "@/cities/working-trip";
 
@@ -83,26 +87,205 @@ describe("updateDraft", () => {
   });
 });
 
-describe("listWriteError", () => {
+describe("listErrorText", () => {
   const t = (key: string, values?: Record<string, string | number>) =>
     `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
 
-  it("tells a taken name, a list too long or invalid, unreadable lists and a refused write apart", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      expect(listWriteError(new DuplicateListNameError(), t)).toBe("savedLists.duplicate");
-      expect(warn).not.toHaveBeenCalled();
-      expect(listWriteError(new ListTooLongError(), t)).toBe('savedLists.tooLong {"max":250}');
-      expect(warn).not.toHaveBeenCalled();
-      expect(listWriteError(new InvalidListError(), t)).toBe("savedLists.invalid");
-      expect(warn).toHaveBeenCalledWith("city_list_save_failed", { error: "invalid_city_list" });
-      expect(listWriteError(new SavedListsUnreadableError(), t)).toBe("savedLists.unreadable");
-      expect(listWriteError(new DOMException("full", "QuotaExceededError"), t)).toBe(
-        "savedLists.storageFailed",
-      );
-      expect(warn).toHaveBeenCalledWith("city_list_save_failed", { error: "full" });
-    } finally {
-      warn.mockRestore();
-    }
+  it("names each reason, with the limit where there is one", () => {
+    expect(listErrorText("duplicate", t)).toBe("savedLists.duplicate");
+    expect(listErrorText("tooLong", t)).toBe('savedLists.tooLong {"max":250}');
+    expect(listErrorText("tooMany", t)).toBe('savedLists.tooMany {"max":100}');
+    expect(listErrorText("unavailable", t)).toBe("savedLists.unavailable");
+    expect(listErrorText("signedOut", t)).toBe("savedLists.signedOut");
+    expect(listErrorText("storageFailed", t)).toBe("savedLists.storageFailed");
+  });
+});
+
+describe("keptNote", () => {
+  const t = (key: string) => key;
+
+  it("says where the lists are, or that it isn't known yet", () => {
+    expect(keptNote("account", false, t)).toEqual({
+      text: "savedLists.keptInAccount",
+      failed: false,
+    });
+    expect(keptNote("browser", false, t)).toEqual({
+      text: "savedLists.keptInBrowser",
+      failed: false,
+    });
+    expect(keptNote("unknown", false, t)).toEqual({
+      text: "savedLists.keptNowhereYet",
+      failed: false,
+    });
+  });
+
+  it("fails once the check has taken too long, and only while it is still unknown", () => {
+    expect(keptNote("unknown", true, t)).toEqual({
+      text: "savedLists.keptCheckFailed",
+      failed: true,
+    });
+    expect(keptNote("account", true, t)).toEqual({
+      text: "savedLists.keptInAccount",
+      failed: false,
+    });
+  });
+});
+
+describe("answers from where lists were kept", () => {
+  const accountA = { place: "account" as const, account: "account-a" };
+  const browser = { place: "browser" as const, account: null };
+  const fromAccount = { ...accountA, answer: { ok: true as const, lists: [] } };
+
+  it("drops an answer from before the place changed: a move or slow read the session expired in", () => {
+    expect(isFromHere(fromAccount, browser)).toBe(false);
+    expect(isFromHere({ place: "unknown", account: null }, accountA)).toBe(false);
+  });
+
+  it("drops an answer from another account, so its lists are never copied into this one", () => {
+    expect(isFromHere(fromAccount, { ...accountA, account: "account-b" })).toBe(false);
+    expect(answerHere(fromAccount, { ...accountA, account: "account-b" })).toBeNull();
+  });
+
+  it("keeps an answer from where lists are still kept", () => {
+    expect(isFromHere(fromAccount, accountA)).toBe(true);
+    expect(answerHere(fromAccount, accountA)).toBe(fromAccount.answer);
+  });
+
+  it("shows an answer from elsewhere as still loading", () => {
+    expect(answerHere(fromAccount, browser)).toBeNull();
+    expect(answerHere(null, accountA)).toBeNull();
+  });
+});
+
+describe("thrownAnswer", () => {
+  it("logs a call that threw and answers a failure for where the lists are kept", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(thrownAnswer(new TypeError("boom"), "account")).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(thrownAnswer("odd", "browser")).toEqual({ ok: false, error: "storageFailed" });
+    expect(error).toHaveBeenCalledWith("saved_lists_call_threw", { error: "boom" });
+    expect(error).toHaveBeenCalledWith("saved_lists_call_threw", { error: "odd" });
+    error.mockRestore();
+  });
+});
+
+describe("browserListsNote", () => {
+  const t = (key: string, values?: Record<string, string | number>) =>
+    `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
+  const list = listDraft("Coast", []);
+  const saved = [{ ...list, id: "a" }];
+
+  it("offers to move the lists left in this browser when signed in", () => {
+    expect(browserListsNote("account", saved, false, t)).toEqual({
+      move: { label: 'savedLists.browserLists {"count":1}' },
+      unreadable: null,
+    });
+    expect(browserListsNote("account", [], false, t)).toEqual({ move: null, unreadable: null });
+  });
+
+  it("says when they can't be read, rather than showing none", () => {
+    expect(browserListsNote("account", null, false, t)).toEqual({
+      move: null,
+      unreadable: "savedLists.unreadable",
+    });
+  });
+
+  it("says nothing when the lists shown are this browser's, or where they are kept isn't known", () => {
+    expect(browserListsNote("browser", null, false, t)).toEqual({ move: null, unreadable: null });
+    expect(browserListsNote("unknown", saved, false, t)).toEqual({ move: null, unreadable: null });
+  });
+
+  it("offers nothing while the account can't be reached, as the lists shown are these", () => {
+    expect(browserListsNote("account", saved, true, t)).toEqual({ move: null, unreadable: null });
+  });
+});
+
+describe("lists held in this browser", () => {
+  const t = (key: string, values?: Record<string, string | number>) =>
+    `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
+  const lists = [{ ...listDraft("Coast", []), id: "a" }];
+
+  it("are named as this browser's while the account can't be reached", () => {
+    expect(heldNote({ ok: true, lists, heldHere: true }, t)).toBe("savedLists.heldHere");
+    expect(heldNote({ ok: true, lists }, t)).toBeNull();
+    expect(heldNote({ ok: false, error: "unavailable" }, t)).toBeNull();
+    expect(heldNote(null, t)).toBeNull();
+  });
+
+  it("are counted once moved, naming any renamed, and offered for removal while still held", () => {
+    const alps = { id: "alps", name: "Alps", error: "tooMany" as const };
+    expect(
+      heldMovedNotes(
+        {
+          ok: true,
+          lists,
+          moved: [
+            { name: "Coast", as: "Coast" },
+            { name: "Trip", as: "Trip (2)" },
+          ],
+          notMoved: [alps],
+        },
+        t,
+      ),
+    ).toEqual({
+      notes: [
+        'savedLists.heldMoved {"count":2}',
+        'savedLists.heldRenamed {"name":"Trip","as":"Trip (2)"}',
+      ],
+      kept: [
+        {
+          list: alps,
+          text: 'savedLists.heldNotMoved {"name":"Alps","reason":"savedLists.tooMany {\\"max\\":100}"}',
+          removeLabel: 'savedLists.removeHeld {"name":"Alps"}',
+        },
+      ],
+    });
+    const none = { notes: [], kept: [] };
+    expect(heldMovedNotes({ ok: true, lists, moved: [], notMoved: [] }, t)).toEqual(none);
+    expect(heldMovedNotes({ ok: true, lists }, t)).toEqual(none);
+    expect(heldMovedNotes(null, t)).toEqual(none);
+  });
+
+  it("drop a removed held list's note, and its row where the held lists are shown", () => {
+    const alps = { id: "alps", name: "Alps", error: "tooMany" as const };
+    const coast = { id: "coast", name: "Coast", error: "invalid" as const };
+    const reached = { ok: true as const, lists, notMoved: [alps, coast] };
+    expect(withoutHeld(reached, "alps", [])).toEqual({ ok: true, lists, notMoved: [coast] });
+    const heldHere = { ...reached, heldHere: true as const };
+    expect(withoutHeld(heldHere, "alps", [])).toEqual({
+      ok: true,
+      lists: [],
+      heldHere: true,
+      notMoved: [coast],
+    });
+    const failed = { ok: false as const, error: "unavailable" as const };
+    expect(withoutHeld(failed, "alps", [])).toBe(failed);
+  });
+
+  it("are shown only for an answer held here, which turns off Update", () => {
+    expect(showsHeld({ ok: true, lists, heldHere: true })).toBe(true);
+    expect(showsHeld({ ok: true, lists })).toBe(false);
+    expect(showsHeld({ ok: false, error: "unavailable" })).toBe(false);
+    expect(showsHeld(null)).toBe(false);
+  });
+
+  it("say a new list was kept here when the account couldn't take it", () => {
+    expect(savedText({ ok: true, lists, heldHere: true }, "Coast", t)).toBe(
+      'savedLists.savedHere {"name":"Coast"}',
+    );
+    expect(savedText({ ok: true, lists }, "Coast", t)).toBe('savedLists.saved {"name":"Coast"}');
+  });
+});
+
+describe("a save answered from elsewhere", () => {
+  it("is dropped, a session found expired included, so the route dialog shows nothing of it", () => {
+    const fromAccount = {
+      place: "account" as const,
+      account: "account-a",
+      answer: { ok: false as const, error: "signedOut" as const },
+    };
+    expect(answerHere(fromAccount, { place: "browser", account: null })).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ const ACCOUNT_VARIABLES = [
   "DATABASE_URL",
 ] as const;
 
-/** A session lasts 30 days from signing in, never extended. */
+/** A session lasts 30 days from the last visit: each visit renews it (`session-refresh.ts`). */
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 /** Whether sign-in is offered: all four variables set, an empty one counting as unset. */
@@ -24,68 +24,61 @@ export type AccountToken = {
   ownerId: string;
   name: string | null;
   picture: string | null;
-  /** Seconds since 1970, when the person signed in. */
-  signedInAt: number;
 };
 
-/** What `auth()` and `/api/auth/session` answer for a signed-in person. */
-export type AccountSession = {
-  user: { id: string; name: string | null; image: string | null };
-  expires: string;
-};
+/** What `/api/auth/session` answers for a signed-in person: nothing about who they are. */
+export type AccountSession = { expires: string };
 
 type TokenIn = Record<string, unknown> & { name?: string | null; picture?: string | null };
 
 /** Auth.js's `jwt` callback: on sign-in (`account` given) the token is built from the account,
- * later calls keep it until 30 days after sign-in. Answering null ends the session. */
-export function accountToken(
-  {
-    token,
-    account,
-  }: {
-    token: TokenIn;
-    account?: { provider: string; providerAccountId: string } | null;
-  },
-  now = Date.now(),
-): AccountToken | null {
-  const nowSeconds = Math.floor(now / 1000);
+ * later calls keep it. Answering null ends the session. */
+export function accountToken({
+  token,
+  account,
+}: {
+  token: TokenIn;
+  account?: { provider: string; providerAccountId: string } | null;
+}): AccountToken | null {
   if (account) {
     // Not `token.sub`: without a database adapter Auth.js fills it with a new random id at
     // every sign-in, so lists saved under it would be lost at the next one.
-    return {
-      ownerId: ownerId(account),
-      name: token.name ?? null,
-      picture: token.picture ?? null,
-      signedInAt: nowSeconds,
-    };
+    return { ownerId: ownerId(account), name: token.name ?? null, picture: token.picture ?? null };
   }
-  const kept = keptToken(token);
-  // Auth.js re-signs the cookie with a fresh expiry whenever `/api/auth/session` is asked, so
-  // the 30 days are counted from `signedInAt` here.
-  return kept && nowSeconds < kept.signedInAt + SESSION_SECONDS ? kept : null;
+  return keptToken(token);
 }
 
-/** Auth.js's `session` callback. The answer must carry `user`: `auth()` returns `{ user: token,
- * ...answer }`, so leaving it out would hand the raw token to the caller. */
-export function accountSession({ token }: { token: Record<string, unknown> }): AccountSession {
-  const kept = keptToken(token);
+/** Auth.js's `session` callback, whose answer `/api/auth/session` serves to the browser as it
+ * is. It leaves out `user`, so `auth()`, which answers `{ user: token, ...answer }` on the server
+ * alone, hands server code the token (`sessionToken`) while the browser never gets the owner id.
+ * `session.expires` is the renewed expiry Auth.js has just set on the cookie. */
+export function accountSession({
+  session,
+  token,
+}: {
+  session: { expires: string | Date };
+  token: Record<string, unknown>;
+}): AccountSession {
   // `accountToken` runs first on the same request and ends a session without an owner, so
   // this is never reached; throwing makes Auth.js answer no session rather than a partial one.
-  if (!kept) throw new Error("session_token_unreadable");
-  return {
-    user: { id: kept.ownerId, name: kept.name, image: kept.picture },
-    expires: new Date((kept.signedInAt + SESSION_SECONDS) * 1000).toISOString(),
-  };
+  if (!keptToken(token)) throw new Error("session_token_unreadable");
+  const { expires } = session;
+  return { expires: typeof expires === "string" ? expires : expires.toISOString() };
+}
+
+/** The token `auth()` answers as its session's `user` (see `accountSession`); null when signed
+ * out or it isn't one. */
+export function sessionToken(session: { user?: unknown } | null | undefined): AccountToken | null {
+  const user = session?.user;
+  return typeof user === "object" && user !== null ? keptToken({ ...user }) : null;
 }
 
 function keptToken(token: Record<string, unknown>): AccountToken | null {
-  const { ownerId, name, picture, signedInAt } = token;
+  const { ownerId, name, picture } = token;
   if (typeof ownerId !== "string" || ownerId === "") return null;
-  if (typeof signedInAt !== "number" || !Number.isFinite(signedInAt)) return null;
   return {
     ownerId,
     name: typeof name === "string" ? name : null,
     picture: typeof picture === "string" ? picture : null,
-    signedInAt,
   };
 }
