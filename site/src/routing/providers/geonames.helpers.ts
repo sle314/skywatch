@@ -1,4 +1,5 @@
-import { EARTH_RADIUS_KM, haversineKm, radians } from "@/routing/geometry";
+import { EARTH_RADIUS_KM, radians } from "@/routing/geometry";
+import { CITY_POPULATION, townsNear } from "@/routing/town-size";
 import type { LatLon, Town } from "@/routing/types";
 
 // GeoNames' places of 5,000 people or more, bundled as a tab-separated file
@@ -8,10 +9,6 @@ export interface Place extends Town {
   population: number;
 }
 
-/** A place this big or bigger is a city; the rest are towns. */
-const CITY_POPULATION = 100_000;
-/** GeoNames' cutoff for the file; the few smaller places in it, mostly seats, count as this big. */
-const MIN_POPULATION = 5_000;
 const CELL_DEGREES = 0.5;
 const LAT_CELLS = 180 / CELL_DEGREES;
 const LON_CELLS = 360 / CELL_DEGREES;
@@ -81,36 +78,9 @@ function placesAround(index: PlaceIndex, point: LatLon, radiusKm: number): Place
   return found;
 }
 
-/**
- * How much nearer a place counts than it is, so a bigger place wins over a smaller one about as
- * near, but not one far nearer the road: 1 at 5,000 people, 1.25 at 50,000, 1.5 at 500,000,
- * 1.75 at 5 million. A city of 500,000 7.5 km away ties a town of 5,000 5 km away.
- */
-export function pull(population: number): number {
-  return 1 + Math.log10(Math.max(population, MIN_POPULATION) / MIN_POPULATION) / 4;
-}
-
-/** Each sample's nearest place within `radiusKm`, weighed by `pull`; null when none is that
- * near. */
-export function nearestPlaces(
-  index: PlaceIndex,
-  samples: LatLon[],
-  radiusKm: number,
-): (Town | null)[] {
-  return samples.map((sample) => {
-    let best: Place | null = null;
-    let bestScore = Number.POSITIVE_INFINITY;
-    for (const place of placesAround(index, sample, radiusKm)) {
-      const distance = haversineKm(sample, place);
-      if (distance > radiusKm) continue;
-      const score = distance / pull(place.population);
-      if (score < bestScore) {
-        best = place;
-        bestScore = score;
-      }
-    }
-    if (!best) return null;
-    const { id, name, kind, latitude, longitude } = best;
-    return { id, name, kind, latitude, longitude };
-  });
+/** Each sample's best places within `radiusKm` (`townsNear`). */
+export function nearestPlaces(index: PlaceIndex, samples: LatLon[], radiusKm: number): Town[][] {
+  return samples.map((sample) =>
+    townsNear(sample, placesAround(index, sample, radiusKm), radiusKm),
+  );
 }

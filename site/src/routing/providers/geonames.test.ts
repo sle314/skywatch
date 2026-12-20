@@ -3,7 +3,7 @@ import { geoNames, TOWNS_FILE } from "@/routing/providers/geonames";
 
 const FIXTURE = new URL("../fixtures/geonames-towns.tsv", import.meta.url).pathname;
 const names = (result: Awaited<ReturnType<ReturnType<typeof geoNames>["nearestTowns"]>>) =>
-  result.ok ? result.towns.map((town) => town?.name ?? null) : result.error;
+  result.ok ? result.candidates.map((towns) => towns[0]?.name ?? null) : result.error;
 
 describe("geoNames", () => {
   it("answers each sample's nearest town from the file", async () => {
@@ -40,10 +40,10 @@ describe("geoNames", () => {
       15,
     );
     if (!result.ok) throw new Error(result.error);
-    const [zagreb, ljubljana, portugal, atlantic] = result.towns;
-    expect(zagreb?.name).toBe("Zagreb");
-    expect(ljubljana?.name).toBe("Ljubljana");
-    expect(portugal?.name).toBe("Torres Novas");
-    expect(atlantic).toBeNull();
+    const [zagreb, ljubljana, portugal, atlantic] = result.candidates;
+    expect(zagreb?.[0]?.name).toBe("Zagreb");
+    expect(ljubljana?.[0]?.name).toBe("Ljubljana");
+    expect(portugal?.[0]?.name).toBe("Torres Novas");
+    expect(atlantic).toEqual([]);
   });
 });

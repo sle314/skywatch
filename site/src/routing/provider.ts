@@ -12,7 +12,8 @@ export interface RoutingProvider {
   findRoutes(request: { points: LatLon[]; alternatives: number }): Promise<RoutingResult>;
 }
 
-/** Finds the city or town nearest each sample point, within `radiusKm`. */
+/** Finds the cities and towns within `radiusKm` of each sample point, the best
+ * `TOWNS_PER_SAMPLE` first and the nearest (`townsNear`), so the browser can choose among them. */
 export interface PlaceFinder {
   nearestTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult>;
 }

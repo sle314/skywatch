@@ -52,6 +52,8 @@ export interface Town extends LatLon {
   id: string;
   name: string;
   kind: "city" | "town";
+  /** How many people live there, when the data says. */
+  population?: number;
 }
 
 export type TownsError = "badInput" | "tooMany" | "unavailable";
@@ -59,7 +61,14 @@ export type TownsError = "badInput" | "tooMany" | "unavailable";
 /** Whose data named the towns, as their licences ask for credit where the names are shown. */
 export type TownsSource = "geonames" | "openstreetmap";
 
-/** One entry per sample asked about: its nearest town, or null when none is near enough. */
+/** One entry per sample asked about: the best `TOWNS_PER_SAMPLE` towns within the radius, best
+ * first, and the nearest if not among them, or none. */
 export type TownsResult =
-  | { ok: true; towns: (Town | null)[]; source: TownsSource }
+  | { ok: true; candidates: Town[][]; source: TownsSource }
+  | { ok: false; error: TownsError };
+
+/** What /api/towns answers: also each sample's best town alone, for pages still running the
+ * script from before `candidates`. */
+export type TownsAnswer =
+  | { ok: true; candidates: Town[][]; towns: (Town | null)[]; source: TownsSource }
   | { ok: false; error: TownsError };

@@ -20,7 +20,7 @@ describe("overpass", () => {
     const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(fixture));
     vi.stubGlobal("fetch", fetch);
     const result = await overpass({}, noWait).nearestTowns(samples, 15);
-    expect(result.ok && result.towns.map((town) => town?.name ?? null)).toEqual([
+    expect(result.ok && result.candidates.map((towns) => towns[0]?.name ?? null)).toEqual([
       "Brežice",
       "Ljubljana",
       null,
@@ -52,7 +52,7 @@ describe("overpass", () => {
     vi.stubGlobal("fetch", fetch);
     expect(await overpass({}, noWait).nearestTowns([], 15)).toEqual({
       ok: true,
-      towns: [],
+      candidates: [],
       source: "openstreetmap",
     });
     expect(fetch).not.toHaveBeenCalled();

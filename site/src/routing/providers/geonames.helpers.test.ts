@@ -5,7 +5,6 @@ import {
   nearestPlaces,
   type Place,
   parsePlaces,
-  pull,
 } from "@/routing/providers/geonames.helpers";
 
 const fixture = readFileSync(
@@ -45,19 +44,10 @@ describe("parsePlaces", () => {
   });
 });
 
-describe("pull", () => {
-  it("grows by a quarter for every tenfold population", () => {
-    expect(pull(5_000)).toBe(1);
-    expect(pull(1_000)).toBe(1);
-    expect(pull(50_000)).toBeCloseTo(1.25);
-    expect(pull(500_000)).toBeCloseTo(1.5);
-  });
-});
-
 describe("nearestPlaces", () => {
   const index = indexPlaces(parsePlaces(fixture));
 
-  it("answers each sample's nearest place within the radius, or null", () => {
+  it("answers each sample's places within the radius, the best first, or none", () => {
     const towns = nearestPlaces(
       index,
       [
@@ -67,37 +57,49 @@ describe("nearestPlaces", () => {
       ],
       15,
     );
-    expect(towns.map((town) => town?.name ?? null)).toEqual(["Brežice", "Ljubljana", null]);
-    expect(towns[1]).toEqual({
+    expect(towns.map((near) => near.map((town) => town.name))).toEqual([
+      ["Brežice"],
+      ["Ljubljana"],
+      [],
+    ]);
+    expect(towns[1]?.[0]).toEqual({
       id: "geonames-3196359",
       name: "Ljubljana",
       kind: "city",
       latitude: 46.051,
       longitude: 14.505,
+      population: 272220,
     });
   });
 
   it("keeps to the radius", () => {
-    expect(nearestPlaces(index, [{ latitude: 45.9, longitude: 15.6 }], 0.5)).toEqual([null]);
+    expect(nearestPlaces(index, [{ latitude: 45.9, longitude: 15.6 }], 0.5)).toEqual([[]]);
   });
 
-  it("prefers a bigger place about as near, not one much farther", () => {
+  it("keeps a city 10 km off over three small towns nearer the road", () => {
+    const sample = { latitude: 51.45, longitude: 7 };
+    // 0.01° of longitude is about 0.69 km here.
+    const essen = place("Essen", 580_000, 51.45, 7.144);
+    const small = [1, 2, 3].map((km) => place(`Small ${km}`, 5_000, 51.45, 7 + km * 0.0144));
+    const [near] = nearestPlaces(indexPlaces([...small, essen]), [sample], 15);
+    expect(near?.map((town) => town.name)).toEqual(["Essen", "Small 1", "Small 2"]);
+  });
+
+  it("answers the best three places when the nearest is among them", () => {
     const sample = { latitude: 45, longitude: 15 };
-    // 0.01° of longitude is about 0.79 km here.
-    const city = place("City", 500_000, 45, 15.06);
-    const closeTown = place("Close town", 5_000, 45, 15.03);
-    const nearTown = place("Near town", 5_000, 45, 15.05);
-    expect(nearestPlaces(indexPlaces([city, nearTown]), [sample], 15)[0]?.name).toBe("City");
-    expect(nearestPlaces(indexPlaces([city, closeTown]), [sample], 15)[0]?.name).toBe("Close town");
+    const places = [1, 2, 3, 4].map((km) => place(`${km}`, 5_000, 45, 15 + km / 100));
+    const [near] = nearestPlaces(indexPlaces(places), [sample], 15);
+    expect(near?.map((town) => town.name)).toEqual(["1", "2", "3"]);
   });
 
   it("finds places across cell edges and the antimeridian", () => {
     const fiji = place("Over the line", 10_000, -16.5, -179.95);
     const towns = nearestPlaces(indexPlaces([fiji]), [{ latitude: -16.5, longitude: 179.95 }], 15);
-    expect(towns[0]?.name).toBe("Over the line");
+    expect(towns[0]?.[0]?.name).toBe("Over the line");
     const edge = place("Edge", 10_000, 45.501, 15.501);
     expect(
-      nearestPlaces(indexPlaces([edge]), [{ latitude: 45.499, longitude: 15.499 }], 5)[0]?.name,
+      nearestPlaces(indexPlaces([edge]), [{ latitude: 45.499, longitude: 15.499 }], 5)[0]?.[0]
+        ?.name,
     ).toBe("Edge");
   });
 
@@ -106,13 +108,15 @@ describe("nearestPlaces", () => {
     // 111.32 km per degree would stop just short of it.
     const north = place("North", 10_000, 45.5001, 15);
     const sample = { latitude: 45.2753, longitude: 15 };
-    expect(nearestPlaces(indexPlaces([north]), [sample], 25)[0]?.name).toBe("North");
+    expect(nearestPlaces(indexPlaces([north]), [sample], 25)[0]?.[0]?.name).toBe("North");
   });
 
   it("finds a place over the pole, however far east or west", () => {
     // About 89 km away, across the North Pole.
     const overThePole = place("Over the pole", 10_000, 89.8, 180);
     const sample = { latitude: 89.4, longitude: 0 };
-    expect(nearestPlaces(indexPlaces([overThePole]), [sample], 100)[0]?.name).toBe("Over the pole");
+    expect(nearestPlaces(indexPlaces([overThePole]), [sample], 100)[0]?.[0]?.name).toBe(
+      "Over the pole",
+    );
   });
 });

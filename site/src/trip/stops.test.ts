@@ -1,10 +1,15 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
-import type { RoutePoint, Town } from "@/routing/types";
+import { EARTH_RADIUS_KM, projectOnRoute, radians } from "@/routing/geometry";
+import { townsNear } from "@/routing/town-size";
+import type { Route, RoutePoint, Town } from "@/routing/types";
 import {
   buildStops,
   countryAt,
   hoursByStop,
+  type Stop,
+  sampleStepKm,
   stopsWithin,
   townRadiusKm,
   tripSamples,
@@ -12,7 +17,7 @@ import {
   viaOnRoute,
   weatherAt,
 } from "@/trip/stops";
-import type { TimedWeather } from "@/weather/types";
+import type { City, TimedWeather } from "@/weather/types";
 
 const from = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
 const to = { id: "l", name: "Ljubljana", country: "Slovenia", latitude: 46.05, longitude: 14.51 };
@@ -26,13 +31,6 @@ const sample = (km: number): RoutePoint => ({
   longitude: 15.98 - km / 100,
   km,
   seconds: km * 40,
-});
-const town = (name: string, longitude: number, kind: Town["kind"] = "town"): Town => ({
-  id: name,
-  name,
-  kind,
-  latitude: 45.9,
-  longitude,
 });
 
 describe("townRadiusKm", () => {
@@ -50,177 +48,301 @@ describe("countryAt", () => {
   });
 });
 
+// A straight road due north, so km along it are km on the map.
+const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180;
+const onMap = (km: number, eastKm = 0) => {
+  const latitude = 45 + km / KM_PER_DEGREE;
+  return { latitude, longitude: 15 + eastKm / (KM_PER_DEGREE * Math.cos(radians(latitude))) };
+};
+const road = (km: number, at = km): RoutePoint => ({ ...onMap(at), km, seconds: km * 36 });
+const straight = (lengthKm: number) => Array.from({ length: lengthKm + 1 }, (_, km) => road(km));
+const city = (name: string, km: number) => ({ id: name, name, country: "", ...onMap(km) });
+const placeAt = (name: string, km: number, population: number, eastKm = 0): Town => ({
+  id: name,
+  name,
+  kind: population >= 100_000 ? "city" : "town",
+  population,
+  ...onMap(km, eastKm),
+});
+
+/** What a place finder answers for each sample between the ends. */
+const lookup = (samples: RoutePoint[], towns: Town[], spacingKm: number): Town[][] =>
+  samples.slice(1, -1).map((sample) => townsNear(sample, towns, townRadiusKm(spacingKm)));
+
+function stopsAlong(
+  points: RoutePoint[],
+  towns: Town[],
+  { spacingKm = 100, via = null as City | null, to = city("End", points.at(-1)?.km ?? 0) } = {},
+) {
+  const samples = tripSamples(points, spacingKm);
+  return buildStops(points, samples, lookup(samples, towns, spacingKm), {
+    from: city("Start", 0),
+    to,
+    via: via ? viaOnRoute({ points }, via) : null,
+    countries,
+    spacingKm,
+  });
+}
+
+const between = (stops: Stop[]) =>
+  stops.filter((stop) => stop.kind === "town" || stop.kind === "mark");
+const gaps = (stops: Stop[]) =>
+  stops.slice(1).map((stop, index) => stop.km - (stops[index]?.km ?? 0));
+
 describe("buildStops", () => {
-  const samples = [0, 25, 50, 75, 100, 117].map(sample);
-
   it("puts the trip's own places first and last, with towns or km marks between", () => {
-    const towns = [
-      town("Zaprešić", 15.7),
-      null,
-      town("Novo Mesto", 15.2),
-      town("Grosuplje", 14.65),
-    ];
-    const stops = buildStops(samples, towns, { from, to, countries });
-    expect(stops.map((stop) => [stop.kind, stop.name, stop.countryCode, stop.km])).toEqual([
-      ["start", "Zagreb", "HR", 0],
-      ["town", "Zaprešić", "HR", 25],
-      ["mark", "", "SI", 50],
-      ["town", "Novo Mesto", "SI", 75],
-      ["town", "Grosuplje", "SI", 100],
-      ["end", "Ljubljana", "SI", 117],
+    const points = straight(250);
+    const stops = stopsAlong(points, [placeAt("Novo Mesto", 100, 23_000, 2)]);
+    expect(stops.map((stop) => [stop.kind, stop.name, stop.countryCode])).toEqual([
+      ["start", "Start", "HR"],
+      ["town", "Novo Mesto", "SI"],
+      ["mark", "", "SI"],
+      ["end", "End", "SI"],
     ]);
-    expect(stops[0]).toMatchObject({ latitude: from.latitude, seconds: 0 });
-    expect(stops[1]).toMatchObject({ longitude: 15.7, seconds: 1000 });
-    expect(stops[2]?.id).toBe("km-50");
+    expect(stops[0]).toMatchObject({ km: 0, seconds: 0 });
+    expect(stops[1]?.km).toBeCloseTo(100, 1);
+    expect(stops[1]).toMatchObject({ id: "Novo Mesto", longitude: onMap(100, 2).longitude });
+    expect(stops[2]).toMatchObject({ id: "km-200", km: 200, seconds: 7200 });
+    expect(stops[3]).toMatchObject({ km: 250, seconds: 9000 });
   });
 
-  it("keeps a town once, where the route passes closest", () => {
-    const brezice = town("Brežice", 15.45);
-    const stops = buildStops(samples, [brezice, brezice, null, null], { from, to, countries });
-    expect(stops.filter((stop) => stop.name === "Brežice").map((stop) => stop.km)).toEqual([50]);
-  });
-
-  it("lists a town once even when another wins a sample in between", () => {
-    const novoMesto = town("Novo Mesto", 15.2, "city");
-    const stops = buildStops(samples, [novoMesto, town("Trebnje", 15.0), novoMesto, null], {
-      from,
-      to,
-      countries,
-    });
-    const ids = stops.map((stop) => stop.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(stops.filter((stop) => stop.name === "Novo Mesto").map((stop) => stop.km)).toEqual([25]);
-  });
-
-  it("leaves out towns named like the start or the end near them", () => {
-    const stops = buildStops(
-      samples,
-      [town("zagreb", 15.9, "city"), null, null, town("Ljubljana", 14.5)],
-      { from, to, countries },
+  it("prefers a much bigger town a little past the mark to a small one on it", () => {
+    const small = placeAt("Small", 100, 5_000);
+    // Scores 1.25 − 2 × 9 / 100 = 1.07 against the small town's 1.
+    const stops = stopsAlong(straight(300), [small, placeAt("Big", 109, 50_000)]);
+    expect(stops[1]?.name).toBe("Big");
+    expect(stops[1]?.km).toBeCloseTo(109, 1);
+    // The next stop is a spacing on from the one taken.
+    expect(stops[2]).toMatchObject({ kind: "mark", km: stops[1] ? stops[1].km + 100 : 0 });
+    // A town of 20,000 there scores 0.97 and loses.
+    expect(stopsAlong(straight(300), [small, placeAt("Bigger", 109, 20_000)])[1]?.name).toBe(
+      "Small",
     );
-    expect(stops.map((stop) => stop.kind)).toEqual(["start", "mark", "mark", "end"]);
   });
 
-  it("keeps a town named like the start or the end further from them", () => {
-    const namesake = town("Zagreb", 15.4);
-    const stops = buildStops(samples, [null, null, namesake, null], { from, to, countries });
-    expect(stops.filter((stop) => stop.name === "Zagreb").map((stop) => stop.kind)).toEqual([
+  it("takes a small town on the road at the mark among big cities off it outside the window", () => {
+    // Every sample that finds the town finds three cities scoring higher, all 8 km or more from
+    // the mark at 25, outside its ±6.25 km window.
+    const cities = [17, 33, 41].flatMap((km) =>
+      [-6, 6].map((eastKm) => placeAt(`City ${km} ${eastKm}`, km, 500_000, eastKm)),
+    );
+    cities.push(placeAt("City 9", 9, 500_000, 6), placeAt("City 9 west", 9, 500_000, -6));
+    const stops = stopsAlong(straight(100), [placeAt("On the road", 25, 6_000), ...cities], {
+      spacingKm: 25,
+    });
+    expect(stops[1]).toMatchObject({ name: "On the road", kind: "town" });
+    expect(stops[1]?.km).toBeCloseTo(25, 1);
+  });
+
+  it("takes no town more than 25% of the spacing from the mark, however big", () => {
+    const towns = [placeAt("Before", 74, 5_000_000), placeAt("After", 126, 5_000_000)];
+    expect(between(stopsAlong(straight(300), towns))[0]).toMatchObject({ kind: "mark", km: 100 });
+  });
+
+  it("takes a town up to 25% of the spacing from the mark when none is nearer", () => {
+    const stop = between(stopsAlong(straight(300), [placeAt("Further on", 122, 5_000)]))[0];
+    expect(stop).toMatchObject({ kind: "town", name: "Further on" });
+    expect(stop?.km).toBeCloseTo(122, 1);
+  });
+
+  it("weighs how far off the road a town lies", () => {
+    const towns = [placeAt("On the road", 100, 5_000), placeAt("Off the road", 100, 10_000, 12)];
+    // 1.075 − 0.5 × 12 / 15 = 0.675 against 1.
+    expect(stopsAlong(straight(300), towns)[1]?.name).toBe("On the road");
+  });
+
+  it("keeps stops 75–125% of the spacing apart, but each leg's last, and starts again at the via", () => {
+    const sizes = [5_000, 20_000, 80_000, 300_000];
+    // A town every 17 km, of varied size, but none from km 600 to 800.
+    const towns = Array.from({ length: 58 }, (_, index) => index * 17 + 5)
+      .filter((km) => km < 600 || km > 800)
+      .map((km, index) => placeAt(`Town ${km}`, km, sizes[index % 4] ?? 5_000, (index % 3) - 1));
+    const stops = stopsAlong(straight(1000), towns, { via: city("Via", 430) });
+    const viaAt = stops.findIndex((stop) => stop.kind === "via");
+    expect(stops[viaAt]?.km).toBe(430);
+    for (const leg of [stops.slice(0, viaAt + 1), stops.slice(viaAt)]) {
+      const legGaps = gaps(leg);
+      for (const gap of legGaps.slice(0, -1)) {
+        expect(gap).toBeGreaterThanOrEqual(75);
+        expect(gap).toBeLessThanOrEqual(125);
+      }
+      expect(legGaps.at(-1)).toBeGreaterThanOrEqual(100 / 3);
+    }
+    const marks = stops.filter((stop) => stop.kind === "mark");
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) {
+      expect(mark.km).toBeGreaterThan(600);
+      expect(mark.km).toBeLessThan(900);
+    }
+    expect(new Set(stops.map((stop) => stop.id)).size).toBe(stops.length);
+  });
+
+  it("puts no stop within a third of the spacing of the end, however good the town", () => {
+    // Cut at 234 − 33.3 = 200.7: stops at 100 and 200, the town at 214 left out.
+    const stops = stopsAlong(straight(234), [placeAt("Near the end", 214, 50_000)]);
+    expect(stops.map((stop) => [stop.kind, stop.km])).toEqual([
+      ["start", 0],
+      ["mark", 100],
+      ["mark", 200],
+      ["end", 234],
+    ]);
+  });
+
+  it("leaves out a namesake of the end within a spacing of it, past the sample step", () => {
+    const stops = stopsAlong(straight(300), [placeAt("end", 205, 500_000)]);
+    expect(stops.filter((stop) => stop.name.toLowerCase() === "end")).toHaveLength(1);
+    expect(stops.at(-2)).toMatchObject({ kind: "mark", km: 200 });
+  });
+
+  it("keeps a namesake of the start further than a spacing from it", () => {
+    const stops = stopsAlong(straight(300), [placeAt("Start", 200, 50_000)]);
+    expect(stops.filter((stop) => stop.name === "Start").map((stop) => stop.kind)).toEqual([
       "start",
       "town",
     ]);
   });
 
-  // A route east to Kloštar, a point a km, then on (`back` false) or back west (`back` true).
-  const klostar = {
-    id: "k",
-    name: "Kloštar",
-    country: "Croatia",
-    latitude: 45.9,
-    longitude: 16.73,
-  };
-  const eastThen = (back: boolean) => {
-    const at = (km: number) => {
-      const east = back ? Math.min(km, 150 - km) : km;
-      return { ...sample(km), longitude: 15.98 + east / 100 };
-    };
-    return {
-      points: Array.from({ length: 151 }, (_, km) => at(km)),
-      samples: [0, 25, 50, 75, 100, 125, 150].map(at),
-    };
-  };
-
-  it("lists a town on both sides of the stop on the way twice when the route turns back there", () => {
-    const { points, samples: outAndBack } = eastThen(true);
-    const via = viaOnRoute({ points }, klostar);
-    expect(via).toMatchObject({ at: { km: 75 }, turnsBack: true });
-    const ivanic = town("Ivanić-Grad", 16.5);
-    const stops = buildStops(outAndBack, [null, ivanic, null, ivanic, null], {
-      from,
-      to: from,
-      via,
-      countries,
+  it("lists a town on both ways when the route turns back at the stop on the way", () => {
+    // North to km 200, then back on the same road.
+    const points = Array.from({ length: 401 }, (_, km) => road(km, Math.min(km, 400 - km)));
+    const stops = stopsAlong(points, [placeAt("Halfway", 100, 5_000, 1)], {
+      via: city("Turn", 200),
+      to: city("Start", 0),
     });
-    expect(stops.map((stop) => [stop.name || stop.kind, stop.km])).toEqual([
-      ["Zagreb", 0],
-      ["mark", 25],
-      ["Ivanić-Grad", 50],
-      ["mark", 75],
-      ["Kloštar", 75],
-      ["Ivanić-Grad", 100],
-      ["mark", 125],
-      ["Zagreb", 150],
+    expect(stops.map((stop) => [stop.name || stop.kind, Math.round(stop.km)])).toEqual([
+      ["Start", 0],
+      ["Halfway", 100],
+      ["Turn", 200],
+      ["Halfway", 300],
+      ["Start", 400],
     ]);
   });
 
-  it("lists a town on both sides of a stop the route passes through once", () => {
-    const { points, samples: onward } = eastThen(false);
-    const via = viaOnRoute({ points }, klostar);
-    expect(via).toMatchObject({ at: { km: 75 }, turnsBack: false });
-    const big = { ...town("Bjelovar", 16.73, "city"), latitude: 45.85 };
-    const stops = buildStops(onward, [null, big, null, big, null], { from, to, via, countries });
-    expect(stops.filter((stop) => stop.name === "Bjelovar").map((stop) => stop.km)).toEqual([50]);
+  it("lists a town once on a route passing the stop on the way", () => {
+    const stops = stopsAlong(straight(400), [placeAt("Beside", 210, 5_000, 1)], {
+      via: city("Via", 110),
+    });
+    expect(
+      stops.filter((stop) => stop.name === "Beside").map((stop) => Math.round(stop.km)),
+    ).toEqual([210]);
   });
 
-  it("lists a city once on a one-way ring road around it", () => {
-    const city = town("Sesvete", 15.5, "city");
-    const stops = buildStops(samples, [city, town("Dugo Selo", 15.4), null, city], {
-      from,
-      to,
-      countries,
-    });
-    expect(stops.filter((stop) => stop.name === "Sesvete").map((stop) => stop.km)).toEqual([25]);
-  });
-
-  it("lists a big town once on a one-way pass with a smaller one winning the sample between", () => {
-    // A winding road: the samples two apart lie about 20 km apart, the city about 10 km from each.
-    const winding = [0, 25, 50, 75, 100, 117].map((km) => ({
-      ...sample(km),
-      longitude: 15.98 - (km / 25) * 0.13,
-    }));
-    const city = { ...town("Karlovac", 15.59, "city"), latitude: 45.85 };
-    const stops = buildStops(winding, [null, city, town("Duga Resa", 15.59), city], {
-      from,
-      to,
-      countries,
-    });
-    expect(stops.filter((stop) => stop.name === "Karlovac").map((stop) => stop.km)).toEqual([50]);
-  });
-
-  it("leaves out a namesake of the end near it as the crow flies, however far by road", () => {
-    const stops = buildStops(samples, [town("Ljubljana", 14.55), null, null, null], {
-      from,
-      to,
-      countries,
-    });
-    expect(stops.filter((stop) => stop.name === "Ljubljana").map((stop) => stop.kind)).toEqual([
-      "end",
-    ]);
+  it("finds a town a large spacing's mark misses, with samples close enough to reach it", () => {
+    expect(sampleStepKm(200)).toBe(27);
+    expect(sampleStepKm(100)).toBe(25);
+    // Sampled every 50 km, the points at 200 and 250 would lie 20 and 30 km from it.
+    const stops = stopsAlong(straight(500), [placeAt("Big", 220, 50_000)], { spacingKm: 200 });
+    expect(stops[1]?.name).toBe("Big");
+    expect(stops[1]?.km).toBeCloseTo(220, 1);
   });
 
   it("puts the stop on the way where the route passes closest, leaving out its namesakes", () => {
     const via = {
-      city: { id: "n", name: "Novo Mesto", country: "Slovenia", latitude: 45.8, longitude: 15.17 },
-      at: { latitude: 45.8, longitude: 15.17, km: 60, seconds: 2400 },
+      city: { id: "n", name: "Novo Mesto", country: "Slovenia", ...onMap(80) },
+      at: road(80),
       turnsBack: false,
     };
-    const stops = buildStops(
-      samples,
-      [town("Zaprešić", 15.7), town("Novo Mesto", 15.2), null, null],
-      { from, to, via, countries },
-    );
-    expect(stops.map((stop) => [stop.kind, stop.name, stop.km, stop.seconds])).toEqual([
-      ["start", "Zagreb", 0, 0],
-      ["town", "Zaprešić", 25, 1000],
-      ["via", "Novo Mesto", 60, 2400],
-      ["mark", "", 75, 3000],
-      ["mark", "", 100, 4000],
-      ["end", "Ljubljana", 117, 4680],
+    const points = straight(117);
+    const samples = tripSamples(points, 50);
+    const towns = [placeAt("Novo Mesto", 50, 23_000)];
+    const stops = buildStops(points, samples, lookup(samples, towns, 50), {
+      from: city("Start", 0),
+      to: city("End", 117),
+      via,
+      countries,
+      spacingKm: 50,
+    });
+    expect(stops.map((stop) => [stop.kind, stop.name, stop.km])).toEqual([
+      ["start", "Start", 0],
+      ["mark", "", 50],
+      ["via", "Novo Mesto", 80],
+      ["end", "End", 117],
     ]);
-    expect(stops[2]).toMatchObject({ id: "via", countryCode: "SI", latitude: 45.8 });
+    expect(stops[2]).toMatchObject({ id: "via", countryCode: "SI", seconds: 2880 });
+  });
+
+  it("places each town where the whole route passes it closest, though it looks only nearby", () => {
+    const { routes } = JSON.parse(
+      readFileSync(new URL("../../e2e/fixtures/api-routes.json", import.meta.url), "utf8"),
+    ) as { routes: Route[] };
+    for (const { points } of routes) {
+      const samples = tripSamples(points, 25);
+      // A town of varied size 2–12 km off the road by every other sample.
+      const towns = samples.slice(1, -1).flatMap((sample, index) =>
+        index % 2 === 0
+          ? []
+          : [
+              {
+                id: `t${index}`,
+                name: `T${index}`,
+                kind: "town" as const,
+                population: 5_000 * (1 + (index % 7) ** 3),
+                latitude: sample.latitude + ((index % 5) + 1) * 0.018,
+                longitude: sample.longitude,
+              },
+            ],
+      );
+      const viaPoint = points[Math.floor(points.length / 2)] ?? road(0);
+      for (const via of [null, { city: city("Via", 0), at: viaPoint, turnsBack: false }]) {
+        const stops = buildStops(points, samples, lookup(samples, towns, 25), {
+          from: city("Start", 0),
+          to: city("End", 0),
+          via: via && { ...via, city: { ...via.city, ...viaPoint } },
+          countries,
+          spacingKm: 25,
+        });
+        const placedTowns = stops.filter((stop) => stop.kind === "town");
+        expect(placedTowns.length).toBeGreaterThan(20);
+        for (const stop of placedTowns) {
+          expect(stop.km).toBeCloseTo(projectOnRoute(points, stop)?.at.km ?? Number.NaN, 6);
+        }
+      }
+    }
+  });
+
+  it("places a town at a hairpin's tip far along the road from the sample that found it", () => {
+    // East and north km: up past the town, across, and down a hairpin towards it.
+    const corners = [
+      [0, 0],
+      [0, 35],
+      [11.5, 35],
+      [11.5, 28.375],
+      [11.5, 35],
+      [40, 35],
+      [40, 60],
+    ] as const;
+    const points: RoutePoint[] = [];
+    let km = 0;
+    for (const [index, [east, north]] of corners.entries()) {
+      const [lastEast, lastNorth] = corners[index - 1] ?? [east, north];
+      const length = Math.hypot(east - lastEast, north - lastNorth);
+      const steps = Math.ceil(length * 4);
+      for (let step = index === 0 ? 0 : 1; step <= steps; step++) {
+        const share = steps > 0 ? step / steps : 0;
+        const at = km + share * length;
+        points.push({
+          ...onMap(lastNorth + share * (north - lastNorth), lastEast + share * (east - lastEast)),
+          km: at,
+          seconds: at * 36,
+        });
+      }
+      km += length;
+    }
+    const town = placeAt("Hairpin", 18.75, 5_000, 11.5);
+    const samples = tripSamples(points, 25);
+    const finders = lookup(samples, [town], 25).flatMap((near, index) =>
+      near.length > 0 ? [samples[index + 1]?.km] : [],
+    );
+    // Found 11.5 km off the first pass only; the tip, 9.6 km off, is 34 km of road further.
+    expect(finders).toEqual([18.75]);
+    const tipKm = projectOnRoute(points, town)?.at.km ?? Number.NaN;
+    expect(tipKm).toBeCloseTo(53.125, 1);
+    const stops = stopsAlong(points, [town], { spacingKm: 25 });
+    expect(stops.find((stop) => stop.name === "Hairpin")?.km).toBeCloseTo(tipKm, 6);
   });
 
   it("is empty without samples", () => {
-    expect(buildStops([], [], { from, to, countries })).toEqual([]);
+    expect(buildStops([], [], [], { from, to, countries, spacingKm: 50 })).toEqual([]);
   });
 });
 
@@ -291,11 +413,8 @@ describe("weatherAt", () => {
 
 describe("stopsWithin and hoursByStop", () => {
   // Leaving at 00:00 UTC, the stops are reached at 00:00, 01:40, 03:20, 05:00 and 06:40.
-  const stops = buildStops([0, 150, 300, 450, 600].map(sample), [null, null, null], {
-    from,
-    to,
-    countries,
-  });
+  const points = [0, 150, 300, 450, 600].map(sample);
+  const stops = buildStops(points, points, [], { from, to, countries, spacingKm: 150 });
   const departure = Date.parse("2026-12-19T00:00Z");
   const days = { from: Date.parse("2026-12-19T01:00Z"), to: Date.parse("2026-12-19T05:00Z") };
 
@@ -321,8 +440,8 @@ describe("stopsWithin and hoursByStop", () => {
 describe("tripSamples", () => {
   const route = (km: number) => Array.from({ length: km + 1 }, (_, index) => sample(index));
 
-  it("samples every spacing on a route of ordinary length", () => {
-    expect(tripSamples(route(120), 50).map((point) => point.km)).toEqual([0, 50, 100, 120]);
+  it("samples every quarter of the spacing on a route of ordinary length", () => {
+    expect(tripSamples(route(60), 100).map((point) => point.km)).toEqual([0, 25, 50, 60]);
   });
 
   it("spaces a very long route's samples wider, evenly, to stay within the lookup's limit", () => {
@@ -336,7 +455,8 @@ describe("tripSamples", () => {
 
 describe("tripSpan", () => {
   it("runs from the departure to the last arrival", () => {
-    const stops = buildStops([0, 50, 117].map(sample), [null], { from, to, countries });
+    const points = [0, 50, 117].map(sample);
+    const stops = buildStops(points, points, [], { from, to, countries, spacingKm: 50 });
     expect(tripSpan(stops, 1_000_000)).toEqual({ from: 1_000_000, to: 1_000_000 + 117 * 40_000 });
     expect(tripSpan([], 5)).toEqual({ from: 5, to: 5 });
   });

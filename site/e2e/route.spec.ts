@@ -50,16 +50,20 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(cards.nth(1)).toContainText("Via A26");
   await expect(page).toHaveURL(/from=Zagreb.*to=Lisbon.*depart=2026-12-19T10%3A00/);
 
-  // Leaving at 10:00, every 50 km: the start, 53 points on the way, the end.
+  // Leaving at 10:00, about every 50 km: the start, 53 places on the way, the end.
   await expect(stops(page)).toHaveCount(55);
   const start = stops(page).first();
   await expect(start).toContainText("Sat, Dec 19");
   await expect(start).toContainText("10:00");
   await expect(start).toContainText("Zagreb");
   await expect(start).toContainText("Clear");
-  await expect(stops(page).nth(1)).toContainText("Town 1");
+  // The city 5 km past the first mark wins over the town on it, and the next stops follow it.
+  await expect(stops(page).nth(1)).toContainText("City 4");
   await expect(stops(page).nth(1)).toContainText("Croatia");
-  await expect(stops(page).nth(5)).toContainText("Km 250");
+  await expect(stops(page).nth(1)).toContainText("55 km");
+  await expect(stops(page).nth(2)).toContainText("City 8");
+  // Where no town is near the mark, the mark itself.
+  await expect(stops(page).nth(5)).toContainText("Km 255");
   // The day is named at the first stop reached on it.
   await expect(stops(page).filter({ hasText: "Sun, Dec 20" })).toHaveCount(1);
   const end = stops(page).last();
@@ -81,7 +85,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await page.keyboard.press("End");
   await expect(spacingValue(page, "200 km")).toBeVisible();
   await expect(page).toHaveURL(/spacing=200/);
-  await expect(stops(page)).toHaveCount(15);
+  await expect(stops(page)).toHaveCount(14);
 
   await page.keyboard.press("Home");
   await expect(spacingValue(page, "25 km")).toBeVisible();
@@ -183,7 +187,7 @@ test("lists places by km when towns can't be looked up, and retries", async ({ p
   await expect(stops(page).nth(1)).toContainText("Km 50");
   await expect(stops(page).nth(1)).toContainText("Clear");
   await page.getByRole("button", { name: trip.retry }).click();
-  await expect(stops(page).nth(1)).toContainText("Town 1");
+  await expect(stops(page).nth(1)).toContainText("City 4");
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });
 

@@ -76,7 +76,11 @@ export function holdsRoutes(points: LatLon[]): boolean {
 
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
   const body = { samples: samples.map(bareLatLon), radiusKm };
-  return cached(townsCache, JSON.stringify(body), () =>
-    post<TownsResult>("/api/towns", body, { ok: false, error: "unavailable" }),
-  );
+  return cached(townsCache, JSON.stringify(body), async () => {
+    const result = await post<TownsResult>("/api/towns", body, { ok: false, error: "unavailable" });
+    // A server from before `candidates` answers only `towns`, which this page can't place.
+    if (!result.ok || Array.isArray(result.candidates)) return result;
+    console.warn("api_answer_malformed", { path: "/api/towns" });
+    return { ok: false, error: "unavailable" };
+  });
 }

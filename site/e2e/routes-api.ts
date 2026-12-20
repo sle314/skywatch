@@ -8,13 +8,38 @@ const routes = readFileSync(new URL("./fixtures/api-routes.json", import.meta.ur
 
 type Sample = { latitude: number; longitude: number };
 
-/** Every fifth sample has no town near; the rest are named by their order. */
-const townsFor = (samples: Sample[]) =>
-  samples.map((sample, index) =>
-    index % 5 === 4
-      ? null
-      : { id: `town-${index}`, name: `Town ${index + 1}`, kind: "town", ...sample },
-  );
+/** The stretch of samples with no town near at all, so the stops show a km mark there. */
+const EMPTY = new Set([18, 19, 20]);
+
+/** "Town n" (5,000 people) on each sample but every fifth; and on every fourth sample with one
+ * after it, "City n" (200,000) 40% of the way to that next one, between the samples, so only a
+ * walk that places towns along the route, not on the samples, makes it a stop. */
+const candidatesFor = (samples: Sample[]) =>
+  samples.map((sample, index) => {
+    if (EMPTY.has(index)) return [];
+    const towns = [];
+    if (index % 5 !== 4) {
+      towns.push({
+        id: `town-${index}`,
+        name: `Town ${index + 1}`,
+        kind: "town",
+        population: 5_000,
+        ...sample,
+      });
+    }
+    const next = samples[index + 1];
+    if (index % 4 === 3 && next) {
+      towns.push({
+        id: `city-${index}`,
+        name: `City ${index + 1}`,
+        kind: "city",
+        population: 200_000,
+        latitude: sample.latitude + 0.4 * (next.latitude - sample.latitude),
+        longitude: sample.longitude + 0.4 * (next.longitude - sample.longitude),
+      });
+    }
+    return towns;
+  });
 
 export async function fakeRouteApi(
   page: Page,
@@ -36,7 +61,8 @@ export async function fakeRouteApi(
       return route.fulfill({ status: 502, json: { ok: false, error: "unavailable" } });
     }
     const { samples } = route.request().postDataJSON() as { samples: Sample[] };
-    return route.fulfill({ json: { ok: true, towns: townsFor(samples), source: "geonames" } });
+    const candidates = candidatesFor(samples);
+    return route.fulfill({ json: { ok: true, candidates, source: "geonames" } });
   });
   return calls;
 }

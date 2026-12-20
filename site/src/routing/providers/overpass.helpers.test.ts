@@ -47,7 +47,17 @@ describe("parseTowns", () => {
       kind: "city",
       latitude: 46.05,
       longitude: 14.5069,
+      population: 295504,
     });
+    expect(towns[1]).not.toHaveProperty("population");
+  });
+
+  it("reads a population only when it is a plain whole number", () => {
+    const populations = ["6800", "6,800", "about 7000", "", 6800].map((population) => {
+      const element = { id: 1, lat: 45, lon: 15, tags: { name: "X", place: "town", population } };
+      return parseTowns({ elements: [element] })?.[0]?.population;
+    });
+    expect(populations).toEqual([6800, undefined, undefined, undefined, undefined]);
   });
 
   it("rejects answers that aren't Overpass results", () => {
@@ -68,16 +78,30 @@ describe("nearestTowns", () => {
   });
   const sample = { latitude: 45, longitude: 15 };
 
-  it("picks the nearest town within the radius, or none", () => {
-    const towns = [town("Far", "town", 15.12), town("Near", "town", 15.05)];
-    expect(nearestTowns([sample], towns, 10)[0]?.name).toBe("Near");
-    expect(nearestTowns([sample], towns, 2)).toEqual([null]);
+  const names = (towns: Town[][]) => towns.map((near) => near.map((entry) => entry.name));
+
+  it("lists the towns within the radius, nearest first, at most three, or none", () => {
+    const towns = [
+      town("Far", "town", 15.12),
+      town("Near", "town", 15.05),
+      town("Nearer", "town", 15.03),
+      town("Nearest", "town", 15.01),
+    ];
+    expect(names(nearestTowns([sample], towns, 10))).toEqual([["Nearest", "Nearer", "Near"]]);
+    expect(nearestTowns([sample], towns, 0.5)).toEqual([[]]);
   });
 
-  it("prefers a city about as near as a town", () => {
-    const towns = [town("Town", "town", 15.05), town("City", "city", 15.07)];
-    expect(nearestTowns([sample], towns, 10)[0]?.name).toBe("City");
-    const farCity = [town("Town", "town", 15.02), town("City", "city", 15.1)];
-    expect(nearestTowns([sample], farCity, 10)[0]?.name).toBe("Town");
+  it("keeps a big place 10 km off over three small ones nearer, by population or kind", () => {
+    const small = [1, 2, 3].map((km) => ({
+      ...town(`Small ${km}`, "town", 15 + km * 0.0127),
+      population: 5_000,
+    }));
+    const essen = { ...town("Essen", "town", 15.127), population: 580_000 };
+    expect(names(nearestTowns([sample], [...small, essen], 15))).toEqual([
+      ["Essen", "Small 1", "Small 2"],
+    ]);
+    // A city with no population counts as 100,000.
+    const city = town("City", "city", 15.127);
+    expect(names(nearestTowns([sample], [...small, city], 15))[0]?.[0]).toBe("City");
   });
 });

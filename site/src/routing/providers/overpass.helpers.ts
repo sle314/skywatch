@@ -1,4 +1,4 @@
-import { haversineKm } from "@/routing/geometry";
+import { townsNear } from "@/routing/town-size";
 import type { LatLon, Town } from "@/routing/types";
 import { isRecord } from "@/shared/json";
 
@@ -14,12 +14,10 @@ export const OVERPASS_URLS = [
 export const USER_AGENT = "Skywatch route forecast";
 /** Seconds Overpass may spend on the query before giving up. */
 export const QUERY_TIMEOUT_S = 40;
-/** The most samples one query may hold, a 5,000 km route at 25 km spacing: more boxes outgrow
- * the query's timeout, and splitting the query would stretch Overpass's fair use. */
+/** The most samples one query may hold, a 1,250 km route at 25 km spacing (sampled every 6.25
+ * km): more boxes outgrow the query's timeout, and splitting the query would stretch Overpass's
+ * fair use. */
 export const QUERY_MAX_SAMPLES = 200;
-
-/** A city counts as this much nearer than it is, so it wins over a town about as near. */
-const CITY_PULL = 0.6;
 
 const KM_PER_DEGREE = 111.32;
 const fixed = (value: number) => value.toFixed(4);
@@ -65,6 +63,11 @@ export function townsQuery(samples: LatLon[], radiusKm: number): string {
   return `[out:json][timeout:${QUERY_TIMEOUT_S}];(${clauses.join("")});out body;`;
 }
 
+/** OpenStreetMap's population tag, free text, read only when it is a plain whole number. */
+function population(tag: unknown): number | undefined {
+  return typeof tag === "string" && /^\d+$/.test(tag) ? Number(tag) : undefined;
+}
+
 /** The named cities and towns in an Overpass answer, English names first; null when it isn't
  * one. */
 export function parseTowns(json: unknown): Town[] | null {
@@ -76,24 +79,13 @@ export function parseTowns(json: unknown): Town[] | null {
     const kind = tags.place;
     if (typeof id !== "number" || typeof lat !== "number" || typeof lon !== "number") return [];
     if (typeof name !== "string" || !name || (kind !== "city" && kind !== "town")) return [];
-    return [{ id: `osm-${id}`, name, kind, latitude: lat, longitude: lon }];
+    const people = population(tags.population);
+    const town: Town = { id: `osm-${id}`, name, kind, latitude: lat, longitude: lon };
+    return [people === undefined ? town : { ...town, population: people }];
   });
 }
 
-/** Each sample's nearest town within `radiusKm`, a city preferred when about as near. */
-export function nearestTowns(samples: LatLon[], towns: Town[], radiusKm: number): (Town | null)[] {
-  return samples.map((sample) => {
-    let best: Town | null = null;
-    let bestScore = Number.POSITIVE_INFINITY;
-    for (const town of towns) {
-      const distance = haversineKm(sample, town);
-      if (distance > radiusKm) continue;
-      const score = town.kind === "city" ? distance * CITY_PULL : distance;
-      if (score < bestScore) {
-        best = town;
-        bestScore = score;
-      }
-    }
-    return best;
-  });
+/** Each sample's best towns within `radiusKm` (`townsNear`). */
+export function nearestTowns(samples: LatLon[], towns: Town[], radiusKm: number): Town[][] {
+  return samples.map((sample) => townsNear(sample, towns, radiusKm));
 }

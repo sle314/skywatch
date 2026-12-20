@@ -117,7 +117,7 @@ export function useTripWorkspace(t: TripText) {
   );
   const radiusKm = townRadiusKm(settings.spacing);
   const townsKey = route ? `${routesKey}|${route.id}|${settings.spacing}` : null;
-  const towns = useLoaded<{ towns: (Town | null)[]; source: TownsSource }, TownsError>(
+  const towns = useLoaded<{ candidates: Town[][]; source: TownsSource }, TownsError>(
     townsKey,
     async () => {
       const result = await loadTowns(samples.slice(1, -1), radiusKm);
@@ -126,21 +126,19 @@ export function useTripWorkspace(t: TripText) {
   );
 
   // Without town names the trip is still listed, by km along the way.
-  const named = towns.status === "done" ? towns.value.towns : null;
+  const named = towns.status === "done" ? towns.value.candidates : null;
   const unnamed = towns.status === "failed";
-  const townList = useMemo(
-    () => named ?? (unnamed ? samples.slice(1, -1).map(() => null) : null),
-    [named, unnamed, samples],
-  );
+  const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
   const stops = useMemo(() => {
-    if (!route || !from || !to || !townList) return null;
-    return buildStops(samples, townList, {
+    if (!route || !from || !to || !candidates) return null;
+    return buildStops(route.points, samples, candidates, {
       from,
       to,
       via: via ? viaOnRoute(route, via) : null,
       countries: route.countries,
+      spacingKm: settings.spacing,
     });
-  }, [route, from, via, to, townList, samples]);
+  }, [route, from, via, to, candidates, samples, settings.spacing]);
   const departure = departureInstant(depart) ?? now.getTime();
   // Times are the viewer's clock, wherever the stops are.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;

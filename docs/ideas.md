@@ -22,8 +22,8 @@ The list of towns with their arrival weather is built (see `docs/product.md`). S
 - Save a route as a city list, so it opens in the comparison too.
 - In the comparison of a saved route, choose which day each place is visited, so each row
   shows the weather on the day you'll be there.
-- Treat the spacing as approximate: prefer a bigger town a little further on (109 km instead of
-  100 km) over a small one at exactly the spacing.
+- Drop `towns` from the `/api/towns` answer once no open page can still be running the
+  script from before `candidates` (one release after it).
 
 ## Accounts
 

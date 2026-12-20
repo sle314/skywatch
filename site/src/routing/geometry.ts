@@ -50,6 +50,53 @@ function lerpLongitude(from: number, to: number, share: number): number {
   return ((from + difference * share + 540) % 360) - 180;
 }
 
+/** Where a place lies along the route, and how far off it. */
+export interface Projection {
+  at: RoutePoint;
+  offRoadKm: number;
+}
+
+/** The point nearest `place` on the route's nearest segment, its km and time interpolated
+ * between the segment's ends; the first of equals. Measured on a flat map around the place,
+ * which is near enough over the few km that matter. */
+export function projectOnRoute(points: RoutePoint[], place: LatLon): Projection | null {
+  const first = points[0];
+  if (!first) return null;
+  const kmPerDegree = (EARTH_RADIUS_KM * Math.PI) / 180;
+  const kmPerDegreeEast = kmPerDegree * Math.cos(radians(place.latitude));
+  // Km east and north of the place, the short way round the antimeridian.
+  const east = (point: LatLon) =>
+    (((point.longitude - place.longitude + 540) % 360) - 180) * kmPerDegreeEast;
+  const north = (point: LatLon) => (point.latitude - place.latitude) * kmPerDegree;
+  let best = { index: 0, share: 0, squared: Number.POSITIVE_INFINITY };
+  let x0 = east(first);
+  let y0 = north(first);
+  for (let index = 0; index < points.length; index++) {
+    const point = points[index];
+    if (!point) continue;
+    const x1 = east(point);
+    const y1 = north(point);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const length = dx * dx + dy * dy;
+    const share = length > 0 ? Math.min(1, Math.max(0, -(x0 * dx + y0 * dy) / length)) : 0;
+    const squared = (x0 + share * dx) ** 2 + (y0 + share * dy) ** 2;
+    if (squared < best.squared) best = { index, share, squared };
+    x0 = x1;
+    y0 = y1;
+  }
+  const after = points[best.index] ?? first;
+  const before = points[best.index - 1] ?? after;
+  const { share } = best;
+  const at = {
+    latitude: lerp(before.latitude, after.latitude, share),
+    longitude: lerpLongitude(before.longitude, after.longitude, share),
+    km: lerp(before.km, after.km, share),
+    seconds: lerp(before.seconds, after.seconds, share),
+  };
+  return { at, offRoadKm: haversineKm(at, place) };
+}
+
 /** By binary search, as a route holds a point per km. */
 function lastIndexAtOrBefore(points: RoutePoint[], km: number): number {
   let low = 0;
@@ -80,6 +127,17 @@ export function pointAtKm(points: RoutePoint[], km: number): RoutePoint | null {
     km,
     seconds: lerp(before.seconds, after.seconds, share),
   };
+}
+
+/** The route from `fromKm` to `toKm`, its ends interpolated and clamped to the route's. */
+export function routeBetween(points: RoutePoint[], fromKm: number, toKm: number): RoutePoint[] {
+  const start = pointAtKm(points, fromKm);
+  const end = pointAtKm(points, toKm);
+  if (!start || !end) return [];
+  const inside = points
+    .slice(lastIndexAtOrBefore(points, fromKm), lastIndexAtOrBefore(points, toKm) + 1)
+    .filter((point) => point.km > start.km && point.km < end.km);
+  return [start, ...inside, end];
 }
 
 /** Points every `spacingKm` along the route, the start and end always among them. A regular

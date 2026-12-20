@@ -1,5 +1,13 @@
 import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
-import { haversineKm, nearestPoint, pointAtKm, sampleRoute } from "@/routing/geometry";
+import {
+  haversineKm,
+  nearestPoint,
+  pointAtKm,
+  projectOnRoute,
+  routeBetween,
+  sampleRoute,
+} from "@/routing/geometry";
+import { townWorth } from "@/routing/town-size";
 import type { Route, RouteCountry, RoutePoint, Town } from "@/routing/types";
 import { nearestHour, type Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
@@ -7,8 +15,8 @@ import type { City, TimedWeather } from "@/weather/types";
 /** A place along the trip that gets a forecast. */
 export interface Stop {
   id: string;
-  /** "start", "via" and "end" are the trip's own places, "town" the nearest one to a point on the
-   * way, "mark" a point with no town near, named by its km. */
+  /** "start", "via" and "end" are the trip's own places, "town" one about a spacing on from the
+   * last stop, "mark" a point there with no town near, named by its km. */
   kind: "start" | "via" | "end" | "town" | "mark";
   name: string;
   /** The country the route is in there, ISO 3166-1 alpha-2 ("" unknown). */
@@ -26,11 +34,18 @@ export function townRadiusKm(spacingKm: number): number {
   return Math.min(spacingKm / 2, 15);
 }
 
-/** The route's points every `spacingKm`, spaced wider when a route is so long that the points
+/** How far apart the points asked about for towns are: a quarter of the spacing, so a town a
+ * little off a stop's mark is found, but close enough that the lookup circles always overlap,
+ * as the radius stops growing at 15 km. */
+export function sampleStepKm(spacingKm: number): number {
+  return Math.min(spacingKm / 4, 1.8 * townRadiusKm(spacingKm));
+}
+
+/** The route's points every `sampleStepKm`, spaced wider when a route is so long that the points
  * between its ends would be more than the town lookup takes. */
 export function tripSamples(points: RoutePoint[], spacingKm: number): RoutePoint[] {
   const lengthKm = (points.at(-1)?.km ?? 0) - (points[0]?.km ?? 0);
-  return sampleRoute(points, Math.max(spacingKm, lengthKm / (MAX_TOWN_SAMPLES + 1)));
+  return sampleRoute(points, Math.max(sampleStepKm(spacingKm), lengthKm / (MAX_TOWN_SAMPLES + 1)));
 }
 
 /** The country the route is in `km` from the start. */
@@ -71,23 +86,101 @@ export function viaOnRoute(route: Pick<Route, "points" | "via">, city: City): Vi
   return { city, at, turnsBack };
 }
 
+/** A town found along a leg, where it lies on the route and how far off it. */
+export interface PlacedTown {
+  town: Town;
+  at: RoutePoint;
+  offRoadKm: number;
+}
+
+/** How far either side of the target a stop may be, as a share of the spacing. */
+const WINDOW = 0.25;
+/** A stop is never closer than this share of the spacing to the end of its leg, which stands
+ * for it, as `sampleRoute` keeps its samples. */
+const END_GAP = 1 / 3;
+
 /**
- * The trip's stops: its start, the town nearest each sample between (`towns[i]` belongs to
- * `samples[i + 1]`), its stop on the way, and its end. Each leg lists a town once, at the first
- * samples it wins (the closest of those in a row): a big town can win samples on both sides of a
- * smaller one, and a ring road keeps winning its city. Only when the route turns back at the stop
- * on the way, the one turnaround the trip knows of, may the way back list a town again. A town
- * named like one of the trip's own places within a spacing of it as the crow flies is left out,
- * as that place stands for it.
+ * The stops between a leg's ends, each about `spacingKm` past the last: the best-scoring town
+ * within `WINDOW` of that target, else a km mark on it. A bigger town counts for more, so it
+ * wins over a smaller one about as well placed, not one far better placed.
+ */
+function spacedStops(
+  points: RoutePoint[],
+  towns: PlacedTown[],
+  leg: { fromKm: number; toKm: number },
+  spacingKm: number,
+  countries: RouteCountry[],
+): Stop[] {
+  if (spacingKm <= 0) return [];
+  const radiusKm = townRadiusKm(spacingKm);
+  const cutKm = leg.toKm - spacingKm * END_GAP;
+  const stops: Stop[] = [];
+  for (let target = leg.fromKm + spacingKm; target <= cutKm; ) {
+    const lowKm = target - spacingKm * WINDOW;
+    const highKm = Math.min(target + spacingKm * WINDOW, cutKm);
+    let best: { placed: PlacedTown; score: number; offset: number } | null = null;
+    for (const placed of towns) {
+      const { km } = placed.at;
+      if (km < lowKm || km > highKm) continue;
+      const offset = Math.abs(km - target);
+      const score = townWorth(placed.town, placed.offRoadKm, radiusKm) - (2 * offset) / spacingKm;
+      if (!best || score > best.score || (score === best.score && offset < best.offset)) {
+        best = { placed, score, offset };
+      }
+    }
+    const stop = best ? townStop(best.placed, countries) : markStop(points, target, countries);
+    if (!stop) break;
+    stops.push(stop);
+    target = stop.km + spacingKm;
+  }
+  return stops;
+}
+
+const townStop = ({ town, at }: PlacedTown, countries: RouteCountry[]): Stop => ({
+  id: town.id,
+  kind: "town",
+  name: town.name,
+  countryCode: countryAt(countries, at.km),
+  latitude: town.latitude,
+  longitude: town.longitude,
+  km: at.km,
+  seconds: at.seconds,
+});
+
+function markStop(points: RoutePoint[], km: number, countries: RouteCountry[]): Stop | null {
+  const at = pointAtKm(points, km);
+  if (!at) return null;
+  return {
+    id: `km-${Math.round(km)}`,
+    kind: "mark",
+    name: "",
+    countryCode: countryAt(countries, km),
+    latitude: at.latitude,
+    longitude: at.longitude,
+    km,
+    seconds: at.seconds,
+  };
+}
+
+/**
+ * The trip's stops: its start, towns about every `spacingKm` between (`spacedStops`), its stop
+ * on the way, and its end. `candidates[i]` are the towns found near `samples[i + 1]`; each is
+ * placed where it lies on the route. The stop on the way is a fixed stop the spacing starts
+ * again from. A town is listed once, except when the route turns back at the stop on the way,
+ * the one turnaround the trip knows of: then each way finds its own towns, placed on its own
+ * part of the route, and the way back may list one again. A town named like one of the trip's
+ * own places within a spacing of it as the crow flies is left out, as that place stands for it.
  */
 export function buildStops(
+  points: RoutePoint[],
   samples: RoutePoint[],
-  towns: (Town | null)[],
+  candidates: Town[][],
   trip: {
     from: City;
     to: City;
     via?: ViaOnRoute | null;
     countries: RouteCountry[];
+    spacingKm: number;
   },
 ): Stop[] {
   const first = samples[0];
@@ -103,55 +196,68 @@ export function buildStops(
     km: point.km,
     seconds: point.seconds,
   });
-  // Samples are evenly spaced but for the last.
-  const spacingKm = (samples[1]?.km ?? last.km) - first.km;
+  const { via, spacingKm, countries } = trip;
   // As the crow flies, so a namesake on a winding approach still counts as near.
-  const own = [trip.from, trip.to, ...(trip.via ? [trip.via.city] : [])];
+  const own = [trip.from, trip.to, ...(via ? [via.city] : [])];
   const standsFor = (town: Town) =>
     own.some((city) => sameName(town.name, city.name) && haversineKm(town, city) <= spacingKm);
-  const via = trip.via;
+  const found = samples.slice(1, -1).map((sample, index) => ({
+    sample,
+    towns: (candidates[index] ?? []).filter((town) => !standsFor(town)),
+  }));
 
-  const between: { stop: Stop; distance: number }[] = [];
-  let listed = new Set<string>();
-  let backLeg = false;
-  samples.slice(1, -1).forEach((sample, index) => {
-    const town = towns[index] ?? null;
-    if (town && standsFor(town)) return;
-    if (via?.turnsBack && !backLeg && sample.km >= via.at.km) {
-      backLeg = true;
-      listed = new Set();
+  // The road's nearest point to a town lies within two radii of a sample that found it as the
+  // crow flies; three radii of road allow for bends. On a road winding more than that the town
+  // is placed at a nearer pass, still within the radius.
+  const reachKm = 3 * townRadiusKm(spacingKm);
+  /** The towns found from `fromKm` to `toKm`, each once, placed on the route there near the
+   * samples that found it: the whole route, per town, takes too long on a long trip. */
+  const placed = (fromKm: number, toKm: number): PlacedTown[] => {
+    const towns = new Map<string, { town: Town; firstKm: number; lastKm: number }>();
+    for (const { sample, towns: near } of found) {
+      if (sample.km < fromKm || sample.km > toKm) continue;
+      for (const town of near) {
+        const seen = towns.get(town.id);
+        if (seen) seen.lastKm = sample.km;
+        else towns.set(town.id, { town, firstKm: sample.km, lastKm: sample.km });
+      }
     }
-    const stop: Stop = {
-      id: town ? town.id : `km-${Math.round(sample.km)}`,
-      kind: town ? "town" : "mark",
-      name: town ? town.name : "",
-      countryCode: countryAt(trip.countries, sample.km),
-      latitude: town ? town.latitude : sample.latitude,
-      longitude: town ? town.longitude : sample.longitude,
-      km: sample.km,
-      seconds: sample.seconds,
-    };
-    const distance = town ? haversineKm(sample, town) : 0;
-    if (!listed.has(stop.id)) {
-      listed.add(stop.id);
-      between.push({ stop, distance });
-      return;
-    }
-    // Still the same run of samples: keep the one passing closest.
-    const previous = between.at(-1);
-    if (previous?.stop.id === stop.id && distance < previous.distance) {
-      between[between.length - 1] = { stop, distance };
-    }
+    return [...towns.values()].flatMap(({ town, firstKm, lastKm }) => {
+      const stretch = routeBetween(
+        points,
+        Math.max(fromKm, firstKm - reachKm),
+        Math.min(toKm, lastKm + reachKm),
+      );
+      const projection = projectOnRoute(stretch, town);
+      return projection ? [{ town, ...projection }] : [];
+    });
+  };
+
+  const viaKm = via ? Math.min(Math.max(via.at.km, first.km), last.km) : null;
+  const legs =
+    viaKm === null
+      ? [{ fromKm: first.km, toKm: last.km }]
+      : [
+          { fromKm: first.km, toKm: viaKm },
+          { fromKm: viaKm, toKm: last.km },
+        ];
+  // Without a turnaround a town belongs to the leg where the route passes it closest.
+  const whole = via?.turnsBack ? null : placed(first.km, last.km);
+  const legStops = legs.map((leg) => {
+    const towns = whole
+      ? whole.filter(({ at }) => at.km >= leg.fromKm && at.km <= leg.toKm)
+      : placed(leg.fromKm, leg.toKm);
+    return spacedStops(points, towns, leg, spacingKm, countries);
   });
 
-  const stops = [place(trip.from, first, "start"), ...between.map(({ stop }) => stop)];
-  if (trip.via) {
-    const via = place(trip.via.city, trip.via.at, "via");
-    const after = stops.findIndex((stop) => stop.km > via.km);
-    stops.splice(after === -1 ? stops.length : after, 0, via);
-  }
-  stops.push(place(trip.to, last, "end"));
-  return stops;
+  const [before = [], after = []] = legStops;
+  return [
+    place(trip.from, first, "start"),
+    ...before,
+    ...(via ? [place(via.city, via.at, "via")] : []),
+    ...after,
+    place(trip.to, last, "end"),
+  ];
 }
 
 /** From the departure to the arrival at the last stop. */

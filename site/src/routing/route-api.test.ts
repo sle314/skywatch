@@ -72,7 +72,7 @@ describe("loadRoutes", () => {
 describe("loadTowns", () => {
   it("asks once per samples and radius", async () => {
     const fetch = vi.fn(async (_path: string, _init?: RequestInit) =>
-      Response.json({ ok: true, towns: [null], source: "geonames" }),
+      Response.json({ ok: true, candidates: [[]], towns: [null], source: "geonames" }),
     );
     vi.stubGlobal("fetch", fetch);
     await loadTowns([zagreb], 15);
@@ -80,5 +80,14 @@ describe("loadTowns", () => {
     await loadTowns([zagreb], 10);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[0]?.[0]).toBe("/api/towns");
+  });
+
+  it("is unavailable, and asks again, when the answer has no candidates", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn(async () => Response.json({ ok: true, towns: [null], source: "geonames" }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await loadTowns([lisbon], 15)).toEqual({ ok: false, error: "unavailable" });
+    await loadTowns([lisbon], 15);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

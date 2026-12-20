@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TOWNS_PER_SAMPLE } from "@/routing/api.helpers";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
 import overpassTowns from "@/routing/fixtures/overpass-towns.json" with { type: "json" };
 import { PLACE_FINDERS, placeFinder, ROUTING_PROVIDERS, routingProvider } from "@/routing/provider";
@@ -49,15 +50,19 @@ function expectRoute(route: Route) {
   for (const country of route.countries) expect(country.code).toMatch(/^[A-Z]{2}$/);
 }
 
-function expectTown(town: Town | null) {
-  if (town === null) return;
-  expect(town).toEqual({
+function expectTown(town: Town) {
+  const { population, ...rest } = town;
+  expect(rest).toEqual({
     id: expect.any(String),
     name: expect.any(String),
     kind: expect.stringMatching(/^(city|town)$/),
     latitude: expect.any(Number),
     longitude: expect.any(Number),
   });
+  if (population !== undefined) {
+    expect(Number.isFinite(population)).toBe(true);
+    expect(population).toBeGreaterThanOrEqual(0);
+  }
 }
 
 describe("routing providers", () => {
@@ -111,10 +116,13 @@ describe("place finders", () => {
       points,
       15,
     );
-    expect(result.ok && result.towns).toHaveLength(points.length);
+    expect(result.ok && result.candidates).toHaveLength(points.length);
     expect(result.ok && result.source).toBe(recorded?.source);
-    expect(result.ok && result.towns.some((town) => town !== null)).toBe(true);
-    if (result.ok) result.towns.forEach(expectTown);
+    expect(result.ok && result.candidates.some((towns) => towns.length > 0)).toBe(true);
+    for (const towns of result.ok ? result.candidates : []) {
+      expect(towns.length).toBeLessThanOrEqual(TOWNS_PER_SAMPLE + 1);
+      towns.forEach(expectTown);
+    }
   });
 
   it("defaults to GeoNames and falls back to it for an unknown name", async () => {
@@ -123,7 +131,10 @@ describe("place finders", () => {
     vi.stubGlobal("fetch", fetch);
     for (const env of [{}, { PLACE_FINDER: "nope" }, { PLACE_FINDER: "toString" }]) {
       const result = await placeFinder(env).nearestTowns(points, 15);
-      expect(result.ok && result.towns.map((town) => town?.name)).toEqual(["Zagreb", "Ljubljana"]);
+      expect(result.ok && result.candidates.map((towns) => towns[0]?.name)).toEqual([
+        "Zagreb",
+        "Ljubljana",
+      ]);
     }
     expect(fetch).not.toHaveBeenCalled();
   });

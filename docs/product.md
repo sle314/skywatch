@@ -29,7 +29,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
   (one when passing a via place) show as cards (distance, driving time, the roads that set each
   apart, the countries crossed);
-  for the chosen one, the nearest town about every N km is listed with the time the car gets
+  for the chosen one, a town about every N km is listed (within 15% of it, a bigger town a
+  little further preferred over a small one on the mark, a km mark where none is near; never
+  closer than a third of N to the via place or the end) with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind).
   Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The

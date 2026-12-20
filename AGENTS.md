@@ -80,10 +80,11 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   names its `source`; `scripts/towns-data.py` rebuilds it, see README) and read once per server
   instance. OpenStreetMap Overpass stays selectable with `PLACE_FINDER=overpass` (free, no key,
   fair use: one request per route and spacing, a generic User-Agent, at most one retry; routes
-  up to about 5,000 km at 25 km spacing, as one query holds at most 200 samples, while GeoNames
-  has no such limit). The browser reaches them through `/api/routes` and `/api/towns` (the
-  latter allows each IP 120 lookups an hour, counted the same way; POST, never cached on the
-  server; `routing/route-api.ts` keeps answers for the session). Tests never call them: unit
+  up to about 1,250 km at 25 km spacing, as one query holds at most 200 samples, taken every
+  quarter of the spacing, while GeoNames has no such limit). The browser reaches them through
+  `/api/routes` and `/api/towns` (the latter allows each IP 120 lookups an hour, counted the
+  same way; POST, never cached on the server; `routing/route-api.ts` keeps answers for the
+  session). Tests never call them: unit
   tests fake `fetch`, e2e answers the browser's calls to `/api/*` with `page.route`
   (`e2e/routes-api.ts`).
 - Ask before adding a dependency.

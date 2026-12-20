@@ -1,4 +1,4 @@
-import type { LatLon, RoutingError, TownsError } from "@/routing/types";
+import type { LatLon, RoutingError, TownsAnswer, TownsError, TownsResult } from "@/routing/types";
 import { isRecord } from "@/shared/json";
 
 // What the app's own /api/routes and /api/towns accept and answer: the handlers check requests
@@ -7,9 +7,14 @@ import { isRecord } from "@/shared/json";
 /** Start, at most one stop between, and end. */
 export const MAX_ROUTE_POINTS = 3;
 export const ROUTE_ALTERNATIVES = 3;
-/** A 25,000 km route sampled every 25 km; the browser spaces longer routes' samples wider. */
+/** A 6,250 km route at 25 km spacing, sampled every 6.25 km; the browser spaces longer routes'
+ * samples wider. */
 export const MAX_TOWN_SAMPLES = 1000;
 export const MAX_TOWN_RADIUS_KM = 25;
+/** The best towns answered per sample: more than one, so a bigger town just past a smaller one
+ * still reaches the browser, which picks among them. The nearest is added when not among them,
+ * so an answer holds up to 4,000 towns for `MAX_TOWN_SAMPLES`, about half a megabyte. */
+export const TOWNS_PER_SAMPLE = 3;
 /** Route searches one client may make per window, as each spends the routing provider's credits. */
 export const ROUTE_SEARCH_LIMIT = { searches: 20, windowMs: 60 * 60 * 1000 };
 /** Town lookups one client may make per window: a trip asks once per route and spacing, and an
@@ -44,6 +49,13 @@ export function townsRequest(body: unknown): { samples: LatLon[]; radiusKm: numb
   if (!samples || typeof radiusKm !== "number") return null;
   if (!(radiusKm > 0 && radiusKm <= MAX_TOWN_RADIUS_KM)) return null;
   return { samples, radiusKm };
+}
+
+/** A place finder's result as /api/towns answers it, with `towns` beside `candidates` for pages
+ * still running the script from before them. */
+export function townsAnswer(result: TownsResult): TownsAnswer {
+  if (!result.ok) return result;
+  return { ...result, towns: result.candidates.map((towns) => towns[0] ?? null) };
 }
 
 export const ERROR_STATUS: Record<RoutingError | TownsError, number> = {

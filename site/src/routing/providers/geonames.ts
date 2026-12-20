@@ -32,7 +32,7 @@ function placeIndex(file: string): Promise<PlaceIndex> {
 export function geoNames(_env: Env, file = TOWNS_FILE): PlaceFinder {
   return {
     async nearestTowns(samples, radiusKm): Promise<TownsResult> {
-      if (samples.length === 0) return { ok: true, towns: [], source: "geonames" };
+      if (samples.length === 0) return { ok: true, candidates: [], source: "geonames" };
       let index: PlaceIndex;
       try {
         index = await placeIndex(file);
@@ -43,7 +43,8 @@ export function geoNames(_env: Env, file = TOWNS_FILE): PlaceFinder {
         });
         return { ok: false, error: "unavailable" };
       }
-      return { ok: true, towns: nearestPlaces(index, samples, radiusKm), source: "geonames" };
+      const candidates = nearestPlaces(index, samples, radiusKm);
+      return { ok: true, candidates, source: "geonames" };
     },
   };
 }

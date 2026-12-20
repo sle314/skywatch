@@ -4,10 +4,11 @@ import {
   ERROR_STATUS,
   rateLimiter,
   TOWNS_LOOKUP_LIMIT,
+  townsAnswer,
   townsRequest,
 } from "@/routing/api.helpers";
 import { placeFinder } from "@/routing/provider";
-import type { TownsResult } from "@/routing/types";
+import type { TownsAnswer } from "@/routing/types";
 
 // Per server instance, like the route searches' limit.
 const lookups = rateLimiter({
@@ -23,8 +24,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!lookups.allow(clientIp(request.headers), Date.now())) {
     return answer({ ok: false, error: "tooMany" });
   }
-  return answer(await placeFinder().nearestTowns(parsed.samples, parsed.radiusKm));
+  return answer(townsAnswer(await placeFinder().nearestTowns(parsed.samples, parsed.radiusKm)));
 }
 
-const answer = (result: TownsResult) =>
+const answer = (result: TownsAnswer) =>
   Response.json(result, { status: result.ok ? 200 : ERROR_STATUS[result.error] });

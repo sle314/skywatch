@@ -76,12 +76,14 @@ describe("POST /api/routes", () => {
 });
 
 describe("POST /api/towns", () => {
-  it("answers each sample's nearest town from the bundled list, asking no service", async () => {
+  it("answers each sample's towns from the bundled list, asking no service", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     const response = await postTowns(post({ samples: [ljubljana], radiusKm: 15 }));
     expect(response.status).toBe(200);
     const body = await response.json();
+    expect(body.candidates[0][0].name).toBe("Ljubljana");
+    // Pages still running the script from before candidates read the best town alone.
     expect(body.towns[0].name).toBe("Ljubljana");
     expect(fetch).not.toHaveBeenCalled();
   });
