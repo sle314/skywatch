@@ -1,11 +1,20 @@
-import type { CityListDraft } from "@/cities/city-lists";
-import type { ListCity } from "@/cities/list-validation";
+import { type CityListDraft, lastDay } from "@/cities/city-lists";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import { MAX_DAY } from "@/cities/list-validation";
 import { countryName, instantDate } from "@/i18n/format";
+import { haversineKm } from "@/routing/geometry";
 import type { Stop } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";
-import type { TripSettings } from "@/trip/trip-url";
+import {
+  DRIVE_HOURS,
+  nextFullHour,
+  parseTrip,
+  type TripNight,
+  type TripSettings,
+  tripQuery,
+} from "@/trip/trip-url";
 import type { Places } from "@/trip/trip-workspace.helpers";
+import type { City } from "@/weather/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -87,4 +96,77 @@ export function routeListDraft(
       : calendarDays(stopTimes(timeline, departure).arrivals, departure, timeZone);
   const draft = { name: defaultListName(places), cities: routeListCities(stops, places, days) };
   return departure === null ? draft : { ...draft, start: instantDate(departure, timeZone) };
+}
+
+/** A place named like another this near it is the same town: a round trip's list may end at a
+ * namesake found by search, with slightly other coordinates. */
+const SAME_TOWN_KM = 5;
+
+function sameTown(a: City, b: City): boolean {
+  if (a.latitude === b.latitude && a.longitude === b.longitude) return true;
+  const sameName = a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+  return sameName && haversineKm(a, b) <= SAME_TOWN_KM;
+}
+
+/** The trip a list opens as: from its first place to its last, or, for a round trip (its last
+ * place is its first), turning back at the place farthest from the start, the inverse of saving a
+ * route that turns back at its stop on the way. Null when there is nowhere to go. */
+export function listRoutePlaces(cities: ListCity[]): Places | null {
+  const from = cities[0];
+  const to = cities.at(-1);
+  if (!from || !to || cities.length < 2) return null;
+  if (!sameTown(from, to)) return { from, via: null, to };
+  let via: ListCity | null = null;
+  for (const city of cities) {
+    if (sameTown(city, from)) continue;
+    if (via === null || haversineKm(from, city) > haversineKm(from, via)) via = city;
+  }
+  return via ? { from, via, to } : null;
+}
+
+/** The nights a list's days stand for, the inverse of `routeListCities`: the last place (in the
+ * list's order) of each day but its final one, in the list's order, those after the stop on the
+ * way (`via`, one of `cities`) on the way back. A place at the start or the destination, or met
+ * again on the same way, ends no day of its own, so it is left out. */
+export function listNights(cities: ListCity[], via: City | null = null): TripNight[] {
+  const start = cities[0];
+  const end = cities.at(-1);
+  if (!start || !end) return [];
+  const final = lastDay(cities);
+  const turn = via ? cities.indexOf(via) : -1;
+  const lastOfDay = new Map<number, number>();
+  cities.forEach((city, index) => {
+    lastOfDay.set(city.day ?? 0, index);
+  });
+  const nights: TripNight[] = [];
+  for (const [index, city] of cities.entries()) {
+    const day = city.day ?? 0;
+    if (day === final || lastOfDay.get(day) !== index) continue;
+    if (sameTown(city, start) || sameTown(city, end)) continue;
+    const back = turn >= 0 && index > turn;
+    if (nights.some((night) => night.back === back && sameTown(night.place, city))) continue;
+    nights.push({ place: city, back });
+  }
+  return nights.slice(0, DRIVE_HOURS.days);
+}
+
+/** The departure a list's first day opens the route on: that date at the hour the route would
+ * leave by default, or null (the default itself) when it has none or it isn't after that. */
+export function listDeparture(start: string | undefined, now: Date): string | null {
+  const [date, time] = nextFullHour(now).split("T");
+  return start && date && start > date ? `${start}T${time}` : null;
+}
+
+/** The route view's address for a saved list (`listRoutePlaces`), its days ending at chosen
+ * nights, leaving on its first day; null when it opens no route. */
+export function listRouteHref(list: SavedCityList, now: Date): string | null {
+  const places = listRoutePlaces(list.cities);
+  if (!places) return null;
+  const query = tripQuery({
+    ...parseTrip(new URLSearchParams()),
+    ...places,
+    depart: listDeparture(list.start, now),
+    nights: listNights(list.cities, places.via),
+  });
+  return `/route?${query}`;
 }

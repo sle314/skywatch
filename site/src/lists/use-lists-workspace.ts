@@ -7,11 +7,13 @@ import { draftIds, keepDraft } from "@/lists/list-drafts";
 import { editHref } from "@/lists/list-editor.helpers";
 import { type ListsPageText, listsPageView } from "@/lists/lists-workspace.helpers";
 import { tabStorage } from "@/shared/page-storage";
+import { listRouteHref } from "@/trip/route-list.helpers";
+import { routeOpenings } from "@/trip/route-opening";
 
 export type ListsWorkspaceText = ListLibraryText & ListsPageText;
 
-/** Every saved list, read again each time the page shows, to open in Compare cities, edit (the
- * editor in place of the cards, at `?edit=<id>`) or delete. */
+/** Every saved list, read again each time the page shows, to open in Compare cities or as a
+ * route, edit (the editor in place of the cards, at `?edit=<id>`) or delete. */
 export function useListsWorkspace(t: ListsWorkspaceText) {
   const router = useRouter();
   const editing = useSearchParams().get("edit");
@@ -29,6 +31,13 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
     open: (list: SavedCityList) => {
       const { trip, href } = compareOpening(list, new Date());
       citiesStore.set(trip);
+      router.push(href);
+    },
+    /** Replaces the route view's trip, and any places picked there, with the list's. */
+    openRoute: (list: SavedCityList) => {
+      const href = listRouteHref(list, new Date());
+      if (href === null) return;
+      routeOpenings.open();
       router.push(href);
     },
     edit: (list: SavedCityList) => router.push(editHref(list.id)),

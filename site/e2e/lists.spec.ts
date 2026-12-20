@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { fakeOpenMeteo, lisbon, oslo } from "./open-meteo";
+import { fakeRouteApi } from "./routes-api";
 
 const lists = messages.lists;
 const LISTS_KEY = "weather-saved-city-lists";
@@ -110,6 +111,25 @@ test("opens a list without days on Compare's own day", async ({ page }) => {
   await expect(page.getByText("1 location on the same day")).toBeVisible();
 });
 
+test("opens a round trip as a route turning back at its farthest place", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  const loop = { id: "loop", name: "Loop", cities: [oslo, lisbon, { ...oslo, id: "o2", day: 1 }] };
+  const stay = { id: "stay", name: "Stay", cities: [oslo, { ...oslo, id: "o2", day: 1 }] };
+  await withLists(page, [loop, stay]);
+  await page.goto("/lists");
+  await expect(cards(page)).toHaveCount(2);
+  // Nowhere to go but back where it started: no route.
+  await expect(page.getByRole("button", { name: "Open Stay as a route" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open Loop as a route" }).click();
+  await expect(page).toHaveURL(/\/route\?from=Oslo/);
+  const address = new URL(page.url()).searchParams;
+  expect(address.get("via")).toMatch(/^Lisbon,/);
+  expect(address.get("to")).toMatch(/^Oslo,/);
+  // Lisbon ends the first day as the place it turns back at.
+  expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(["Lisbon"]);
+});
+
 test("says when the browser's lists can't be read", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withLists(page, "{not json");
@@ -135,6 +155,12 @@ test.describe("on a phone", () => {
     expect(c.y).toBeGreaterThan(a.y);
     const [first, second] = await Promise.all([box(cards(page).first()), box(cards(page).nth(1))]);
     expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    // The card's buttons fit inside it, its two ways to open the list side by side.
+    const buttons = cards(page).first().getByRole("button");
+    await expect(buttons).toHaveCount(4);
+    for (const button of await buttons.all()) await expectInside(button, cards(page).first());
+    const [compare, route] = await Promise.all([box(buttons.nth(0)), box(buttons.nth(1))]);
+    expect(Math.round(route.y)).toBe(Math.round(compare.y));
   });
 });
 

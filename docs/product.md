@@ -55,7 +55,16 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   longer list saved before the limit still loads.
 - **Saved lists** (`/lists`, the fourth view in the nav): every saved city list as a card, with
   what it holds and its first day; Open in Compare replaces the cities being compared with the
-  list's, on its first day, and Delete removes it after asking. Edit opens the list's editor
+  list's, on its first day, and Delete removes it after asking. Open as route (a list of two
+  places or more) opens the route view from its first place to its last, with no place to pass
+  (a round trip, its last place its first, turns back at the place farthest from the start, and
+  shows no button with no other place), each of its days but the last ending at a chosen night
+  at that day's last place (the inverse of the route's Save as city list; one at the start or the
+  destination is left out; a list's days are calendar days, so a route saved with a late
+  departure reopens with its days split at midnights), leaving on
+  its first day at the hour the route would leave by default when that day is ahead, else at the
+  route's default; it replaces the route's trip and any places picked there, and searches as a
+  shared link does. Edit opens the list's editor
   (`/lists?edit=<id>`): its name, first day (or none) and places (each place's day, from the
   forecast's 16 days on to one past the list's last, dated from the first day when there is
   one; drag or keyboard to reorder, remove, reverse, Same day for all, search to add, up to 250),

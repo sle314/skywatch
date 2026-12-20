@@ -22,13 +22,29 @@ describe("listsPageView", () => {
       summary: "savedLists.summaryDays 2|3|Lisbon → Oslo",
       firstDay: "lists.firstDay Mon, Dec 21",
       openLabel: "lists.openList Trip",
+      routeLabel: "lists.openRoute Trip",
       deleteLabel: "lists.deleteList Trip",
       unsaved: null,
       canEdit: true,
       edit: "lists.edit",
       editLabel: "lists.editList Trip",
     });
-    expect(rows[1]).toMatchObject({ summary: "savedLists.summary 1|1|Oslo", firstDay: null });
+    // One place makes no route.
+    expect(rows[1]).toMatchObject({
+      summary: "savedLists.summary 1|1|Oslo",
+      firstDay: null,
+      routeLabel: null,
+    });
+  });
+
+  it("opens no route for a round trip with nowhere to turn back at", () => {
+    const [row] = listsPageView(
+      [{ id: "1", name: "Home", cities: [oslo, { ...oslo, id: "b~2", day: 1 }] }],
+      new Set(),
+      false,
+      t,
+    );
+    expect(row?.routeLabel).toBeNull();
   });
 
   it("marks a list with a draft being edited, to continue", () => {

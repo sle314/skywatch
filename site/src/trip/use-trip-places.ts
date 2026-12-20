@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Translate } from "@/i18n";
 import { tabStorage } from "@/shared/page-storage";
+import { routeOpenings } from "@/trip/route-opening";
 import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/trip-storage";
 import { type Places, placesOf, placeText, samePlaces } from "@/trip/trip-workspace.helpers";
 import type { City } from "@/weather/types";
@@ -18,8 +19,12 @@ export function useTripPlaces(shown: Places, t: Translate<"trip.clear">) {
     () => keptPlaces(loadPicked(tabStorage()), shownPlaces) ?? shownPlaces,
   );
   const [followed, setFollowed] = useState<Places>(shownPlaces);
-  if (!samePlaces(followed, shownPlaces)) {
+  // A trip opened from another view replaces what was picked, even over the same places.
+  const openings = useSyncExternalStore(routeOpenings.subscribe, routeOpenings.count, () => 0);
+  const [followedOpenings, setFollowedOpenings] = useState(openings);
+  if (!samePlaces(followed, shownPlaces) || followedOpenings !== openings) {
     setFollowed(shownPlaces);
+    setFollowedOpenings(openings);
     setDraft(shownPlaces);
   }
   const shownQuery = placesQuery(shownPlaces);

@@ -491,6 +491,49 @@ test("opens a route saved 12 days ahead on its departure date", async ({ page })
   await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Fri, Jan 1/ })).toBeVisible();
 });
 
+test("opens a saved route's list as a route, its days ending where the list's days do", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const nightOf = async (index: number) => {
+    const line =
+      (await daySections(page)
+        .nth(index)
+        .getByText(/^Night in /)
+        .textContent()) ?? "";
+    return line.replace(/^Night in (.+?)(?: · leaves .*)?$/, "$1");
+  };
+  const nights = [await nightOf(0), await nightOf(1)];
+  await saveRoute(page);
+  await page.keyboard.press("Escape");
+  // A destination picked but not searched is replaced too, though the list ends at Lisbon again.
+  await page.getByRole("button", { name: "Clear Lisbon" }).click();
+  await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
+
+  await page.getByRole("link", { name: messages.views.lists }).click();
+  await page.getByRole("button", { name: "Open Zagreb → Lisbon as a route" }).click();
+  await expect(page).toHaveURL(/\/route\?from=Zagreb/);
+  const address = new URL(page.url()).searchParams;
+  expect(address.get("to")).toMatch(/^Lisbon,/);
+  expect(address.get("via")).toBeNull();
+  // Its first day, at the hour the route leaves by default; no hours, so the nights split it.
+  expect(address.get("depart")).toBe("2026-12-21T10:00");
+  expect(address.get("drive")).toBeNull();
+  expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(nights);
+  await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Oslo, Norway")).toHaveCount(0);
+  await expect(daySections(page)).toHaveCount(3);
+  expect([await nightOf(0), await nightOf(1)]).toEqual(nights);
+  await expect(
+    daySections(page)
+      .nth(2)
+      .getByText(/^Night in /),
+  ).toHaveCount(0);
+});
+
 test("spreads the drive over days, with a night on the way at the end of each", async ({
   page,
 }) => {

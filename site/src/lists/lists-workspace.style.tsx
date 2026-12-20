@@ -82,6 +82,16 @@ export function CardActions({ children }: { children: ReactNode }) {
   return <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">{children}</div>;
 }
 
+/** The card's ways to open its list, kept together when the actions wrap on a narrow card. */
+export function CardOpens({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-2">{children}</div>;
+}
+
+/** Edit and Delete, kept together at the card's end. */
+export function CardChanges({ children }: { children: ReactNode }) {
+  return <div className="ms-auto flex items-center gap-2">{children}</div>;
+}
+
 export function DeleteButton({
   label,
   disabled,
