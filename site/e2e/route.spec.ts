@@ -697,6 +697,45 @@ test("shows the days side by side on a wide screen, each setting its own hours",
   expect(calls.routes).toBe(1);
 });
 
+/** Whether the first `perRow` days share a row and the next one starts below it. */
+async function expectDaysPerRow(page: Page, perRow: number) {
+  const days = daySections(page);
+  const boxes = await Promise.all(
+    Array.from({ length: perRow + 1 }, (_, index) => days.nth(index).boundingBox()),
+  );
+  const [first] = boxes;
+  for (const box of boxes.slice(1, perRow)) expect(box?.y).toBe(first?.y);
+  const next = boxes[perRow];
+  expect(first && next && next.y >= first.y + first.height).toBe(true);
+}
+
+test("shows four days to a row on a wide screen, three on a narrower one", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=4`);
+  await expect(daySections(page)).toHaveCount(6);
+  await expectDaysPerRow(page, 4);
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expectDaysPerRow(page, 3);
+});
+
+test("lays the settings across the top of the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const settings = await page.getByRole("region", { name: trip.settings }).boundingBox();
+  const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
+  const results = await stopsRegion(page).boundingBox();
+  expect(settings && routes && settings.y + settings.height <= routes.y).toBe(true);
+  // As wide as the results under it, which take the page's width but its padding.
+  expect(settings?.width).toBe(results?.width);
+  expect(settings?.width).toBeGreaterThan(1300);
+});
+
 test("splits a trip without stops from its results on a phone, keeping the input", async ({
   page,
 }) => {

@@ -49,15 +49,15 @@ export function ListError({ message, children }: { message: string; children: Re
   );
 }
 
-/** The days of driving, side by side as the results get wide enough (by their own width, as the
- * settings share the row on wide screens), stacked on phones. */
+/** The days of driving, up to four side by side as the results get wide enough (by their own
+ * width), stacked on phones. */
 export function StopsDays({ single, children }: { single: boolean; children: ReactNode }) {
   return (
     <div className="@container">
       <div
         className={cn(
           "grid items-start gap-3",
-          !single && "@2xl:grid-cols-2 @2xl:gap-4 @5xl:grid-cols-3",
+          !single && "@xl:grid-cols-2 @xl:gap-4 @4xl:grid-cols-3 @6xl:grid-cols-4",
         )}
       >
         {children}

@@ -8,7 +8,11 @@ import {
   FindButton,
   SettingLabel,
   SettingRow,
+  SettingsActions,
+  SettingsDrive,
+  SettingsOptions,
   SettingsPanel,
+  SettingsPlaces,
   SpacingSlider,
   SpacingValue,
   StartOverButton,
@@ -71,42 +75,50 @@ export function TripSettingsForm({
   const t = useTranslations("trip");
   return (
     <SettingsPanel label={t("settings")}>
-      <PlaceField label={t("start")} searchLabel={t("startSearch")} {...from} />
-      <SwapButton label={t("swap")} onClick={swap} />
-      <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
-      <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
-      <SettingRow>
-        <SettingLabel htmlFor={timed ? DEPARTURE_ID : undefined}>{t("departure")}</SettingLabel>
-        <DepartureToggle checked={timed} onChange={changeTimed}>
-          {t("timed")}
-        </DepartureToggle>
-        {timed && (
-          <DepartureInput
-            id={DEPARTURE_ID}
-            value={depart}
-            onChange={changeDepart}
-            onBlur={endDepart}
+      <SettingsPlaces>
+        <PlaceField label={t("start")} searchLabel={t("startSearch")} {...from} />
+        <SwapButton label={t("swap")} onClick={swap} />
+        <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
+        <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
+      </SettingsPlaces>
+      <SettingsOptions>
+        <SettingRow>
+          <SettingLabel htmlFor={timed ? DEPARTURE_ID : undefined}>{t("departure")}</SettingLabel>
+          <DepartureToggle checked={timed} onChange={changeTimed}>
+            {t("timed")}
+          </DepartureToggle>
+          {timed && (
+            <DepartureInput
+              id={DEPARTURE_ID}
+              value={depart}
+              onChange={changeDepart}
+              onBlur={endDepart}
+            />
+          )}
+        </SettingRow>
+        <SettingRow>
+          <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>
+          <SpacingSlider
+            value={spacing}
+            min={SPACING_KM.min}
+            max={SPACING_KM.max}
+            step={SPACING_KM.step}
+            labelledBy={SPACING_LABEL}
+            onChange={changeSpacing}
+            onCommit={commitSpacing}
           />
-        )}
-      </SettingRow>
-      <DriveDays {...drive} />
-      <SettingRow>
-        <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>
-        <SpacingSlider
-          value={spacing}
-          min={SPACING_KM.min}
-          max={SPACING_KM.max}
-          step={SPACING_KM.step}
-          labelledBy={SPACING_LABEL}
-          onChange={changeSpacing}
-          onCommit={commitSpacing}
-        />
-        <SpacingValue>{spacingText}</SpacingValue>
-      </SettingRow>
-      <FindButton disabled={!canFind} onClick={find}>
-        {t("find")}
-      </FindButton>
-      {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
+          <SpacingValue>{spacingText}</SpacingValue>
+        </SettingRow>
+        <SettingsDrive>
+          <DriveDays {...drive} />
+        </SettingsDrive>
+        <SettingsActions>
+          <FindButton disabled={!canFind} onClick={find}>
+            {t("find")}
+          </FindButton>
+          {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
+        </SettingsActions>
+      </SettingsOptions>
     </SettingsPanel>
   );
 }

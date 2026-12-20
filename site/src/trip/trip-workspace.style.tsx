@@ -25,11 +25,7 @@ export function TripSubtitle({ children }: { children: string }) {
 }
 
 export function TripBody({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid w-full max-w-6xl gap-4 p-3 sm:gap-6 sm:p-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-      {children}
-    </div>
-  );
+  return <div className="flex w-full min-w-0 flex-col gap-4 p-3 sm:gap-6 sm:p-6">{children}</div>;
 }
 
 export function TripResults({ children }: { children: ReactNode }) {

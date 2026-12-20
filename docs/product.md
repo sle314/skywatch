@@ -91,7 +91,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trip is kept between views and visits, like the cities (a departure already past moves to
   the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
   comes back in the form, "Not searched yet", until Find routes, as only that or a link with
-  the places searches routes. New trip starts over. Save as city list keeps the named towns (not km
+  the places searches routes. New trip starts over. The settings span the top of the page and
+  the results follow it full width, the days up to four side by side on a wide screen. Save as city list keeps the named towns (not km
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that

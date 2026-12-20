@@ -51,7 +51,7 @@ export function GraphFrame({
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label={label}
-      className="block h-auto w-full min-w-[40rem] text-[10px] select-none"
+      className="block h-auto w-full max-w-4xl min-w-[40rem] text-[10px] select-none"
     >
       {children}
     </svg>
