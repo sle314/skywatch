@@ -7,18 +7,20 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
-import { moveCity, reverseCities } from "@/cities/city-lists";
+import { type ListCity, moveCity, reverseCities, type SavedCityList } from "@/cities/city-lists";
 import { type CityPanelText, cityPanelView, dragTransform } from "@/cities/city-panel.helpers";
 import type { City } from "@/weather/types";
 
 export interface CityPanelProps {
-  cities: City[];
+  cities: ListCity[];
+  /** The trip's first day, kept with a list saved from it. */
+  start: string | undefined;
   selectedId: string | null;
   onSelect: (city: City) => void;
   onAdd: (city: City) => void;
   onRemove: (id: string) => void;
-  onReorder: (cities: City[]) => void;
-  onLoad: (cities: City[]) => void;
+  onReorder: (cities: ListCity[]) => void;
+  onLoad: (list: SavedCityList) => void;
   /** Called once a city is picked or added, e.g. to close the panel on a phone. */
   onPicked?: () => void;
 }

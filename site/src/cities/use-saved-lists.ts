@@ -3,6 +3,7 @@ import {
   type CityStorage,
   DuplicateListNameError,
   deleteCityList,
+  type ListCity,
   loadSavedCityLists,
   recallCityList,
   type SavedCityList,
@@ -10,13 +11,17 @@ import {
   saveCityList,
   validName,
 } from "@/cities/city-lists";
-import { type SavedListsText, savedListsView } from "@/cities/saved-lists.helpers";
+import { listDraft, type SavedListsText, savedListsView } from "@/cities/saved-lists.helpers";
 import { pageStorage } from "@/shared/page-storage";
-import type { City } from "@/weather/types";
 
 type Status = { text: string; failed: boolean } | null;
 
-export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, t: SavedListsText) {
+export function useSavedLists(
+  cities: ListCity[],
+  start: string | undefined,
+  onLoad: (list: SavedCityList) => void,
+  t: SavedListsText,
+) {
   const [open, setOpen] = useState(false);
   // Null when the saved lists can't be read: storage is blocked or holds something else.
   const [lists, setLists] = useState<SavedCityList[] | null>([]);
@@ -75,19 +80,19 @@ export function useSavedLists(cities: City[], onLoad: (cities: City[]) => void, 
       const trimmed = validName(name);
       if (!hasCities || trimmed === null) return;
       const saved = write(
-        (storage) => saveCityList(storage, trimmed, cities),
+        (storage) => saveCityList(storage, listDraft(trimmed, cities, start)),
         t("savedLists.saved", { name: trimmed }),
       );
       if (saved) setName("");
     },
     load: (list: SavedCityList) => {
-      onLoad(recallCityList(list));
+      onLoad({ ...list, cities: recallCityList(list) });
       setOpen(false);
     },
     update: (list: SavedCityList) => {
       if (!confirmed(t("savedLists.confirmUpdate", { name: list.name }))) return;
       write(
-        (storage) => saveCityList(storage, list.name, cities, list.id),
+        (storage) => saveCityList(storage, listDraft(list.name, cities, start), list.id),
         t("savedLists.updated", { name: list.name }),
       );
     },

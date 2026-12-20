@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { MAX_LIST_NAME } from "@/cities/city-lists";
+import { type ListCity, MAX_LIST_NAME, type SavedCityList } from "@/cities/city-lists";
 import {
   CloseButton,
   DeleteIcon,
@@ -23,18 +23,20 @@ import {
 import { useSavedLists } from "@/cities/use-saved-lists";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import type { City } from "@/weather/types";
 
 /** Named lists of cities kept in this browser, to save the current cities as or load. */
 export function SavedLists({
   cities,
+  start,
   onLoad,
 }: {
-  cities: City[];
-  onLoad: (cities: City[]) => void;
+  cities: ListCity[];
+  /** The trip's first day, kept with a list saved from it. */
+  start: string | undefined;
+  onLoad: (list: SavedCityList) => void;
 }) {
   const t = useTranslations();
-  const lists = useSavedLists(cities, onLoad, t);
+  const lists = useSavedLists(cities, start, onLoad, t);
   return (
     <Dialog open={lists.open} onOpenChange={lists.openChange}>
       <ListsTrigger>{t("savedLists.open")}</ListsTrigger>

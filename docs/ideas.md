@@ -20,8 +20,6 @@ The list of towns with their arrival weather is built (see `docs/product.md`). S
   first day, 8 h the second, 3 h the third), with overnight gaps between them.
 - Show each stop's local time.
 - Save a route as a city list, so it opens in the comparison too.
-- In the comparison of a saved route, choose which day each place is visited, so each row
-  shows the weather on the day you'll be there.
 - Drop `towns` from the `/api/towns` answer once no open page can still be running the
   script from before `candidates` (one release after it).
 

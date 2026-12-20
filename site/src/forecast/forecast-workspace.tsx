@@ -29,9 +29,11 @@ export function ForecastWorkspace({ view }: { view: ForecastView }) {
         {workspace.compare ? (
           <CompareView
             cities={workspace.panel.cities}
-            days={workspace.days}
+            dates={workspace.dates}
             date={workspace.date}
             onSelectDate={workspace.selectDate}
+            onDayChange={workspace.setCityDay}
+            onClearDays={workspace.clearDays}
           />
         ) : (
           <CityView

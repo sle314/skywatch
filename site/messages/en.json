@@ -41,7 +41,12 @@
     "loadingCity": "Loading the forecast for {name}",
     "noDataForDate": "No data for this date",
     "noForecast": "No forecast data available.",
-    "openDay": "Details for {day}"
+    "openDay": "Details for {day}",
+    "chooseDays": "Choose days",
+    "sameDay": "Same day for all",
+    "visitDay": "Visit on",
+    "dayLabel": "Day {number} · {date}",
+    "dayBeyond": "No forecast yet for {date}"
   },
   "day": {
     "snow": "Snow",
@@ -171,6 +176,7 @@
     "empty": "No saved lists yet.",
     "unreadable": "Saved lists can't be read in this browser, so they can't be shown or changed. Its storage may be blocked or hold something unreadable.",
     "summary": "{count, plural, one {# location} other {# locations}} · {route}",
+    "summaryDays": "{count, plural, one {# location} other {# locations}} over {days, plural, one {# day} other {# days}} · {route}",
     "load": "Load",
     "loadList": "Load {name}",
     "update": "Update",

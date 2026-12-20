@@ -17,12 +17,21 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 ## What it does
 
 - **Compare cities** (the start page, `/`): every city's forecast for the same day, stepping
-  a day at a time. The day is in the address (`?date=2026-12-20`) so it can be shared.
+  a day at a time. The day is in the address (`?date=2026-12-20`) so it can be shared; a
+  date further out than the chosen number of days raises it to reach the date. Each place can
+  be set to a day of the trip ("Choose days", then "Visit on" per row), counted from the
+  stepper's day, so stepping moves the whole trip; a place whose day lies past its forecast
+  says "No forecast yet" and keeps its day. "Same day for all" clears the days.
 - **Single city** (`/city`): one city's days as cards with five periods each (06:00, 10:00,
   14:00, 18:00, 22:00); a card opens the day's 24 hours with totals.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return
-  trip), remove. Named city lists can be saved, loaded, updated and deleted; they stay in
-  this browser.
+  trip; days are mirrored so the return trip runs forward), remove. The cities are the same
+  in every view. Named city lists can be saved, loaded, updated and deleted; they stay in
+  this browser. A list keeps each place's day and, when it has days, the trip's first day
+  (the day it was loaded on, or the day Compare shows whenever its days or places change
+  there, moved by stepping), which loading in Compare selects again (a past one opens on
+  today, one beyond the forecast on its last day); Compare opened without a date shows the
+  trip's first day, and the Days setting can't be lowered below it.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
   optionally a place to pass, the departure (the next full hour by default; optional: without
   one the route is its list of towns, with no times or weather) and how far apart

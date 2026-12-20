@@ -36,7 +36,7 @@ export function CityPanel(props: CityPanelProps) {
         <ReverseButton disabled={!panel.canReverse} onClick={panel.reverse}>
           {t("cities.reverse")}
         </ReverseButton>
-        <SavedLists cities={props.cities} onLoad={props.onLoad} />
+        <SavedLists cities={props.cities} start={props.start} onLoad={props.onLoad} />
       </PanelTop>
       {panel.empty && <PanelEmpty>{t("cities.empty")}</PanelEmpty>}
       <DndContext

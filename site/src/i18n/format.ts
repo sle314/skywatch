@@ -9,6 +9,7 @@ const formatter = (options: Intl.DateTimeFormatOptions) =>
 const weekdayLong = formatter({ weekday: "long" });
 const weekdayShort = formatter({ weekday: "short" });
 const monthDay = formatter({ month: "short", day: "numeric" });
+const weekdayMonthDay = formatter({ weekday: "short", month: "short", day: "numeric" });
 const mediumDate = formatter({ dateStyle: "medium" });
 const longDate = formatter({ dateStyle: "long" });
 
@@ -18,6 +19,8 @@ export const weekday = (day: string) => weekdayLong.format(asDate(day));
 export const shortWeekday = (day: string) => weekdayShort.format(asDate(day));
 /** "Dec 19" */
 export const shortDate = (day: string) => monthDay.format(asDate(day));
+/** "Sat, Dec 19" */
+export const weekdayDate = (day: string) => weekdayMonthDay.format(asDate(day));
 /** "Dec 19, 2026" */
 export const mediumDay = (day: string) => mediumDate.format(asDate(day));
 /** "December 19, 2026" */
@@ -30,6 +33,13 @@ export const hourOfDay = (hour: number) => `${String(hour).padStart(2, "0")}:00`
 export function localDay(moment: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${moment.getFullYear()}-${two(moment.getMonth() + 1)}-${two(moment.getDate())}`;
+}
+
+/** The calendar date `days` days after `date` (`YYYY-MM-DD`). Counted on the date itself in UTC:
+ * local midnight plus 24 hours lands on the same date when the clocks go back. */
+export function laterDate(date: string, days: number): string {
+  const [year = 0, month = 1, dayOfMonth = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, dayOfMonth + days)).toISOString().slice(0, 10);
 }
 
 /** `count` consecutive calendar days starting with the one `moment` falls on locally. */

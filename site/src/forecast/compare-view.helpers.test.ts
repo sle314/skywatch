@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cityDayView, compareViewView } from "@/forecast/compare-view.helpers";
+import {
+  cityDayView,
+  compareViewView,
+  dayOptions,
+  daysShown,
+} from "@/forecast/compare-view.helpers";
 
 const dates = ["2026-12-19", "2026-12-20", "2026-12-21"];
 
@@ -27,15 +32,71 @@ describe("compareViewView", () => {
   });
 });
 
+const t = (key: string, values?: Record<string, string | number>) =>
+  `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
+
+describe("dayOptions", () => {
+  it("offers the forecast's 16 days, dated from the stepper's day", () => {
+    const options = dayOptions("2026-12-19", 0, t);
+    expect(options).toHaveLength(16);
+    expect(options[2]).toEqual({
+      value: "2",
+      label: 'forecast.dayLabel {"number":3,"date":"Mon, Dec 21"}',
+    });
+  });
+
+  it("adds a place's own day when it lies past them", () => {
+    const options = dayOptions("2026-12-19", 20, t);
+    expect(options).toHaveLength(17);
+    expect(options.at(-1)?.value).toBe("20");
+  });
+});
+
+describe("daysShown", () => {
+  it("shows days once any place has one, or when asked", () => {
+    const city = { id: "a", name: "A", country: "", latitude: 0, longitude: 0 };
+    expect(daysShown([city], false)).toBe(false);
+    expect(daysShown([city], true)).toBe(true);
+    expect(daysShown([{ ...city, day: 1 }], false)).toBe(true);
+  });
+});
+
 describe("cityDayView", () => {
   const day = { date: "2026-12-20", periods: [], hours: [] };
+  const city = { id: "a", name: "A", country: "", latitude: 0, longitude: 0 };
+  const done = { status: "done" as const, value: [day] };
 
   it("finds the day, or says it is missing", () => {
-    expect(cityDayView({ status: "done", value: [day] }, "2026-12-20").day).toBe(day);
-    expect(cityDayView({ status: "done", value: [day] }, "2026-12-21").missing).toBe(true);
-    expect(cityDayView({ status: "loading" }, "2026-12-21")).toMatchObject({
+    expect(cityDayView(done, city, "2026-12-20", false, t).day).toBe(day);
+    expect(cityDayView(done, city, "2026-12-19", false, t)).toMatchObject({
+      missing: true,
+      beyond: null,
+    });
+    expect(cityDayView({ status: "loading" }, city, "2026-12-21", false, t)).toMatchObject({
       loading: true,
       missing: false,
+      beyond: null,
+    });
+  });
+
+  it("shows the place's own day, counted from the stepper's", () => {
+    const view = cityDayView(done, { ...city, day: 1 }, "2026-12-19", true, t);
+    expect(view.day).toBe(day);
+    expect(view.heading).toBe('forecast.dayLabel {"number":2,"date":"Sun, Dec 20"}');
+    expect(view.visitDay).toBe("1");
+    expect(view.options).toHaveLength(16);
+  });
+
+  it("says a day past what the place's forecast holds has no forecast yet", () => {
+    const view = cityDayView(done, { ...city, day: 2 }, "2026-12-19", true, t);
+    expect(view).toMatchObject({ day: null, missing: false });
+    expect(view.beyond).toBe('forecast.dayBeyond {"date":"Mon, Dec 21"}');
+  });
+
+  it("leaves out the day's heading and pickers when days aren't shown", () => {
+    expect(cityDayView(done, city, "2026-12-20", false, t)).toMatchObject({
+      heading: null,
+      options: [],
     });
   });
 });

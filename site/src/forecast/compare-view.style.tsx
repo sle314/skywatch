@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, LoaderCircle, MapPin } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
 export function ComparePanel({ children }: { children: ReactNode }) {
@@ -49,6 +49,10 @@ export function StepperDate({ children }: { children: string }) {
   return <p className="font-mono text-[10px] text-muted-foreground sm:text-xs">{children}</p>;
 }
 
+export function DayChoice({ children }: { children: ReactNode }) {
+  return <div className="flex justify-end px-3 pt-3 sm:px-6">{children}</div>;
+}
+
 export function CityRows({ children }: { children: ReactNode }) {
   return <ul className="flex-1 space-y-4 p-3 sm:space-y-6 sm:p-6">{children}</ul>;
 }
@@ -76,6 +80,36 @@ export function CityRowName({ children }: { children: string }) {
 
 export function CityRowCountry({ children }: { children: string }) {
   return <span className="text-xs font-normal text-muted-foreground">{children}</span>;
+}
+
+export function CityRowDay({ children }: { children: string }) {
+  return <span className="ml-auto font-mono text-xs text-muted-foreground">{children}</span>;
+}
+
+/** A native select, which phones show as their own picker, named by its wrapping label. */
+export function VisitDaySelect({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="mb-2 flex items-center gap-2 px-1 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <select
+        value={value}
+        onChange={onChange}
+        className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+      >
+        {children}
+      </select>
+    </label>
+  );
 }
 
 export function RowNote({ children }: { children: ReactNode }) {

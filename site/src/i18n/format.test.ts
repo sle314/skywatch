@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   clockTime,
   countryName,
@@ -6,6 +6,7 @@ import {
   hourOfDay,
   instantDate,
   instantDay,
+  laterDate,
   localDay,
   longDay,
   mediumDay,
@@ -52,5 +53,25 @@ describe("countryName", () => {
     expect(countryName("HR")).toBe("Croatia");
     expect(countryName("not a code")).toBe("not a code");
     expect(countryName("")).toBe("");
+  });
+});
+
+describe("laterDate", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("counts calendar days, across months and years", () => {
+    expect(laterDate("2026-12-19", 0)).toBe("2026-12-19");
+    expect(laterDate("2026-12-19", 2)).toBe("2026-12-21");
+    expect(laterDate("2026-12-30", 3)).toBe("2027-01-02");
+    expect(laterDate("2028-02-28", 1)).toBe("2028-02-29");
+  });
+
+  it("moves on a whole day across the night the clocks go back", () => {
+    // Zagreb's clocks go back at 03:00 on 31 Oct 2027: local midnight plus 24 hours is 23:00
+    // the same day.
+    vi.stubEnv("TZ", "Europe/Zagreb");
+    expect(laterDate("2027-10-31", 1)).toBe("2027-11-01");
   });
 });

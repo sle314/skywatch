@@ -1,16 +1,34 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { use, useState } from "react";
+import { use, useState, useSyncExternalStore } from "react";
 import { browser } from "react-dom";
-import { addCity, loadCities, removeCity, saveCities } from "@/cities/city-lists";
+import { citiesStore } from "@/cities/cities-store";
+import { addCity, type ListCity, removeCity, type SavedCityList } from "@/cities/city-lists";
 import {
+  loadedTrip,
+  steppedTrip,
+  tripStart,
+  tripWithCities,
+  tripWithDay,
+  tripWithoutDays,
+  type WorkingTrip,
+} from "@/cities/working-trip";
+import { compareViewView } from "@/forecast/compare-view.helpers";
+import {
+  askedDate,
   DEFAULT_DAYS,
+  dateOnLoad,
+  dateToKeep,
   type ForecastView,
+  forecastDates,
   type HeadingText,
+  leastDays,
+  raisedDays,
   selectedCity,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
-import { pageStorage } from "@/shared/page-storage";
+import { daysFrom } from "@/i18n/format";
 import { sliderValue } from "@/shared/slider-value";
+import { useClock } from "@/shared/use-clock";
 import type { City } from "@/weather/types";
 
 export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
@@ -19,47 +37,78 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [cities, setCities] = useState<City[]>(() => {
-    const storage = pageStorage();
-    return storage ? loadCities(storage) : [];
-  });
+  const trip = useSyncExternalStore(
+    citiesStore.subscribe,
+    citiesStore.getSnapshot,
+    citiesStore.getServerSnapshot,
+  );
+  const { cities } = trip;
+  const compare = view === "compare";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [days, setDays] = useState(DEFAULT_DAYS);
+  const today = useClock("day");
+  const param = searchParams.get("date");
+  const date = askedDate(view, param, trip);
 
-  const keep = (next: City[]) => {
-    setCities(next);
-    try {
-      saveCities(localStorage, next);
-    } catch (error) {
-      console.warn("cities_save_failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+  // A date asked for (a link, the trip's first day) raises the Days setting to reach it, once
+  // per date, so the setting can still be lowered afterwards.
+  const [reached, setReached] = useState<string | null>(null);
+  if (date !== reached) {
+    setReached(date);
+    setDays(raisedDays(days, today, date));
+  }
+
+  const goTo = (picked: string | null) =>
+    router.replace(picked ? `${pathname}?date=${picked}` : pathname, { scroll: false });
+  const dates = daysFrom(today, days);
+  const shown = compareViewView(dates, date).current;
+  const tripView = { shown, compare };
+  const keepTrip = (next: WorkingTrip) => {
+    citiesStore.set(next);
+    const kept = dateToKeep(view, param, trip, next, shown);
+    if (kept) goTo(kept);
   };
+  const keepCities = (next: ListCity[]) => keepTrip(tripWithCities(trip, next, tripView));
 
   const city = selectedCity(cities, selectedId);
   const panel = {
     cities,
+    start: tripStart(trip, tripView),
     selectedId: city?.id ?? null,
     onSelect: (picked: City) => setSelectedId(picked.id),
     onAdd: (added: City) => {
-      keep(addCity(cities, added));
+      keepCities(addCity<ListCity>(cities, added));
       setSelectedId(added.id);
     },
-    onRemove: (id: string) => keep(removeCity(cities, id)),
-    onReorder: keep,
-    onLoad: keep,
+    onRemove: (id: string) => keepCities(removeCity(cities, id)),
+    onReorder: keepCities,
+    onLoad: (list: SavedCityList) => {
+      const loaded = loadedTrip(list, forecastDates(today));
+      citiesStore.set(loaded);
+      const start = dateOnLoad(view, loaded);
+      if (start === null) return;
+      // Raised here too: loading the same list again leaves the address, and so `reached`, as it was.
+      setDays(raisedDays(days, today, start));
+      goTo(start);
+    },
   };
 
   return {
     panel,
     heading: workspaceHeading(view, cities, city, t),
-    compare: view === "compare",
+    compare,
     city,
     days,
-    changeDays: (value: number | readonly number[]) => setDays(sliderValue(value, DEFAULT_DAYS)),
-    date: searchParams.get("date"),
-    selectDate: (date: string | null) =>
-      router.replace(date ? `${pathname}?date=${date}` : pathname, { scroll: false }),
+    dates,
+    changeDays: (value: number | readonly number[]) =>
+      setDays(Math.max(leastDays(view, today, trip), sliderValue(value, DEFAULT_DAYS))),
+    date,
+    selectDate: (picked: string | null) => {
+      // Stepping the comparison moves a trip with days along with it.
+      if (compare && picked) citiesStore.set(steppedTrip(trip, picked));
+      goTo(picked);
+    },
+    setCityDay: (id: string, day: number) => keepTrip(tripWithDay(trip, id, day, shown)),
+    clearDays: () => keepTrip(tripWithoutDays(trip)),
   };
 }
