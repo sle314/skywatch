@@ -126,6 +126,21 @@ describe("routeListCities", () => {
     ]);
   });
 
+  it("keeps a chosen night's own stop as the place picked, on its day", () => {
+    const lyon = { id: "lyon", name: "Lyon", country: "France", latitude: 45, longitude: 14 };
+    const stops = [
+      stop("start", "start", "Zagreb", "HR", 0),
+      stop("night", "night-45-14", "Lyon", "FR", 1),
+      stop("end", "end", "Lisbon", "PT", 2),
+    ];
+    const withNight = { ...places, nights: [{ place: lyon, back: false }] };
+    expect(routeListCities(stops, withNight, [0, 0, 1])).toEqual([
+      zagreb,
+      lyon,
+      { ...lisbon, day: 1 },
+    ]);
+  });
+
   it("puts a place reached past a list's last day on that day, not the first", () => {
     const stops = [
       stop("start", "start", "Zagreb", "HR", 0),

@@ -4,6 +4,7 @@ import { MAX_DAY } from "@/cities/list-validation";
 import { countryName, instantDate } from "@/i18n/format";
 import type { Stop } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";
+import type { TripSettings } from "@/trip/trip-url";
 import type { Places } from "@/trip/trip-workspace.helpers";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,10 +21,20 @@ export function calendarDays(arrivals: number[], departure: number, timeZone?: s
   return arrivals.map((arrival) => datesApart(first, instantDate(arrival, timeZone)));
 }
 
-/** The trip's own place a start, via or end stop stands for, whose stop id is just its kind. */
-function ownPlace(stop: Stop, places: Places) {
+/** The trip's places and the nights chosen on it, which a list keeps as they were picked. */
+type RoutePlaces = Places & Partial<Pick<TripSettings, "nights">>;
+
+/** The trip's own place a start, via or end stop stands for, whose stop id is just its kind, or
+ * the chosen night a night's own stop stands for, at the same spot. */
+function ownPlace(stop: Stop, places: RoutePlaces) {
   if (stop.kind === "start") return places.from;
   if (stop.kind === "via") return places.via;
+  if (stop.kind === "night") {
+    const night = places.nights?.find(
+      ({ place }) => place.latitude === stop.latitude && place.longitude === stop.longitude,
+    );
+    return night?.place ?? null;
+  }
   return stop.kind === "end" ? places.to : null;
 }
 
@@ -32,7 +43,7 @@ function ownPlace(stop: Stop, places: Places) {
  * town passed on the way back, a round trip's end) gets its own id, `~2`, `~3`…, so each visit
  * keeps its day. A place reached past a list's last day goes on that day, as a list read back
  * drops a later day and would put the place on the first. */
-export function routeListCities(stops: Stop[], places: Places, days: number[]): ListCity[] {
+export function routeListCities(stops: Stop[], places: RoutePlaces, days: number[]): ListCity[] {
   const seen = new Map<string, number>();
   const cities: ListCity[] = [];
   stops.forEach((stop, index) => {
@@ -65,7 +76,7 @@ export const defaultListName = (places: Places) =>
  */
 export function routeListDraft(
   stops: Stop[],
-  places: Places,
+  places: RoutePlaces,
   timeline: TimelineStop[],
   departure: number | null,
   timeZone?: string,

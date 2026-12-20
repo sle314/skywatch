@@ -97,3 +97,8 @@ export function countryName(code: string): string {
     return code;
   }
 }
+
+const andList = new Intl.ListFormat(locale, { type: "conjunction" });
+
+/** "Lyon, Bordeaux and Porto" */
+export const listText = (items: string[]) => andList.format(items);

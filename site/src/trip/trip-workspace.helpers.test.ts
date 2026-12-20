@@ -274,8 +274,8 @@ describe("stopRows", () => {
       ["Ljubljana", "Slovenia", "140 km", "00:00"],
     ]);
     expect(rows.map((row) => row.chosen)).toEqual([true, false, false]);
-    const via = [stop("via", "Novo Mesto", 70, 3000)];
-    expect(stopRows(via, null, null, t)[0]?.chosen).toBe(true);
+    const via = [stop("via", "Novo Mesto", 70, 3000), stop("night", "Lyon", 90, 4000)];
+    expect(stopRows(via, null, null, t).map((row) => row.chosen)).toEqual([true, true]);
     expect(rows[1]?.weather).toEqual({
       kind: "rain",
       condition: "Slight rain",
@@ -332,9 +332,19 @@ describe("stopRows", () => {
 describe("driveNote", () => {
   it("names the hours each day and the time the car leaves each morning", () => {
     const departure = Date.parse("2026-12-19T08:00:00Z");
-    expect(driveNote([4, 8.5, 3], departure, t, "UTC")).toBe(
+    expect(driveNote([4, 8.5, 3], [], departure, t, "UTC")).toBe(
       "Drives 4 h, 8.5 h, 3 h a day, each day leaving at 08:00.",
     );
-    expect(driveNote([], departure, t, "UTC")).toBeNull();
+    expect(driveNote([], [], departure, t, "UTC")).toBeNull();
+  });
+
+  it("names the chosen nights first, the hours or driving without stops after", () => {
+    const departure = Date.parse("2026-12-19T08:00:00Z");
+    expect(driveNote([8], ["Lyon", "Bordeaux"], departure, t, "UTC")).toBe(
+      "Nights at Lyon and Bordeaux; otherwise drives 8 h a day, each day leaving at 08:00.",
+    );
+    expect(driveNote([], ["Lyon"], departure, t, "UTC")).toBe(
+      "Nights at Lyon; otherwise driving without stops, each day leaving at 08:00.",
+    );
   });
 });

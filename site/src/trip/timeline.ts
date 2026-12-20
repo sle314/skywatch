@@ -1,6 +1,6 @@
 import { laterDate } from "@/i18n/format";
 import type { Stop } from "@/trip/stops";
-import { departureInstant, wallTime } from "@/trip/trip-url";
+import { DRIVE_HOURS, departureInstant, wallTime } from "@/trip/trip-url";
 
 /** A stop on the trip's days of driving. */
 export interface TimelineStop {
@@ -13,7 +13,7 @@ export interface TimelineStop {
 }
 
 /** How far past a day's hours it may run to reach a stop rather than end at an earlier one. */
-const OVERRUN = 1.1;
+export const OVERRUN = 1.1;
 
 /** How much of a day's hours it may run past them to spend the night at a town, when none is
  * within them. */
@@ -42,26 +42,36 @@ function nightStop(stops: Pick<Stop, "kind" | "seconds">[], from: number, hours:
 
 /**
  * Each stop's day of driving, with `drive` the hours driven each day (the last repeating for
- * later days; none for driving without stops). Each night is at a town near the day's hours, at
- * a km mark only when none is (see `nightStop`).
+ * later days; none for driving without stops) and `nights` the stops chosen to end a day at,
+ * in route order. Each day ends at the next chosen night when it is within a day's most driving
+ * (`DRIVE_HOURS.max`), however far past the day's hours; else at the hours' night, a town near
+ * the day's hours (a km mark only when none is, see `nightStop`), never past that chosen night.
+ * Without hours, the days end at the chosen nights alone.
  */
 export function driveDays(
   stops: Pick<Stop, "kind" | "seconds">[],
   drive: number[],
+  nights: number[] = [],
 ): TimelineStop[] {
   const timeline = stops.map((stop) => ({ seconds: stop.seconds, day: 0, overnight: false }));
   const last = drive.at(-1);
-  if (last === undefined) return timeline;
+  const end = stops.length - 1;
+  if (last === undefined && nights.length === 0) return timeline;
   let from = 0;
   let day = 0;
-  while (from < stops.length - 1) {
-    const night = nightStop(stops, from, drive[day] ?? last);
+  while (from < end) {
+    const chosen = nights.find((night) => night > from);
+    const withinADay = (index: number) =>
+      (stops[index]?.seconds ?? 0) - (stops[from]?.seconds ?? 0) <= DRIVE_HOURS.max * HOUR_SECONDS;
+    const reached = chosen !== undefined && (last === undefined || withinADay(chosen));
+    const hoursNight = last === undefined ? end : nightStop(stops, from, drive[day] ?? last);
+    const night = reached ? chosen : Math.min(hoursNight, chosen ?? end);
     for (let index = from + 1; index <= night; index += 1) {
       const entry = timeline[index];
       if (entry) entry.day = day;
     }
     const entry = timeline[night];
-    if (entry && night < stops.length - 1) entry.overnight = true;
+    if (entry && night < end) entry.overnight = true;
     from = night;
     day += 1;
   }

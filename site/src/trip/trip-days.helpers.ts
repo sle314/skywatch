@@ -1,6 +1,6 @@
 import { clockTime, instantDate, instantDay, weekdayTime } from "@/i18n/format";
 import { uniformHours } from "@/trip/drive-days.helpers";
-import type { Stop } from "@/trip/stops";
+import type { SetAsideNight, Stop } from "@/trip/stops";
 import type { StopTimes, TimelineStop } from "@/trip/timeline";
 import { DRIVE_HOURS } from "@/trip/trip-url";
 import { durationText, type StopRow, stopName, type TripText } from "@/trip/trip-workspace.helpers";
@@ -169,3 +169,17 @@ export function tripDays(
 }
 
 export type TripDay = ReturnType<typeof tripDays>[number];
+
+/** Why each chosen night set aside ends no day. */
+export function setAsideNotes(setAside: SetAsideNight[], t: TripText) {
+  return setAside.map(({ night, reason, offRoadKm }, index) => {
+    const place = night.place.name;
+    return {
+      key: `${index}:${night.place.latitude},${night.place.longitude}`,
+      text:
+        reason === "offRoute"
+          ? t("trip.nightOffRoute", { place, km: offRoadKm })
+          : t(reason === "atStart" ? "trip.nightAtStart" : "trip.nightAtEnd", { place }),
+    };
+  });
+}

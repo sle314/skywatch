@@ -26,9 +26,10 @@ import {
   tripSamples,
   tripSpan,
   viaOnRoute,
+  withNights,
 } from "@/trip/stops";
 import { driveDays, stopTimes } from "@/trip/timeline";
-import { tripDays } from "@/trip/trip-days.helpers";
+import { setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/trip-storage";
 import {
   departureInstant,
@@ -53,6 +54,7 @@ import {
   routeCards,
   routeOnFind,
   samePlaces,
+  stopName,
   stopRows,
   TOWNS_CREDITS,
   UNTOUCHED,
@@ -165,20 +167,27 @@ export function useTripWorkspace(t: GraphText) {
   const named = towns.status === "done" ? towns.value.candidates : null;
   const unnamed = towns.status === "failed";
   const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
-  const stops = useMemo(() => {
+  const viaPlace = useMemo(() => (route && via ? viaOnRoute(route, via) : null), [route, via]);
+  const listed = useMemo(() => {
     if (!route || !from || !to || !candidates) return null;
     return buildStops(route.points, samples, candidates, {
       from,
       to,
-      via: via ? viaOnRoute(route, via) : null,
+      via: viaPlace,
       countries: route.countries,
       spacingKm: settings.spacing,
     });
-  }, [route, from, via, to, candidates, samples, settings.spacing]);
+  }, [route, from, viaPlace, to, candidates, samples, settings.spacing]);
+  // The stops with the chosen nights each ending a day.
+  const placed = useMemo(
+    () => (listed && route ? withNights(listed, route, viaPlace, settings.nights) : null),
+    [listed, route, viaPlace, settings.nights],
+  );
+  const stops = placed?.stops ?? null;
   const departure = departureInstant(depart) ?? now.getTime();
   const timeline = useMemo(
-    () => (stops ? driveDays(stops, settings.drive) : []),
-    [stops, settings.drive],
+    () => (placed ? driveDays(placed.stops, settings.drive, placed.nights) : []),
+    [placed, settings.drive],
   );
   // Without a departure there are no arrival hours: the graph shows every stop's weather now.
   const times = useMemo(
@@ -224,6 +233,12 @@ export function useTripWorkspace(t: GraphText) {
       go({ ...current, timed: true, depart: wallTime(new Date(at)) });
     });
   };
+  const nightNames = placed
+    ? placed.nights.flatMap((index) => {
+        const stop = placed.stops[index];
+        return stop ? [stopName(stop, t)] : [];
+      })
+    : [];
   // The days of driving the stops are listed in.
   const drivingDays = stops
     ? tripDays(
@@ -339,13 +354,21 @@ export function useTripWorkspace(t: GraphText) {
       drive: shownDrive,
       changeDrive,
       timesIn: t("trip.timesIn", { zone: timeZone }),
-      drivingNote: driveNote(settings.drive, departure, t, timeZone) ?? t("trip.nonStop"),
+      drivingNote:
+        driveNote(settings.drive, nightNames, departure, t, timeZone) ?? t("trip.nonStop"),
+      setAside: placed ? setAsideNotes(placed.setAside, t) : [],
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,
       list: stops
-        ? routeListDraft(stops, addressPlaces, timeline, timed ? departure : null, timeZone)
+        ? routeListDraft(
+            stops,
+            { ...addressPlaces, nights: settings.nights },
+            timeline,
+            timed ? departure : null,
+            timeZone,
+          )
         : null,
     },
   };

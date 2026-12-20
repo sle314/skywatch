@@ -16,6 +16,7 @@ import {
   tripSpan,
   viaOnRoute,
   weatherAt,
+  withNights,
 } from "@/trip/stops";
 import type { City, TimedWeather } from "@/weather/types";
 
@@ -377,6 +378,119 @@ describe("viaOnRoute", () => {
   it("falls back to the route's point nearest the stop", () => {
     expect(viaOnRoute({ points }, city)?.at.km).toBe(3);
     expect(viaOnRoute({ points: [] }, city)).toBeNull();
+  });
+});
+
+describe("withNights", () => {
+  const stopAt = (kind: Stop["kind"], name: string, km: number, eastKm = 0): Stop => ({
+    id: name,
+    kind,
+    name,
+    countryCode: "HR",
+    ...onMap(km, eastKm),
+    km,
+    seconds: km * 36,
+  });
+  const route = { points: straight(300), countries };
+  const listed = [
+    stopAt("start", "Start", 0),
+    stopAt("town", "Aville", 100),
+    stopAt("town", "Beetown", 200),
+    stopAt("end", "End", 300),
+  ];
+  const night = (name: string, km: number, eastKm = 0, back = false) => ({
+    place: { id: name, name, country: "Croatia", ...onMap(km, eastKm) },
+    back,
+  });
+  const names = (stops: Stop[]) => stops.map((stop) => stop.name);
+
+  it("ends a day at the stop a night was chosen from, by its coordinates as stored", () => {
+    const stored = (value: number) => Math.round(value * 100_000) / 100_000;
+    const aville = night("Aville", 100);
+    aville.place.latitude = stored(aville.place.latitude);
+    expect(withNights(listed, route, null, [aville])).toEqual({
+      stops: listed,
+      nights: [1],
+      setAside: [],
+    });
+  });
+
+  it("takes a namesake within 5 km for a place found by search, not another place there", () => {
+    expect(withNights(listed, route, null, [night("Aville", 101, 0.5)]).nights).toEqual([1]);
+    const other = withNights(listed, route, null, [night("Ceeburg", 101, 0.5)]);
+    expect(names(other.stops)).toEqual(["Start", "Aville", "Ceeburg", "Beetown", "End"]);
+    expect(other.nights).toEqual([2]);
+  });
+
+  it("lists a night no stop stands for as its own stop where it lies on the route", () => {
+    const { stops, nights } = withNights(listed, route, null, [
+      night("Late", 250, 3),
+      night("Early", 50, 3),
+    ]);
+    expect(names(stops)).toEqual(["Start", "Early", "Aville", "Beetown", "Late", "End"]);
+    expect(nights).toEqual([1, 4]);
+    expect(stops[1]).toMatchObject({ kind: "night", countryCode: "SI", seconds: 50 * 36 });
+    expect(stops[1]?.km).toBeCloseTo(50);
+    expect(stops[1]?.id).toBe(`night-${onMap(50, 3).latitude}-${onMap(50, 3).longitude}`);
+  });
+
+  it("ends a day at a place chosen twice only once", () => {
+    const twice = withNights(listed, route, null, [night("Mid", 150, 1), night("Mid", 150, 1)]);
+    expect(twice.nights).toEqual([2]);
+    expect(twice.stops).toHaveLength(5);
+  });
+
+  it("sets aside a night off the route or within 10 km of its ends", () => {
+    const { stops, nights, setAside } = withNights(listed, route, null, [
+      night("Ravenna", 150, 40),
+      night("Suburb", 5),
+      night("Outskirts", 292),
+      night("Fine", 280),
+    ]);
+    expect(setAside.map((aside) => [aside.night.place.name, aside.reason])).toEqual([
+      ["Ravenna", "offRoute"],
+      ["Suburb", "atStart"],
+      ["Outskirts", "atEnd"],
+    ]);
+    expect(setAside[0]?.offRoadKm).toBeCloseTo(40, 0);
+    expect(names(stops)).toContain("Fine");
+    expect(nights).toEqual([3]);
+  });
+
+  describe("on a route that turns back at its stop on the way", () => {
+    // North 100 km to the stop, then back south beside the same road.
+    const points = Array.from({ length: 201 }, (_, km) => ({
+      ...onMap(km <= 100 ? km : 200 - km, km <= 100 ? 0 : 0.5),
+      km,
+      seconds: km * 36,
+    }));
+    const via = viaOnRoute({ points, via: { km: 100, seconds: 3600 } }, city("Top", 100));
+    const passedTwice = [
+      stopAt("start", "Start", 0),
+      { ...stopAt("town", "Aville", 50), km: 50 },
+      { ...stopAt("via", "Top", 100), km: 100 },
+      { ...stopAt("town", "Aville", 50), km: 150 },
+      { ...stopAt("end", "End", 0), km: 200 },
+    ];
+
+    it("ends the day at the pass the night was chosen on", () => {
+      expect(via?.turnsBack).toBe(true);
+      const turning = { points, countries };
+      expect(withNights(passedTwice, turning, via, [night("Aville", 50)]).nights).toEqual([1]);
+      expect(withNights(passedTwice, turning, via, [night("Aville", 50, 0, true)]).nights).toEqual([
+        3,
+      ]);
+    });
+
+    it("lists a night of its own on the way back past a town listed only on the way out", () => {
+      const once = passedTwice.filter((_, index) => index !== 3);
+      const { stops, nights } = withNights(once, { points, countries }, via, [
+        night("Aville", 50, 0, true),
+      ]);
+      expect(nights).toEqual([3]);
+      expect(stops[3]).toMatchObject({ kind: "night", name: "Aville" });
+      expect(stops[3]?.km).toBeCloseTo(150, 0);
+    });
   });
 });
 

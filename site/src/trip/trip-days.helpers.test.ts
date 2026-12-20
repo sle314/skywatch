@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Stop } from "@/trip/stops";
 import { driveDays, type StopTimes, stopTimes } from "@/trip/timeline";
-import { tripDays } from "@/trip/trip-days.helpers";
+import { setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { stopRows } from "@/trip/trip-workspace.helpers";
 
 const t = createTranslator({ locale: "en", messages });
@@ -222,5 +222,29 @@ describe("tripDays", () => {
       expect(hours).toHaveLength(14);
       expect(hours[13]?.label).toBe("Hours driven on day 14, in its section");
     });
+  });
+});
+
+describe("setAsideNotes", () => {
+  const lyon = { id: "l", name: "Lyon", country: "France", latitude: 45.76, longitude: 4.83 };
+  it("says why each night set aside ends no day", () => {
+    const notes = setAsideNotes(
+      [
+        { night: { place: lyon, back: false }, reason: "offRoute", offRoadKm: 40.4 },
+        { night: { place: lyon, back: true }, reason: "atEnd", offRoadKm: 1 },
+        {
+          night: { place: { ...lyon, name: "Zagreb" }, back: false },
+          reason: "atStart",
+          offRoadKm: 0,
+        },
+      ],
+      t,
+    );
+    expect(notes.map((note) => note.text)).toEqual([
+      "Lyon is 40 km off this route, so no night is spent there; choose a place on it.",
+      "Lyon is where the trip ends, so no night is spent there.",
+      "Zagreb is where the trip starts, so no night is spent there.",
+    ]);
+    expect(new Set(notes.map((note) => note.key)).size).toBe(3);
   });
 });

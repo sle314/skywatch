@@ -200,6 +200,18 @@ export function StopNote({ children }: { children: string }) {
   );
 }
 
+export function NightNotes({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-xl bg-card px-3 py-2.5 text-xs ring-1 ring-foreground/10 sm:px-4">
+      {children}
+    </div>
+  );
+}
+
+export function NightNote({ children }: { children: string }) {
+  return <p className="text-muted-foreground">{children}</p>;
+}
+
 export function StopsNote({ children }: { children: string }) {
   return <p className="px-1 text-xs text-muted-foreground">{children}</p>;
 }

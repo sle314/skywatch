@@ -12,6 +12,54 @@ const nights = (timeline: ReturnType<typeof driveDays>) =>
 afterEach(() => vi.unstubAllEnvs());
 
 describe("driveDays", () => {
+  describe("with chosen nights", () => {
+    // A town every half hour on a 25 h drive.
+    const stops = Array.from({ length: 51 }, (_, index) =>
+      at(index / 2, index === 0 ? "start" : index === 50 ? "end" : "town"),
+    );
+    const town = (hours: number) => hours * 2;
+    const byHours = nights(driveDays(stops, [8]));
+
+    it("ends a day at the next chosen night within a day's most driving, past its hours", () => {
+      expect(byHours).toEqual([8.5, 17]);
+      // A town just past day 1's night: day 1 runs on to it.
+      expect(nights(driveDays(stops, [8], [town(9)]))).toEqual([9, 17.5]);
+      // 16 h from the start, the most a day drives: day 1 still ends there.
+      expect(nights(driveDays(stops, [8], [town(16)]))).toEqual([16, 24.5]);
+      // Day 3's town, beyond 16 h: day 1 as the hours make it, day 2 on to the town.
+      expect(nights(driveDays(stops, [8], [town(20)]))).toEqual([8.5, 20]);
+    });
+
+    it("never runs a day's hours past a chosen night out of a day's reach", () => {
+      // 16 h a day, no town within them: the hours' night is the town at 23 h, past the chosen
+      // one at 20 h.
+      const sparse = [at(0, "start"), at(17, "mark"), at(20, "mark"), at(23), at(30, "end")];
+      expect(nights(driveDays(sparse, [16]))).toEqual([23]);
+      expect(nights(driveDays(sparse, [16], [2]))).toEqual([20]);
+    });
+
+    it("ends day 1 early at a town before its night, the hours going on from there", () => {
+      expect(nights(driveDays(stops, [8], [town(3)]))).toEqual([3, 11.5, 20]);
+    });
+
+    it("counts each day's own hours across the chosen nights", () => {
+      // Day 2 drives 2 h after a chosen first night; day 3 on repeats the last, 6 h.
+      expect(nights(driveDays(stops, [8, 2, 6], [town(4)]))).toEqual([4, 6, 12.5, 19]);
+    });
+
+    it("drives without stops between the chosen nights when no hours are set", () => {
+      expect(nights(driveDays(stops, [], [town(5), town(15)]))).toEqual([5, 15]);
+      const timeline = driveDays(stops, [], [town(5), town(5)]);
+      expect(nights(timeline)).toEqual([5]);
+      expect(timeline.at(-1)?.day).toBe(1);
+    });
+
+    it("spends a night at a chosen night's own stop as at a town", () => {
+      const own = [at(0, "start"), at(2, "mark"), at(3, "night"), at(4.2, "mark"), at(7, "end")];
+      expect(nights(driveDays(own, [4]))).toEqual([3]);
+    });
+  });
+
   it("ends each day at the last town within its hours and a tenth, repeating the last", () => {
     // A town every half hour on a 25 h drive, at 4 h, 8 h, then 3 h a day.
     const stops = Array.from({ length: 51 }, (_, index) =>

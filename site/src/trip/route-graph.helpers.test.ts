@@ -449,6 +449,25 @@ describe("routeGraph", () => {
   });
 });
 
+describe("a chosen night's own stop", () => {
+  it("is labelled and ranked like a town", () => {
+    const graphOf = (kind: Stop["kind"], night: number[]) => {
+      const stops = hourlyStops(9).map((stop, index) =>
+        index === 2 || index === 6 ? { ...stop, kind, name: `Lyon ${index}` } : stop,
+      );
+      const timeline = driveDays(stops, [], night);
+      const times = stopTimes(timeline, DEPARTURE);
+      const hours = times.arrivals.map((arrival) => [weather(nearestHour(arrival))]);
+      const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
+      const graph = routeGraph(stops, timeline, times, { days, hours }, t, ZONE);
+      return [graph?.towns.map((town) => town.name), graph?.nightLabels.map((label) => label.name)];
+    };
+    expect(graphOf("night", [6])).toEqual(graphOf("town", [6]));
+    expect(graphOf("night", [6])[0]).toContain("Lyon 2");
+    expect(graphOf("night", [6])[1]).toEqual(["Lyon 6"]);
+  });
+});
+
 describe("kmAxis", () => {
   it("places each stop by its km from the first, across the plot", () => {
     const stops = hourlyStops(5);

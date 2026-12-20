@@ -785,6 +785,75 @@ test("keeps the nights chosen while the trip's start and destination stay", asyn
   await expect(page).not.toHaveURL(/night=/);
 });
 
+/** The `night=` param for "City n" along the fake route, from the samples the page asked about
+ * for towns, as the fake places it: 40% of the way from its sample to the next. */
+async function cityNight(page: Page, number: number): Promise<string> {
+  const asked = page.waitForRequest("**/api/towns");
+  await page.goto(sharedTrip);
+  const { samples } = (await asked).postDataJSON() as {
+    samples: { latitude: number; longitude: number }[];
+  };
+  const [here, next] = [samples[number - 1], samples[number]];
+  if (!here || !next) throw new Error("no such city on the fake route");
+  const at = (from: number, to: number) => (from + 0.4 * (to - from)).toFixed(5);
+  const place = `City ${number},Spain,${at(here.latitude, next.latitude)},${at(here.longitude, next.longitude)}`;
+  return `night=${encodeURIComponent(place)}`;
+}
+
+test("ends a day at a chosen night within its reach, from a shared link", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  const calls = await fakeRouteApi(page);
+  const night = await cityNight(page, 36);
+  const searched = calls.routes;
+  await page.goto(`${sharedTrip}&drive=8&${night}`);
+  await expect(daySections(page)).toHaveCount(4);
+  expect(calls.routes).toBe(searched + 1);
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Night in /),
+  ).toHaveText("Night in City 36 · leaves Sun 10:00");
+  await expect(daySections(page).nth(1).getByRole("listitem").first()).toContainText("City 36");
+  await expect(
+    page.getByText("Nights at City 36; otherwise drives 8 h a day, each day leaving at 10:00."),
+  ).toBeVisible();
+  // A place far off the route says so instead.
+  await page.goto(`${sharedTrip}&drive=8&${night}&night=Oslo%2CNorway%2C59.91%2C10.75`);
+  await expect(
+    page.getByText(/^Oslo is [\d,]+ km off this route, so no night is spent there/),
+  ).toBeVisible();
+  await expect(daySections(page)).toHaveCount(4);
+});
+
+test("splits a trip without stops at its chosen night, each day's hours setting every day", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  const night = await cityNight(page, 36);
+  await page.goto(`${sharedTrip}&${night}`);
+  await expect(daySections(page)).toHaveCount(2);
+  await expect(page.getByText(/^Nights at City 36; otherwise driving without stops/)).toBeVisible();
+  const first = daySections(page)
+    .first()
+    .getByRole("textbox", { name: "Hours per day, from day 1's section (blank: non-stop)" });
+  const second = daySections(page)
+    .nth(1)
+    .getByRole("textbox", { name: "Hours per day, from day 2's section (blank: non-stop)" });
+  await expect(first).toHaveValue("");
+  await expect(second).toHaveValue("");
+
+  await second.fill("6");
+  await second.press("Enter");
+  await expect(page).toHaveURL(/drive=6(&|$)/);
+  await expect(page).toHaveURL(/night=City/);
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Night in /),
+  ).toHaveText("Night in City 36 · leaves Sun 10:00");
+});
+
 test("keeps places picked but not searched when the route page is dropped from memory", async ({
   page,
 }) => {

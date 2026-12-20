@@ -1,5 +1,5 @@
 import type { Translate } from "@/i18n";
-import { clockTime, countryName } from "@/i18n/format";
+import { clockTime, countryName, listText } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
@@ -58,6 +58,11 @@ export type TripText = ConditionText &
     | "trip.nightIn"
     | "trip.nightInLeaves"
     | "trip.driveNote"
+    | "trip.nightsDriveNote"
+    | "trip.nightsNonStop"
+    | "trip.nightOffRoute"
+    | "trip.nightAtStart"
+    | "trip.nightAtEnd"
     | "trip.driveHours"
     | "day.degrees"
     | "day.percent"
@@ -208,7 +213,11 @@ export function stopRows(
     const place = {
       // A town the route comes back past is listed again, so its id alone isn't unique.
       id: `${index}:${stop.id}`,
-      chosen: stop.kind === "start" || stop.kind === "via" || stop.kind === "end",
+      chosen:
+        stop.kind === "start" ||
+        stop.kind === "via" ||
+        stop.kind === "end" ||
+        stop.kind === "night",
       name: stopName(stop, t),
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
@@ -227,18 +236,22 @@ export function stopRows(
 
 export type StopRow = ReturnType<typeof stopRows>[number];
 
-/** "Drives 4 h, 8 h, 3 h a day, each day leaving at 08:00", or null when driving without stops. */
+/** "Drives 4 h, 8 h, 3 h a day, each day leaving at 08:00", led by the places of the chosen
+ * nights that end a day (`nights`) when there are any; null when driving without stops. */
 export function driveNote(
   drive: number[],
+  nights: string[],
   departure: number,
   t: TripText,
   timeZone?: string,
 ): string | null {
-  if (drive.length === 0) return null;
-  return t("trip.driveNote", {
-    hours: drive.map((hours) => t("trip.driveHours", { hours })).join(", "),
-    time: clockTime(departure, timeZone),
-  });
+  const time = clockTime(departure, timeZone);
+  const hours = drive.map((hours) => t("trip.driveHours", { hours })).join(", ");
+  if (nights.length === 0) return drive.length === 0 ? null : t("trip.driveNote", { hours, time });
+  const places = listText(nights);
+  return drive.length === 0
+    ? t("trip.nightsNonStop", { places, time })
+    : t("trip.nightsDriveNote", { places, hours, time });
 }
 
 /** The credit each town source's licence asks for wherever its names are shown: GeoNames' CC BY

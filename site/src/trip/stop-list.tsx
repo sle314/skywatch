@@ -14,6 +14,8 @@ import {
   DayTitle,
   ListError,
   ListSpinner,
+  NightNote,
+  NightNotes,
   StopCondition,
   StopCountry,
   StopItem,
@@ -55,6 +57,7 @@ export function StopList({
   changeDrive,
   timesIn,
   drivingNote,
+  setAside,
   credit,
   forecastLoading,
   forecastFailed,
@@ -76,6 +79,8 @@ export function StopList({
   timesIn: string;
   /** How the arrival times were worked out: without stops, or the hours driven each day. */
   drivingNote: string;
+  /** Why a chosen night ends no day, one note each. */
+  setAside: { key: string; text: string }[];
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
   forecastLoading: boolean;
   forecastFailed: boolean;
@@ -109,6 +114,13 @@ export function StopList({
             {t("retry")}
           </Button>
         </ListError>
+      )}
+      {setAside[0] && (
+        <NightNotes>
+          {setAside.map((note) => (
+            <NightNote key={note.key}>{note.text}</NightNote>
+          ))}
+        </NightNotes>
       )}
       <StopsDays single={oneDay}>
         {/* Day 1 keeps its key and place whether or not the trip has others, so its hours input
