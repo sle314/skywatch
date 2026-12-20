@@ -40,6 +40,8 @@ export type ListLibraryText = ListErrorText &
 
 const LOADING = null;
 
+export type ListLibrary = ReturnType<typeof useListLibrary>;
+
 /** The saved lists where they are kept (read while `active`, and again whenever that place or
  * account changes), what to say about them, and the changes every view of them makes: each
  * answer is tagged with the place and account it came from and dropped when either changed. */

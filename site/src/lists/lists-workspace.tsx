@@ -1,0 +1,68 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { ViewSwitcher } from "@/layout/view-switcher";
+import { ListNotes } from "@/lists/list-notes";
+import {
+  CardActions,
+  DeleteButton,
+  EmptyLists,
+  ListCard,
+  ListCards,
+  ListFirstDay,
+  ListName,
+  ListSummary,
+  ListsBody,
+  ListsHeader,
+  ListsLayout,
+  ListsSubtitle,
+  ListsTitle,
+  ListsTitleBlock,
+  LoadingLists,
+  OpenNote,
+} from "@/lists/lists-workspace.style";
+import { useListsWorkspace } from "@/lists/use-lists-workspace";
+import { Button } from "@/shared/ui/button";
+
+/** Every saved city list, to open in Compare cities or delete. */
+export function ListsWorkspace() {
+  const t = useTranslations();
+  const page = useListsWorkspace(t);
+  return (
+    <ListsLayout>
+      <ListsHeader>
+        <ListsTitleBlock>
+          <ListsTitle>{t("lists.title")}</ListsTitle>
+          <ListsSubtitle>{t("lists.subtitle")}</ListsSubtitle>
+        </ListsTitleBlock>
+        <ViewSwitcher view="lists" />
+      </ListsHeader>
+      <ListsBody>
+        <ListNotes {...page.notes} />
+        <OpenNote>{t("lists.openNote")}</OpenNote>
+        {page.loading && <LoadingLists>{t("savedLists.loading")}</LoadingLists>}
+        {page.empty && <EmptyLists>{t("lists.empty")}</EmptyLists>}
+        {page.failure && <EmptyLists>{page.failure}</EmptyLists>}
+        <ListCards label={t("lists.cards")}>
+          {page.rows.map((row) => (
+            <ListCard key={row.list.id}>
+              <ListName>{row.list.name}</ListName>
+              <ListSummary>{row.summary}</ListSummary>
+              {row.firstDay && <ListFirstDay>{row.firstDay}</ListFirstDay>}
+              <CardActions>
+                <Button size="sm" aria-label={row.openLabel} onClick={() => page.open(row.list)}>
+                  {t("lists.openInCompare")}
+                </Button>
+                <DeleteButton
+                  label={row.deleteLabel}
+                  disabled={!page.canChange}
+                  onClick={() => page.remove(row.list)}
+                />
+              </CardActions>
+            </ListCard>
+          ))}
+        </ListCards>
+      </ListsBody>
+    </ListsLayout>
+  );
+}

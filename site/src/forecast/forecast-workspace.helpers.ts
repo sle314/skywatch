@@ -8,7 +8,7 @@ import type { SiteView } from "@/layout/view-switcher.helpers";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 import type { City } from "@/weather/types";
 
-export type ForecastView = Exclude<SiteView, "route">;
+export type ForecastView = Exclude<SiteView, "route" | "lists">;
 
 export const DEFAULT_DAYS = 10;
 

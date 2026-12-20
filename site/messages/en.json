@@ -24,12 +24,14 @@
     "label": "Forecast views",
     "compare": "Compare cities",
     "city": "Single city",
-    "route": "Route"
+    "route": "Route",
+    "lists": "Lists"
   },
   "pages": {
     "city": "Single city",
     "route": "Route forecast",
-    "privacy": "Privacy"
+    "privacy": "Privacy",
+    "lists": "Saved lists"
   },
   "forecast": {
     "loading": "Loading your cities",
@@ -219,6 +221,18 @@
     "removeHeld": "Remove {name} from this browser",
     "rateLimited": "Too many changes in a short time. Try again later.",
     "signedOut": "You were signed out, or signed in to another account elsewhere, so these are this browser's lists. Reload the page to see your account's."
+  },
+  "lists": {
+    "loading": "Loading your saved lists",
+    "title": "Saved lists",
+    "subtitle": "Your saved city lists: open one in Compare cities, or delete it.",
+    "openNote": "Opening a list replaces the cities you are comparing.",
+    "empty": "No saved lists yet. Save cities from Compare cities.",
+    "cards": "Saved lists",
+    "firstDay": "First day: {date}",
+    "openInCompare": "Open in Compare",
+    "openList": "Open {name} in Compare cities",
+    "deleteList": "Delete {name}"
   },
   "trip": {
     "loading": "Loading the route planner",

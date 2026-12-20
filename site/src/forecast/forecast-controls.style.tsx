@@ -23,7 +23,7 @@ export function ViewSubtitle({ children }: { children: string }) {
 
 export function ControlsRow({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
       {children}
     </div>
   );

@@ -51,6 +51,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trip's first day, and the Days setting can't be lowered below it. A newly saved or updated
   list holds at most 250 places (a route at 25 km spacing reaches that at about 6,250 km); a
   longer list saved before the limit still loads.
+- **Saved lists** (`/lists`, the fourth view in the nav): every saved city list as a card, with
+  what it holds and its first day; Open in Compare replaces the cities being compared with the
+  list's, on its first day, and Delete removes it after asking. Signed in, Move to my account and
+  the notes on lists held or moved for the account are here too. The page reads the lists again
+  each time it shows, so a list saved elsewhere appears on coming back.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
   optionally a place to pass, the departure (the next full hour by default; optional: without
   one the route is its list of towns, with no times, and its graph the weather now) and how far apart
