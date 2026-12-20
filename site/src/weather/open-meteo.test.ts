@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchForecasts, fetchRouteForecast } from "@/weather/open-meteo";
+import { FAILED, fetchForecasts, fetchRouteForecast, searchCities } from "@/weather/open-meteo";
 import {
+  allForecastDays,
   FORECAST_PLACES_PER_REQUEST,
   ROUTE_PLACES_PER_REQUEST,
 } from "@/weather/open-meteo.helpers";
@@ -14,7 +15,12 @@ const fakeOpenMeteo = () =>
     const latitudes = (new URL(url).searchParams.get("latitude") ?? "").split(",").map(Number);
     return Response.json(
       latitudes.map((latitude) => ({
-        hourly: { time: [days.from / 1000], temperature_2m: [latitude], weather_code: [0] },
+        hourly: {
+          time: [days.from / 1000],
+          temperature_2m: [latitude],
+          weather_code: [0],
+          precipitation: [0],
+        },
       })),
     );
   });
@@ -35,6 +41,16 @@ describe("fetchRouteForecast", () => {
     vi.stubGlobal("fetch", fetch);
     const result = await fetchRouteForecast(places, days);
     expect(fetch).toHaveBeenCalledTimes(3);
+    expect(result.ok && result.value.map((hours) => hours[0]?.temperature)).toEqual(
+      places.map((place) => place.latitude),
+    );
+  });
+
+  it("asks fewer places a request over more days", async () => {
+    const fetch = fakeOpenMeteo();
+    vi.stubGlobal("fetch", fetch);
+    const result = await fetchRouteForecast(places, allForecastDays(days.from));
+    expect(fetch).toHaveBeenCalledTimes(6);
     expect(result.ok && result.value.map((hours) => hours[0]?.temperature)).toEqual(
       places.map((place) => place.latitude),
     );
@@ -183,6 +199,15 @@ describe("fetchForecasts", () => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
+  it("fails a request Open-Meteo answers 429 at once, without asking each place alone", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn(async () => new Response("{}", { status: 429 }));
+    vi.stubGlobal("fetch", fetch);
+    const forecasts = await Promise.all(fetchForecasts(places.slice(0, 3)));
+    expect(forecasts).toEqual([FAILED, FAILED, FAILED]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("fails every place of a request that fails, and only those", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetch = vi.fn(async (url: string) =>
@@ -194,5 +219,111 @@ describe("fetchForecasts", () => {
     expect(forecasts.slice(FORECAST_PLACES_PER_REQUEST).every((forecast) => forecast.ok)).toBe(
       true,
     );
+  });
+});
+
+describe("requests at a time", () => {
+  it("never has more than three open across the calls of every view", async () => {
+    let open = 0;
+    let mostOpen = 0;
+    const answer = fakeOpenMeteo();
+    const fetch = vi.fn(async (url: string) => {
+      open++;
+      mostOpen = Math.max(mostOpen, open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open--;
+      return answer(url);
+    });
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const along = Array.from({ length: ROUTE_PLACES_PER_REQUEST * 3 }, (_, index) => ({
+      latitude: index % 90,
+      longitude: 15,
+    }));
+    const compared = Array.from({ length: FORECAST_PLACES_PER_REQUEST * 3 }, (_, index) => ({
+      latitude: index % 90,
+      longitude: 20,
+    }));
+    await Promise.all([
+      fetchRouteForecast(along, days),
+      fetchRouteForecast(along, allForecastDays(days.from)),
+      ...fetchForecasts(compared),
+    ]);
+    expect(fetch.mock.calls.length).toBeGreaterThan(6);
+    expect(mostOpen).toBe(3);
+  });
+
+  it("never sends a request called off while it waits, and frees the slot of one called off", async () => {
+    const answers: (() => void)[] = [];
+    const fetch = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          answers.push(() => resolve(Response.json({ results: [] })));
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const busy = [1, 2].map(() => searchCities("Lisbon"));
+    const calledOff = new AbortController();
+    const inFlight = searchCities("Lisbon", calledOff.signal);
+    const waiting = new AbortController();
+    const queued = searchCities("Oslo", waiting.signal);
+    const next = searchCities("Porto");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(3);
+
+    waiting.abort();
+    expect(await queued).toEqual({ ok: false, aborted: true });
+    calledOff.abort();
+    expect(await inFlight).toEqual({ ok: false, aborted: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch.mock.calls.map(([url]) => new URL(url).searchParams.get("name"))).toEqual([
+      "Lisbon",
+      "Lisbon",
+      "Lisbon",
+      "Porto",
+    ]);
+    for (const answer of answers) answer();
+    expect(await Promise.all([...busy, next])).toEqual([
+      { ok: true, value: [] },
+      { ok: true, value: [] },
+      { ok: true, value: [] },
+    ]);
+  });
+
+  it("sends a city search ahead of the forecast batches waiting, and drops route batches called off", async () => {
+    const answers: (() => void)[] = [];
+    const answer = fakeOpenMeteo();
+    const fetch = vi.fn(
+      (url: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          answers.push(async () =>
+            resolve(url.includes("search") ? Response.json({ results: [] }) : await answer(url)),
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const along = Array.from({ length: ROUTE_PLACES_PER_REQUEST * 5 }, (_, index) => ({
+      latitude: index % 90,
+      longitude: 15,
+    }));
+    const calledOff = new AbortController();
+    const route = fetchRouteForecast(along, days, calledOff.signal);
+    const search = searchCities("Lisbon");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    answers[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(String(fetch.mock.calls[3]?.[0])).toContain("search");
+
+    calledOff.abort();
+    expect(await route).toEqual({ ok: false, aborted: true });
+    answers[3]?.();
+    expect(await search).toEqual({ ok: true, value: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 });

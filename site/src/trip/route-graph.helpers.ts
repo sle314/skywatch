@@ -1,5 +1,5 @@
 import type { Translate } from "@/i18n";
-import { clockTime, instantDate, instantDay, instantWeekday, laterDate } from "@/i18n/format";
+import { clockTime, instantDate, instantDay, laterDate, weekdayTime } from "@/i18n/format";
 import { type Stop, weatherAt } from "@/trip/stops";
 import type { StopTimes, TimelineStop } from "@/trip/timeline";
 import { departureInstant } from "@/trip/trip-url";
@@ -14,11 +14,21 @@ export type GraphText = TripText &
     | "trip.graphWettest"
     | "trip.graphDry"
     | "trip.graphNoRain"
+    | "trip.graphNoRainShown"
+    | "trip.graphRainUnknown"
     | "trip.graphSummary"
     | "trip.graphSummaryEven"
     | "trip.graphSummaryUntil"
     | "trip.graphSummaryEvenUntil"
+    | "trip.graphSummaryUnshown"
+    | "trip.graphSummaryEvenShown"
     | "trip.graphWhen"
+    | "trip.graphWettestNow"
+    | "trip.graphNow"
+    | "trip.graphNowSummary"
+    | "trip.graphArrival"
+    | "trip.graphDistance"
+    | "trip.kmFromStart"
   >;
 
 /** A stop the forecast answered for: where and when, and the weather then. */
@@ -27,12 +37,20 @@ export interface GraphPoint {
   index: number;
   name: string;
   time: number;
-  rain: number;
-  chance: number;
+  /** Millimetres, or null where the forecast gives none: no bar is drawn. */
+  rain: number | null;
+  /** Percent, or null where the forecast gives none. */
+  chance: number | null;
   temperature: number;
   snow: boolean;
   code: number;
 }
+
+type RainyPoint = GraphPoint & { rain: number };
+
+/** The points whose rain rounds above 0 mm; less reads as dry, as the table says. */
+const wetPoints = (points: GraphPoint[]): RainyPoint[] =>
+  points.filter((point): point is RainyPoint => point.rain !== null && rainAmount(point.rain) > 0);
 
 /** The drawing's size in SVG units; it scales to the width it is given. */
 export const GRAPH = {
@@ -129,6 +147,12 @@ export function graphPoints(
   });
 }
 
+/** Where each stop is across the graph, and the runs of stops the temperature line joins. */
+interface GraphAxis {
+  stretches: { first: number; last: number }[];
+  stopX(index: number): number;
+}
+
 /** A stretch driven without stopping overnight: from leaving a stop to the night's stop. */
 interface Stretch {
   /** The first and last stop on it. */
@@ -187,7 +211,7 @@ export function timeAxis(timeline: TimelineStop[], times: StopTimes) {
     },
     /** Where a moment while driving is on the graph. */
     timeX(time: number): number {
-      const stretch = stretches.find((each) => time <= each.to) ?? stretches.at(-1) ?? stretches[0];
+      const stretch = stretches.find((each) => time <= each.to) ?? stretches.at(-1);
       return stretch ? xAt(stretch, Math.max(time, stretch.from)) : GRAPH.left;
     },
   };
@@ -195,7 +219,7 @@ export function timeAxis(timeline: TimelineStop[], times: StopTimes) {
 
 /** The rain panel's scale: 0 to a round number at or above the wettest hour, at least 2 mm. */
 export function rainScale(points: GraphPoint[]) {
-  const peak = Math.max(0, ...points.map((point) => point.rain));
+  const peak = Math.max(0, ...points.map((point) => point.rain ?? 0));
   const top =
     RAIN_TOPS.find((each) => each >= peak) ?? Math.ceil(peak / LARGEST_RAIN_TOP) * LARGEST_RAIN_TOP;
   const height = GRAPH.rainBottom - GRAPH.rainTop;
@@ -277,53 +301,56 @@ export function midnightsBetween(from: number, to: number): number[] {
   }
 }
 
-/** "Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C", or "No rain on the way; …", or
- * "…; 9 °C all the way" when every stop rounds to the same degree. With `forecastEnd`, the
- * last stop the forecast reaches, it speaks only that far: "No rain; 4 to 12 °C; forecast
- * until Lyon". */
+/** "Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C", or "No rain on the way; …" (never
+ * while a stop's amount is unknown), or "…; 9 °C all the way" when every stop rounds to the
+ * same degree. With `until`, the last stop the forecast reaches, it speaks only that far:
+ * "No rain; 4 to 12 °C; forecast until Lyon"; with `unshown`, the stops before that left off the
+ * graph, only for the stops shown: "No rain at the stops shown; …; 2 stops without a forecast".
+ * With `now`, every point is the same hour, so the wettest goes without it. */
 export function graphSummary(
   points: GraphPoint[],
   t: GraphText,
   timeZone?: string,
-  forecastEnd?: string,
+  { until, unshown = 0, now = false }: { until?: string; unshown?: number; now?: boolean } = {},
 ): string {
-  const wettest = points.reduce<GraphPoint | null>(
+  const wettest = wetPoints(points).reduce<RainyPoint | null>(
     (best, point) => (best === null || point.rain > best.rain ? point : best),
     null,
   );
-  const rain =
-    wettest && rainAmount(wettest.rain) > 0
-      ? t("trip.graphWettest", {
+  const rain = wettest
+    ? now
+      ? t("trip.graphWettestNow", { rain: rainText(wettest.rain, t), place: wettest.name })
+      : t("trip.graphWettest", {
           rain: rainText(wettest.rain, t),
           place: wettest.name,
-          when: t("trip.graphWhen", {
-            day: instantWeekday(wettest.time, timeZone),
-            time: clockTime(wettest.time, timeZone),
-          }),
+          when: t("trip.graphWhen", weekdayTime(wettest.time, timeZone)),
         })
-      : forecastEnd === undefined
-        ? t("trip.graphDry")
-        : t("trip.graphNoRain");
+    : points.some((point) => point.rain === null)
+      ? t("trip.graphRainUnknown")
+      : unshown > 0
+        ? t("trip.graphNoRainShown")
+        : until === undefined
+          ? t("trip.graphDry")
+          : t("trip.graphNoRain");
   const temperatures = points.map((point) => Math.round(point.temperature));
   const min = Math.min(...temperatures);
   const max = Math.max(...temperatures);
-  if (forecastEnd !== undefined) {
-    return min === max
-      ? t("trip.graphSummaryEvenUntil", { rain, value: min, place: forecastEnd })
-      : t("trip.graphSummaryUntil", { rain, min, max, place: forecastEnd });
-  }
-  return min === max
-    ? t("trip.graphSummaryEven", { rain, value: min })
-    : t("trip.graphSummary", { rain, min, max });
+  let summary: string;
+  if (until !== undefined) {
+    summary =
+      min === max
+        ? t("trip.graphSummaryEvenUntil", { rain, value: min, place: until })
+        : t("trip.graphSummaryUntil", { rain, min, max, place: until });
+  } else if (min !== max) summary = t("trip.graphSummary", { rain, min, max });
+  // "All the way" only when every stop is shown.
+  else if (unshown > 0) summary = t("trip.graphSummaryEvenShown", { rain, value: min });
+  else summary = t("trip.graphSummaryEven", { rain, value: min });
+  return unshown > 0 ? t("trip.graphSummaryUnshown", { summary, count: unshown }) : summary;
 }
 
 /** The temperature line as an SVG path, broken at each night so it never draws across one;
  * a lone point on a stretch gets a dot instead. */
-function temperatureLine(
-  points: GraphPoint[],
-  axis: ReturnType<typeof timeAxis>,
-  y: (celsius: number) => number,
-) {
+function temperatureLine(points: GraphPoint[], axis: GraphAxis, y: (celsius: number) => number) {
   const segments = axis.stretches.map((stretch) =>
     points
       .filter((point) => point.index >= stretch.first && point.index <= stretch.last)
@@ -356,8 +383,6 @@ export function routeGraph(
   const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
   if (points.length === 0) return null;
   const axis = timeAxis(timeline, times);
-  const rain = rainScale(points);
-  const temperature = temperatureScale(points);
   const departure = times.arrivals[0] ?? 0;
   const end = times.arrivals.at(-1) ?? departure;
   const nights = axis.stretches.slice(0, -1).map((stretch) => ({
@@ -379,31 +404,119 @@ export function routeGraph(
     { time: departure, x: GRAPH.left },
   ];
   const days = placeLabels(
-    dayStarts.map((start) => {
-      const label = instantDay(start.time, timeZone);
-      return {
-        id: `${start.time}`,
-        x: round(start.x + DAY_LABEL_INSET),
-        width: textWidth(label),
-        anchor: "start" as const,
-        label,
-      };
-    }),
+    dayStarts.map((start) => dayLabel(`${start.time}`, start.x, instantDay(start.time, timeZone))),
   );
-  const nightIndexes = new Set(nights.map((night) => night.index));
+  const last = stops.length - 1;
+  const lastPoint = points.at(-1);
+  const summary = graphSummary(points, t, timeZone, {
+    until: lastPoint && lastPoint.index < last ? lastPoint.name : undefined,
+    // Points are distinct stops in trip order, so the rest up to the last point are left off.
+    unshown: lastPoint ? lastPoint.index + 1 - points.length : 0,
+  });
+  return {
+    summary,
+    breaks: nights.length === 0 ? midnights.map((midnight) => axis.timeX(midnight)) : [],
+    days,
+    nights,
+    nightLabels,
+    ...weatherMarks(
+      stops,
+      points,
+      axis,
+      new Set(nights.map((night) => night.index)),
+      (index) => clockTime(times.arrivals[index] ?? departure, timeZone),
+      t,
+    ),
+    positionHeading: t("trip.graphArrival"),
+    rows: graphRows(points, (point) => t("trip.graphWhen", weekdayTime(point.time, timeZone)), t),
+  };
+}
+
+export type RouteGraphView = NonNullable<ReturnType<typeof routeGraph>>;
+
+/** Distance along the graph from the first stop to the last, for weather all at one moment. */
+export function kmAxis(stops: Stop[]): GraphAxis {
+  const from = stops[0]?.km ?? 0;
+  const length = (stops.at(-1)?.km ?? from) - from;
+  const scale = length > 0 ? PLOT_WIDTH / length : 0;
+  return {
+    stretches: [{ first: 0, last: stops.length - 1 }],
+    stopX: (index) => round(GRAPH.left + ((stops[index]?.km ?? from) - from) * scale),
+  };
+}
+
+/**
+ * The graph for a trip without a departure: each stop's weather at `now`'s hour, on a km axis,
+ * its caption saying so, since it is not the weather the car will meet. Null with no weather.
+ */
+export function routeGraphNow(
+  stops: Stop[],
+  now: number,
+  forecast: { days: Span; hours: TimedWeather[][] },
+  t: GraphText,
+  timeZone?: string,
+): RouteGraphView | null {
+  const points = graphPoints(
+    stops,
+    stops.map(() => now),
+    forecast.hours,
+    forecast.days,
+    t,
+  );
+  if (points.length === 0) return null;
+  const km = (index: number) => t("trip.kmFromStart", { km: stops[index]?.km ?? 0 });
+  const summary = graphSummary(points, t, timeZone, {
+    now: true,
+    unshown: stops.length - points.length,
+  });
+  return {
+    summary: t("trip.graphNowSummary", { summary }),
+    breaks: [],
+    days: placeLabels([
+      dayLabel("now", GRAPH.left, t("trip.graphNow", weekdayTime(now, timeZone))),
+    ]),
+    nights: [],
+    nightLabels: [],
+    ...weatherMarks(stops, points, kmAxis(stops), new Set(), km, t),
+    positionHeading: t("trip.graphDistance"),
+    rows: graphRows(points, (point) => km(point.index), t),
+  };
+}
+
+const dayLabel = (id: string, x: number, label: string) => ({
+  id,
+  x: round(x + DAY_LABEL_INSET),
+  width: textWidth(label),
+  anchor: "start" as const,
+  label,
+});
+
+/** What both kinds of graph draw from their points: the temperature line and the rain bars with
+ * their scales, and the towns along the foot (but `unnamed`), each with `position(index)` under
+ * its name. */
+function weatherMarks(
+  stops: Stop[],
+  points: GraphPoint[],
+  axis: GraphAxis,
+  unnamed: Set<number>,
+  position: (index: number) => string,
+  t: GraphText,
+) {
+  const rain = rainScale(points);
+  const temperature = temperatureScale(points);
   const last = stops.length - 1;
   const townOrder = stops
     .map((stop, index) => ({ stop, index }))
-    .filter(({ stop, index }) => stop.kind !== "mark" && !nightIndexes.has(index))
+    .filter(({ stop, index }) => stop.kind !== "mark" && !unnamed.has(index))
     .sort((a, b) => rank(a.stop, a.index, last) - rank(b.stop, b.index, last));
   const towns = placeLabels(
     townOrder.map(({ stop, index }) => {
       const x = axis.stopX(index);
-      const time = clockTime(times.arrivals[index] ?? departure, timeZone);
+      const shown = position(index);
       return {
         id: `${index}:${stop.id}`,
         x,
-        width: textWidth(stop.name, time),
+        width: textWidth(stop.name, shown),
         anchor:
           index === 0
             ? ("start" as const)
@@ -411,7 +524,7 @@ export function routeGraph(
               ? ("end" as const)
               : ("middle" as const),
         name: stop.name,
-        time,
+        position: shown,
       };
     }),
   );
@@ -419,17 +532,8 @@ export function routeGraph(
     Math.min(BAR.most, Math.max(BAR.least, (BAR.share * PLOT_WIDTH) / points.length)),
   );
   const line = temperatureLine(points, axis, temperature.y);
-  // Rain that rounds to 0 mm is dry, as the summary and the table say.
-  const wet = points.filter((point) => rainAmount(point.rain) > 0);
-  const lastPoint = points.at(-1);
-  const forecastEnd = lastPoint && lastPoint.index < stops.length - 1 ? lastPoint.name : undefined;
-  const summary = graphSummary(points, t, timeZone, forecastEnd);
+  const wet = wetPoints(points);
   return {
-    summary,
-    breaks: nights.length === 0 ? midnights.map((midnight) => axis.timeX(midnight)) : [],
-    days,
-    nights,
-    nightLabels,
     towns,
     temperature: {
       ticks: temperature.ticks.map((value) => ({
@@ -459,20 +563,20 @@ export function routeGraph(
       }),
       snow: wet.some((point) => point.snow),
     },
-    rows: points.map((point) => ({
-      id: `${point.index}`,
-      name: point.name,
-      time: t("trip.graphWhen", {
-        day: instantWeekday(point.time, timeZone),
-        time: clockTime(point.time, timeZone),
-      }),
-      condition: conditionText(point.code, t),
-      temperature: t("day.degrees", { value: point.temperature }),
-      rain: rainText(point.rain, t),
-      chance: chanceMark(point.chance, t).text,
-    })),
   };
 }
+
+/** The table's rows, one per point, `position` saying when or where it is. */
+const graphRows = (points: GraphPoint[], position: (point: GraphPoint) => string, t: GraphText) =>
+  points.map((point) => ({
+    id: `${point.index}`,
+    name: point.name,
+    position: position(point),
+    condition: conditionText(point.code, t),
+    temperature: t("day.degrees", { value: point.temperature }),
+    rain: point.rain === null ? "" : rainText(point.rain, t),
+    chance: point.chance === null ? "" : chanceMark(point.chance, t).text,
+  }));
 
 /** Each night's town, upright in its band, left out where it would overlap the one before
  * (the table still names every stop). */
@@ -509,5 +613,3 @@ function rank(stop: Stop, index: number, last: number): number {
   if (stop.kind === "via") return 2;
   return 3 + index;
 }
-
-export type RouteGraphView = NonNullable<ReturnType<typeof routeGraph>>;

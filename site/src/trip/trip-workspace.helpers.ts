@@ -1,9 +1,10 @@
 import type { Translate } from "@/i18n";
-import { clockTime, countryName, instantDate, instantDay, instantWeekday } from "@/i18n/format";
+import { clockTime, countryName, instantDate, instantDay, weekdayTime } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
 import type { StopTimes, TimelineStop } from "@/trip/timeline";
+import type { Waiting } from "@/trip/trip-storage";
 import { departureInstant, type TripSettings } from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import {
@@ -22,6 +23,8 @@ export type TripText = ConditionText &
     | "trip.subtitle"
     | "trip.clear"
     | "trip.spacingValue"
+    | "trip.needPlaces"
+    | "trip.notSearched"
     | "trip.routeName"
     | "trip.distance"
     | "trip.durationHours"
@@ -34,6 +37,7 @@ export type TripText = ConditionText &
     | "trip.kmFromStart"
     | "trip.beyond"
     | "trip.past"
+    | "trip.missing"
     | "trip.timesIn"
     | "trip.nonStop"
     | "trip.drivingDay"
@@ -91,6 +95,9 @@ export function departureToKeep(field: DepartureField, address: string | null): 
 
 export type Places = Pick<TripSettings, "from" | "via" | "to">;
 
+/** Just a trip's places, so nothing else it carries rides along with them. */
+export const placesOf = ({ from, via, to }: Places): Places => ({ from, via, to });
+
 /** Whether two places are at the same spot, or both unset. */
 export const sameSpot = (a: City | null, b: City | null) =>
   a?.latitude === b?.latitude && a?.longitude === b?.longitude;
@@ -98,6 +105,12 @@ export const sameSpot = (a: City | null, b: City | null) =>
 /** Whether a trip's start, stop on the way and end are each at the same spot. */
 export const samePlaces = (a: Places, b: Places) =>
   sameSpot(a.from, b.from) && sameSpot(a.via, b.via) && sameSpot(a.to, b.to);
+
+/** The route Find routes asks for: a kept trip's own while its places wait unchanged, else the
+ * first; the view clamps it to the routes found, as a shared link's. */
+export function routeOnFind(draft: Places, waiting: Waiting | null): number {
+  return waiting && samePlaces(draft, waiting) ? waiting.route : 0;
+}
 
 /** "Zagreb, Croatia" */
 export function placeText(place: City): string {
@@ -138,8 +151,11 @@ function weatherView(weather: TimedWeather, t: TripText) {
     kind: conditionKind(weather.code),
     condition: conditionText(weather.code, t),
     temperature: temperatureMark(weather.temperature, t),
-    rain: rainText(weather.precipitation, t),
-    chance: chanceMark(weather.precipitationProbability, t),
+    rain: weather.precipitation === null ? null : rainText(weather.precipitation, t),
+    chance:
+      weather.precipitationProbability === null
+        ? null
+        : chanceMark(weather.precipitationProbability, t),
     wind: t("day.speed", { value: weather.windSpeed }),
   };
 }
@@ -184,10 +200,7 @@ function nightText(
   if (!times) return t("trip.nightHere");
   const leaves = times.leaves[index];
   if (leaves === undefined || leaves === null || leaves === times.arrivals[index]) return null;
-  return t("trip.nightLeaves", {
-    day: instantWeekday(leaves, timeZone),
-    time: clockTime(leaves, timeZone),
-  });
+  return t("trip.nightLeaves", weekdayTime(leaves, timeZone));
 }
 
 /**

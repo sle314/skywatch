@@ -45,8 +45,9 @@ export interface TimedWeather {
   temperature: number;
   /** WMO weather interpretation code. */
   code: number;
-  /** Millimetres in the hour. */
-  precipitation: number;
-  precipitationProbability: number;
+  /** Millimetres in the hour, or null where Open-Meteo gives none. */
+  precipitation: number | null;
+  /** Percent, or null where Open-Meteo gives none (about the forecast's last day). */
+  precipitationProbability: number | null;
   windSpeed: number;
 }

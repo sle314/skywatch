@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import { allForecastDays, routePlacesPerRequest } from "../src/weather/open-meteo.helpers";
 import { fakeOpenMeteo } from "./open-meteo";
 import { fakeRouteApi } from "./routes-api";
 
@@ -115,10 +116,59 @@ test("a shared trip loads by itself, and says where the forecast ends", async ({
   await expect(start).toContainText("Moderate rain");
   await expect(start).toContainText("2.4 mm");
   await expect(start).toContainText("85%");
+  // From 18:00 UTC (19:00 here) the forecast's last hours give no chance of rain, as Open-Meteo
+  // does on its last day: the rain shows, the chance doesn't.
+  // A row's text runs its time into the place's name ("20:08City 68"), so no \b after it.
+  const evening = stops(page)
+    .filter({ hasText: /\b2[0-3]:\d{2}/ })
+    .first();
+  await expect(evening).toContainText("2.4 mm");
+  await expect(evening).not.toContainText("%");
   await expect(stops(page).last()).toContainText(trip.beyond);
 });
 
-test("draws the rain and temperature along the way, with a table, only with a departure", async ({
+test("advises when to leave only when asked, and leaves then", async ({ page }) => {
+  const openMeteo = await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  // Leaving Sun 12:00, the trip arrives on Monday in the fixture's rain.
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  await expect(stops(page).last()).toContainText("2.4 mm");
+  const tripRequests = openMeteo.forecasts;
+  const perRequest = routePlacesPerRequest(allForecastDays(Date.now()));
+  const adviceRequests = Math.ceil((await stops(page).count()) / perRequest);
+
+  const advice = page.getByRole("region", { name: trip.advice });
+  await advice.getByRole("button", { name: trip.adviseButton }).click();
+  // Every Saturday departure arrives dry by Sunday 20:40 UTC; the first of them wins the tie.
+  await expect(
+    advice.getByText(
+      /^Leaving Sat, Dec 19 at 10:00 gives the best weather on the way; your departure ranks \d+ of 22\.$/,
+    ),
+  ).toBeVisible();
+  expect(openMeteo.forecasts).toBe(tripRequests + adviceRequests);
+
+  await advice.getByRole("button", { name: "Leave Sat, Dec 19 at 10:00" }).click();
+  await expect(page).toHaveURL(/depart=2026-12-19T10%3A00/);
+  await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-19T10:00");
+  await expect(stops(page).first()).toContainText("10:00");
+  const end = stops(page).last();
+  await expect(end).toContainText("11:40");
+  await expect(end).toContainText("Clear");
+  // The trip's own days are asked for again; the advice's forecast is kept.
+  const leftRequests = openMeteo.forecasts;
+  expect(leftRequests).toBe(tripRequests + adviceRequests + 1);
+
+  await advice.getByRole("button", { name: trip.adviseButton }).click();
+  await expect(
+    advice.getByText(
+      "Your departure is about as good as the best, leaving Sat, Dec 19 at 10:00; it ranks 1 of 22.",
+    ),
+  ).toBeVisible();
+  await expect(advice.getByText(trip.adviceYours, { exact: true })).toBeVisible();
+  expect(openMeteo.forecasts).toBe(leftRequests);
+});
+
+test("draws the rain and temperature along the way, with a table, and the weather now without a departure", async ({
   page,
 }) => {
   await fakeOpenMeteo(page);
@@ -145,10 +195,21 @@ test("draws the rain and temperature along the way, with a table, only with a de
   await expect(table.getByRole("row").nth(1)).toContainText("Zagreb");
   await expect(table.getByRole("row").last()).toContainText("2.4 mm");
 
+  // Without a departure: every stop's weather at 09:00 (08:00 UTC, clear), by km from the start.
   await page.getByRole("checkbox", { name: trip.timed }).uncheck();
   await expect(page).toHaveURL(/depart=none/);
   await expect(stops(page)).toHaveCount(55);
-  await expect(page.getByRole("figure")).toHaveCount(0);
+  const now = "Weather now, not when you get there: No rain on the way; 13 °C all the way";
+  await expect(graph.getByText(now, { exact: true })).toBeVisible();
+  await expect(drawing).toHaveAccessibleName(now);
+  await expect(drawing.getByText("Now, Sat 09:00", { exact: true })).toBeVisible();
+  await graph.getByText(trip.graphTable, { exact: true }).click();
+  await expect(table.getByRole("columnheader", { name: trip.graphDistance })).toHaveCount(1);
+  await expect(table.getByRole("row")).toHaveCount(56);
+  await expect(table.getByRole("row").nth(2)).toContainText("City 4");
+  await expect(table.getByRole("row").nth(2)).toContainText("55 km");
+  // The stops themselves still list no weather.
+  await expect(page.getByRole("list", { name: trip.stops })).not.toContainText(/\d mm/);
 });
 
 test("moves every arrival when another departure is typed", async ({ page }) => {
@@ -166,11 +227,10 @@ test("moves every arrival when another departure is typed", async ({ page }) => 
 });
 
 test("lists only the towns without a departure, and keeps it so", async ({ page }) => {
-  const openMeteo = await fakeOpenMeteo(page);
+  await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page).first()).toContainText(/\d mm/);
-  const forecastRequests = openMeteo.forecasts;
   const timed = page.getByRole("checkbox", { name: trip.timed });
   await expect(timed).toBeChecked();
 
@@ -193,7 +253,6 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(page).toHaveURL(/to=Oslo.*depart=none/);
   await expect(stops(page).last()).toContainText("Oslo");
   await expect(list).not.toContainText(/\d mm/);
-  expect(openMeteo.forecasts).toBe(forecastRequests);
 
   await timed.check();
   await expect(page).not.toHaveURL(/depart=/);

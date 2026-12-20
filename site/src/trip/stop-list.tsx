@@ -111,8 +111,10 @@ export function StopList({
                 <Temperature band={row.weather.temperature.band} size="sm">
                   {row.weather.temperature.text}
                 </Temperature>
-                <WeatherFigure>{row.weather.rain}</WeatherFigure>
-                <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
+                {row.weather.rain && <WeatherFigure>{row.weather.rain}</WeatherFigure>}
+                {row.weather.chance && (
+                  <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
+                )}
                 <WeatherFigure>{row.weather.wind}</WeatherFigure>
               </StopWeather>
             )}

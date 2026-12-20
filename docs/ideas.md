@@ -7,14 +7,15 @@ Things to maybe do later.
   day out from the viewer's today.
 - Let the comparison and single-city views share one URL state for the city and days, not just
   the date.
+- A city forecast's missing chance of rain reads as 0% (`parseForecast`), as the route forecast's
+  did before it kept it unknown; the far end of the 16 days then looks drier than it is.
 
 ## Route forecast
 
-The list of towns with their arrival weather, and a graph of it, is built (see `docs/product.md`).
+The list of towns with their arrival weather, a graph of it, and advice on when to leave are
+built (see `docs/product.md`).
 Still to do:
 
-- Advice: compare departure times across the forecast days and suggest when to leave to
-  avoid the worst weather.
 - Show each stop's local time.
 - Drop `towns` from the `/api/towns` answer once no open page can still be running the
   script from before `candidates` (one release after it).

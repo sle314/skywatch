@@ -268,15 +268,23 @@ export function tripSpan(departure: number, arrivals: number[]): Span {
 export type WeatherAt =
   | { status: "found"; weather: TimedWeather }
   | { status: "past" }
-  | { status: "beyond" };
+  | { status: "beyond" }
+  | { status: "missing" };
+
+/** The last hour a stop's forecast holds, or null when it holds none. */
+export const lastHour = (hours: TimedWeather[]): number | null =>
+  hours.length === 0 ? null : Math.max(...hours.map((hour) => hour.time));
 
 /** The forecast hour nearest an instant, from the hours asked over `days`: before them is
- * "past", after them or missing "beyond" (the forecast reaches 16 days ahead). */
+ * "past", after the last hour answered "beyond" (the forecast reaches 16 days ahead), and an
+ * hour left out of the answer before then "missing". */
 export function weatherAt(hours: TimedWeather[], instant: number, days: Span): WeatherAt {
   const hour = nearestHour(instant);
   if (hour < days.from) return { status: "past" };
   const weather = hours.find((entry) => entry.time === hour);
-  return weather ? { status: "found", weather } : { status: "beyond" };
+  if (weather) return { status: "found", weather };
+  const last = lastHour(hours);
+  return last !== null && hour < last ? { status: "missing" } : { status: "beyond" };
 }
 
 const arrivesWithin = (arrival: number | undefined, days: Span) => {

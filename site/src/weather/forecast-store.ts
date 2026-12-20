@@ -15,6 +15,9 @@ type Entry<T> = {
   calledOff: AbortController;
 };
 
+/** How many route forecasts are kept: each holds every stop's hours, up to 16 days of them. */
+export const ROUTES_KEPT = 8;
+
 // Each place is asked once however many views show it; failures are forgotten so a retry asks.
 const cache = new Map<string, Entry<DayForecast[]>>();
 const routeCache = new Map<string, Entry<TimedWeather[][]>>();
@@ -24,12 +27,36 @@ function whileFresh<T>(
   key: string,
   now: number,
   fetch: (signal: AbortSignal) => Promise<Fetched<T>>,
-  signal?: AbortSignal,
+  { signal, kept = Number.POSITIVE_INFINITY }: { signal?: AbortSignal; kept?: number } = {},
 ): Promise<Fetched<T>> {
   const cached = entries.get(key);
-  const entry = cached && now - cached.at < FRESH_MS ? cached : fetchInto(entries, key, now, fetch);
+  let entry: Entry<T>;
+  if (cached && now - cached.at < FRESH_MS) {
+    // Map order is use order, so the least recently used come first when making room.
+    entries.delete(key);
+    entries.set(key, cached);
+    entry = cached;
+  } else {
+    makeRoom(entries, now, kept - 1);
+    entry = fetchInto(entries, key, now, fetch);
+  }
   want(entries, key, entry, signal);
   return entry.forecast;
+}
+
+/** Drops answered forecasts gone stale, then the least recently used answered ones beyond
+ * `room`; one still on its way has callers waiting for it, so it stays. */
+function makeRoom<T>(entries: Map<string, Entry<T>>, now: number, room: number) {
+  for (const [key, entry] of entries) {
+    if (entry.settled && now - entry.at >= FRESH_MS) entries.delete(key);
+  }
+  let excess = entries.size - room;
+  for (const [key, entry] of entries) {
+    if (excess <= 0) return;
+    if (!entry.settled) continue;
+    entries.delete(key);
+    excess--;
+  }
 }
 
 function fetchInto<T>(
@@ -122,6 +149,6 @@ export function loadRouteForecast(
     routeForecastKey(places, days),
     now,
     (calledOff) => fetchRouteForecast(places, days, calledOff),
-    signal,
+    { signal, kept: ROUTES_KEPT },
   );
 }

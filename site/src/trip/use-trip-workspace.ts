@@ -3,10 +3,11 @@ import { type ChangeEvent, startTransition, use, useMemo, useOptimistic, useStat
 import { browser } from "react-dom";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
+import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
-import { type GraphText, routeGraph } from "@/trip/route-graph.helpers";
+import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
 import {
   buildStops,
@@ -22,8 +23,10 @@ import {
   departureInstant,
   holdsTrip,
   nextFullHour,
+  routePoints,
   type TripSettings,
   tripQuery,
+  wallTime,
 } from "@/trip/trip-url";
 import {
   type DepartureField,
@@ -33,8 +36,10 @@ import {
   departureTyped,
   driveNote,
   type Places,
+  placesOf,
   placeText,
   routeCards,
+  routeOnFind,
   samePlaces,
   stopRows,
   TOWNS_CREDITS,
@@ -58,17 +63,19 @@ export function useTripWorkspace(t: GraphText) {
   const now = useClock("hour");
   // The address's trip, or the kept one while the view brings it back; parsed once per address, so
   // the places keep their identity for the memos below.
-  const { settings, forget } = useKeptTrip();
+  const { settings, waiting, forget } = useKeptTrip();
   const depart = settings.depart ?? nextFullHour(now);
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
-  const addressPlaces: Places = { from: settings.from, via: settings.via, to: settings.to };
-  const [draft, setDraft] = useState<Places>(addressPlaces);
-  // When the address's places change (a link, a find), the fields show them again.
-  const [followed, setFollowed] = useState<Places>(addressPlaces);
-  if (!samePlaces(followed, addressPlaces)) {
-    setFollowed(addressPlaces);
-    setDraft(addressPlaces);
+  const addressPlaces = placesOf(settings);
+  // When the places shown change (a link, a find, a kept trip's places waiting for Find routes),
+  // the fields show them again; the same ones again (the view shown again) leave what was typed.
+  const shownPlaces = placesOf(waiting ?? settings);
+  const [draft, setDraft] = useState<Places>(shownPlaces);
+  const [followed, setFollowed] = useState<Places>(shownPlaces);
+  if (!samePlaces(followed, shownPlaces)) {
+    setFollowed(shownPlaces);
+    setDraft(shownPlaces);
   }
 
   // The slider shows the value being dragged; the address, and so the towns, change on release.
@@ -107,7 +114,7 @@ export function useTripWorkspace(t: GraphText) {
   };
 
   const { from, via, to } = settings;
-  const points = from && to ? [from, ...(via ? [via] : []), to] : null;
+  const points = routePoints(settings);
   const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
   const routes = useLoaded<Route[], RoutingError>(routesKey, async () => {
     const result = await loadRoutes(points ?? []);
@@ -150,26 +157,32 @@ export function useTripWorkspace(t: GraphText) {
     () => (stops ? driveDays(stops, settings.drive) : []),
     [stops, settings.drive],
   );
-  // Without a departure there are no arrival hours to ask the weather for.
+  // Without a departure there are no arrival hours: the graph shows every stop's weather now.
   const times = useMemo(
     () => (timed ? stopTimes(timeline, departure) : null),
     [timed, timeline, departure],
   );
+  const thisHour = hourStart(now);
+  const arrivals = times?.arrivals ?? stops?.map(() => thisHour) ?? [];
   // Times are the viewer's clock, wherever the stops are.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const days =
-    stops && times ? forecastDays(tripSpan(departure, times.arrivals), now.getTime()) : null;
+  const days = stops
+    ? forecastDays(
+        times ? tripSpan(departure, arrivals) : { from: thisHour, to: thisHour },
+        now.getTime(),
+      )
+    : null;
   // Stops reached before or beyond the forecast's days say so without being asked about.
-  const asked = stops && times && days ? stopsWithin(stops, times.arrivals, days) : [];
+  const asked = stops && days ? stopsWithin(stops, arrivals, days) : [];
   const forecastKey = days ? routeForecastKey(asked, days) : null;
-  const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async () => {
-    const result = days ? await loadRouteForecast(asked, days) : null;
+  const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async (signal) => {
+    const result = days ? await loadRouteForecast(asked, days, { signal }) : null;
     return result?.ok ? result : { ok: false, error: "unavailable" };
   });
   // Each stop's hours once the forecast is in, for the rows and the graph alike.
   const weather =
-    forecast.status === "done" && days && times
-      ? { days, hours: hoursByStop(times.arrivals, days, forecast.value) }
+    forecast.status === "done" && days
+      ? { days, hours: hoursByStop(arrivals, days, forecast.value) }
       : null;
   const field = (key: PlaceKey) => {
     const place = draft[key];
@@ -179,6 +192,14 @@ export function useTripWorkspace(t: GraphText) {
       pick: (city: City) => setDraft((current) => ({ ...current, [key]: city })),
       clear: () => setDraft((current) => ({ ...current, [key]: null })),
     };
+  };
+  // Leaving at a time the advice offers sets the departure, ticking it on if it was off.
+  const leave = (at: number) => {
+    setDepartField(UNTOUCHED);
+    startTransition(() => {
+      showTimed(true);
+      go({ ...current, timed: true, depart: wallTime(new Date(at)) });
+    });
   };
   const ready = Boolean(draft.from && draft.to);
   const changed = !samePlaces(draft, addressPlaces);
@@ -223,7 +244,7 @@ export function useTripWorkspace(t: GraphText) {
       commitSpacing: (value: number | readonly number[]) =>
         go({ ...current, spacing: sliderValue(value, settings.spacing) }),
       canFind: ready,
-      canStartOver: holdsTrip(settings) || holdsTrip(draft),
+      canStartOver: holdsTrip(settings) || holdsTrip(draft) || waiting !== null,
       startOver: () => {
         forget();
         setDraft(NO_PLACES);
@@ -233,13 +254,16 @@ export function useTripWorkspace(t: GraphText) {
       find: () => {
         if (!ready) return;
         // Pins the departure shown, so the trip doesn't leave later as the hour moves on; an
-        // untimed trip stays untimed, as `current` carries `timed`.
-        if (changed) go({ ...current, ...draft, depart: current.depart ?? depart, route: 0 });
+        // untimed trip stays untimed, as `current` carries `timed`. A kept trip's places waiting
+        // for this keep its departure as it was, "the next full hour" included.
+        const pinned = waiting ? current.depart : (current.depart ?? depart);
+        const route = routeOnFind(draft, waiting);
+        if (changed) go({ ...current, ...draft, depart: pinned, route });
         else if (routes.status === "failed") routes.retry();
       },
     },
     routes: {
-      idle: routes.status === "idle",
+      idleNote: routes.status === "idle" ? t(ready ? "trip.notSearched" : "trip.needPlaces") : null,
       loading: routes.status === "loading",
       error: routes.status === "failed" ? t(`trip.${routes.error}`) : null,
       // Only a planner that didn't answer may answer on a second try.
@@ -249,9 +273,22 @@ export function useTripWorkspace(t: GraphText) {
       cards: routeCards(found, selected, t),
       select: (index: number) => go({ ...current, route: index }),
     },
-    // Without a departure there is no weather to draw.
     graph:
-      stops && times && weather ? routeGraph(stops, timeline, times, weather, t, timeZone) : null,
+      stops && weather
+        ? times
+          ? routeGraph(stops, timeline, times, weather, t, timeZone)
+          : routeGraphNow(stops, thisHour, weather, t, timeZone)
+        : null,
+    advice: stops
+      ? {
+          stops,
+          timeline,
+          departure: timed ? departure : null,
+          now: now.getTime(),
+          timeZone,
+          leave,
+        }
+      : null,
     stops: {
       shown: route !== null,
       loading: towns.status === "loading",

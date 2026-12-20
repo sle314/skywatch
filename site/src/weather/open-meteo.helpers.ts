@@ -2,7 +2,7 @@ import { isRecord } from "@/shared/json";
 import type { City, DayForecast, HourForecast, TimedWeather } from "@/weather/types";
 
 /** Open-Meteo's longest forecast. A city's is fetched whole, so changing how many days are
- * shown never fetches again; a route asks only for its trip's hours. */
+ * shown never fetches again; a route asks only for its trip's whole UTC days (`forecastDays`). */
 export const MAX_FORECAST_DAYS = 16;
 export const MIN_SEARCH_LENGTH = 2;
 
@@ -167,12 +167,33 @@ export function forecastDays(trip: Span, now: number): Span {
   };
 }
 
+/** Every whole UTC day the forecast holds from `now`'s, asked only when departures over all of
+ * them are compared. */
+export function allForecastDays(now: number): Span {
+  return forecastDays({ from: now, to: now + MAX_FORECAST_DAYS * DAY_MS }, now);
+}
+
 /** "2026-12-19", the UTC day as Open-Meteo reads a date. */
 const utcDate = (instant: number) => new Date(instant).toISOString().slice(0, 10);
 
-/** Places per route forecast request: more make an address too long for some servers and
- * proxies. */
+/** Places per route forecast request at most: more make an address too long for some servers
+ * and proxies. */
 export const ROUTE_PLACES_PER_REQUEST = 100;
+
+/** A place's route hours answer about 730 bytes a day (11.7 KB for 16, measured 2026-12-20). */
+const ROUTE_PLACE_DAY_BYTES = 730;
+
+/** About 0.47 MB: three requests at a time arrive within the 10-second timeout at about
+ * 1.1 Mbit/s, as `FORECAST_PLACES_PER_REQUEST`'s do. */
+const ROUTE_REQUEST_BYTES = 470_000;
+
+/** Places per route forecast request over `days`: 40 over all 16, up to
+ * `ROUTE_PLACES_PER_REQUEST` over a few. */
+export function routePlacesPerRequest(days: Span): number {
+  const dayCount = (dayStart(days.to) - dayStart(days.from)) / DAY_MS + 1;
+  const fitting = Math.floor(ROUTE_REQUEST_BYTES / (dayCount * ROUTE_PLACE_DAY_BYTES));
+  return Math.min(ROUTE_PLACES_PER_REQUEST, fitting);
+}
 
 /** Places per whole-forecast request. A place's 16 days answer about 27 KB (an e2e fixture's 4
  * days, 6.8 KB unformatted, times 4), so 20 places is about 0.55 MB: three at a time arrive within
@@ -198,7 +219,7 @@ export function parseForecasts(json: unknown, count: number): (DayForecast[] | n
   return locationsOf(json, count)?.map((location) => parseForecast(location)) ?? null;
 }
 
-/** One request for the hourly forecast at up to `ROUTE_PLACES_PER_REQUEST` places over `days`,
+/** One request for the hourly forecast at up to `routePlacesPerRequest(days)` places over `days`,
  * timed in UTC so every place's hours line up with instants along a trip. */
 export function routeForecastUrl(
   places: Pick<City, "latitude" | "longitude">[],
@@ -215,6 +236,8 @@ export function routeForecastUrl(
   return `https://api.open-meteo.com/v1/forecast?${params}`;
 }
 
+const roundedOrNull = (value: number | null) => (value === null ? null : Math.round(value));
+
 function timedHours(location: unknown): TimedWeather[] | null {
   const hourly = isRecord(location) ? location.hourly : null;
   if (!isRecord(hourly) || !Array.isArray(hourly.time)) return null;
@@ -222,14 +245,16 @@ function timedHours(location: unknown): TimedWeather[] | null {
     const value = (field: (typeof ROUTE_HOURLY)[number]) => numberAt(hourly[field], index);
     const temperature = value("temperature_2m");
     const code = value("weather_code");
+    // Missing wind reads as calm; missing rain or its chance stays unknown, as 0 would make a
+    // wet hour look dry.
     if (typeof time !== "number" || temperature === null || code === null) return [];
     return [
       {
         time: time * 1000,
         temperature: Math.round(temperature),
         code,
-        precipitation: value("precipitation") ?? 0,
-        precipitationProbability: Math.round(value("precipitation_probability") ?? 0),
+        precipitation: value("precipitation"),
+        precipitationProbability: roundedOrNull(value("precipitation_probability")),
         windSpeed: Math.round(value("wind_speed_10m") ?? 0),
       },
     ];

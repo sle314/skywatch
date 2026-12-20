@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  allForecastDays,
   FORECAST_PLACES_PER_REQUEST,
   forecastDays,
   forecastUrl,
@@ -11,8 +12,10 @@ import {
   parseForecasts,
   parseRouteForecast,
   placeKey,
+  ROUTE_PLACES_PER_REQUEST,
   routeForecastKey,
   routeForecastUrl,
+  routePlacesPerRequest,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
@@ -107,6 +110,15 @@ describe("parseCitySearch", () => {
   });
 });
 
+describe("allForecastDays", () => {
+  it("is every whole UTC day the forecast holds, from today's", () => {
+    expect(allForecastDays(Date.parse("2026-12-19T08:30Z"))).toEqual({
+      from: Date.parse("2026-12-19T00:00Z"),
+      to: Date.parse("2027-01-03T23:00Z"),
+    });
+  });
+});
+
 describe("forecastDays", () => {
   const at = (iso: string) => Date.parse(iso);
   const now = at("2026-12-19T09:00Z");
@@ -177,6 +189,29 @@ describe("inRequests", () => {
   });
 });
 
+describe("routePlacesPerRequest", () => {
+  const span = (dayCount: number) => ({
+    from: Date.parse("2026-12-19T00:00Z"),
+    to: Date.parse("2026-12-19T23:00Z") + (dayCount - 1) * 86_400_000,
+  });
+
+  it("asks 40 places a request over all 16 days, about 0.47 MB", () => {
+    expect(routePlacesPerRequest(allForecastDays(Date.parse("2026-12-19T08:30Z")))).toBe(40);
+  });
+
+  it("asks more places a request over fewer days, up to ROUTE_PLACES_PER_REQUEST", () => {
+    expect(routePlacesPerRequest(span(8))).toBe(80);
+    expect(routePlacesPerRequest(span(7))).toBe(91);
+    expect(routePlacesPerRequest(span(6))).toBe(ROUTE_PLACES_PER_REQUEST);
+    expect(routePlacesPerRequest(span(1))).toBe(ROUTE_PLACES_PER_REQUEST);
+  });
+
+  it("counts a span clamped to one hour as a day", () => {
+    const hour = Date.parse("2027-01-03T23:00Z");
+    expect(routePlacesPerRequest({ from: hour, to: hour })).toBe(ROUTE_PLACES_PER_REQUEST);
+  });
+});
+
 describe("FORECAST_PLACES_PER_REQUEST", () => {
   it("keeps a whole-forecast answer under 0.6 MB, at the e2e fixture's size per hour", () => {
     const hoursPerFixture = lisbon.hourly.time.length;
@@ -194,12 +229,15 @@ describe("parseForecasts", () => {
 });
 
 describe("parseRouteForecast", () => {
-  const location = (temperature: (number | null)[]) => ({
+  const location = (
+    temperature: (number | null)[],
+    precipitation: (number | null)[] = [0.4, 0],
+  ) => ({
     hourly: {
       time: [1_766_102_400, 1_766_106_000],
       temperature_2m: temperature,
       weather_code: [61, 3],
-      precipitation: [0.4, 0],
+      precipitation,
       precipitation_probability: [70, null],
       wind_speed_10m: [12.6, 8.2],
     },
@@ -221,12 +259,20 @@ describe("parseRouteForecast", () => {
         temperature: 6,
         code: 3,
         precipitation: 0,
-        precipitationProbability: 0,
+        precipitationProbability: null,
         windSpeed: 8,
       },
     ]);
     // An hour without a temperature is left out.
     expect(hours?.[1]).toHaveLength(1);
+  });
+
+  it("keeps an hour without its rain, the rain unknown rather than dry", () => {
+    expect(
+      parseRouteForecast(location([4.4, 5.6], [null, 0]), 1)?.[0]?.map(
+        (hour) => hour.precipitation,
+      ),
+    ).toEqual([null, 0]);
   });
 
   it("reads one place answered as an object", () => {

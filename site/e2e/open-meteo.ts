@@ -27,8 +27,12 @@ const FORECASTS: Record<string, string> = {
 const FIRST_HOUR = Date.parse("2026-12-19T00:00:00Z") / 1000;
 const HOURS = 4 * 24;
 
+/** The hours Open-Meteo gives no chance of rain for, as it does for about the forecast's last
+ * day: here the last six. */
+const NO_CHANCE_FROM = HOURS - 6;
+
 /** One place's hours for the route forecast, like the fixtures four days from 2026-12-19 (UTC):
- * clear for two days, then rain. */
+ * clear for two days, then rain. The same four days whatever range is asked. */
 function routeForecast() {
   const hours = Array.from({ length: HOURS }, (_, hour) => hour);
   const wet = (hour: number) => hour >= 48;
@@ -38,7 +42,9 @@ function routeForecast() {
       temperature_2m: hours.map((hour) => (wet(hour) ? 8.2 : 12.6)),
       weather_code: hours.map((hour) => (wet(hour) ? 63 : 0)),
       precipitation: hours.map((hour) => (wet(hour) ? 2.4 : 0)),
-      precipitation_probability: hours.map((hour) => (wet(hour) ? 85 : 5)),
+      precipitation_probability: hours.map((hour) =>
+        hour >= NO_CHANCE_FROM ? null : wet(hour) ? 85 : 5,
+      ),
       wind_speed_10m: hours.map(() => 14),
     },
   };

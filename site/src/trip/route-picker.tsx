@@ -17,7 +17,7 @@ import type { routeCards } from "@/trip/trip-workspace.helpers";
 
 /** The routes found, as cards to pick one from; or why there are none. */
 export function RoutePicker({
-  idle,
+  idleNote,
   loading,
   error,
   retryable,
@@ -26,7 +26,7 @@ export function RoutePicker({
   cards,
   select,
 }: {
-  idle: boolean;
+  idleNote: string | null;
   loading: boolean;
   error: string | null;
   retryable: boolean;
@@ -39,7 +39,7 @@ export function RoutePicker({
   return (
     <PickerSection>
       <PickerTitle>{t("routes")}</PickerTitle>
-      {idle && <EmptyNote>{t("needPlaces")}</EmptyNote>}
+      {idleNote && <EmptyNote>{idleNote}</EmptyNote>}
       {loading && <PickerSpinner label={t("findingRoutes")} />}
       {error && (
         <ErrorNote message={error}>

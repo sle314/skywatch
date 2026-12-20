@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FRESH_MS, loadForecast, loadRouteForecast } from "@/weather/forecast-store";
+import { FRESH_MS, loadForecast, loadRouteForecast, ROUTES_KEPT } from "@/weather/forecast-store";
 import { fetchRouteForecast } from "@/weather/open-meteo";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
 
@@ -93,5 +93,91 @@ describe("loadRouteForecast", () => {
       value: [[]],
     });
     expect(fetchRouteForecast).not.toHaveBeenCalled();
+  });
+
+  it("calls a forecast off once every caller waiting for it has left, and asks afresh after", async () => {
+    let calledOff: AbortSignal | undefined;
+    vi.mocked(fetchRouteForecast).mockImplementationOnce(
+      (_places, _days, signal) =>
+        new Promise((resolve) => {
+          calledOff = signal;
+          signal?.addEventListener("abort", () => resolve({ ok: false, aborted: true }));
+        }),
+    );
+    const along = [{ latitude: 9, longitude: 9 }];
+    const [first, second] = [new AbortController(), new AbortController()];
+    const firstLoad = loadRouteForecast(along, days, { now: 0, signal: first.signal });
+    const secondLoad = loadRouteForecast(along, days, { now: 0, signal: second.signal });
+    expect(fetchRouteForecast).toHaveBeenCalledTimes(1);
+    first.abort();
+    expect(calledOff?.aborted).toBe(false);
+    second.abort();
+    expect(calledOff?.aborted).toBe(true);
+    expect(await Promise.all([firstLoad, secondLoad])).toEqual([
+      { ok: false, aborted: true },
+      { ok: false, aborted: true },
+    ]);
+    vi.mocked(fetchRouteForecast).mockResolvedValueOnce({ ok: true, value: [[]] });
+    expect(await loadRouteForecast(along, days, { now: 1 })).toEqual({ ok: true, value: [[]] });
+    expect(fetchRouteForecast).toHaveBeenCalledTimes(2);
+  });
+
+  it("never calls off a forecast a caller without a signal still waits for", async () => {
+    let calledOff: AbortSignal | undefined;
+    let answer = () => {};
+    vi.mocked(fetchRouteForecast).mockImplementationOnce(
+      (_places, _days, signal) =>
+        new Promise((resolve) => {
+          calledOff = signal;
+          answer = () => resolve({ ok: true, value: [[]] });
+        }),
+    );
+    const along = [{ latitude: 10, longitude: 10 }];
+    const leaving = new AbortController();
+    const kept = loadRouteForecast(along, days, { now: 0 });
+    void loadRouteForecast(along, days, { now: 0, signal: leaving.signal });
+    leaving.abort();
+    expect(calledOff?.aborted).toBe(false);
+    answer();
+    expect(await kept).toEqual({ ok: true, value: [[]] });
+  });
+
+  describe("keeping at most ROUTES_KEPT", () => {
+    // Far past every other test's forecasts, which are then stale and dropped first.
+    const later = 100 * FRESH_MS;
+    const routes = Array.from({ length: ROUTES_KEPT + 1 }, (_, index) => [
+      { latitude: 20 + index, longitude: 20 },
+    ]);
+
+    it("drops the least recently used answered forecast to keep another", async () => {
+      vi.mocked(fetchRouteForecast).mockResolvedValue({ ok: true, value: [[]] });
+      const [first, second] = routes;
+      for (const route of routes.slice(0, ROUTES_KEPT)) {
+        await loadRouteForecast(route, days, { now: later });
+      }
+      await loadRouteForecast(first ?? [], days, { now: later });
+      await loadRouteForecast(routes[ROUTES_KEPT] ?? [], days, { now: later });
+      vi.mocked(fetchRouteForecast).mockClear();
+      await loadRouteForecast(first ?? [], days, { now: later });
+      expect(fetchRouteForecast).not.toHaveBeenCalled();
+      await loadRouteForecast(second ?? [], days, { now: later });
+      expect(fetchRouteForecast).toHaveBeenCalledTimes(1);
+    });
+
+    it("never drops a forecast still on its way", async () => {
+      const answers: (() => void)[] = [];
+      vi.mocked(fetchRouteForecast).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(() => resolve({ ok: true, value: [[]] }));
+          }),
+      );
+      const now = later + FRESH_MS;
+      const loads = routes.map((route) => loadRouteForecast(route, days, { now }));
+      void loadRouteForecast(routes[0] ?? [], days, { now });
+      expect(fetchRouteForecast).toHaveBeenCalledTimes(routes.length);
+      for (const answer of answers) answer();
+      await Promise.all(loads);
+    });
   });
 });

@@ -409,6 +409,12 @@ describe("weatherAt", () => {
     expect(weatherAt([], Date.parse("2026-12-18T20:00Z"), days)).toEqual({ status: "past" });
     expect(weatherAt([], Date.parse("2026-12-21T00:00Z"), days)).toEqual({ status: "beyond" });
   });
+
+  it("tells an hour left out of the answer from one past its last hour", () => {
+    const holed = [hours[0], hours[2]].filter((hour) => hour !== undefined);
+    expect(weatherAt(holed, Date.parse("2026-12-19T01:00Z"), days)).toEqual({ status: "missing" });
+    expect(weatherAt(holed, Date.parse("2026-12-19T03:00Z"), days)).toEqual({ status: "beyond" });
+  });
 });
 
 describe("stopsWithin and hoursByStop", () => {

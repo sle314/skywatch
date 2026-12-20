@@ -8,9 +8,11 @@ import {
   type GraphPoint,
   graphPoints,
   graphSummary,
+  kmAxis,
   midnightsBetween,
   rainScale,
   routeGraph,
+  routeGraphNow,
   temperatureScale,
   timeAxis,
 } from "@/trip/route-graph.helpers";
@@ -208,13 +210,44 @@ describe("graphSummary", () => {
     );
   });
 
+  it("never says dry while a stop's rain amount is unknown", () => {
+    const unknown = [point({ rain: 0.01 }), point({ rain: null, temperature: 6 })];
+    expect(graphSummary(unknown, t, ZONE)).toBe("Rain amounts unknown for some stops; 6 to 10 °C");
+    expect(graphSummary(unknown, t, ZONE, { until: "Lyon" })).toBe(
+      "Rain amounts unknown for some stops; 6 to 10 °C; forecast until Lyon",
+    );
+    // A known amount above 0 is still the wettest.
+    expect(graphSummary([...unknown, point({ rain: 2.4 })], t, ZONE)).toBe(
+      "Wettest: 2.4 mm at Zagreb, Sat 08:00; 6 to 10 °C",
+    );
+  });
+
   it("says where the forecast ends instead of speaking for the whole way", () => {
     const dry = [point({ rain: 0.01 }), point({ temperature: 6 })];
-    expect(graphSummary(dry, t, ZONE, "Lyon")).toBe("No rain; 6 to 10 °C; forecast until Lyon");
-    expect(graphSummary([point({})], t, ZONE, "Lyon")).toBe("No rain; 10 °C; forecast until Lyon");
+    expect(graphSummary(dry, t, ZONE, { until: "Lyon" })).toBe(
+      "No rain; 6 to 10 °C; forecast until Lyon",
+    );
+    expect(graphSummary([point({})], t, ZONE, { until: "Lyon" })).toBe(
+      "No rain; 10 °C; forecast until Lyon",
+    );
     const wet = [point({ rain: 2.4 })];
-    expect(graphSummary(wet, t, ZONE, "Lyon")).toBe(
+    expect(graphSummary(wet, t, ZONE, { until: "Lyon" })).toBe(
       "Wettest: 2.4 mm at Zagreb, Sat 08:00; 10 °C; forecast until Lyon",
+    );
+  });
+
+  it("leaves out the wettest stop's hour when every point is the same hour", () => {
+    const wet = [point({ rain: 2.4 }), point({ temperature: 6 })];
+    expect(graphSummary(wet, t, ZONE, { now: true })).toBe("Wettest: 2.4 mm at Zagreb; 6 to 10 °C");
+  });
+
+  it("speaks only for the stops shown when some before the last are left off", () => {
+    const dry = [point({ rain: 0.01 }), point({ temperature: 6 })];
+    expect(graphSummary(dry, t, ZONE, { unshown: 1 })).toBe(
+      "No rain at the stops shown; 6 to 10 °C; 1 stop without a forecast",
+    );
+    expect(graphSummary(dry, t, ZONE, { until: "Lyon", unshown: 2 })).toBe(
+      "No rain at the stops shown; 6 to 10 °C; forecast until Lyon; 2 stops without a forecast",
     );
   });
 });
@@ -271,12 +304,43 @@ describe("routeGraph", () => {
     expect(graph?.rows[6]).toEqual({
       id: "6",
       name: "Town 6",
-      time: "Sun 10:00",
+      position: "Sun 10:00",
       condition: "Moderate snow",
       temperature: "6°",
       rain: "1.5 mm",
       chance: "5%",
     });
+  });
+
+  it("leaves the chance blank in the table where the forecast gives none", () => {
+    const stops = hourlyStops(2);
+    const { timeline, times, forecast } = trip(stops, [], () => ({
+      precipitation: 2.4,
+      precipitationProbability: null,
+    }));
+    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
+    expect(graph?.rows[0]).toMatchObject({ rain: "2.4 mm", chance: "" });
+  });
+
+  it("draws no bar and leaves the rain blank where the forecast gives no amount", () => {
+    const stops = hourlyStops(3);
+    const { timeline, times, forecast } = trip(stops, [], (index) => ({
+      precipitation: index === 1 ? null : 1.5,
+    }));
+    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
+    expect(graph?.rain.bars.map((bar) => bar.id)).toEqual(["0", "2"]);
+    expect(graph?.rows.map((row) => row.rain)).toEqual(["1.5 mm", "", "1.5 mm"]);
+    expect(graph?.summary).toMatch(/^Wettest: 1\.5 mm at Zagreb/);
+  });
+
+  it("speaks only for the stops shown when one before the last has no forecast", () => {
+    const stops = hourlyStops(3);
+    const { timeline, times, forecast } = trip(stops, [], (index) =>
+      index === 1 ? null : { precipitation: 0 },
+    );
+    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
+    expect(graph?.rows.map((row) => row.id)).toEqual(["0", "2"]);
+    expect(graph?.summary).toBe("No rain at the stops shown; 10 °C; 1 stop without a forecast");
   });
 
   it("draws a lone stop as a dot at the start, and no bar for rain that rounds to 0 mm", () => {
@@ -369,7 +433,7 @@ describe("routeGraph", () => {
     const stops = hourlyStops(60);
     const { timeline, times, forecast } = trip(stops, []);
     const towns = routeGraph(stops, timeline, times, forecast, t, ZONE)?.towns ?? [];
-    expect(towns[0]).toMatchObject({ name: "Zagreb", anchor: "start", time: "08:00" });
+    expect(towns[0]).toMatchObject({ name: "Zagreb", anchor: "start", position: "08:00" });
     expect(towns.at(-1)).toMatchObject({ name: "Lisbon", anchor: "end" });
     expect(towns.length).toBeLessThan(60);
     const extents = towns.map((town) => {
@@ -382,5 +446,77 @@ describe("routeGraph", () => {
       expect(extent.to).toBeLessThanOrEqual(GRAPH_LAYOUT.right);
       expect(extent.from).toBeGreaterThan(extents[index - 1]?.to ?? -Infinity);
     }
+  });
+});
+
+describe("kmAxis", () => {
+  it("places each stop by its km from the first, across the plot", () => {
+    const stops = hourlyStops(5);
+    const axis = kmAxis(stops);
+    expect(axis.stopX(0)).toBe(GRAPH.left);
+    expect(axis.stopX(4)).toBe(GRAPH_LAYOUT.right);
+    expect(axis.stopX(1)).toBeCloseTo(GRAPH.left + (GRAPH_LAYOUT.right - GRAPH.left) / 4, 1);
+    expect(axis.stretches).toEqual([{ first: 0, last: 4 }]);
+  });
+});
+
+describe("routeGraphNow", () => {
+  const NOW = DEPARTURE;
+  const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 19, 23) };
+  /** Each stop's weather at `NOW` from `at(index)`, or none. */
+  const nowForecast = (count: number, at: (index: number) => Partial<TimedWeather> | null) => ({
+    days,
+    hours: Array.from({ length: count }, (_, index) => {
+      const overrides = at(index);
+      return overrides ? [weather(NOW, overrides)] : [];
+    }),
+  });
+
+  it("shows each stop's weather now by km, saying it is not the weather on arrival", () => {
+    const stops = hourlyStops(5);
+    const forecast = nowForecast(5, (index) => ({
+      temperature: index * 2,
+      precipitation: index === 2 ? 1.2 : 0,
+      code: index === 2 ? 61 : 0,
+    }));
+    const graph = routeGraphNow(stops, NOW, forecast, t, ZONE);
+    expect(graph?.summary).toBe(
+      "Weather now, not when you get there: Wettest: 1.2 mm at Town 2; 0 to 8 °C",
+    );
+    expect(graph?.days.map((day) => day.label)).toEqual(["Now, Sat 08:00"]);
+    expect(graph?.nights).toEqual([]);
+    expect(graph?.breaks).toEqual([]);
+    expect(graph?.positionHeading).toBe("From the start");
+    // One unbroken line, the town names along the foot with their km.
+    expect(graph?.temperature.path.match(/M/g)).toHaveLength(1);
+    expect(graph?.towns[0]).toMatchObject({ name: "Zagreb", position: "0 km", x: GRAPH.left });
+    expect(graph?.towns.at(-1)).toMatchObject({ name: "Lisbon", position: "400 km" });
+    const [bar] = graph?.rain.bars ?? [];
+    expect((bar?.x ?? 0) + (bar?.width ?? 0) / 2).toBeCloseTo(kmAxis(stops).stopX(2), 1);
+    expect(graph?.rows[2]).toMatchObject({ name: "Town 2", position: "200 km", rain: "1.2 mm" });
+  });
+
+  it("speaks only for the stops with a forecast, and is nothing without any", () => {
+    const stops = hourlyStops(4);
+    const some = routeGraphNow(
+      stops,
+      NOW,
+      nowForecast(4, (index) => (index === 1 ? null : {})),
+      t,
+      ZONE,
+    );
+    expect(some?.summary).toBe(
+      "Weather now, not when you get there: No rain at the stops shown; 10 °C; 1 stop without a forecast",
+    );
+    expect(some?.rows).toHaveLength(3);
+    expect(
+      routeGraphNow(
+        stops,
+        NOW,
+        nowForecast(4, () => null),
+        t,
+        ZONE,
+      ),
+    ).toBeNull();
   });
 });

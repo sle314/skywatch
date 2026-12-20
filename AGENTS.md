@@ -55,13 +55,16 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   into typed results), never `fetch` scattered through components. Tests never call real
   services.
 - Open-Meteo (forecast and geocoding): free, no API key, called from the browser only
-  through `site/src/weather/open-meteo.ts` (URLs and parsing in `open-meteo.helpers.ts`;
+  through `site/src/weather/open-meteo.ts`, at most 3 requests at a time across the page
+  (URLs and parsing in `open-meteo.helpers.ts`;
   `forecast-store.ts` shares one request per place, asks for the places asked at the same time
-  (a comparison's rows) together, 20 places a request, and a route's places together, 100 a
-  request, at most 3 requests at a time, for a route only the trip's whole UTC days and the
-  stops reached within them, since each place counts against the viewer's free limit). Unit
-  tests use fixtures or fakes; e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`)
-  and never reaches the network.
+  (a comparison's rows) together, 20 places a request, and a route's places together, as many
+  a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a few days, 40
+  over all 16), for a route only the trip's whole UTC days and the
+  stops reached within them, and the whole 16 days only when advice on when to leave is asked,
+  since each place counts against the viewer's free limit). Unit tests use fixtures or fakes;
+  e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`) and never reaches the
+  network.
 - Routing and towns for the route forecast go through the server only, behind provider-neutral
   interfaces in `site/src/routing/provider.ts`: `RoutingProvider.findRoutes` and
   `PlaceFinder.nearestTowns`, answering the app's own types (`routing/types.ts`). Each service

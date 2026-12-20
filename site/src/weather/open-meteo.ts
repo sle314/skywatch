@@ -1,3 +1,4 @@
+import { concurrencyLimiter, type SlotOptions } from "@/shared/concurrency-limiter";
 import {
   FORECAST_PLACES_PER_REQUEST,
   forecastUrl,
@@ -6,8 +7,8 @@ import {
   parseCitySearch,
   parseForecasts,
   parseRouteForecast,
-  ROUTE_PLACES_PER_REQUEST,
   routeForecastUrl,
+  routePlacesPerRequest,
   type Span,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
@@ -17,71 +18,68 @@ import type { City, DayForecast, TimedWeather } from "@/weather/types";
 
 const TIMEOUT_MS = 10_000;
 
-/** Open-Meteo asks for fewer than 4 requests at a time from one IP. */
-const MAX_CONCURRENT_REQUESTS = 3;
+/** Open-Meteo asks for fewer than 4 requests at a time from one IP; every request from this page
+ * shares these, whichever view asked (another tab has its own). */
+const requestSlots = concurrencyLimiter(3);
 
 export type Fetched<T> = { ok: true; value: T } | { ok: false; aborted: boolean };
 
 /** A fetch that failed, rather than one its caller called off. */
 export const FAILED: Fetched<never> = { ok: false, aborted: false };
 
-/** `ask` for every batch, at most `MAX_CONCURRENT_REQUESTS` at a time, each answer arriving on
- * its own. A batch whose `ask` throws is answered `failed(batch)`, so the batches queued behind
- * it are still asked. */
-function fewAtATime<T, R>(
+/** `ask` for every batch, each answer arriving on its own. A batch whose `ask` throws is answered
+ * `failed(batch)`, so the batches queued behind it are still asked. */
+function askEach<T, R>(
   batches: T[],
   ask: (batch: T) => Promise<R>,
   { event, failed }: { event: string; failed: (batch: T) => R },
 ) {
-  const lanes: Promise<unknown>[] = [];
-  return batches.map((batch, index) => {
-    const lane = index % MAX_CONCURRENT_REQUESTS;
-    const answer = (lanes[lane] ?? Promise.resolve())
-      .then(() => ask(batch))
-      .catch((error: unknown) => {
-        console.error(event, { error: error instanceof Error ? error.message : String(error) });
-        return failed(batch);
-      });
-    lanes[lane] = answer;
-    return { batch, answer };
-  });
+  return batches.map((batch) => ({
+    batch,
+    answer: ask(batch).catch((error: unknown) => {
+      console.error(event, { error: error instanceof Error ? error.message : String(error) });
+      return failed(batch);
+    }),
+  }));
 }
 
-/** What `getJson` answers: `refused` when Open-Meteo turned the request itself down (a 4xx), as
- * it does for a whole request when one of its places is out of range. */
-type Answer = { ok: true; value: unknown } | { ok: false; aborted: boolean; refused: boolean };
+/** What `getJson` answers: `badRequest` when Open-Meteo answered 400, as it does for a whole
+ * request when one of its places is out of range. */
+type Answer = { ok: true; value: unknown } | { ok: false; aborted: boolean; badRequest: boolean };
 
 const notFetched = ({ aborted }: { aborted: boolean }): Fetched<never> =>
   aborted ? { ok: false, aborted } : FAILED;
 
-async function getJson(url: string, event: string, signal?: AbortSignal): Promise<Answer> {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+async function getJson(url: string, event: string, slot: SlotOptions = {}): Promise<Answer> {
+  const { signal } = slot;
   try {
-    const response = await fetch(url, {
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
-    if (!response.ok) {
-      console.warn(event, { status: response.status });
-      const refused = response.status >= 400 && response.status < 500;
-      return { ok: false, aborted: false, refused };
-    }
-    return { ok: true, value: await response.json() };
+    return await requestSlots.run(async (): Promise<Answer> => {
+      // Started once a slot is free, so waiting in this page's queue never times a request out.
+      const timeout = AbortSignal.timeout(TIMEOUT_MS);
+      const response = await fetch(url, {
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+      if (!response.ok) {
+        console.warn(event, { status: response.status });
+        return { ok: false, aborted: false, badRequest: response.status === 400 };
+      }
+      return { ok: true, value: await response.json() };
+    }, slot);
   } catch (error) {
     const aborted = signal?.aborted ?? false;
     if (!aborted) {
       console.warn(event, { error: error instanceof Error ? error.message : String(error) });
     }
-    return { ok: false, aborted, refused: false };
+    return { ok: false, aborted, badRequest: false };
   }
 }
 
 async function fetchForecastBatch(
   places: Pick<City, "latitude" | "longitude">[],
-  signal?: AbortSignal,
 ): Promise<Fetched<DayForecast[]>[]> {
-  const fetched = await getJson(forecastUrl(places), "forecast_fetch_failed", signal);
-  if (!fetched.ok && fetched.refused && places.length > 1) return askEachAlone(places, signal);
-  if (!fetched.ok) return places.map(() => notFetched(fetched));
+  const fetched = await getJson(forecastUrl(places), "forecast_fetch_failed");
+  if (!fetched.ok && fetched.badRequest && places.length > 1) return askEachAlone(places);
+  if (!fetched.ok) return places.map(() => FAILED);
   const forecasts = parseForecasts(fetched.value, places.length);
   if (!forecasts) {
     console.warn("forecast_parse_failed", { places: places.length });
@@ -95,29 +93,25 @@ async function fetchForecastBatch(
   });
 }
 
-/** Each place asked on its own, in turn so its lane still sends one request at a time, so only
- * a place Open-Meteo refuses fails. */
+/** Each place asked on its own, one after another, so only the place out of range fails. */
 async function askEachAlone(
   places: Pick<City, "latitude" | "longitude">[],
-  signal?: AbortSignal,
 ): Promise<Fetched<DayForecast[]>[]> {
   const forecasts: Fetched<DayForecast[]>[] = [];
-  for (const place of places) forecasts.push(...(await fetchForecastBatch([place], signal)));
+  for (const place of places) forecasts.push(...(await fetchForecastBatch([place])));
   return forecasts;
 }
 
 /** Each place's whole forecast, in the order given, asked `FORECAST_PLACES_PER_REQUEST` places
  * a request and answered as its request arrives; a place fails with its request, or alone when
- * its own answer can't be read or Open-Meteo refuses it. */
+ * its own answer can't be read or it is out of range. */
 export function fetchForecasts(
   places: Pick<City, "latitude" | "longitude">[],
-  signal?: AbortSignal,
 ): Promise<Fetched<DayForecast[]>>[] {
-  const requests = fewAtATime(
-    inRequests(places, FORECAST_PLACES_PER_REQUEST),
-    (batch) => fetchForecastBatch(batch, signal),
-    { event: "forecast_fetch_threw", failed: (batch) => batch.map(() => FAILED) },
-  );
+  const requests = askEach(inRequests(places, FORECAST_PLACES_PER_REQUEST), fetchForecastBatch, {
+    event: "forecast_fetch_threw",
+    failed: (batch) => batch.map(() => FAILED),
+  });
   return requests.flatMap(({ batch, answer }) =>
     batch.map((_, index) => answer.then((forecasts) => forecasts[index] ?? FAILED)),
   );
@@ -125,7 +119,11 @@ export function fetchForecasts(
 
 export async function searchCities(query: string, signal?: AbortSignal): Promise<Fetched<City[]>> {
   if (query.trim().length < MIN_SEARCH_LENGTH) return { ok: true, value: [] };
-  const fetched = await getJson(searchUrl(query.trim()), "city_search_failed", signal);
+  // Someone is typing it: it goes ahead of forecast batches waiting for a slot.
+  const fetched = await getJson(searchUrl(query.trim()), "city_search_failed", {
+    signal,
+    first: true,
+  });
   return fetched.ok ? { ok: true, value: parseCitySearch(fetched.value) } : notFetched(fetched);
 }
 
@@ -135,7 +133,7 @@ async function fetchRouteBatch(
   signal?: AbortSignal,
 ): Promise<Fetched<TimedWeather[][]>> {
   const url = routeForecastUrl(places, days);
-  const fetched = await getJson(url, "route_forecast_fetch_failed", signal);
+  const fetched = await getJson(url, "route_forecast_fetch_failed", { signal });
   if (!fetched.ok) return notFetched(fetched);
   const forecast = parseRouteForecast(fetched.value, places.length);
   if (forecast) return { ok: true, value: forecast };
@@ -144,14 +142,15 @@ async function fetchRouteBatch(
 }
 
 /** The hourly forecast at many places over `days`, in the order given, asked
- * `ROUTE_PLACES_PER_REQUEST` places a request; it fails if any batch does. */
+ * `routePlacesPerRequest(days)` places a request; it fails if any batch does, and `signal` calls
+ * off every batch not yet answered. */
 export async function fetchRouteForecast(
   places: Pick<City, "latitude" | "longitude">[],
   days: Span,
   signal?: AbortSignal,
 ): Promise<Fetched<TimedWeather[][]>> {
-  const requests = fewAtATime(
-    inRequests(places, ROUTE_PLACES_PER_REQUEST),
+  const requests = askEach(
+    inRequests(places, routePlacesPerRequest(days)),
     (batch) => fetchRouteBatch(batch, days, signal),
     { event: "route_forecast_fetch_threw", failed: () => FAILED },
   );

@@ -34,7 +34,8 @@ import {
 } from "@/trip/route-graph.style";
 
 /** The rain and temperature at each stop along the trip, on one time axis with the nights
- * squeezed, summed up in its caption and listed in a table for those who can't see it. */
+ * squeezed (or by km, with the weather now, without a departure), summed up in its caption and
+ * listed in a table for those who can't see it. */
 export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
   const t = useTranslations("trip");
   if (!graph) return null;
@@ -129,7 +130,7 @@ export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
           ))}
           {graph.towns.map((town) => (
             <TownLabel key={town.id} x={town.textX} y={LAYOUT.town.timeY} anchor={town.anchor}>
-              {town.time}
+              {town.position}
             </TownLabel>
           ))}
         </GraphFrame>
@@ -141,7 +142,7 @@ export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
             <thead>
               <tr>
                 <GraphHeadCell>{t("graphPlace")}</GraphHeadCell>
-                <GraphHeadCell>{t("graphArrival")}</GraphHeadCell>
+                <GraphHeadCell>{graph.positionHeading}</GraphHeadCell>
                 <GraphHeadCell>{t("graphWeather")}</GraphHeadCell>
                 <GraphHeadCell>{t("graphTemperature")}</GraphHeadCell>
                 <GraphHeadCell>{t("graphRain")}</GraphHeadCell>
@@ -152,7 +153,7 @@ export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
               {graph.rows.map((row) => (
                 <GraphRow key={row.id}>
                   <GraphPlaceCell>{row.name}</GraphPlaceCell>
-                  <GraphCell>{row.time}</GraphCell>
+                  <GraphCell>{row.position}</GraphCell>
                   <GraphCell>{row.condition}</GraphCell>
                   <GraphCell>{row.temperature}</GraphCell>
                   <GraphCell>{row.rain}</GraphCell>

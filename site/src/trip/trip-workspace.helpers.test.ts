@@ -11,8 +11,10 @@ import {
   departureTyped,
   driveNote,
   durationText,
+  placesOf,
   placeText,
   routeCards,
+  routeOnFind,
   samePlaces,
   sameSpot,
   stopRows,
@@ -48,6 +50,31 @@ describe("sameSpot and samePlaces", () => {
     expect(samePlaces(trip, { from: renamed, via: null, to: { ...split } })).toBe(true);
     expect(samePlaces(trip, { ...trip, via: zagreb })).toBe(false);
     expect(samePlaces(trip, { ...trip, to: zagreb })).toBe(false);
+  });
+});
+
+describe("placesOf and routeOnFind", () => {
+  const zagreb = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
+  const lisbon = {
+    id: "l",
+    name: "Lisbon",
+    country: "Portugal",
+    latitude: 38.72,
+    longitude: -9.13,
+  };
+  const waiting = { from: zagreb, via: null, to: lisbon, route: 2 };
+
+  it("takes only the places", () => {
+    expect(placesOf(waiting)).toEqual({ from: zagreb, via: null, to: lisbon });
+  });
+
+  it("keeps a kept trip's route while its places wait unchanged", () => {
+    expect(routeOnFind(placesOf(waiting), waiting)).toBe(2);
+  });
+
+  it("starts from the first route for other places, or with none waiting", () => {
+    expect(routeOnFind({ ...placesOf(waiting), via: zagreb }, waiting)).toBe(0);
+    expect(routeOnFind(placesOf(waiting), null)).toBe(0);
   });
 });
 
@@ -217,6 +244,27 @@ describe("stopRows", () => {
       wind: "14 km/h",
     });
     expect(rows[2]).toMatchObject({ weather: null, note: "No forecast yet" });
+  });
+
+  it("shows no chance of rain where the forecast gives none", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
+    const hours = [[{ ...weather(departure), precipitationProbability: null }]];
+    const [row] = stopRows(stops.slice(0, 1), nonStop, times, { days, hours }, t, "UTC");
+    expect(row?.weather).toMatchObject({ rain: "0.4 mm", chance: null });
+  });
+
+  it("shows the weather without the rain where the forecast gives no amount", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
+    const hours = [[{ ...weather(departure), precipitation: null }]];
+    const [row] = stopRows(stops.slice(0, 1), nonStop, times, { days, hours }, t, "UTC");
+    expect(row?.weather).toMatchObject({ condition: "Slight rain", rain: null });
+  });
+
+  it("says an hour left out of the answer has no forecast, not that it lies beyond", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
+    const hours = [[weather(departure - 3_600_000), weather(departure + 3_600_000)]];
+    const [row] = stopRows(stops.slice(0, 1), nonStop, times, { days, hours }, t, "UTC");
+    expect(row).toMatchObject({ weather: null, note: "No forecast for this hour" });
   });
 
   it("shows no weather while the forecast loads", () => {

@@ -41,7 +41,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   for the chosen one, a town about every N km is listed (within 15% of it, a bigger town a
   little further preferred over a small one on the mark, a km mark where none is near; never
   closer than a third of N to the via place or the end) with the time the car gets
-  there and the forecast then (condition, temperature, rain in mm and its chance, wind).
+  there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
+  or the chance left out where the forecast gives none).
   Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure already past moves to
@@ -54,8 +55,20 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight
   starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
-  ending "; forecast until Lyon" when the forecast stops short of the trip's end), and "Show as
+  ending "; forecast until Lyon" when the forecast stops short of the trip's end, and never
+  saying dry while a stop's rain amount is unknown), and "Show as
   table" lists the same figures per stop.
+- **When to leave** (on `/route`, once the stops are listed): "When to leave?" asks for the
+  whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00
+  to 20:00 on each day whose whole trip (with its days of driving) the forecast holds, by the
+  weather on the way: rain weighed by its chance (by its amount alone where the forecast gives
+  no chance), snow and freezing rain counting double, storms, strong wind and fog added, each
+  stop for the driving time it stands for. It names the best departure (the earlier on a tie),
+  the best on each of the next two other days, and where the departure set ranks, or that it is
+  about as good (close to the best and the same word on its weather), or that its trip runs
+  past the forecast or reaches an hour the forecast leaves out or gives no rain amount for,
+  which no departure is compared on; "Leave then" sets that departure.
+  Without a departure, the same advice without a rank. Nothing is asked until pressed.
 - **Driving per day** (on `/route`): without it, arrivals assume driving without stops. List
   the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
   later days, say 4 h, then 8 h a day): each day ends at the last stop reached within its hours
