@@ -1,15 +1,43 @@
+import { listContent } from "@/accounts/merge-lists";
 import { clearDays, hasDays, setCityDay } from "@/cities/city-lists";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
+
+/** The saved list the cities were opened from or last saved as, and its `stamp` as it was
+ * stored then, which tells whether it changed since. */
+export interface TripList {
+  id: string;
+  stamp: string;
+}
 
 /** The cities being looked at and, when they have days, the date of the trip's first day. */
 export interface WorkingTrip {
   cities: ListCity[];
   start?: string;
+  list?: TripList;
 }
 
-/** The trip of `cities` starting on `start`, which only a trip with days keeps. */
-export const tripOf = (cities: ListCity[], start: string | undefined): WorkingTrip =>
-  hasDays(cities) && start ? { cities, start } : { cities };
+/** A short hash of what a list holds beyond its name (`listContent`), so the working trip can
+ * tell whether the list it came from changed without keeping a copy of it. */
+export function listStamp(list: Pick<SavedCityList, "start" | "cities">): string {
+  // FNV-1a, 32 bits: no security rests on it, only telling two versions of a list apart.
+  let hash = 0x811c9dc5;
+  for (const char of listContent(list)) {
+    hash ^= char.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+/** The trip of `cities` starting on `start`, which only a trip with days keeps, from the saved
+ * `list`, which an empty trip drops. */
+export function tripOf(
+  cities: ListCity[],
+  start: string | undefined,
+  list?: TripList,
+): WorkingTrip {
+  const trip = hasDays(cities) && start ? { cities, start } : { cities };
+  return list && cities.length > 0 ? { ...trip, list } : trip;
+}
 
 /** Where a change is made: the comparison's `shown` day, from which its rows count, or another
  * view, which shows no day of the trip. */
@@ -25,7 +53,7 @@ export const tripWithCities = (
   trip: WorkingTrip,
   cities: ListCity[],
   { shown, compare }: TripView,
-) => tripOf(cities, compare ? shown : trip.start);
+) => tripOf(cities, compare ? shown : trip.start, trip.list);
 
 /** The first day to save the trip with, by the same rule; none without days. */
 export const tripStart = (trip: WorkingTrip, view: TripView) =>
@@ -54,11 +82,24 @@ export const tripWithDay = (trip: WorkingTrip, id: string, day: number, shown: s
   tripWithCities(trip, setCityDay(trip.cities, id, day), { shown, compare: true });
 
 /** Every place back on the first day, so the trip has no first day of its own. */
-export const tripWithoutDays = (trip: WorkingTrip): WorkingTrip => ({
-  cities: clearDays(trip.cities),
-});
+export const tripWithoutDays = (trip: WorkingTrip): WorkingTrip =>
+  tripOf(clearDays(trip.cities), undefined, trip.list);
 
 /** The trip after the comparison steps to `date`: with days, the whole trip moves with it. */
 export function steppedTrip(trip: WorkingTrip, date: string): WorkingTrip {
   return hasDays(trip.cities) && trip.start !== date ? { ...trip, start: date } : trip;
+}
+
+/** The working trip (`snapshot`, as it is when a save's answer lands) once saved as `saved`:
+ * from that list, with its stamp, when its cities are still the list's (a step meanwhile only
+ * moves its start), taking the list's first day when it had none; null when they changed
+ * meanwhile and aren't that list. */
+export function tripSavedAs(snapshot: WorkingTrip, saved: SavedCityList): WorkingTrip | null {
+  if (listContent({ cities: snapshot.cities }) !== listContent({ cities: saved.cities })) {
+    return null;
+  }
+  return tripOf(snapshot.cities, snapshot.start ?? saved.start, {
+    id: saved.id,
+    stamp: listStamp(saved),
+  });
 }

@@ -3,6 +3,7 @@ import {
   isCity,
   isDay,
   isIsoDate,
+  isListId,
   isSavedList,
   type ListCity,
   nameKey,
@@ -67,7 +68,11 @@ function readArray(storage: CityStorage, key: string): unknown[] | null {
 /** The cities and first day in the text stored under `CITIES_KEY` (one key, so another tab's
  * change or a refused write never leaves them out of step; earlier versions wrote the bare list
  * of cities); anything unreadable is dropped. */
-export function storedTrip(text: string | null): { cities: ListCity[]; start?: string } {
+export function storedTrip(text: string | null): {
+  cities: ListCity[];
+  start?: string;
+  list?: { id: string; stamp: string };
+} {
   if (text === null) return { cities: [] };
   const parsed = parseJson(text);
   const trip = Array.isArray(parsed) ? { cities: parsed } : parsed;
@@ -76,7 +81,10 @@ export function storedTrip(text: string | null): { cities: ListCity[]; start?: s
     return { cities: [] };
   }
   const cities = trip.cities.filter(isCity).map(readCity);
-  return isIsoDate(trip.start) ? { cities, start: trip.start } : { cities };
+  const read = isIsoDate(trip.start) ? { cities, start: trip.start } : { cities };
+  const list = trip.list;
+  if (!isRecord(list) || !isListId(list.id) || typeof list.stamp !== "string") return read;
+  return { ...read, list: { id: list.id, stamp: list.stamp } };
 }
 
 /** The entries that are whole lists; one that isn't is skipped, not the others. */

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  listStamp,
   loadedTrip,
   steppedTrip,
+  tripOf,
+  tripSavedAs,
   tripStart,
   tripWithCities,
   tripWithDay,
@@ -72,5 +75,72 @@ describe("working trip", () => {
     expect(steppedTrip(trip, "2026-12-25")).toBe(trip);
     const plain = { cities: [lisbon] };
     expect(steppedTrip(plain, "2026-12-26")).toBe(plain);
+  });
+});
+
+describe("the list the trip came from", () => {
+  const from = { id: "l", stamp: "abc" };
+  const trip = { cities: list.cities, start: "2026-12-25", list: from };
+  const shown = { shown: "2026-12-21", compare: true };
+
+  it("is kept by every change to the trip", () => {
+    expect(tripWithCities(trip, [...trip.cities, { ...lisbon, id: "c" }], shown).list).toBe(from);
+    expect(tripWithCities(trip, [lisbon], shown).list).toBe(from);
+    expect(tripWithCities(trip, trip.cities.toReversed(), shown).list).toBe(from);
+    expect(tripWithDay(trip, "a", 1, "2026-12-21").list).toBe(from);
+    expect(tripWithoutDays(trip).list).toBe(from);
+    expect(steppedTrip(trip, "2026-12-26").list).toBe(from);
+  });
+
+  it("is dropped with the last city", () => {
+    expect(tripWithCities(trip, [], shown)).toEqual({ cities: [] });
+    expect(tripOf([], undefined, from)).toEqual({ cities: [] });
+  });
+});
+
+describe("listStamp", () => {
+  it("is the same for the same content, its fields in any order, day 0 or none, any name", () => {
+    const reordered = {
+      start: list.start,
+      cities: [
+        { longitude: -9.1, latitude: 38.7, country: "Portugal", name: "Lisbon", id: "a", day: 0 },
+        list.cities[1] ?? lisbon,
+      ],
+    };
+    expect(listStamp(reordered)).toBe(listStamp(list));
+    const renamed = { ...list, name: "Renamed" };
+    expect(listStamp(renamed)).toBe(listStamp(list));
+  });
+
+  it("differs for a changed place or first day", () => {
+    expect(listStamp({ ...list, cities: [lisbon] })).not.toBe(listStamp(list));
+    expect(listStamp({ ...list, start: "2026-12-26" })).not.toBe(listStamp(list));
+  });
+});
+
+describe("tripSavedAs", () => {
+  const saved = { ...list, id: "new" };
+  const stamp = { id: "new", stamp: listStamp(saved) };
+
+  it("ties a trip whose cities are the list's to it", () => {
+    expect(tripSavedAs({ cities: list.cities, start: "2026-12-25" }, saved)).toEqual({
+      cities: list.cities,
+      start: "2026-12-25",
+      list: stamp,
+    });
+  });
+
+  it("keeps a start stepped meanwhile", () => {
+    expect(tripSavedAs({ cities: list.cities, start: "2026-12-27" }, saved)?.start).toBe(
+      "2026-12-27",
+    );
+  });
+
+  it("takes the list's first day for a trip with days and none", () => {
+    expect(tripSavedAs({ cities: list.cities }, saved)?.start).toBe("2026-12-25");
+  });
+
+  it("is null when the cities changed meanwhile", () => {
+    expect(tripSavedAs({ cities: [lisbon] }, saved)).toBeNull();
   });
 });

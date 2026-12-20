@@ -87,6 +87,31 @@ describe("citiesStore", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the list the trip came from, stored and from another tab", () => {
+    const storage = memoryStorage();
+    const events = new EventTarget();
+    const list = { id: "trip", stamp: "abc" };
+    const store = createCitiesStore(() => storage, events);
+    store.subscribe(() => {});
+    store.set({ cities: [lisbon], list });
+    expect(JSON.parse(storage.items.get("weather-cities") ?? "")).toEqual({
+      cities: [lisbon],
+      list,
+    });
+    expect(createCitiesStore(() => storage, null).getSnapshot()).toEqual({
+      cities: [lisbon],
+      list,
+    });
+
+    const other = { id: "other", stamp: "def" };
+    storage.items.set(
+      "weather-cities",
+      JSON.stringify({ cities: [oslo], start: "2026-12-25", list: other }),
+    );
+    events.dispatchEvent(new Event("storage"));
+    expect(store.getSnapshot()).toEqual({ cities: [oslo], start: "2026-12-25", list: other });
+  });
+
   it("keeps a change storage refused when another key changes", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const storage = memoryStorage();

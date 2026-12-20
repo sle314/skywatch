@@ -1,7 +1,13 @@
 import { recallCityList } from "@/cities/city-lists";
 import { coordinates } from "@/cities/coordinates";
 import type { SavedCityList } from "@/cities/list-validation";
-import { loadedStart, loadedTrip, type WorkingTrip } from "@/cities/working-trip";
+import {
+  listStamp,
+  loadedStart,
+  loadedTrip,
+  tripOf,
+  type WorkingTrip,
+} from "@/cities/working-trip";
 import type { Translate } from "@/i18n";
 import { daysFrom } from "@/i18n/format";
 import type { SiteView } from "@/layout/view-switcher.helpers";
@@ -55,10 +61,15 @@ export const dateHref = (path: string, date: string | null) =>
   date ? `${path}?date=${date}` : path;
 
 /** A saved list opened in Compare cities from another page: the trip it becomes (a copy, so
- * changing it never changes the list) and the address to go to, on its first day. */
+ * changing it never changes the list), from that list as it was read, and the address to go to,
+ * on its first day. */
 export function compareOpening(list: SavedCityList, today: Date) {
-  const { trip, date } = listOpening("compare", { ...list, cities: recallCityList(list) }, today);
-  return { trip, href: dateHref("/", date) };
+  const opened = listOpening("compare", { ...list, cities: recallCityList(list) }, today);
+  const from = { id: list.id, stamp: listStamp(list) };
+  return {
+    trip: tripOf(opened.trip.cities, opened.trip.start, from),
+    href: dateHref("/", opened.date),
+  };
 }
 
 /** The day the address asks for; the comparison falls back to the trip's own first day, so

@@ -117,6 +117,23 @@ describe("current cities", () => {
     expect(storedTrip(JSON.stringify({ start: "2026-12-25" }))).toEqual({ cities: [] });
   });
 
+  it("reads the list the trip came from only with a list id and a stamp", () => {
+    const list = { id: "trip", stamp: "abc" };
+    expect(storedTrip(JSON.stringify({ cities: [london], list }))).toEqual({
+      cities: [london],
+      list,
+    });
+    expect(
+      storedTrip(JSON.stringify({ cities: [london], list: { id: "", stamp: "abc" } })),
+    ).toEqual({
+      cities: [london],
+    });
+    expect(storedTrip(JSON.stringify({ cities: [london], list: { id: "trip" } }))).toEqual({
+      cities: [london],
+    });
+    expect(storedTrip(JSON.stringify({ cities: [london] }))).toEqual({ cities: [london] });
+  });
+
   it("drops a city whose coordinates can't be a place on Earth", () => {
     const stored = [
       london,

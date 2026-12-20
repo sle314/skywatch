@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { listStamp } from "@/cities/working-trip";
 import {
   askedDate,
   compareOpening,
@@ -118,7 +119,11 @@ describe("compareOpening", () => {
   it("opens a list in the comparison on its first day, moved within the forecast", () => {
     const opened = compareOpening(list, today);
     expect(opened).toEqual({
-      trip: { cities: list.cities, start: "2026-12-19" },
+      trip: {
+        cities: list.cities,
+        start: "2026-12-19",
+        list: { id: "l", stamp: listStamp(list) },
+      },
       href: "/?date=2026-12-19",
     });
     // A copy: changing the trip never changes the list.

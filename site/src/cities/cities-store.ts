@@ -14,8 +14,8 @@ export interface CitiesStore {
 const NONE: WorkingTrip = { cities: [] };
 
 function tripFromText(text: string | null): WorkingTrip {
-  const { cities, start } = storedTrip(text);
-  return tripOf(cities, start);
+  const { cities, start, list } = storedTrip(text);
+  return tripOf(cities, start, list);
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
