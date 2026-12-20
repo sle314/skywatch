@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  FORECAST_PLACES_PER_REQUEST,
   forecastDays,
   forecastUrl,
+  inRequests,
   MAX_FORECAST_DAYS,
   PERIOD_HOURS,
   parseCitySearch,
   parseForecast,
+  parseForecasts,
   parseRouteForecast,
+  placeKey,
   routeForecastKey,
   routeForecastUrl,
   searchUrl,
@@ -26,11 +30,22 @@ const hourly = (time: string[], temperature: (number | null)[]) => ({
 
 describe("forecastUrl", () => {
   it("asks for the whole forecast in the place's own time zone", () => {
-    const url = new URL(forecastUrl({ latitude: 38.7, longitude: -9.1 }));
+    const url = new URL(forecastUrl([{ latitude: 38.7, longitude: -9.1 }]));
     expect(url.origin).toBe("https://api.open-meteo.com");
     expect(url.searchParams.get("forecast_days")).toBe(String(MAX_FORECAST_DAYS));
     expect(url.searchParams.get("timezone")).toBe("auto");
     expect(url.searchParams.get("hourly")).toContain("temperature_2m");
+  });
+
+  it("asks for several places at once, each to 4 decimals like its cache key", () => {
+    const places = [
+      { latitude: 38.7, longitude: -9.1 },
+      { latitude: 59.912734, longitude: 10.746093 },
+    ];
+    const url = new URL(forecastUrl(places));
+    expect(url.searchParams.get("latitude")).toBe("38.7000,59.9127");
+    expect(url.searchParams.get("longitude")).toBe("-9.1000,10.7461");
+    expect(places.map(placeKey)).toEqual(["38.7000,-9.1000", "59.9127,10.7461"]);
   });
 
   it("escapes search text", () => {
@@ -151,6 +166,30 @@ describe("routeForecastUrl", () => {
       "precipitation_probability",
       "wind_speed_10m",
     ]);
+  });
+});
+
+describe("inRequests", () => {
+  it("splits places into groups of the size given, in order, the last one shorter", () => {
+    expect(inRequests([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(inRequests([1, 2], 2)).toEqual([[1, 2]]);
+    expect(inRequests([], 2)).toEqual([]);
+  });
+});
+
+describe("FORECAST_PLACES_PER_REQUEST", () => {
+  it("keeps a whole-forecast answer under 0.6 MB, at the e2e fixture's size per hour", () => {
+    const hoursPerFixture = lisbon.hourly.time.length;
+    const placeBytes = (JSON.stringify(lisbon).length * MAX_FORECAST_DAYS * 24) / hoursPerFixture;
+    expect(placeBytes * FORECAST_PLACES_PER_REQUEST).toBeLessThan(600_000);
+  });
+});
+
+describe("parseForecasts", () => {
+  it("reads one place's object or several places' list, each on its own", () => {
+    expect(parseForecasts(lisbon, 1)?.[0]).toEqual(parseForecast(lisbon));
+    expect(parseForecasts([lisbon, {}], 2)?.map((days) => days !== null)).toEqual([true, false]);
+    expect(parseForecasts([lisbon], 2)).toBeNull();
   });
 });
 

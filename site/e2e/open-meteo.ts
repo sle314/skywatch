@@ -20,8 +20,8 @@ export const oslo = {
 };
 
 const FORECASTS: Record<string, string> = {
-  [String(lisbon.latitude)]: "forecast-lisbon",
-  [String(oslo.latitude)]: "forecast-oslo",
+  [lisbon.latitude.toFixed(4)]: "forecast-lisbon",
+  [oslo.latitude.toFixed(4)]: "forecast-oslo",
 };
 
 const FIRST_HOUR = Date.parse("2026-12-19T00:00:00Z") / 1000;
@@ -47,8 +47,8 @@ function routeForecast() {
 /** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to 09:00
  * that morning in Zagreb. An instant, not a local time: the runner's time zone differs (UTC
  * in CI). Tests never reach the real service. A place with no fixture of its own gets the
- * `anyForecast` fixture when one is named, else an error. Answers how many forecast requests it
- * has served. */
+ * `anyForecast` fixture when one is named, else its whole request fails, as the app asks for
+ * places shown together in one request. Answers how many forecast requests it has served. */
 export async function fakeOpenMeteo(
   page: Page,
   { failForecasts = false, anyForecast = null as string | null } = {},
@@ -64,9 +64,14 @@ export async function fakeOpenMeteo(
       return route.fulfill({ json: count === 1 ? places[0] : places });
     }
     if (url.pathname === "/v1/forecast") {
-      const name = FORECASTS[url.searchParams.get("latitude") ?? ""] ?? anyForecast;
-      if (failForecasts || !name) return route.fulfill({ status: 500, body: "{}" });
-      return route.fulfill({ contentType: "application/json", body: fixture(name) });
+      const latitudes = (url.searchParams.get("latitude") ?? "").split(",");
+      const names = latitudes.map((latitude) => FORECASTS[latitude] ?? anyForecast);
+      if (failForecasts || !names.every((name) => name !== null)) {
+        return route.fulfill({ status: 500, body: "{}" });
+      }
+      const bodies = names.map(fixture);
+      const body = bodies.length === 1 ? bodies[0] : `[${bodies.join(",")}]`;
+      return route.fulfill({ contentType: "application/json", body });
     }
     if (url.pathname === "/v1/search") {
       const query = (url.searchParams.get("name") ?? "").toLowerCase();

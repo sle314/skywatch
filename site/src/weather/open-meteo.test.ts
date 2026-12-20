@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchRouteForecast } from "@/weather/open-meteo";
-import { ROUTE_BATCH } from "@/weather/open-meteo.helpers";
+import { fetchForecasts, fetchRouteForecast } from "@/weather/open-meteo";
+import {
+  FORECAST_PLACES_PER_REQUEST,
+  ROUTE_PLACES_PER_REQUEST,
+} from "@/weather/open-meteo.helpers";
+import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
 
 const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
 
@@ -21,7 +25,7 @@ afterEach(() => {
 });
 
 describe("fetchRouteForecast", () => {
-  const places = Array.from({ length: ROUTE_BATCH * 2 + 5 }, (_, index) => ({
+  const places = Array.from({ length: ROUTE_PLACES_PER_REQUEST * 2 + 5 }, (_, index) => ({
     latitude: index % 90,
     longitude: 15,
   }));
@@ -51,5 +55,144 @@ describe("fetchRouteForecast", () => {
     vi.stubGlobal("fetch", fetch);
     expect(await fetchRouteForecast([], days)).toEqual({ ok: true, value: [] });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchForecasts", () => {
+  const places = Array.from({ length: FORECAST_PLACES_PER_REQUEST + 2 }, (_, index) => ({
+    latitude: index,
+    longitude: 15,
+  }));
+
+  /** Answers every place with Lisbon's forecast, except latitude 1, which gets no hours. */
+  const answer = (url: string) => {
+    const latitudes = (new URL(url).searchParams.get("latitude") ?? "").split(",");
+    return Response.json(latitudes.map((latitude) => (latitude === "1.0000" ? {} : lisbon)));
+  };
+
+  it("asks a batch at a time, and a place whose answer can't be read fails alone", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn(async (url: string) => answer(url));
+    vi.stubGlobal("fetch", fetch);
+    const forecasts = await Promise.all(fetchForecasts(places));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(forecasts.map((forecast) => forecast.ok)).toEqual(
+      places.map((place) => place.latitude !== 1),
+    );
+  });
+
+  it("fails a whole batch whose answer holds the wrong number of places, warning once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([lisbon])),
+    );
+    const forecasts = await Promise.all(fetchForecasts(places.slice(0, 3)));
+    expect(forecasts.map((forecast) => forecast.ok)).toEqual([false, false, false]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a hundred places in five requests, at most three at a time, in order", async () => {
+    let open = 0;
+    let mostOpen = 0;
+    const fetch = vi.fn(async (url: string) => {
+      open++;
+      mostOpen = Math.max(mostOpen, open);
+      // Later requests answer first, so the order comes from the batches, not the answers.
+      await new Promise((resolve) => setTimeout(resolve, 10 - fetch.mock.calls.length));
+      open--;
+      return answer(url);
+    });
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const hundred = Array.from({ length: 100 }, (_, index) => ({ latitude: index, longitude: 15 }));
+    const forecasts = await Promise.all(fetchForecasts(hundred));
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(mostOpen).toBe(3);
+    expect(forecasts.map((forecast) => forecast.ok)).toEqual(
+      hundred.map((place) => place.latitude !== 1),
+    );
+  });
+
+  it("answers a request's places as it arrives, before a slower request's", async () => {
+    let answerSlow = () => {};
+    const fetch = vi.fn(async (url: string) => {
+      if (fetch.mock.calls.length === 2) {
+        await new Promise<void>((resolve) => {
+          answerSlow = resolve;
+        });
+      }
+      return answer(url);
+    });
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const forecasts = fetchForecasts(places);
+    const first = await forecasts[0];
+    expect(first?.ok).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    let lastAnswered = false;
+    void forecasts.at(-1)?.then(() => {
+      lastAnswered = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(lastAnswered).toBe(false);
+    answerSlow();
+    expect((await forecasts.at(-1))?.ok).toBe(true);
+  });
+
+  it("fails the places of a request that throws, and still asks those queued behind it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const unreadable = {
+      get hourly() {
+        throw new Error("unreadable");
+      },
+    };
+    const fetch = vi.fn(async (url: string) => {
+      const response = answer(url);
+      if (fetch.mock.calls.length === 1) {
+        const locations = Array.from({ length: FORECAST_PLACES_PER_REQUEST }, () => unreadable);
+        vi.spyOn(response, "json").mockResolvedValue(locations);
+      }
+      return response;
+    });
+    vi.stubGlobal("fetch", fetch);
+    const many = Array.from({ length: FORECAST_PLACES_PER_REQUEST * 6 }, (_, index) => ({
+      latitude: index + 2,
+      longitude: 15,
+    }));
+    const forecasts = await Promise.all(fetchForecasts(many));
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(forecasts.map((forecast) => forecast.ok)).toEqual(
+      many.map((_, index) => index >= FORECAST_PLACES_PER_REQUEST),
+    );
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks each place alone when Open-Meteo refuses their request, so only the bad one fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const outOfRange = (url: string) =>
+      new URL(url).searchParams.get("latitude")?.includes("95.0000");
+    const fetch = vi.fn(async (url: string) =>
+      outOfRange(url) ? new Response("{}", { status: 400 }) : answer(url),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const asked = [2, 95, 3].map((latitude) => ({ latitude, longitude: 15 }));
+    const forecasts = await Promise.all(fetchForecasts(asked));
+    expect(forecasts.map((forecast) => forecast.ok)).toEqual([true, false, true]);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("fails every place of a request that fails, and only those", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn(async (url: string) =>
+      fetch.mock.calls.length === 1 ? new Response("", { status: 500 }) : answer(url),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const forecasts = await Promise.all(fetchForecasts(places));
+    expect(forecasts.filter((forecast) => !forecast.ok)).toHaveLength(FORECAST_PLACES_PER_REQUEST);
+    expect(forecasts.slice(FORECAST_PLACES_PER_REQUEST).every((forecast) => forecast.ok)).toBe(
+      true,
+    );
   });
 });

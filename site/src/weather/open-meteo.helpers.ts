@@ -28,10 +28,24 @@ const HOURLY = {
 
 type Field = keyof typeof HOURLY;
 
-export function forecastUrl(city: Pick<City, "latitude" | "longitude">): string {
+/** Degrees to 4 decimals, about 11 m: finer than the forecast grid, and it keeps a request for
+ * `ROUTE_PLACES_PER_REQUEST` places a short address. */
+const coordinate = (degrees: number) => degrees.toFixed(4);
+
+/** Names a place's spot, as asked for, for sharing and caching its forecast. */
+export const placeKey = (place: Pick<City, "latitude" | "longitude">) =>
+  `${coordinate(place.latitude)},${coordinate(place.longitude)}`;
+
+const coordinateParams = (places: Pick<City, "latitude" | "longitude">[]) => ({
+  latitude: places.map((place) => coordinate(place.latitude)).join(","),
+  longitude: places.map((place) => coordinate(place.longitude)).join(","),
+});
+
+/** One request for the whole forecast at up to `FORECAST_PLACES_PER_REQUEST` places, each in
+ * its own time zone. */
+export function forecastUrl(places: Pick<City, "latitude" | "longitude">[]): string {
   const params = new URLSearchParams({
-    latitude: String(city.latitude),
-    longitude: String(city.longitude),
+    ...coordinateParams(places),
     hourly: Object.values(HOURLY).join(","),
     forecast_days: String(MAX_FORECAST_DAYS),
     timezone: "auto",
@@ -156,18 +170,42 @@ export function forecastDays(trip: Span, now: number): Span {
 /** "2026-12-19", the UTC day as Open-Meteo reads a date. */
 const utcDate = (instant: number) => new Date(instant).toISOString().slice(0, 10);
 
-/** Places per request: more make an address too long for some servers and proxies. */
-export const ROUTE_BATCH = 100;
+/** Places per route forecast request: more make an address too long for some servers and
+ * proxies. */
+export const ROUTE_PLACES_PER_REQUEST = 100;
 
-/** One request for the hourly forecast at up to `ROUTE_BATCH` places over `days`, timed in UTC
- * so every place's hours line up with instants along a trip. */
+/** Places per whole-forecast request. A place's 16 days answer about 27 KB (an e2e fixture's 4
+ * days, 6.8 KB unformatted, times 4), so 20 places is about 0.55 MB: three at a time arrive within
+ * the 10-second timeout at about 1.3 Mbit/s, where 100 places (2.7 MB) would need 2.2. */
+export const FORECAST_PLACES_PER_REQUEST = 20;
+
+/** `places` in groups of `size`, in order. */
+export const inRequests = <T>(places: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(places.length / size) }, (_, index) =>
+    places.slice(index * size, (index + 1) * size),
+  );
+
+/** The answer's locations, in the order asked, or null when it doesn't hold `count` of them.
+ * Open-Meteo answers one place as an object and several as a list. */
+const locationsOf = (json: unknown, count: number): unknown[] | null => {
+  const locations = Array.isArray(json) ? json : [json];
+  return locations.length === count ? locations : null;
+};
+
+/** Each place's days, in the order asked (null for one that isn't a forecast), or null when the
+ * answer doesn't hold `count` places. */
+export function parseForecasts(json: unknown, count: number): (DayForecast[] | null)[] | null {
+  return locationsOf(json, count)?.map((location) => parseForecast(location)) ?? null;
+}
+
+/** One request for the hourly forecast at up to `ROUTE_PLACES_PER_REQUEST` places over `days`,
+ * timed in UTC so every place's hours line up with instants along a trip. */
 export function routeForecastUrl(
   places: Pick<City, "latitude" | "longitude">[],
   days: Span,
 ): string {
   const params = new URLSearchParams({
-    latitude: places.map((place) => place.latitude.toFixed(4)).join(","),
-    longitude: places.map((place) => place.longitude.toFixed(4)).join(","),
+    ...coordinateParams(places),
     hourly: ROUTE_HOURLY.join(","),
     start_date: utcDate(days.from),
     end_date: utcDate(days.to),
@@ -198,17 +236,13 @@ function timedHours(location: unknown): TimedWeather[] | null {
   });
 }
 
-/** Each place's hours, in the order asked, or null when the answer doesn't hold `count` places.
- * Open-Meteo answers one place as an object and several as a list. */
+/** Each place's hours, in the order asked, or null when the answer doesn't hold `count` places. */
 export function parseRouteForecast(json: unknown, count: number): TimedWeather[][] | null {
-  const locations = Array.isArray(json) ? json : [json];
-  if (locations.length !== count) return null;
-  const hours = locations.map(timedHours);
-  return hours.every((entry) => entry !== null) ? hours : null;
+  const hours = locationsOf(json, count)?.map(timedHours);
+  return hours?.every((entry) => entry !== null) ? hours : null;
 }
 
 /** Names one route forecast, its places and days, for sharing and caching it. */
 export function routeForecastKey(places: Pick<City, "latitude" | "longitude">[], days: Span) {
-  const spots = places.map((place) => `${place.latitude.toFixed(4)},${place.longitude.toFixed(4)}`);
-  return `${utcDate(days.from)}/${utcDate(days.to)}/${spots.join(";")}`;
+  return `${utcDate(days.from)}/${utcDate(days.to)}/${places.map(placeKey).join(";")}`;
 }
