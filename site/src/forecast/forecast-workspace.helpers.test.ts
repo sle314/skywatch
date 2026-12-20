@@ -7,7 +7,6 @@ import {
   dateToKeep,
   daysToReach,
   leastDays,
-  listOpening,
   selectedCity,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
@@ -75,38 +74,6 @@ describe("leastDays", () => {
   });
 });
 
-describe("listOpening", () => {
-  const today = new Date(2026, 11, 19, 9);
-  const list = {
-    id: "l",
-    name: "Trip",
-    cities: [lisbon, { ...oslo, day: 2 }],
-    start: "2026-12-25",
-  };
-
-  it("opens a list as its trip, on its first day only in the comparison", () => {
-    expect(listOpening("compare", list, today)).toEqual({
-      trip: { cities: list.cities, start: "2026-12-25" },
-      date: "2026-12-25",
-    });
-    expect(listOpening("city", list, today).date).toBeNull();
-    expect(listOpening("compare", { ...list, start: undefined }, today).date).toBeNull();
-  });
-
-  it("moves a past first day to today, for the trip and the day shown alike", () => {
-    const opened = listOpening("compare", { ...list, start: "2026-12-01" }, today);
-    expect(opened.trip.start).toBe("2026-12-19");
-    expect(opened.date).toBe("2026-12-19");
-  });
-
-  it("shows the first day of a list without days, which keeps none as its trip's", () => {
-    // A route saved from a departure whose places are all reached on the day it leaves.
-    const opened = listOpening("compare", { ...list, cities: [lisbon, oslo] }, today);
-    expect(opened.trip).toEqual({ cities: [lisbon, oslo] });
-    expect(opened.date).toBe("2026-12-25");
-  });
-});
-
 describe("compareOpening", () => {
   const today = new Date(2026, 11, 19, 9);
   const list = {
@@ -122,7 +89,7 @@ describe("compareOpening", () => {
       trip: {
         cities: list.cities,
         start: "2026-12-19",
-        list: { id: "l", stamp: listStamp(list) },
+        list: { id: "l", stamp: listStamp(list), tiedStart: "2026-12-19" },
       },
       href: "/?date=2026-12-19",
     });
@@ -132,6 +99,19 @@ describe("compareOpening", () => {
 
   it("opens a list without a first day on the comparison's own day", () => {
     expect(compareOpening({ ...list, start: undefined }, today).href).toBe("/");
+  });
+
+  it("keeps a first day within the forecast as it is", () => {
+    const opened = compareOpening({ ...list, start: "2026-12-25" }, today);
+    expect(opened.trip.start).toBe("2026-12-25");
+    expect(opened.href).toBe("/?date=2026-12-25");
+  });
+
+  it("shows the first day of a list without days, which keeps none as its trip's", () => {
+    // A route saved from a departure whose places are all reached on the day it leaves.
+    const opened = compareOpening({ ...list, cities: [lisbon, oslo], start: "2026-12-25" }, today);
+    expect(opened.trip.start).toBeUndefined();
+    expect(opened.href).toBe("/?date=2026-12-25");
   });
 });
 

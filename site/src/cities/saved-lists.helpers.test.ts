@@ -14,6 +14,7 @@ import {
   showsHeld,
   thrownAnswer,
   updateDraft,
+  whileBusy,
   withoutHeld,
 } from "@/cities/saved-lists.helpers";
 import { loadedTrip, tripStart } from "@/cities/working-trip";
@@ -32,7 +33,6 @@ describe("savedListsView", () => {
     }));
     const [row] = savedListsView([{ id: "a", name: "Trip", cities }], t);
     expect(row?.summary).toBe('savedLists.summary {"count":2,"days":1,"route":"Lisbon → Porto"}');
-    expect(row?.loadLabel).toBe('savedLists.loadList {"name":"Trip"}');
   });
 
   it("says how many days a list with days runs over", () => {
@@ -298,5 +298,20 @@ describe("a save answered from elsewhere", () => {
       answer: { ok: false as const, error: "signedOut" as const },
     };
     expect(answerHere(fromAccount, { place: "browser", account: null })).toBeNull();
+  });
+});
+
+describe("whileBusy", () => {
+  it("stays busy until the run settles, so no read starts during it, failed or not", async () => {
+    const states: boolean[] = [];
+    const setBusy = (busy: boolean) => states.push(busy);
+    let finish = (_value: string) => {};
+    const running = whileBusy(setBusy, () => new Promise<string>((done) => (finish = done)));
+    expect(states).toEqual([true]);
+    finish("saved");
+    await expect(running).resolves.toBe("saved");
+    expect(states).toEqual([true, false]);
+    await expect(whileBusy(setBusy, () => Promise.reject(new Error("down")))).rejects.toThrow();
+    expect(states).toEqual([true, false, true, false]);
   });
 });

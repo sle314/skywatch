@@ -15,7 +15,7 @@ export type ListsWorkspaceText = ListLibraryText & ListsPageText;
 export function useListsWorkspace(t: ListsWorkspaceText) {
   const router = useRouter();
   const editing = useSearchParams().get("edit");
-  const library = useListLibrary(true, t);
+  const library = useListLibrary(t, { active: true, withReport: true });
   return {
     library,
     editing,

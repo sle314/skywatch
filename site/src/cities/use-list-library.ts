@@ -23,6 +23,7 @@ import {
   rereadHere,
   showsHeld,
   thrownAnswer,
+  whileBusy,
   withoutHeld,
 } from "@/cities/saved-lists.helpers";
 import { useListPlace } from "@/cities/use-list-place";
@@ -45,8 +46,12 @@ export type ListLibrary = ReturnType<typeof useListLibrary>;
 
 /** The saved lists where they are kept (read while `active`, and again whenever that place or
  * account changes), what to say about them, and the changes every view of them makes: each
- * answer is tagged with the place and account it came from and dropped when either changed. */
-export function useListLibrary(active: boolean, t: ListLibraryText) {
+ * answer is tagged with the place and account it came from and dropped when either changed.
+ * Only the Lists page reads `withReport`, taking the report of a move of held lists to show. */
+export function useListLibrary(
+  t: ListLibraryText,
+  { active, withReport }: { active: boolean; withReport: boolean },
+) {
   const { place, account, expired, checkTimedOut } = useListPlace();
   // Null while the lists are on their way (or where they are kept isn't known yet).
   const [loaded, setLoaded] = useState<PlacedAnswer | null>(LOADING);
@@ -77,7 +82,7 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
     setBrowserLists(inBrowser);
     let current = true;
     setLoaded(LOADING);
-    listSource.read().then((answer) => {
+    listSource.read({ withReport }).then((answer) => {
       const read = { place, account, answer };
       if (!current || !isFromHere(read, listSource.where())) return;
       setLoaded(read);
@@ -85,7 +90,7 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
     return () => {
       current = false;
     };
-  }, [active, place, account]);
+  }, [active, place, account, withReport]);
 
   /** Reads the lists again without showing them loading, so a change written next builds on
    * what is stored now: the answer (a failed one leaves the lists shown as they were, for the
@@ -97,7 +102,7 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
     setBusy(true);
     let answer: ListsAnswer;
     try {
-      answer = await listSource.read();
+      answer = await listSource.read({ withReport });
     } catch (error) {
       answer = thrownAnswer(error, from.place);
     } finally {
@@ -119,8 +124,12 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
     return () => document.removeEventListener("visibilitychange", rereadOnShow);
   }, [active]);
 
-  /** Runs one change, showing `done` for its answer or why it failed; true when it succeeded. */
-  const change = async (run: () => Promise<ListsAnswer>, done: (answer: ListsAnswer) => string) => {
+  /** Runs one change, showing `done` for its answer or why it failed; the lists it answers once
+   * it succeeded, else null. */
+  const change = async (
+    run: () => Promise<ListsAnswer>,
+    done: (answer: ListsAnswer) => string,
+  ): Promise<SavedCityList[] | null> => {
     const from = listSource.where();
     setBusy(true);
     let answer: ListsAnswer;
@@ -135,15 +144,15 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
     if (!isFromHere(changed, listSource.where())) {
       // A session found expired or switched (`signedOut`) lands here too: it has its own note.
       setStatus(null);
-      return false;
+      return null;
     }
     if (!answer.ok) {
       setStatus({ text: listErrorText(answer.error, t), failed: true });
-      return false;
+      return null;
     }
     setLoaded(changed);
     setStatus({ text: done(answer), failed: false });
-    return true;
+    return answer.lists;
   };
 
   const confirmed = (question: string) => window.confirm(question);
@@ -182,15 +191,24 @@ export function useListLibrary(active: boolean, t: ListLibraryText) {
       setRefusals([]);
     },
     change,
+    /** Runs a change made outside `change` (the Save dialog's new list), holding off other
+     * changes and reads meanwhile, so a read made during it can't then show the lists from
+     * before it. */
+    whileBusy: <T>(run: () => Promise<T>) => whileBusy(setBusy, run),
     reread,
+    /** Shows the lists a change made elsewhere answered (dropped when already from elsewhere). */
+    took: (answer: ListsAnswer | null) => {
+      if (answer?.ok) setLoaded({ ...listSource.where(), answer });
+    },
     confirmed,
     /** Deletes the list after asking; true once it is gone. */
     remove: async (list: SavedCityList) => {
       if (!confirmed(t("savedLists.confirmDelete", { name: list.name }))) return false;
-      return change(
+      const lists = await change(
         async () => (holding ? listSource.removeHeld(list.id) : listSource.remove(list.id)),
         () => t("savedLists.deleted", { name: list.name }),
       );
+      return lists !== null;
     },
     /** Drops a list a move left held (one the account may refuse for good) from this browser. */
     removeHeld: (list: NotMovedList) => {

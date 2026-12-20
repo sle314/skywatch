@@ -6,6 +6,7 @@ import { addCity, removeCity } from "@/cities/city-lists";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import {
   steppedTrip,
+  tripSavedAs,
   tripStart,
   tripWithCities,
   tripWithDay,
@@ -21,7 +22,6 @@ import {
   type ForecastView,
   type HeadingText,
   leastDays,
-  listOpening,
   selectedCity,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
@@ -85,10 +85,12 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
     },
     onRemove: (id: string) => keepCities(removeCity(cities, id)),
     onReorder: keepCities,
-    onLoad: (list: SavedCityList) => {
-      const { trip: loaded, date: start } = listOpening(view, list, today);
-      setTrip(loaded);
-      if (start !== null) goTo(start);
+    trip,
+    // Read when the answer lands, up to seconds later: this or another tab may have changed the
+    // cities meanwhile, and only a trip that is still the saved list is tied to it.
+    onSaved: (saved: SavedCityList, sentStart?: string) => {
+      const next = tripSavedAs(citiesStore.getSnapshot(), saved, sentStart);
+      if (next) citiesStore.set(next);
     },
   };
 

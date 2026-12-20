@@ -132,6 +132,14 @@ describe("current cities", () => {
       cities: [london],
     });
     expect(storedTrip(JSON.stringify({ cities: [london] }))).toEqual({ cities: [london] });
+    const tied = { ...list, tiedStart: "2026-12-25" };
+    expect(storedTrip(JSON.stringify({ cities: [london], list: tied }))).toEqual({
+      cities: [london],
+      list: tied,
+    });
+    expect(
+      storedTrip(JSON.stringify({ cities: [london], list: { ...list, tiedStart: "soon" } })),
+    ).toEqual({ cities: [london], list });
   });
 
   it("drops a city whose coordinates can't be a place on Earth", () => {

@@ -3,18 +3,22 @@ import { moveCity, reverseCities } from "@/cities/city-lists";
 import { type CityPanelText, cityPanelView } from "@/cities/city-panel.helpers";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import { useSortableRow, useSortableSensors } from "@/cities/use-sortable-row";
+import type { WorkingTrip } from "@/cities/working-trip";
 import type { City } from "@/weather/types";
 
 export interface CityPanelProps {
   cities: ListCity[];
-  /** The trip's first day, kept with a list saved from it. */
+  /** The working trip: its own first day and the list it came from, for Save. */
+  trip: WorkingTrip;
+  /** The first day a list saved as new keeps: the day the comparison shows for a trip with days. */
   start: string | undefined;
   selectedId: string | null;
   onSelect: (city: City) => void;
   onAdd: (city: City) => void;
   onRemove: (id: string) => void;
   onReorder: (cities: ListCity[]) => void;
-  onLoad: (list: SavedCityList) => void;
+  /** Called with a list just saved from the cities, as the answer holds it. */
+  onSaved: (saved: SavedCityList, sentStart?: string) => void;
   /** Called once a city is picked or added, e.g. to close the panel on a phone. */
   onPicked?: () => void;
 }

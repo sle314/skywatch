@@ -386,3 +386,93 @@ test("Enter in Add a place saves nothing, and removing a place keeps the focus",
   await expect(places).toHaveCount(0);
   await expect(search).toBeFocused();
 });
+
+const save = (page: Page) => page.getByRole("dialog", { name: messages.savedLists.title });
+const saveButton = (page: Page) =>
+  page
+    .locator("aside")
+    .filter({ visible: true })
+    .getByRole("button", { name: messages.savedLists.saveButton });
+
+test("has nothing to update right after opening a list whose first day is past", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [{ ...trip, start: "2026-12-01" }]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
+  await expect(page).toHaveURL(/\/\?date=2026-12-19$/);
+  await saveButton(page).click();
+  await expect(save(page).getByRole("button", { name: "Update “Trip”" })).toBeDisabled();
+});
+
+test("warns before an update replaces a change made to the list since it was opened", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
+  await expect(page).toHaveURL(/\?date=2026-12-21$/);
+
+  // The list changes on the Lists page while it is open in Compare.
+  await nav(page).getByRole("link", { name: messages.views.lists }).click();
+  await page.getByRole("button", { name: "Edit Trip" }).click();
+  await editor(page).getByRole("button", { name: "Remove Lisbon" }).click();
+  await editor(page).getByRole("button", { name: lists.saveChanges }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+
+  await nav(page).getByRole("link", { name: messages.views.compare }).click();
+  await page
+    .locator("aside")
+    .filter({ visible: true })
+    .getByRole("button", { name: "Remove Oslo" })
+    .click();
+  await saveButton(page).click();
+  await expect(save(page).getByText("Trip was changed since you opened it")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await save(page).getByRole("button", { name: "Update “Trip”" }).click();
+  await expect(save(page).getByText("Updated Trip")).toHaveCount(0);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await save(page).getByRole("button", { name: "Update “Trip”" }).click();
+  await expect(save(page).getByText("Updated Trip")).toBeVisible();
+  await expect(save(page).getByText("Trip was changed since you opened it")).toHaveCount(0);
+  await expect(save(page).getByRole("button", { name: "Update “Trip”" })).toBeDisabled();
+});
+
+test("reads the list again on Update, asking before replacing a change made since", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
+  await expect(page).toHaveURL(/\?date=2026-12-21$/);
+  await page
+    .locator("aside")
+    .filter({ visible: true })
+    .getByRole("button", { name: "Remove Oslo" })
+    .click();
+  await saveButton(page).click();
+  const update = save(page).getByRole("button", { name: "Update “Trip”" });
+  await expect(update).toBeEnabled();
+
+  // Changed in another tab with the dialog open.
+  await storeLists(page, [{ ...trip, start: "2026-12-22" }]);
+  const asked: string[] = [];
+  page.once("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await update.click();
+  await expect.poll(() => asked).toEqual(["Replace the changes made to Trip since you opened it?"]);
+  await expect(save(page).getByText("Trip was changed since you opened it")).toBeVisible();
+  expect((await storedLists(page))[0].start).toBe("2026-12-22");
+
+  // Deleted in another tab: nothing is written back.
+  await storeLists(page, []);
+  await update.click();
+  await expect(save(page).getByText(lists.gone)).toBeVisible();
+  expect(await storedLists(page)).toEqual([]);
+});

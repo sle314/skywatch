@@ -426,14 +426,36 @@ test("saves the route as a city list, each place on the day it is reached", asyn
   // Km marks are not places, so the gap's mark is left out.
   await expect(rows.filter({ hasText: "Km 255" })).toHaveCount(0);
 
-  await page
-    .locator("aside")
-    .filter({ visible: true })
-    .getByRole("button", { name: messages.savedLists.open })
-    .click();
-  const lists = page.getByRole("dialog", { name: messages.savedLists.title });
-  await expect(lists.getByRole("heading", { name: "Zagreb → Lisbon" })).toBeVisible();
-  await expect(lists.getByText(/over 2 days · Zagreb → City 4 → .* → Lisbon$/)).toBeVisible();
+  // The cities are that list, unchanged, so Save offers to update it but has nothing to.
+  const aside = page.locator("aside").filter({ visible: true });
+  await aside.getByRole("button", { name: messages.savedLists.saveButton }).click();
+  const save = page.getByRole("dialog", { name: messages.savedLists.title });
+  await expect(save.getByText("Opened from Zagreb → Lisbon")).toBeVisible();
+  await expect(save.getByRole("button", { name: "Update “Zagreb → Lisbon”" })).toBeDisabled();
+  await save.getByRole("link", { name: messages.savedLists.seeAll }).click();
+  const card = page.getByRole("list", { name: messages.lists.cards }).getByRole("listitem");
+  await expect(card.getByRole("heading", { name: "Zagreb → Lisbon" })).toBeVisible();
+  await expect(card.getByText(/over 2 days · Zagreb → City 4 → .* → Lisbon$/)).toBeVisible();
+});
+
+test("opens an untimed route's list in Compare with nothing to update", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=none&drive=8`);
+  await expect(stops(page)).toHaveCount(55);
+  await saveRoute(page);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Open Zagreb → Lisbon in Compare cities" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const aside = page.locator("aside").filter({ visible: true });
+  await aside.getByRole("button", { name: messages.savedLists.saveButton }).click();
+  const save = page.getByRole("dialog", { name: messages.savedLists.title });
+  await expect(save.getByText("No changes since Zagreb → Lisbon was saved")).toBeVisible();
+  // Saved as new, the trip takes the day shown as the list's first: still nothing to update.
+  await save.getByLabel(messages.savedLists.saveAsNew).fill("Untimed");
+  await save.getByRole("button", { name: messages.savedLists.save }).click();
+  await expect(save.getByText("Opened from Untimed")).toBeVisible();
+  await expect(save.getByRole("button", { name: "Update “Untimed”" })).toBeDisabled();
 });
 
 test("opens a route saved 12 days ahead on its departure date", async ({ page }) => {

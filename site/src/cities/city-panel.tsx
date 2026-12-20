@@ -20,11 +20,11 @@ import {
   SelectCityButton,
 } from "@/cities/city-panel.style";
 import { CitySearch } from "@/cities/city-search";
-import { SavedLists } from "@/cities/saved-lists";
+import { SaveCities } from "@/cities/save-cities";
 import { type CityPanelProps, useCityPanel, useCityRow } from "@/cities/use-city-panel";
 import type { City } from "@/weather/types";
 
-/** The cities being compared: search to add, drag to reorder, and saved lists. */
+/** The cities being compared: search to add, drag to reorder, and save them as a list. */
 export function CityPanel(props: CityPanelProps) {
   const t = useTranslations();
   const panel = useCityPanel(props, t);
@@ -36,7 +36,7 @@ export function CityPanel(props: CityPanelProps) {
         <ReverseButton disabled={!panel.canReverse} onClick={panel.reverse}>
           {t("cities.reverse")}
         </ReverseButton>
-        <SavedLists cities={props.cities} start={props.start} onLoad={props.onLoad} />
+        <SaveCities trip={props.trip} start={props.start} onSaved={props.onSaved} />
       </PanelTop>
       {panel.empty && <PanelEmpty>{t("cities.empty")}</PanelEmpty>}
       <DndContext

@@ -7,6 +7,15 @@ import type { ListCity, SavedCityList } from "@/cities/list-validation";
 export interface TripList {
   id: string;
   stamp: string;
+  /** The trip's first day then, which stands for the list's own: a first day outside the
+   * forecast opens on the forecast's nearest day, which moves as the days go by. */
+  tiedStart?: string;
+}
+
+/** The tie to `list`, the trip then starting on `tiedStart`. */
+export function tieTo(list: SavedCityList, tiedStart: string | undefined): TripList {
+  const tie = { id: list.id, stamp: listStamp(list) };
+  return tiedStart ? { ...tie, tiedStart } : tie;
 }
 
 /** The cities being looked at and, when they have days, the date of the trip's first day. */
@@ -90,16 +99,17 @@ export function steppedTrip(trip: WorkingTrip, date: string): WorkingTrip {
   return hasDays(trip.cities) && trip.start !== date ? { ...trip, start: date } : trip;
 }
 
-/** The working trip (`snapshot`, as it is when a save's answer lands) once saved as `saved`:
- * from that list, with its stamp, when its cities are still the list's (a step meanwhile only
- * moves its start), taking the list's first day when it had none; null when they changed
- * meanwhile and aren't that list. */
-export function tripSavedAs(snapshot: WorkingTrip, saved: SavedCityList): WorkingTrip | null {
+/** The working trip (`snapshot`, as it is when a save's answer lands) once saved as `saved`
+ * from a trip starting on `sentStart`: from that list, with its stamp, when its cities are still
+ * the list's (a step meanwhile only moves its start), taking the list's first day when it had
+ * none; null when they changed meanwhile and aren't that list. */
+export function tripSavedAs(
+  snapshot: WorkingTrip,
+  saved: SavedCityList,
+  sentStart = saved.start,
+): WorkingTrip | null {
   if (listContent({ cities: snapshot.cities }) !== listContent({ cities: saved.cities })) {
     return null;
   }
-  return tripOf(snapshot.cities, snapshot.start ?? saved.start, {
-    id: saved.id,
-    stamp: listStamp(saved),
-  });
+  return tripOf(snapshot.cities, snapshot.start ?? saved.start, tieTo(saved, sentStart));
 }

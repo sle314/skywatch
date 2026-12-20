@@ -250,7 +250,7 @@ export function createListSource(
     }
     // Lists moved by a move not yet reported stay named; what is still held is as found now.
     moveReport = { moved: [...(moveReport?.moved ?? []), ...moved], notMoved };
-    return { ok: true, lists: current, ...moveReport };
+    return { ok: true, lists: current };
   }
 
   /** Moves the browser's list with `list`'s id as stored now, so an edit made in another tab since
@@ -328,11 +328,14 @@ export function createListSource(
     where: (): ListWhere => ({ place: place(), account: signedIn.account() }),
     browserLists,
 
-    /** The browser's lists at once; the account's through a call, with the report of a move
-     * of held lists not yet read, which only the saved-lists dialog asks for. */
-    async read(): Promise<ListsAnswer> {
+    /** The browser's lists at once; the account's through a call. `withReport` (the Lists page
+     * alone) takes the report of a move of held lists not yet shown; a plain read leaves it. */
+    async read({ withReport = false }: { withReport?: boolean } = {}): Promise<ListsAnswer> {
       if (place() === "unknown") return PLACE_UNKNOWN;
-      if (place() === "account") return withMoveReport(await readAccount());
+      if (place() === "account") {
+        const answer = await readAccount();
+        return withReport ? withMoveReport(answer) : answer;
+      }
       const lists = browserLists();
       return lists ? { ok: true, lists } : { ok: false, error: "unreadable" };
     },

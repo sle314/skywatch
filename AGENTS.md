@@ -122,32 +122,33 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   `save`, one list per call (an action's body is capped at 1 MB). The store comes from
   `serverListStore()` (`server-list-store.ts`, null with accounts off). Add an action there
   only with the same checks: `list-actions.test.ts` calls every export signed out.
-- The browser learns who is signed in from the header: `AccountMenu` renders `AccountState`
-  (it shows nothing) in every case, with the account's fingerprint or null (always null with
+- The browser learns who is signed in from the header: `AccountMenu` renders `AccountState` (it
+  shows nothing) in every case, with the account's fingerprint or null (always null with
   accounts off), which publishes into `accounts/signed-in-store.ts` (`unknown` until then).
-  `cities/list-source.ts` picks the browser or the account per call from it; signed in, a
-  failed call is an error, except a new list (`create`) the account can't be reached for
+  `cities/list-source.ts` picks the browser or the account per call from it; signed in, a failed
+  call is an error, except a new list (`create`) the account can't be reached for
   (`unavailable`): it is held in this browser for that account, in its own key by the account's
-  fingerprint (`cities/held-lists.ts`), never among the browser's own lists, so it is never shown
-  signed out or to another account nor offered by Move, and its name is checked only against
-  that account's other held lists. A read that can't reach the account answers the lists held for
-  it, flagged `heldHere` (the dialog then turns Update off, and Delete only drops a list from
-  what is held, `removeHeld`); a read that reaches it moves them in first (`mergeLists` and all,
-  reporting each move and any new name, e.g. "Trip (2)"; a refused list stays held, with its
-  reason and a Remove button (`removeHeld`), for the next read), and so does `moveHeldOnLoad`,
-  which `use-account-state.ts` calls once per page load beside the session refresh (no call when
-  nothing is held); `listSource` keeps a move's report until the next `read` hands it to the
-  dialog. A held-lists value that can't be read is set aside under `…-held-unreadable` (the latest
-  only, logged `held_lists_unreadable`) and the store starts empty, so holding works again. Reads made at
-  once share one call, so a list moves once. An `update` or `remove` it can't be reached for is
-  refused, never kept here. Lists in the browser from before signing in are never
-  moved without the Move button. An action answering signed
+  fingerprint (`cities/held-lists.ts`), never among the browser's own lists, so it is never
+  shown signed out or to another account nor offered by Move, and its name is checked only
+  against that account's other held lists. A read that can't reach the account answers the lists
+  held for it, flagged `heldHere` (the Save dialog then turns Update off, and the Lists page's
+  Delete only drops a list from what is held, `removeHeld`); a read that reaches it moves them
+  in first (`mergeLists` and all, reporting each move and any new name, e.g. "Trip (2)"; a
+  refused list stays held, with its reason and a Remove button (`removeHeld`), for the next
+  read), and so does `moveHeldOnLoad`, which `use-account-state.ts` calls once per page load
+  beside the session refresh (no call when nothing is held); `listSource` keeps a move's report
+  until the Lists page's next `read({ withReport: true })` takes it (a plain read, such as the
+  Save dialog's, leaves it). A held-lists value that can't be read is set aside under
+  `…-held-unreadable` (the latest only, logged `held_lists_unreadable`) and the store starts
+  empty, so holding works again. Reads made at once share one call, so a list moves once. An
+  `update` or `remove` it can't be reached for is refused, never kept here. Lists in the browser
+  from before signing in are never moved without the Move button. An action answering signed
   out, or for another account than the header's (signed in elsewhere), flips the state to
   `expired` and its answer is dropped; so does the header publishing a different account than
-  before, and `expired` holds until the page is loaded again. The dialogs tag each answer with
-  the place and account it came from (`listSource.where()`) and drop it when either changed.
-  Unit tests hand `createListSource` fake actions; the action tests mock `accounts/session.ts`
-  and `accounts/server-list-store.ts` with the memory store.
+  before, and `expired` holds until the page is loaded again. The Lists page and the Save dialog
+  tag each answer with the place and account it came from (`listSource.where()`) and drop it
+  when either changed. Unit tests hand `createListSource` fake actions; the action tests mock
+  `accounts/session.ts` and `accounts/server-list-store.ts` with the memory store.
 - Database (Neon Postgres, for account lists): server only, through
   `@neondatabase/serverless`'s HTTP driver behind the small `Db` port in
   `site/src/accounts/db.ts` (`neon-db.ts` builds it, an 8 s timeout per call). Stores

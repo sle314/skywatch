@@ -10,18 +10,9 @@ import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import { MAX_LIST_CITIES, MAX_LISTS } from "@/cities/list-validation";
 import type { Translate } from "@/i18n";
 
-export type SavedListsText = Translate<
-  | "savedLists.summary"
-  | "savedLists.summaryDays"
-  | "savedLists.loadList"
-  | "savedLists.updateList"
-  | "savedLists.deleteList"
-  | "savedLists.confirmUpdate"
-  | "savedLists.confirmDelete"
-  | "savedLists.updated"
-  | "savedLists.deleted"
->;
+export type SavedListsText = Translate<"savedLists.summary" | "savedLists.summaryDays">;
 
+/** Each list with a line on what it holds: how many places, over how many days, in order. */
 export function savedListsView(lists: SavedCityList[], t: SavedListsText) {
   return lists.map((list) => ({
     list,
@@ -30,9 +21,6 @@ export function savedListsView(lists: SavedCityList[], t: SavedListsText) {
       days: lastDay(list.cities) + 1,
       route: list.cities.map((city) => city.name).join(" → "),
     }),
-    loadLabel: t("savedLists.loadList", { name: list.name }),
-    updateLabel: t("savedLists.updateList", { name: list.name }),
-    deleteLabel: t("savedLists.deleteList", { name: list.name }),
   }));
 }
 
@@ -213,3 +201,16 @@ export const rereadHere = (
   read: PlacedAnswer,
   now: ListWhere,
 ): ListsAnswer | null => (isFromHere(viewed, read) && isFromHere(read, now) ? read.answer : null);
+
+/** Runs `run` with `setBusy` on until it settles, failed or not. */
+export async function whileBusy<T>(
+  setBusy: (busy: boolean) => void,
+  run: () => Promise<T>,
+): Promise<T> {
+  setBusy(true);
+  try {
+    return await run();
+  } finally {
+    setBusy(false);
+  }
+}

@@ -91,14 +91,22 @@ test("reorders, reverses and removes cities", async ({ page }) => {
   await expect(names).toHaveText([/Oslo/]);
 });
 
-test("saves, loads, updates and deletes a city list", async ({ page }) => {
+const saveDialog = (page: Page) => page.getByRole("dialog", { name: messages.savedLists.title });
+
+async function openSave(page: Page) {
+  await desktop(page).getByRole("button", { name: messages.savedLists.saveButton }).click();
+  return saveDialog(page);
+}
+
+test("saves the cities as a list, updates it, and deletes it from the Lists page", async ({
+  page,
+}) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon, oslo]);
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/");
 
-  await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
-  const dialog = page.getByRole("dialog", { name: messages.savedLists.title });
+  const dialog = await openSave(page);
   // Accounts are off in e2e: the header says no one is signed in, so the lists are this
   // browser's, and the dialog doesn't wait on an account.
   await expect(dialog.getByText(messages.savedLists.keptInBrowser)).toBeVisible();
@@ -106,34 +114,38 @@ test("saves, loads, updates and deletes a city list", async ({ page }) => {
   await dialog.getByLabel(messages.savedLists.name).fill("Trip");
   await dialog.getByRole("button", { name: messages.savedLists.save }).click();
   await expect(dialog.getByText("Saved Trip")).toBeVisible();
-  await expect(dialog.getByText("2 locations · Lisbon → Oslo")).toBeVisible();
+  // The cities are now that list, unchanged.
+  await expect(dialog.getByText("Opened from Trip")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Update “Trip”" })).toBeDisabled();
+  await expect(dialog.getByText("No changes since Trip was saved")).toBeVisible();
 
-  await dialog.getByLabel(messages.savedLists.name).fill("trip");
+  await dialog.getByLabel(messages.savedLists.saveAsNew).fill("trip");
   await dialog.getByRole("button", { name: messages.savedLists.save }).click();
   await expect(dialog.getByText(messages.savedLists.duplicate)).toBeVisible();
+  // Nothing is offered to move anywhere while signed out.
+  await expect(dialog.getByText(messages.savedLists.moveHint)).toHaveCount(0);
   await dialog.getByRole("button", { name: messages.savedLists.close }).click();
 
   await desktop(page).getByRole("button", { name: "Remove Lisbon" }).click();
   await expect(desktop(page).getByText("1 location")).toBeVisible();
-
-  await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
-  // Nothing is offered to move anywhere while signed out.
-  await expect(dialog.getByRole("button", { name: messages.savedLists.moveToAccount })).toHaveCount(
-    0,
-  );
-  await dialog.getByRole("button", { name: "Load Trip" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(desktop(page).getByText("2 locations")).toBeVisible();
-
-  await desktop(page).getByRole("button", { name: "Remove Oslo" }).click();
-  await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
-  await dialog.getByRole("button", { name: "Update Trip" }).click();
+  await openSave(page);
+  await dialog.getByRole("button", { name: "Update “Trip”" }).click();
   await expect(dialog.getByText("Updated Trip")).toBeVisible();
-  await expect(dialog.getByText("1 location · Lisbon")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Update “Trip”" })).toBeDisabled();
 
-  await dialog.getByRole("button", { name: "Delete Trip" }).click();
-  await expect(dialog.getByText("Deleted Trip")).toBeVisible();
-  await expect(dialog.getByText(messages.savedLists.empty)).toBeVisible();
+  await dialog.getByRole("link", { name: messages.savedLists.seeAll }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  const card = page.getByRole("list", { name: messages.lists.cards }).getByRole("listitem");
+  await expect(card).toContainText("1 location · Oslo");
+  await page.getByRole("button", { name: "Delete Trip" }).click();
+  await expect(page.getByText(messages.lists.empty)).toBeVisible();
+
+  // Without cities there is nothing to save.
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await desktop(page).getByRole("button", { name: "Remove Oslo" }).click();
+  await expect(
+    desktop(page).getByRole("button", { name: messages.savedLists.saveButton }),
+  ).toBeDisabled();
 });
 
 test("visits each place on its own day of the trip", async ({ page }) => {
@@ -166,34 +178,34 @@ test("visits each place on its own day of the trip", async ({ page }) => {
   await expect(osloRow.getByText("No forecast yet for Wed, Dec 23")).toBeVisible();
 
   // A list saved with days keeps them, and the day it was saved on as its first.
-  await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
-  const dialog = page.getByRole("dialog", { name: messages.savedLists.title });
+  const dialog = await openSave(page);
   await dialog.getByLabel(messages.savedLists.name).fill("Days");
   await dialog.getByRole("button", { name: messages.savedLists.save }).click();
-  await expect(dialog.getByText("2 locations over 3 days · Lisbon → Oslo")).toBeVisible();
+  await expect(dialog.getByText("Saved Days")).toBeVisible();
   await dialog.getByRole("button", { name: messages.savedLists.close }).click();
 
   await page.getByRole("button", { name: messages.forecast.sameDay }).click();
   await expect(osloRow.getByLabel(messages.forecast.visitDay)).toHaveCount(0);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Saturday" })).toBeVisible();
-
-  await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
-  await dialog.getByRole("button", { name: "Load Days" }).click();
+  await page.goto("/lists");
+  await expect(page.getByText("2 locations over 3 days · Lisbon → Oslo")).toBeVisible();
+  await page.getByRole("button", { name: "Open Days in Compare cities" }).click();
   await expect(page).toHaveURL(/\?date=2026-12-21$/);
   await expect(page.getByRole("heading", { name: "Monday" })).toBeVisible();
   await expect(osloRow.getByRole("heading", { name: /Day 3 · Wed, Dec 23/ })).toBeVisible();
 
-  // On the single city's page a list loads without opening a day, and updating it there keeps
-  // the trip's first day, which the comparison shows again on coming back.
+  // Updated from the single city's page, the list keeps the trip's first day, which the
+  // comparison shows again on coming back.
   await page.getByRole("link", { name: messages.views.city }).click();
   await expect(page).toHaveURL(/\/city$/);
-  await desktop(page).getByRole("button", { name: messages.savedLists.open }).click();
-  await dialog.getByRole("button", { name: "Update Days" }).click();
+  await openSave(page);
+  await expect(dialog.getByRole("button", { name: "Update “Days”" })).toBeDisabled();
+  await dialog.getByRole("button", { name: messages.savedLists.close }).click();
+  await desktop(page).getByRole("button", { name: "Remove Lisbon" }).click();
+  await openSave(page);
+  await dialog.getByRole("button", { name: "Update “Days”" }).click();
   await expect(dialog.getByText("Updated Days")).toBeVisible();
-  await dialog.getByRole("button", { name: "Load Days" }).click();
-  await expect(page).toHaveURL(/\/city$/);
-  await expect(page.getByRole("heading", { name: messages.detail.hourly })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Update “Days”" })).toBeDisabled();
+  await dialog.getByRole("button", { name: messages.savedLists.close }).click();
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page.getByRole("heading", { name: "Monday" })).toBeVisible();
 });

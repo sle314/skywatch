@@ -11,6 +11,7 @@ import {
   readList,
   type SavedCityList,
 } from "@/cities/list-validation";
+import type { TripList } from "@/cities/working-trip";
 import { isRecord, parseJson } from "@/shared/json";
 import type { City } from "@/weather/types";
 
@@ -71,7 +72,7 @@ function readArray(storage: CityStorage, key: string): unknown[] | null {
 export function storedTrip(text: string | null): {
   cities: ListCity[];
   start?: string;
-  list?: { id: string; stamp: string };
+  list?: TripList;
 } {
   if (text === null) return { cities: [] };
   const parsed = parseJson(text);
@@ -84,7 +85,8 @@ export function storedTrip(text: string | null): {
   const read = isIsoDate(trip.start) ? { cities, start: trip.start } : { cities };
   const list = trip.list;
   if (!isRecord(list) || !isListId(list.id) || typeof list.stamp !== "string") return read;
-  return { ...read, list: { id: list.id, stamp: list.stamp } };
+  const tie = { id: list.id, stamp: list.stamp };
+  return { ...read, list: isIsoDate(list.tiedStart) ? { ...tie, tiedStart: list.tiedStart } : tie };
 }
 
 /** The entries that are whole lists; one that isn't is skipped, not the others. */

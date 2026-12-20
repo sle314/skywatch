@@ -26,24 +26,26 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   14:00, 18:00, 22:00); a card opens the day's 24 hours with totals.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return
   trip; days are mirrored so the return trip runs forward), remove. The cities are the same
-  in every view (and stay in this browser). Named city lists can be saved, loaded, updated
-  and deleted: signed in with Google, lists are kept in the account and shown on any browser
+  in every view (and stay in this browser). Save, on the city panel, updates the list the cities were opened from or last saved as
+  ("Opened from Trip", off with "No changes" while they are as the list holds them, and asking first
+  when the list was changed since, on the Lists page, in another tab or on another device), or
+  saves them as a new named list; lists are opened, edited and deleted on the Lists page: signed in with Google, lists are kept in the account and shown on any browser
   signed in to it; otherwise in this browser. Signed in with lists still in this browser,
   "Move to my account" moves each one (one the account already holds is not copied again; one
   under a name the account uses gets a free name such as "Trip (2)"), and a list the account
   can't take stays in the browser with the reason (once the account holds 100 lists, the move
   stops there and the rest stay too). Signing out shows this browser's lists again, as does
   signing in to another account in another tab, with a note to reload. When the account can't be reached, the
-  dialog says so and shows the lists saved in this browser for that account meanwhile, and a new
+  Lists page and Save say so and shows the lists saved in this browser for that account meanwhile, and a new
   list saved then is kept in this browser for now (the route view's save says so too), apart
   from the browser's own lists: nobody signed out, or signed in to another account, on this
   browser sees it. Meanwhile those lists can be deleted but not updated, and the account's own
-  lists wait until it answers. The next time it does (when the dialog reads the lists, or at the
+  lists wait until it answers. The next time it does (when the Lists page reads the lists, or at the
   next page load while signed in, whichever view), those lists move into it without asking; the
-  dialog says how many, and names one the account already used the name of ("Trip is now in your
+  Lists page says how many, and names one the account already used the name of ("Trip is now in your
   account as Trip (2)"); one it refuses (full, say) stays held, with the reason and a button
-  to remove it, and is tried again. A move made on page load is told the next time the dialog
-  opens. A sign-in lasts 30 days from the last visit. Sign-in is offered only when the site is set up for it. A
+  to remove it, and is tried again. A move made on page load is told the next time the Lists page
+  shows. A sign-in lasts 30 days from the last visit. Sign-in is offered only when the site is set up for it. A
   list keeps each place's day and, when it has days, the trip's first day
   (the day it was loaded on, or the day Compare shows whenever its days or places change
   there, moved by stepping), which loading in Compare selects again (a past one opens on
@@ -84,7 +86,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
-  first day, as loading it from the lists would; a place reached past day 100 goes on day 100.
+  first day, as opening it from the Lists page would; a place reached past day 100 goes on day 100.
   A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Route graph** (on `/route`, once the forecast is in): above the stops,
   the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis

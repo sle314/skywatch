@@ -1,13 +1,7 @@
 import { recallCityList } from "@/cities/city-lists";
 import { coordinates } from "@/cities/coordinates";
 import type { SavedCityList } from "@/cities/list-validation";
-import {
-  listStamp,
-  loadedStart,
-  loadedTrip,
-  tripOf,
-  type WorkingTrip,
-} from "@/cities/working-trip";
+import { loadedStart, loadedTrip, tieTo, tripOf, type WorkingTrip } from "@/cities/working-trip";
 import type { Translate } from "@/i18n";
 import { daysFrom } from "@/i18n/format";
 import type { SiteView } from "@/layout/view-switcher.helpers";
@@ -45,17 +39,6 @@ export function leastDays(view: ForecastView, today: Date, trip: WorkingTrip, da
   return Math.max(daysToReach(dates, date), daysToReach(dates, start));
 }
 
-/** A saved list opened on `view`: the trip it becomes, and the day to show, its first day moved
- * within the forecast from `today`, only in the comparison, as a date on the single-city view
- * opens that day's hours instead. */
-export function listOpening(view: ForecastView, list: SavedCityList, today: Date) {
-  const reachable = forecastDates(today);
-  return {
-    trip: loadedTrip(list, reachable),
-    date: view === "compare" ? (loadedStart(list, reachable) ?? null) : null,
-  };
-}
-
 /** The page at `path`, opened on `date` when there is one. */
 export const dateHref = (path: string, date: string | null) =>
   date ? `${path}?date=${date}` : path;
@@ -64,11 +47,12 @@ export const dateHref = (path: string, date: string | null) =>
  * changing it never changes the list), from that list as it was read, and the address to go to,
  * on its first day. */
 export function compareOpening(list: SavedCityList, today: Date) {
-  const opened = listOpening("compare", { ...list, cities: recallCityList(list) }, today);
-  const from = { id: list.id, stamp: listStamp(list) };
+  const reachable = forecastDates(today);
+  const opened = loadedTrip({ ...list, cities: recallCityList(list) }, reachable);
   return {
-    trip: tripOf(opened.trip.cities, opened.trip.start, from),
-    href: dateHref("/", opened.date),
+    trip: tripOf(opened.cities, opened.start, tieTo(list, opened.start)),
+    // Kept for a list without days too, where it is only the day to show.
+    href: dateHref("/", loadedStart(list, reachable) ?? null),
   };
 }
 

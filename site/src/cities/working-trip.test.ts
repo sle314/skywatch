@@ -120,7 +120,7 @@ describe("listStamp", () => {
 
 describe("tripSavedAs", () => {
   const saved = { ...list, id: "new" };
-  const stamp = { id: "new", stamp: listStamp(saved) };
+  const stamp = { id: "new", stamp: listStamp(saved), tiedStart: "2026-12-25" };
 
   it("ties a trip whose cities are the list's to it", () => {
     expect(tripSavedAs({ cities: list.cities, start: "2026-12-25" }, saved)).toEqual({
@@ -130,10 +130,10 @@ describe("tripSavedAs", () => {
     });
   });
 
-  it("keeps a start stepped meanwhile", () => {
-    expect(tripSavedAs({ cities: list.cities, start: "2026-12-27" }, saved)?.start).toBe(
-      "2026-12-27",
-    );
+  it("keeps a start stepped meanwhile, tied to the start it was saved from", () => {
+    const stepped = tripSavedAs({ cities: list.cities, start: "2026-12-27" }, saved, "2026-12-20");
+    expect(stepped?.start).toBe("2026-12-27");
+    expect(stepped?.list).toEqual({ ...stamp, tiedStart: "2026-12-20" });
   });
 
   it("takes the list's first day for a trip with days and none", () => {

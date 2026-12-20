@@ -350,7 +350,7 @@ describe("signed in while the account can't be reached", () => {
     const lists = source();
     await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
     actions.accountLists.mockResolvedValue(ok([]));
-    expect(await lists.read()).toEqual({
+    expect(await lists.read({ withReport: true })).toEqual({
       ok: true,
       lists: [trip],
       moved: [{ name: "Trip", as: "Trip" }],
@@ -369,7 +369,9 @@ describe("signed in while the account can't be reached", () => {
     vi.spyOn(storage, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
     });
-    expect(await lists.read()).toMatchObject({ moved: [{ name: "Trip", as: "Trip" }] });
+    expect(await lists.read({ withReport: true })).toMatchObject({
+      moved: [{ name: "Trip", as: "Trip" }],
+    });
     expect(console.warn).toHaveBeenCalledWith("moved_list_not_cleared", { error: "full" });
     expect(held()).toEqual({ [ACCOUNT]: [trip] });
   });
@@ -384,7 +386,9 @@ describe("signed in while the account can't be reached", () => {
         { ...trip, name: "Trip (2)" },
       ]),
     );
-    expect(await lists.read()).toMatchObject({ moved: [{ name: "Trip", as: "Trip (2)" }] });
+    expect(await lists.read({ withReport: true })).toMatchObject({
+      moved: [{ name: "Trip", as: "Trip (2)" }],
+    });
   });
 
   it("reads once for reads made at once, moving each held list once", async () => {
@@ -401,7 +405,7 @@ describe("signed in while the account can't be reached", () => {
     const lists = source();
     await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
     actions.accountLists.mockResolvedValue(ok([]));
-    await lists.read();
+    await lists.read({ withReport: true });
     actions.saveAccountList.mockResolvedValue(ok([trip]));
     expect(await lists.update({ name: "Trip", cities: [lisbon] }, "trip")).toEqual({
       ok: true,
@@ -415,7 +419,7 @@ describe("signed in while the account can't be reached", () => {
     another.publish("account-b");
     actions.accountLists.mockResolvedValue(ok([], "account-b"));
     const lists = createListSource(actions, another, () => storage);
-    expect(await lists.read()).toEqual({ ok: true, lists: [] });
+    expect(await lists.read({ withReport: true })).toEqual({ ok: true, lists: [] });
     expect(actions.moveBrowserList).not.toHaveBeenCalled();
     expect(held()).toEqual({ [ACCOUNT]: [trip] });
   });
@@ -426,7 +430,7 @@ describe("signed in while the account can't be reached", () => {
       await source().create({ name: "Trip", cities: [lisbon] }, "trip");
       actions.accountLists.mockResolvedValue(ok([]));
       actions.moveBrowserList.mockResolvedValueOnce(refusal(error));
-      expect(await source().read()).toEqual({
+      expect(await source().read({ withReport: true })).toEqual({
         ok: true,
         lists: [],
         moved: [],
@@ -445,7 +449,10 @@ describe("signed in while the account can't be reached", () => {
     actions.moveBrowserList
       .mockResolvedValueOnce(refusal("invalid"))
       .mockResolvedValueOnce(ok([other]));
-    expect(await lists.read()).toMatchObject({ lists: [other], moved: [{ name: "Other" }] });
+    expect(await lists.read({ withReport: true })).toMatchObject({
+      lists: [other],
+      moved: [{ name: "Other" }],
+    });
     expect(held()).toEqual({ [ACCOUNT]: [trip] });
   });
 });
@@ -479,6 +486,28 @@ describe("moveHeldOnLoad", () => {
     }
   });
 
+  it("leaves the move's report to the Lists page's read, not a plain one", async () => {
+    await holdTrip();
+    actions.accountLists.mockResolvedValue(ok([]));
+    const lists = source();
+    // A plain read that starts the move answers the lists alone.
+    expect(await lists.read()).toEqual({ ok: true, lists: [trip] });
+    expect(await lists.read({ withReport: true })).toMatchObject({
+      moved: [{ name: "Trip", as: "Trip" }],
+    });
+    // Told once.
+    expect(await lists.read({ withReport: true })).toEqual({ ok: true, lists: [] });
+  });
+
+  it("gives a read with the report joining a plain one the report, once", async () => {
+    await holdTrip();
+    actions.accountLists.mockResolvedValue(ok([]));
+    const lists = source();
+    const [plain, reported] = await Promise.all([lists.read(), lists.read({ withReport: true })]);
+    expect(plain).toEqual({ ok: true, lists: [trip] });
+    expect(reported).toMatchObject({ moved: [{ name: "Trip", as: "Trip" }] });
+  });
+
   it("keeps what the move did for the next read alone, renames and refusals included", async () => {
     // That read tries the refused list again, reporting it as found then.
     await holdTrip();
@@ -494,12 +523,15 @@ describe("moveHeldOnLoad", () => {
       moved: [{ name: "Trip", as: "Trip (2)" }],
       notMoved: [{ id: "other", name: "Other", error: "invalid" }],
     };
-    expect(await lists.read()).toMatchObject(report);
+    expect(await lists.read({ withReport: true })).toMatchObject(report);
     // Told once: the next read reports only its own try.
-    expect(await lists.read()).toMatchObject({ moved: [], notMoved: report.notMoved });
+    expect(await lists.read({ withReport: true })).toMatchObject({
+      moved: [],
+      notMoved: report.notMoved,
+    });
     actions.moveBrowserList.mockClear();
     expect(lists.removeHeld("other")).toMatchObject({ ok: true });
-    expect(await lists.read()).toEqual({
+    expect(await lists.read({ withReport: true })).toEqual({
       ok: true,
       lists: [{ ...other, id: "mine", name: "Trip" }],
     });
