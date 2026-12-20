@@ -50,6 +50,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
   first day, as loading it from the lists would; a place reached past day 100 goes on day 100.
+- **Route graph** (on `/route`, with a departure, once the forecast is in): above the stops,
+  the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
+  where each night is a narrow band named for its town and, driving without stops, midnight
+  starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
+  ending "; forecast until Lyon" when the forecast stops short of the trip's end), and "Show as
+  table" lists the same figures per stop.
 - **Driving per day** (on `/route`): without it, arrivals assume driving without stops. List
   the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
   later days, say 4 h, then 8 h a day): each day ends at the last stop reached within its hours

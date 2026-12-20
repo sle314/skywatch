@@ -6,6 +6,7 @@ import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routi
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
+import { type GraphText, routeGraph } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
 import {
   buildStops,
@@ -37,7 +38,6 @@ import {
   samePlaces,
   stopRows,
   TOWNS_CREDITS,
-  type TripText,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
 import { useKeptTrip } from "@/trip/use-kept-trip";
@@ -49,7 +49,7 @@ type PlaceKey = keyof Places;
 
 const NO_PLACES: Places = { from: null, via: null, to: null };
 
-export function useTripWorkspace(t: TripText) {
+export function useTripWorkspace(t: GraphText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   const router = useRouter();
@@ -166,6 +166,11 @@ export function useTripWorkspace(t: TripText) {
     const result = days ? await loadRouteForecast(asked, days) : null;
     return result?.ok ? result : { ok: false, error: "unavailable" };
   });
+  // Each stop's hours once the forecast is in, for the rows and the graph alike.
+  const weather =
+    forecast.status === "done" && days && times
+      ? { days, hours: hoursByStop(times.arrivals, days, forecast.value) }
+      : null;
   const field = (key: PlaceKey) => {
     const place = draft[key];
     return {
@@ -244,6 +249,9 @@ export function useTripWorkspace(t: TripText) {
       cards: routeCards(found, selected, t),
       select: (index: number) => go({ ...current, route: index }),
     },
+    // Without a departure there is no weather to draw.
+    graph:
+      stops && times && weather ? routeGraph(stops, timeline, times, weather, t, timeZone) : null,
     stops: {
       shown: route !== null,
       loading: towns.status === "loading",
@@ -251,18 +259,7 @@ export function useTripWorkspace(t: TripText) {
       retryable: towns.status === "failed" && towns.error === "unavailable",
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
-      rows: stops
-        ? stopRows(
-            stops,
-            timeline,
-            times,
-            forecast.status === "done" && days && times
-              ? { days, hours: hoursByStop(times.arrivals, days, forecast.value) }
-              : null,
-            t,
-            timeZone,
-          )
-        : [],
+      rows: stops ? stopRows(stops, timeline, times, weather, t, timeZone) : [],
       timed,
       timesIn: t("trip.timesIn", { zone: timeZone }),
       drivingNote: driveNote(settings.drive, departure, t, timeZone) ?? t("trip.nonStop"),

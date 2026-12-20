@@ -118,6 +118,39 @@ test("a shared trip loads by itself, and says where the forecast ends", async ({
   await expect(stops(page).last()).toContainText(trip.beyond);
 });
 
+test("draws the rain and temperature along the way, with a table, only with a departure", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  const graph = page.getByRole("figure").filter({ hasText: trip.graph });
+  await expect(graph).toBeVisible();
+  const summary = /^Wettest: 2\.4 mm at .+, Mon \d{2}:\d{2}; 8 to 13 °C$/;
+  await expect(graph.getByText(summary)).toBeVisible();
+  const drawing = graph.getByRole("img");
+  await expect(drawing).toHaveAccessibleName(summary);
+  // The temperature line and the rain bars are drawn. Besides bars, the drawing's own rects are
+  // only the night bands (left out by their fill) and the snow key, shown only beside a snow bar.
+  await expect(drawing.locator(":scope > path")).toHaveAttribute("d", /^M[\d.]+ [\d.]+ L/);
+  await expect(drawing.locator(":scope > rect:not(.fill-muted)").first()).toBeVisible();
+
+  const table = graph.getByRole("table");
+  await expect(table).toBeHidden();
+  await graph.getByText(trip.graphTable, { exact: true }).click();
+  await expect(table).toBeVisible();
+  // A row for each of the 55 stops, all within the forecast, under the header row.
+  await expect(table.getByRole("row")).toHaveCount(56);
+  await expect(table.getByRole("row").nth(1)).toContainText("Zagreb");
+  await expect(table.getByRole("row").last()).toContainText("2.4 mm");
+
+  await page.getByRole("checkbox", { name: trip.timed }).uncheck();
+  await expect(page).toHaveURL(/depart=none/);
+  await expect(stops(page)).toHaveCount(55);
+  await expect(page.getByRole("figure")).toHaveCount(0);
+});
+
 test("moves every arrival when another departure is typed", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);

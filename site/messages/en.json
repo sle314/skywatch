@@ -256,6 +256,24 @@
     "saveListTitle": "Save the route as a city list",
     "saveListDescription": "The towns along the way, in order, become a list you can open in Compare cities. Km marks are left out.",
     "saveListDays": "Each place is set to the day you reach it, counted from the departure date.",
-    "openInCompare": "Open in Compare cities"
+    "openInCompare": "Open in Compare cities",
+    "graph": "Rain and temperature on the way",
+    "graphSummary": "{rain}; {min} to {max} °C",
+    "graphSummaryEven": "{rain}; {value} °C all the way",
+    "graphWettest": "Wettest: {rain} at {place}, {when}",
+    "graphDry": "No rain on the way",
+    "graphNoRain": "No rain",
+    "graphSummaryUntil": "{rain}; {min} to {max} °C; forecast until {place}",
+    "graphSummaryEvenUntil": "{rain}; {value} °C; forecast until {place}",
+    "graphWhen": "{day} {time}",
+    "graphTemperature": "Temperature",
+    "graphRain": "Rain",
+    "graphSnow": "Snow",
+    "graphTable": "Show as table",
+    "graphTableName": "Rain and temperature at each stop",
+    "graphPlace": "Place",
+    "graphArrival": "Arrival",
+    "graphWeather": "Weather",
+    "graphChance": "Chance of rain"
   }
 }

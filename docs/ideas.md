@@ -10,10 +10,9 @@ Things to maybe do later.
 
 ## Route forecast
 
-The list of towns with their arrival weather is built (see `docs/product.md`). Still to do:
+The list of towns with their arrival weather, and a graph of it, is built (see `docs/product.md`).
+Still to do:
 
-- A graph with time along x (towns marked at their times) and rain, or whatever else matters,
-  on y. The stops already carry their arrival and hourly forecast to draw it from.
 - Advice: compare departure times across the forecast days and suggest when to leave to
   avoid the worst weather.
 - Show each stop's local time.

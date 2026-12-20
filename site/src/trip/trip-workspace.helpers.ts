@@ -144,7 +144,8 @@ function weatherView(weather: TimedWeather, t: TripText) {
   };
 }
 
-const stopName = (stop: Stop, t: TripText) =>
+/** A stop's name, or "Km 255" for a km mark. */
+export const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
 /** The heading a row starts: with `times`, the date whenever it changes (so a day driven past
