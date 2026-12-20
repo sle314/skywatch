@@ -31,8 +31,10 @@ test("compares added cities day by day", async ({ page }) => {
   await expect(rows.filter({ hasText: "Lisbon" }).getByText("Slight rain").first()).toBeVisible();
 
   // The fixtures hold four days, so the fifth has no forecast yet.
-  for (let step = 0; step < 3; step++) {
+  // Each step counts on from the address's date, so wait for it before the next.
+  for (const date of ["2026-12-21", "2026-12-22", "2026-12-23"]) {
     await page.getByRole("button", { name: messages.forecast.nextDay }).click();
+    await expect(page).toHaveURL(new RegExp(`\\?date=${date}$`));
   }
   await expect(page.getByText("No forecast yet for Wed, Dec 23")).toHaveCount(2);
 
