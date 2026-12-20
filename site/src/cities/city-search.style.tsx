@@ -10,12 +10,14 @@ export function SearchRoot({ ref, children }: { ref: Ref<HTMLDivElement>; childr
 }
 
 export function SearchField({
+  ref,
   value,
   label,
   onChange,
   onFocus,
   onKeyDown,
 }: {
+  ref?: Ref<HTMLInputElement>;
   value: string;
   label: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -26,6 +28,7 @@ export function SearchField({
     <label className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 focus-within:ring-3 focus-within:ring-ring/50">
       <Search aria-hidden="true" className="size-4 text-muted-foreground" />
       <input
+        ref={ref}
         type="search"
         value={value}
         onChange={onChange}

@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import {
   AddDayButton,
   DriveActions,
+  DriveChosenNight,
   DriveDayName,
   DriveFieldset,
   DriveHoursError,
@@ -12,8 +13,9 @@ import {
   DriveUnit,
   NonStopButton,
   RemoveDayButton,
+  RemoveNightButton,
 } from "@/trip/drive-days.style";
-import { useDriveDays } from "@/trip/use-drive-days";
+import { type ChosenDay, useDriveDays } from "@/trip/use-drive-days";
 
 /** How long the car is driven each day, one entry per day, the last repeating for later days;
  * none drives without overnight stops. */
@@ -21,6 +23,8 @@ export function DriveDays(props: {
   drive: number[];
   daysNeeded: number;
   change: (drive: number[]) => void;
+  /** For each day ending at a chosen night, what its row says and how to drop the night. */
+  chosenDays: (ChosenDay | null)[];
 }) {
   const t = useTranslations();
   const days = useDriveDays(props, t);
@@ -41,6 +45,14 @@ export function DriveDays(props: {
             <DriveUnit>{t("trip.driveUnit")}</DriveUnit>
             <RemoveDayButton label={row.removeLabel} onClick={row.remove} />
             {row.error && <DriveHoursError id={row.errorId}>{row.error}</DriveHoursError>}
+            {row.chosen && (
+              <DriveChosenNight>
+                <DriveNote>{row.chosen.text}</DriveNote>
+                <RemoveNightButton label={row.chosen.removeLabel} onClick={row.chosen.remove}>
+                  {t("trip.removeNightText")}
+                </RemoveNightButton>
+              </DriveChosenNight>
+            )}
           </DriveRow>
         ))}
       </DriveList>

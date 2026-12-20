@@ -9,7 +9,7 @@ import {
   sampleRoute,
 } from "@/routing/geometry";
 import { townWorth } from "@/routing/town-size";
-import type { Route, RouteCountry, RoutePoint, Town } from "@/routing/types";
+import type { LatLon, Route, RouteCountry, RoutePoint, Town } from "@/routing/types";
 import type { TripNight } from "@/trip/trip-url";
 import { nearestHour, type Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
@@ -114,6 +114,12 @@ export const NIGHT_END_KM = 10;
  * by search has slightly other coordinates than the town list's. */
 const NIGHT_SAME_TOWN_KM = 5;
 
+/** A chosen night and the stop (its index) whose day it ends. */
+export interface NightEnd {
+  night: TripNight;
+  index: number;
+}
+
 /** A chosen night that doesn't end a day, and why. */
 export interface SetAsideNight {
   night: TripNight;
@@ -134,16 +140,38 @@ function setAsideReason(
   return toEndKm < NIGHT_END_KM ? "atEnd" : null;
 }
 
+/** Whether a night can be spent at a stop: not at the trip's ends, nor at a km mark, whose name
+ * is made up and moves with the spacing. */
+export const holdsNight = (stop: Stop) =>
+  stop.kind === "town" || stop.kind === "via" || stop.kind === "night";
+
 /** Whether a stop is where a chosen night was stored from (its coordinates as the address keeps
  * them) or a town of the same name beside it. */
 function standsForNight(stop: Stop, place: City): boolean {
-  if (stop.kind !== "town" && stop.kind !== "via" && stop.kind !== "night") return false;
-  const stored = (value: number) => Math.round(value * 100_000);
-  const same =
-    stored(stop.latitude) === stored(place.latitude) &&
-    stored(stop.longitude) === stored(place.longitude);
+  if (!holdsNight(stop)) return false;
   return (
-    same || (sameName(stop.name, place.name) && haversineKm(stop, place) <= NIGHT_SAME_TOWN_KM)
+    sameStoredSpot(stop, place) ||
+    (sameName(stop.name, place.name) && haversineKm(stop, place) <= NIGHT_SAME_TOWN_KM)
+  );
+}
+
+/** Whether two spots are the same as the address keeps coordinates, to five decimals. */
+function sameStoredSpot(a: LatLon, b: LatLon): boolean {
+  const stored = (value: number) => Math.round(value * 100_000);
+  return stored(a.latitude) === stored(b.latitude) && stored(a.longitude) === stored(b.longitude);
+}
+
+/** Whether `place` is a night already chosen on the trip `placed` (as `withNights` answers it):
+ * a stop ending a day stands for it, or a night set aside is there. */
+export function isChosenNight(
+  placed: Pick<ReturnType<typeof withNights>, "stops" | "nights" | "setAside">,
+  place: City,
+): boolean {
+  return (
+    placed.nights.some((index) => {
+      const stop = placed.stops[index];
+      return stop !== undefined && standsForNight(stop, place);
+    }) || placed.setAside.some(({ night }) => sameStoredSpot(night.place, place))
   );
 }
 
@@ -168,19 +196,19 @@ function nightStopIndex(
 /**
  * The stops with the trip's chosen nights: each ends its day at the stop that stands for it,
  * or at a stop of its own, of kind "night", where it lies on the route. `nights` are the stops'
- * indexes ending a day, in route order, each once; a night off the route or at its ends is set
- * aside instead, so it can say why.
+ * indexes ending a day, in route order, each once, and `ends` which night each stands for; a
+ * night off the route or at its ends is set aside instead, so it can say why.
  */
 export function withNights(
   stops: Stop[],
   route: Pick<Route, "points" | "countries">,
   via: ViaOnRoute | null,
   nights: TripNight[],
-): { stops: Stop[]; nights: number[]; setAside: SetAsideNight[] } {
+): { stops: Stop[]; nights: number[]; ends: NightEnd[]; setAside: SetAsideNight[] } {
   const startKm = stops[0]?.km ?? 0;
   const endKm = stops.at(-1)?.km ?? 0;
   const setAside: SetAsideNight[] = [];
-  const chosen: Stop[] = [];
+  const chosen: { night: TripNight; stop: Stop }[] = [];
   const all = [...stops];
   for (const night of nights) {
     const projection = nightOnRoute(route, via, night);
@@ -194,7 +222,7 @@ export function withNights(
     const index = nightStopIndex(all, night.place, { km: at.km, offRoadKm });
     if (index !== null) {
       const stop = all[index];
-      if (stop) chosen.push(stop);
+      if (stop) chosen.push({ night, stop });
       continue;
     }
     const { place } = night;
@@ -211,10 +239,11 @@ export function withNights(
     // After the stops before it, never past the end.
     const after = all.findIndex((other, position) => position > 0 && other.km > at.km);
     all.splice(after < 0 ? all.length - 1 : after, 0, stop);
-    chosen.push(stop);
+    chosen.push({ night, stop });
   }
-  const indexes = [...new Set(chosen.map((stop) => all.indexOf(stop)))].sort((a, b) => a - b);
-  return { stops: all, nights: indexes, setAside };
+  const ends = chosen.map(({ night, stop }) => ({ night, index: all.indexOf(stop) }));
+  const indexes = [...new Set(ends.map(({ index }) => index))].sort((a, b) => a - b);
+  return { stops: all, nights: indexes, ends, setAside };
 }
 
 /** A town found along a leg, where it lies on the route and how far off it. */

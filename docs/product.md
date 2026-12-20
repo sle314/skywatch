@@ -130,5 +130,20 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   in typing, on leaving the hours or pressing Enter (a day left blank is dropped on leaving
   the settings' editor, and puts its hours back in a day's header), and the settings say how many days the trip takes past those listed
   ("then 8 h a day, 2 more days").
+- **Chosen nights** (on `/route`): each town, stop on the way or chosen place in the stops has a
+  moon button to spend the night there, and "Add a night at…" searches a place not listed. A
+  day ends at the next chosen night when it is within 16 h of driving, even past the day's
+  hours; a night further off leaves the day as the hours make it, and the hours split the rest
+  (without hours, the trip drives on between the nights). The day's footer, and its row in the
+  settings ("Ends at Lyon: 7 h 40 min"), offer to remove it, and a day that drives to it more
+  than a tenth past its hours (past 16 h without hours) says so ("Long day: 9 h 10 min
+  driving"). Nights are kept by place in the address (a `night=`
+  each, up to 14), so they hold across spacings, route alternatives, a stop on the way added
+  and a swap, and are dropped for a new start or destination; a place found by search beside a
+  town of its name is that town, one no stop stands for gets a stop of its own, and one more
+  than 25 km off the route, or within 10 km of its start or end, ends no day and says why.
+  The driving note names them ("Nights at Lyon; otherwise drives 8 h a day…"), and a saved
+  list puts each place on the day it is reached with them. No route search is made for any of
+  this.
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

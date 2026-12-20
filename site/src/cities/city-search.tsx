@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, Ref } from "react";
 import {
   ResultButton,
   ResultCoordinates,
@@ -22,11 +22,13 @@ export function CitySearch({
   label,
   choose,
   onKeyDown,
+  inputRef,
 }: {
   onPick: (city: City) => void;
   label?: string;
   choose?: boolean;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const t = useTranslations();
   const search = useCitySearch(onPick, t, { label, choose });
@@ -34,6 +36,7 @@ export function CitySearch({
   return (
     <SearchRoot ref={rootRef}>
       <SearchField
+        ref={inputRef}
         value={query}
         label={search.label}
         onChange={change}

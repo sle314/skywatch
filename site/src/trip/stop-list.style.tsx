@@ -1,5 +1,6 @@
-import { LoaderCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { LoaderCircle, Moon } from "lucide-react";
+import type { ReactNode, Ref } from "react";
+import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
 
 export function StopsSection({ label, children }: { label: string; children: ReactNode }) {
@@ -109,6 +110,14 @@ export function DayFact({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
+export function DayWarning({ children }: { children: string }) {
+  return <span className="text-xs font-medium text-destructive">{children}</span>;
+}
+
+export function DayFooter({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-between gap-x-2 pr-2">{children}</div>;
+}
+
 /** Where the day ends, under its last stop. */
 export function DayNight({ children }: { children: string }) {
   return <p className="px-3 py-2 text-xs font-medium text-primary @md:px-4">{children}</p>;
@@ -208,8 +217,66 @@ export function NightNotes({ children }: { children: ReactNode }) {
   );
 }
 
-export function NightNote({ children }: { children: string }) {
+export function NightNote({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-between gap-x-2">{children}</div>;
+}
+
+export function NightNoteText({ children }: { children: string }) {
   return <p className="text-muted-foreground">{children}</p>;
+}
+
+/** Spends the night at a row's stop, a moon alone until pressed; a second press drops it. */
+export function NightButton({
+  ref,
+  label,
+  pressed,
+  disabled,
+  onClick,
+  children,
+}: {
+  ref?: Ref<HTMLButtonElement>;
+  label: string;
+  pressed: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  children: string | null;
+}) {
+  return (
+    <Button
+      ref={ref}
+      type="button"
+      size={children ? "xs" : "icon-xs"}
+      variant={pressed ? "secondary" : "ghost"}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Moon aria-hidden="true" />
+      {children}
+    </Button>
+  );
+}
+
+export function RemoveNightButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button type="button" size="xs" variant="ghost" aria-label={label} onClick={onClick}>
+      {children}
+    </Button>
+  );
+}
+
+export function NightSearch({ children }: { children: ReactNode }) {
+  return <div className="max-w-sm px-1">{children}</div>;
 }
 
 export function StopsNote({ children }: { children: string }) {

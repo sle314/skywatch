@@ -122,3 +122,24 @@ export function NonStopButton({ onClick, children }: { onClick: () => void; chil
     </Button>
   );
 }
+
+/** A day ending at a chosen night: its driving to there, and a button to drop the night. */
+export function DriveChosenNight({ children }: { children: ReactNode }) {
+  return <div className="flex basis-full flex-wrap items-center gap-x-2">{children}</div>;
+}
+
+export function RemoveNightButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button type="button" size="xs" variant="ghost" aria-label={label} onClick={onClick}>
+      {children}
+    </Button>
+  );
+}

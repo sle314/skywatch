@@ -2,10 +2,17 @@ import type { Translate } from "@/i18n";
 import { clockTime, countryName, listText } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
-import { type Stop, weatherAt } from "@/trip/stops";
+import {
+  type NightEnd,
+  nightOnRoute,
+  type SetAsideNight,
+  type Stop,
+  type ViaOnRoute,
+  weatherAt,
+} from "@/trip/stops";
 import type { StopTimes } from "@/trip/timeline";
 import type { Waiting } from "@/trip/trip-storage";
-import { departureInstant, type TripSettings } from "@/trip/trip-url";
+import { departureInstant, type TripNight, type TripSettings } from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import {
   type ConditionText,
@@ -61,6 +68,12 @@ export type TripText = ConditionText &
     | "trip.nightsDriveNote"
     | "trip.nightsNonStop"
     | "trip.nightOffRoute"
+    | "trip.nightChoose"
+    | "trip.nightChosen"
+    | "trip.removeNight"
+    | "trip.longDay"
+    | "trip.driveEndsAt"
+    | "trip.driveDayHoursChosen"
     | "trip.nightAtStart"
     | "trip.nightAtEnd"
     | "trip.driveHours"
@@ -132,17 +145,76 @@ export function routeOnFind(draft: Places, waiting: Waiting | null): number {
 }
 
 /** The nights Find routes searches with: those of the trip they were chosen on (a kept trip
- * waiting for Find, else the address's) while its start and destination stay, either way round,
- * as a new stop on the way, route or spacing keeps them on the same trip; none for a new start or
- * destination, whose route the old nights wouldn't lie on. Swapped, each night's pass swaps too,
- * as the way out becomes the way back; without a stop on the way there is only one. */
+ * `waiting` for Find, else the one `shown`, whose nights may be ahead of the address's) while its
+ * start and destination stay, either way round, as a new stop on the way, route or spacing keeps
+ * them on the same trip; none for a new start or destination, whose route the old nights wouldn't
+ * lie on. Each night's pass holds only round the stop on the way it was chosen with: swapped round
+ * it, the way out becomes the way back; with another stop on the way, every night is on the way
+ * out until chosen again. */
 export function nightsOnFind(
   draft: Places,
-  trip: Pick<TripSettings, "from" | "to" | "nights">,
+  waiting: Waiting | null,
+  shown: Pick<TripSettings, "from" | "via" | "to" | "nights">,
 ): TripSettings["nights"] {
-  if (sameSpot(draft.from, trip.from) && sameSpot(draft.to, trip.to)) return trip.nights;
-  if (!sameSpot(draft.from, trip.to) || !sameSpot(draft.to, trip.from)) return [];
-  return trip.nights.map((night) => ({ ...night, back: draft.via !== null && !night.back }));
+  const trip = waiting ?? shown;
+  const kept = sameSpot(draft.from, trip.from) && sameSpot(draft.to, trip.to);
+  const swapped = sameSpot(draft.from, trip.to) && sameSpot(draft.to, trip.from);
+  if (!kept && !swapped) return [];
+  const sameVia = sameSpot(draft.via, trip.via);
+  if (kept && sameVia) return trip.nights;
+  // Without a stop on the way there is only one pass.
+  const flips = sameVia && draft.via !== null;
+  return trip.nights.map((night) => ({ ...night, back: flips && !night.back }));
+}
+
+/** The night a stop's button chooses: its name, country and spot, on the way back for a stop
+ * past where the route turns back at its stop on the way. */
+export function stopNight(stop: Stop, via: ViaOnRoute | null): TripNight {
+  return {
+    place: {
+      id: `${stop.latitude}-${stop.longitude}`,
+      name: stop.name,
+      country: countryName(stop.countryCode),
+      latitude: stop.latitude,
+      longitude: stop.longitude,
+    },
+    back: via?.turnsBack === true && stop.km > via.at.km,
+  };
+}
+
+/** Closer than this to the way out as well, a place found by search is a night on the way out. */
+const NEARER_PASS_KM = 1;
+
+/** The night a place found by search chooses: on a route that turns back at its stop on the way,
+ * on the pass nearer the place, as a place only the way back passes would be off the way out. */
+export function searchedNight(
+  route: Pick<Route, "points"> | null,
+  via: ViaOnRoute | null,
+  place: City,
+): TripNight {
+  if (!route || !via?.turnsBack) return { place, back: false };
+  const out = nightOnRoute(route, via, { place, back: false });
+  const back = nightOnRoute(route, via, { place, back: true });
+  const nearer = out && back ? back.offRoadKm + NEARER_PASS_KM < out.offRoadKm : false;
+  return { place, back: nearer };
+}
+
+/** The trip's nights with `night` added at stop `index`: those ending a day in route order,
+ * then those set aside, so the address reads in the trip's order. */
+export function nightsWith(
+  ends: NightEnd[],
+  setAside: SetAsideNight[],
+  night: TripNight,
+  index: number,
+): TripNight[] {
+  const ordered = [...ends, { night, index }].sort((a, b) => a.index - b.index);
+  return [...ordered.map((end) => end.night), ...setAside.map((aside) => aside.night)];
+}
+
+/** The trip's nights without those ending the day at stop `index`. */
+export function nightsWithout(nights: TripNight[], ends: NightEnd[], index: number): TripNight[] {
+  const dropped = new Set(ends.flatMap((end) => (end.index === index ? [end.night] : [])));
+  return nights.filter((night) => !dropped.has(night));
 }
 
 /** "Zagreb, Croatia" */
@@ -197,6 +269,10 @@ function weatherView(weather: TimedWeather, t: TripText) {
 export const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
+/** A stop's row's id: a town the route comes back past is listed again, so its id alone isn't
+ * unique. */
+export const stopRowId = (stop: Stop, index: number) => `${index}:${stop.id}`;
+
 /**
  * The list of stops: where, how far, when the car gets there and the weather then. `times`
  * holds the instants, null without a departure, when the rows are the places alone. `forecast`
@@ -211,8 +287,8 @@ export function stopRows(
 ) {
   return stops.map((stop, index) => {
     const place = {
-      // A town the route comes back past is listed again, so its id alone isn't unique.
-      id: `${index}:${stop.id}`,
+      id: stopRowId(stop, index),
+      index,
       chosen:
         stop.kind === "start" ||
         stop.kind === "via" ||

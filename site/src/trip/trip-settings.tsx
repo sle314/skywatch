@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ComponentProps } from "react";
 import { DriveDays } from "@/trip/drive-days";
 import { PlaceField } from "@/trip/place-field";
 import {
@@ -58,7 +58,7 @@ export function TripSettingsForm({
   depart: string;
   changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
   endDepart: () => void;
-  drive: { drive: number[]; daysNeeded: number; change: (drive: number[]) => void };
+  drive: ComponentProps<typeof DriveDays>;
   spacing: number;
   spacingText: string;
   changeSpacing: (value: number | readonly number[]) => void;

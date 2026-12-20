@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Stop } from "@/trip/stops";
 import { driveDays, type StopTimes, stopTimes } from "@/trip/timeline";
-import { setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
+import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { stopRows } from "@/trip/trip-workspace.helpers";
 
 const t = createTranslator({ locale: "en", messages });
@@ -26,8 +26,9 @@ function daysOf(
   stops: Stop[],
   drive: number[],
   times: (timeline: ReturnType<typeof driveDays>) => StopTimes | null,
+  choices = { nights: [] as number[], canChoose: true },
 ) {
-  const timeline = driveDays(stops, drive);
+  const timeline = driveDays(stops, drive, choices.nights);
   const at = times(timeline);
   const arrivals = at?.arrivals ?? stops.map(() => 0);
   const hours = arrivals.map((arrival) => [
@@ -41,7 +42,16 @@ function daysOf(
     },
   ]);
   const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours };
-  return tripDays(stops, timeline, at, stopRows(stops, at, forecast, t, "UTC"), drive, t, "UTC");
+  return tripDays(
+    stops,
+    timeline,
+    at,
+    stopRows(stops, at, forecast, t, "UTC"),
+    drive,
+    choices,
+    t,
+    "UTC",
+  );
 }
 
 describe("tripDays", () => {
@@ -79,6 +89,7 @@ describe("tripDays", () => {
         placeholder: "non-stop",
         fixed: null,
       },
+      longDay: null,
     });
     expect(day?.rows.map((row) => [row.name, row.time, row.heading])).toEqual([
       ["Zagreb", "22:00", "Sat, Dec 19"],
@@ -157,13 +168,22 @@ describe("tripDays", () => {
     expect(days).toHaveLength(2);
     expect(days.map((day) => day.night)).toEqual([null, null]);
     expect(days[1]?.header?.times).toBe("Leaves 04:00, arrives 05:00");
+    // Chosen, that night is named all the same.
+    const chosen = daysOf(ferry, [], leaving, { nights: [1], canChoose: true });
+    expect(chosen[0]?.night).toBe("Night in Ljubljana · leaves Mon 04:00");
   });
 
   describe("each day's hours", () => {
     const hoursOf = (stops: Stop[], drive: number[], timeline = driveDays(stops, drive)) =>
-      tripDays(stops, timeline, null, stopRows(stops, null, null, t), drive, t).map(
-        (day) => day.header.hours,
-      );
+      tripDays(
+        stops,
+        timeline,
+        null,
+        stopRows(stops, null, null, t),
+        drive,
+        { nights: [], canChoose: true },
+        t,
+      ).map((day) => day.header.hours);
 
     it("shows a one-day trip's hours, when short enough for its hours", () => {
       expect(hoursOf(driven, [8])).toEqual([
@@ -246,5 +266,76 @@ describe("setAsideNotes", () => {
       "Zagreb is where the trip starts, so no night is spent there.",
     ]);
     expect(new Set(notes.map((note) => note.key)).size).toBe(3);
+  });
+});
+
+describe("choosing nights", () => {
+  // Driving 2 h a day; Celje (2.5 h) chosen: day 1 runs on past its hours' night at Ljubljana.
+  const stops = [
+    stop("start", "Zagreb", 0, 0),
+    stop("town", "Ljubljana", 140, 1),
+    stop("mark", "", 170, 2),
+    stop("town", "Celje", 200, 2.5),
+    stop("end", "Maribor", 260, 3),
+  ];
+  const daysWith = (nights: number[], canChoose = true, drive = [2]) =>
+    daysOf(stops, drive, () => null, { nights, canChoose });
+  const buttons = (days: ReturnType<typeof daysWith>) =>
+    days.flatMap((day) =>
+      day.rows.map((row) => [row.name, row.night ? (row.night.text ?? "moon") : null]),
+    );
+
+  it("offers a night at each town, never at the ends, a km mark or a day's repeated start", () => {
+    expect(buttons(daysWith([3]))).toEqual([
+      ["Zagreb", null],
+      ["Ljubljana", "moon"],
+      ["Km 170", null],
+      ["Celje", "Night chosen"],
+      ["Celje", null],
+      ["Maribor", null],
+    ]);
+    const celje = daysWith([3])[0]?.rows.at(-1);
+    expect(celje?.night).toMatchObject({ pressed: true, label: "Spend a night at Celje" });
+  });
+
+  it("lets a chosen night be dropped, and no other be chosen once full", () => {
+    const [first, second] = daysWith([3], false);
+    expect(first?.rows[1]?.night?.disabled).toBe(true);
+    expect(first?.rows.at(-1)?.night?.disabled).toBe(false);
+    expect(second?.removeNight).toBeNull();
+    expect(first?.removeNight).toEqual({
+      index: 3,
+      place: "Celje",
+      duration: "2 h 30 min",
+      label: "Remove the night at Celje",
+    });
+  });
+
+  it("warns of a day ending at a chosen night past its hours and the tenth they may run over", () => {
+    expect(daysWith([3])[0]?.header.longDay).toBe("Long day: 2 h 30 min driving");
+    expect(daysWith([3], true, [2.5])[0]?.header.longDay).toBeNull();
+    expect(daysWith([1])[0]?.header.longDay).toBeNull();
+    // Without hours, past the most a day drives.
+    const long = [
+      stop("start", "Zagreb", 0, 0),
+      stop("town", "Far", 1500, 17),
+      stop("end", "End", 1600, 18),
+    ];
+    const [day] = daysOf(long, [], () => null, { nights: [1], canChoose: true });
+    expect(day?.header.longDay).toBe("Long day: 17 h 0 min driving");
+    const [byHours] = daysOf(long, [16], () => null);
+    expect(byHours?.header.longDay).toBeNull();
+  });
+
+  it("says in the settings' row of a day ending at a chosen night where and after how long", () => {
+    expect(chosenDayRows(daysWith([3]), t)).toEqual([
+      {
+        index: 3,
+        text: "Ends at Celje: 2 h 30 min",
+        inputLabel: "Hours driven on day 1, which ends at Celje",
+        removeLabel: "Remove the night at Celje",
+      },
+      null,
+    ]);
   });
 });

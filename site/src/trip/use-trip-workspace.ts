@@ -1,41 +1,21 @@
 import { usePathname, useRouter } from "next/navigation";
-import {
-  type ChangeEvent,
-  startTransition,
-  use,
-  useEffect,
-  useMemo,
-  useOptimistic,
-  useState,
-} from "react";
+import { type ChangeEvent, startTransition, use, useMemo, useOptimistic, useState } from "react";
 import { browser } from "react-dom";
-import { loadRoutes, loadTowns } from "@/routing/route-api";
-import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
 import { hourStart } from "@/shared/clock";
-import { tabStorage } from "@/shared/page-storage";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
-import {
-  buildStops,
-  hoursByStop,
-  stopsWithin,
-  townRadiusKm,
-  tripSamples,
-  tripSpan,
-  viaOnRoute,
-  withNights,
-} from "@/trip/stops";
+import { hoursByStop, isChosenNight, stopsWithin, tripSpan } from "@/trip/stops";
 import { driveDays, stopTimes } from "@/trip/timeline";
-import { setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
-import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/trip-storage";
+import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import {
+  DRIVE_HOURS,
   departureInstant,
   holdsTrip,
   nextFullHour,
-  routePoints,
+  type TripNight,
   type TripSettings,
   tripQuery,
   wallTime,
@@ -48,25 +28,27 @@ import {
   departureTyped,
   driveNote,
   nightsOnFind,
-  type Places,
+  nightsWith,
+  nightsWithout,
   placesOf,
-  placeText,
   routeCards,
   routeOnFind,
   samePlaces,
+  searchedNight,
   stopName,
+  stopNight,
+  stopRowId,
   stopRows,
   TOWNS_CREDITS,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
 import { useKeptTrip } from "@/trip/use-kept-trip";
+import { useNightFocus } from "@/trip/use-night-focus";
+import { useRouteStops } from "@/trip/use-route-stops";
+import { useTripPlaces } from "@/trip/use-trip-places";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
-
-type PlaceKey = keyof Places;
-
-const NO_PLACES: Places = { from: null, via: null, to: null };
 
 export function useTripWorkspace(t: GraphText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
@@ -82,26 +64,8 @@ export function useTripWorkspace(t: GraphText) {
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
   const addressPlaces = placesOf(settings);
-  // When the places shown change (a link, a find, a kept trip's places waiting for Find routes),
-  // the fields show them again; the same ones again (the view shown again) leave what was typed.
-  const shownPlaces = placesOf(waiting ?? settings);
-  // Places picked before Next dropped this page (it keeps only the last few shown) come back.
-  const [draft, setDraft] = useState<Places>(
-    () => keptPlaces(loadPicked(tabStorage()), shownPlaces) ?? shownPlaces,
-  );
-  const [followed, setFollowed] = useState<Places>(shownPlaces);
-  if (!samePlaces(followed, shownPlaces)) {
-    setFollowed(shownPlaces);
-    setDraft(shownPlaces);
-  }
-  const shownQuery = placesQuery(shownPlaces);
-  const draftQuery = placesQuery(draft);
-  useEffect(() => {
-    savePicked(
-      tabStorage(),
-      draftQuery === shownQuery ? null : { shown: shownQuery, draft: draftQuery },
-    );
-  }, [shownQuery, draftQuery]);
+  const places = useTripPlaces(waiting ?? settings, t);
+  const { draft } = places;
 
   // The slider shows the value being dragged; the address, and so the towns, change on release.
   const [spacing, setSpacing] = useState(settings.spacing);
@@ -116,6 +80,9 @@ export function useTripWorkspace(t: GraphText) {
   const { timed } = settings;
   // The daily hours likewise show the latest edit until the address has it.
   const [shownDrive, showDrive] = useOptimistic(settings.drive);
+  // The nights too, the stops ending their days at them at once, so a second click builds on the
+  // first.
+  const [nights, showNights] = useOptimistic(settings.nights);
 
   // The departure field shows the address's, or what is typed until the address has it.
   const [departField, setDepartField] = useState<DepartureField>(UNTOUCHED);
@@ -130,6 +97,7 @@ export function useTripWorkspace(t: GraphText) {
     spacing,
     timed: shownTimed,
     drive: shownDrive,
+    nights,
     depart: departureToKeep(departField, settings.depart),
   };
 
@@ -138,50 +106,9 @@ export function useTripWorkspace(t: GraphText) {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
-  const { from, via, to } = settings;
-  const points = routePoints(settings);
-  const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
-  const routes = useLoaded<Route[], RoutingError>(routesKey, async () => {
-    const result = await loadRoutes(points ?? []);
-    return result.ok ? { ok: true, value: result.routes } : result;
-  });
-  const found = routes.status === "done" ? routes.value : [];
-  const selected = Math.min(settings.route, Math.max(0, found.length - 1));
-  const route = found[selected] ?? null;
-
-  const samples = useMemo(
-    () => (route ? tripSamples(route.points, settings.spacing) : []),
-    [route, settings.spacing],
-  );
-  const radiusKm = townRadiusKm(settings.spacing);
-  const townsKey = route ? `${routesKey}|${route.id}|${settings.spacing}` : null;
-  const towns = useLoaded<{ candidates: Town[][]; source: TownsSource }, TownsError>(
-    townsKey,
-    async () => {
-      const result = await loadTowns(samples.slice(1, -1), radiusKm);
-      return result.ok ? { ok: true, value: result } : result;
-    },
-  );
-
-  // Without town names the trip is still listed, by km along the way.
-  const named = towns.status === "done" ? towns.value.candidates : null;
-  const unnamed = towns.status === "failed";
-  const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
-  const viaPlace = useMemo(() => (route && via ? viaOnRoute(route, via) : null), [route, via]);
-  const listed = useMemo(() => {
-    if (!route || !from || !to || !candidates) return null;
-    return buildStops(route.points, samples, candidates, {
-      from,
-      to,
-      via: viaPlace,
-      countries: route.countries,
-      spacingKm: settings.spacing,
-    });
-  }, [route, from, viaPlace, to, candidates, samples, settings.spacing]);
-  // The stops with the chosen nights each ending a day.
-  const placed = useMemo(
-    () => (listed && route ? withNights(listed, route, viaPlace, settings.nights) : null),
-    [listed, route, viaPlace, settings.nights],
+  const { routes, found, selected, route, towns, viaPlace, placed } = useRouteStops(
+    settings,
+    nights,
   );
   const stops = placed?.stops ?? null;
   const departure = departureInstant(depart) ?? now.getTime();
@@ -216,15 +143,6 @@ export function useTripWorkspace(t: GraphText) {
     forecast.status === "done" && days
       ? { days, hours: hoursByStop(arrivals, days, forecast.value) }
       : null;
-  const field = (key: PlaceKey) => {
-    const place = draft[key];
-    return {
-      place: place ? placeText(place) : null,
-      clearLabel: place ? t("trip.clear", { name: place.name }) : "",
-      pick: (city: City) => setDraft((current) => ({ ...current, [key]: city })),
-      clear: () => setDraft((current) => ({ ...current, [key]: null })),
-    };
-  };
   // Leaving at a time the advice offers sets the departure, ticking it on if it was off.
   const leave = (at: number) => {
     setDepartField(UNTOUCHED);
@@ -239,6 +157,7 @@ export function useTripWorkspace(t: GraphText) {
         return stop ? [stopName(stop, t)] : [];
       })
     : [];
+  const canAddNight = nights.length < DRIVE_HOURS.days;
   // The days of driving the stops are listed in.
   const drivingDays = stops
     ? tripDays(
@@ -247,6 +166,7 @@ export function useTripWorkspace(t: GraphText) {
         times,
         stopRows(stops, times, weather, t, timeZone),
         shownDrive,
+        { nights: placed?.nights ?? [], canChoose: canAddNight },
         t,
         timeZone,
       )
@@ -256,16 +176,51 @@ export function useTripWorkspace(t: GraphText) {
       showDrive(drive);
       go({ ...current, drive });
     });
+  const changeNights = (next: TripNight[]) =>
+    startTransition(() => {
+      showNights(next);
+      go({ ...current, nights: next });
+    });
+  // A stop's button chooses its night, or drops the nights ending the day there.
+  const toggleNight = (index: number) => {
+    const stop = stops?.[index];
+    if (!placed || !stop) return;
+    changeNights(
+      placed.nights.includes(index)
+        ? nightsWithout(nights, placed.ends, index)
+        : nightsWith(placed.ends, placed.setAside, stopNight(stop, viaPlace), index),
+    );
+  };
+  // The stop list's controls that drop a night go with it, so focus moves on once it lands.
+  const nightFocus = useNightFocus(nights.length);
+  const toggleListedNight = (index: number) => {
+    const stop = stops?.[index];
+    if (stop && placed?.nights.includes(index)) nightFocus.focusAfter(stopRowId(stop, index));
+    toggleNight(index);
+  };
+  const removeSetAsideNight = (night: TripNight) => {
+    nightFocus.focusAfter(null);
+    changeNights(nights.filter((other) => other !== night));
+  };
+  // Each day ending at a chosen night drops it from its foot.
+  const listedDays = drivingDays.map((day) => {
+    const end = day.removeNight;
+    return { ...day, removeNight: end && { ...end, remove: () => toggleListedNight(end.index) } };
+  });
+  // The settings' rows of days ending at a chosen night say so.
+  const chosenDays = chosenDayRows(drivingDays, t).map((row) =>
+    row ? { ...row, remove: () => toggleNight(row.index) } : null,
+  );
   const ready = Boolean(draft.from && draft.to);
   const changed = !samePlaces(draft, addressPlaces);
 
   return {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
     settings: {
-      from: field("from"),
-      via: field("via"),
-      to: field("to"),
-      swap: () => setDraft((current) => ({ ...current, from: current.to, to: current.from })),
+      from: places.field("from"),
+      via: places.field("via"),
+      to: places.field("to"),
+      swap: places.swap,
       timed: shownTimed,
       changeTimed: (checked: boolean) => {
         // Ticking again starts from the next hour, not a time typed before unticking.
@@ -287,6 +242,7 @@ export function useTripWorkspace(t: GraphText) {
         drive: shownDrive,
         daysNeeded: (timeline.at(-1)?.day ?? 0) + 1,
         change: changeDrive,
+        chosenDays,
       },
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
@@ -298,7 +254,7 @@ export function useTripWorkspace(t: GraphText) {
       canStartOver: holdsTrip(settings) || holdsTrip(draft) || waiting !== null,
       startOver: () => {
         forget();
-        setDraft(NO_PLACES);
+        places.clear();
         setDepartField(UNTOUCHED);
       },
       // Finding the same places again only retries a failed search.
@@ -309,7 +265,7 @@ export function useTripWorkspace(t: GraphText) {
         // for this keep its departure as it was, "the next full hour" included.
         const pinned = waiting ? current.depart : (current.depart ?? depart);
         const route = routeOnFind(draft, waiting);
-        const nights = nightsOnFind(draft, waiting ?? settings);
+        const nights = nightsOnFind(draft, waiting, current);
         if (changed) go({ ...current, ...draft, depart: pinned, route, nights });
         else if (routes.status === "failed") routes.retry();
       },
@@ -348,7 +304,7 @@ export function useTripWorkspace(t: GraphText) {
       retryable: towns.status === "failed" && towns.error === "unavailable",
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
-      days: drivingDays,
+      days: listedDays,
       oneDay: drivingDays.length <= 1,
       timed,
       drive: shownDrive,
@@ -357,6 +313,15 @@ export function useTripWorkspace(t: GraphText) {
       drivingNote:
         driveNote(settings.drive, nightNames, departure, t, timeZone) ?? t("trip.nonStop"),
       setAside: placed ? setAsideNotes(placed.setAside, t) : [],
+      toggleNight: toggleListedNight,
+      removeNight: removeSetAsideNight,
+      moonRef: nightFocus.moonRef,
+      searchRef: nightFocus.searchRef,
+      canAddNight,
+      addNight: (city: City) => {
+        if (placed && isChosenNight(placed, city)) return;
+        changeNights([...nights, searchedNight(route, viaPlace, city)]);
+      },
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
@@ -364,7 +329,7 @@ export function useTripWorkspace(t: GraphText) {
       list: stops
         ? routeListDraft(
             stops,
-            { ...addressPlaces, nights: settings.nights },
+            { ...addressPlaces, nights },
             timeline,
             timed ? departure : null,
             timeZone,

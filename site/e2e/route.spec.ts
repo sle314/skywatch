@@ -854,6 +854,189 @@ test("splits a trip without stops at its chosen night, each day's hours setting 
   ).toHaveText("Night in City 36 · leaves Sun 10:00");
 });
 
+const nightLine = (page: Page, day: number) =>
+  daySections(page)
+    .nth(day)
+    .getByText(/^Night in /);
+
+test("chooses a night's town from the stops, each day ending there, and drops it again", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  const calls = await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const byHours = [await nightLine(page, 0).textContent(), await nightLine(page, 1).textContent()];
+  // Only towns and places chosen get the button: not the start, the end or a km mark.
+  await expect(stops(page).first().getByRole("button")).toHaveCount(0);
+  await expect(stops(page).last().getByRole("button")).toHaveCount(0);
+  await expect(stops(page).filter({ hasText: "Km 255" }).getByRole("button")).toHaveCount(0);
+
+  const city36 = page.getByRole("button", { name: "Spend a night at City 36" });
+  await expect(city36).toHaveAttribute("aria-pressed", "false");
+  await city36.click();
+  await expect(page).toHaveURL(/night=City\+36%2C/);
+  await expect(nightLine(page, 0)).toHaveText("Night in City 36 · leaves Sun 10:00");
+  await expect(city36).toHaveAttribute("aria-pressed", "true");
+  await expect(city36).toHaveText(trip.nightChosen);
+  await expect(daySections(page)).toHaveCount(4);
+
+  // The settings' first row says where the day ends; its hours still set the days after.
+  const settings = page.getByRole("region", { name: trip.settings });
+  await expect(settings.getByText(/^Ends at City 36: 4 h \d+ min$/)).toBeVisible();
+  const day1 = settings.getByRole("textbox", {
+    name: "Hours driven on day 1, which ends at City 36",
+  });
+  await day1.fill("6");
+  await day1.press("Enter");
+  await expect(page).toHaveURL(/drive=6(&|$)/);
+  await expect(nightLine(page, 0)).toHaveText("Night in City 36 · leaves Sun 10:00");
+  await expect.poll(() => daySections(page).count()).toBeGreaterThan(4);
+
+  await page.reload();
+  await expect(nightLine(page, 0)).toHaveText("Night in City 36 · leaves Sun 10:00");
+  await daySections(page)
+    .first()
+    .getByRole("button", { name: "Remove the night at City 36" })
+    .click();
+  await expect(page).not.toHaveURL(/night=/);
+  await expect(nightLine(page, 0)).not.toHaveText(/City 36 /);
+  expect(calls.routes).toBe(2);
+
+  // Back to 8 h a day: choosing day 3's town, out of a day's reach from the start, keeps day 1
+  // as the hours made it, and day 2 runs on to the town.
+  await settings.getByRole("textbox", { name: "Hours driven on day 1" }).fill("8");
+  await expect(page).toHaveURL(/drive=8(&|$)/);
+  await expect(nightLine(page, 0)).toHaveText(byHours[0] ?? "");
+  const later = daySections(page).nth(2).getByRole("listitem").nth(5).getByRole("button");
+  const name = (await later.getAttribute("aria-label"))?.replace("Spend a night at ", "") ?? "";
+  await later.click();
+  await expect(page).toHaveURL(/night=/);
+  await expect(nightLine(page, 0)).toHaveText(byHours[0] ?? "");
+  await expect(nightLine(page, 1)).toHaveText(new RegExp(`^Night in ${name} · leaves `));
+  await expect(
+    daySections(page)
+      .nth(1)
+      .getByText(/^Long day: /),
+  ).toBeVisible();
+});
+
+test("runs day 1 on to day 2's first town chosen as its night, warning of the long day", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Long day: /),
+  ).toHaveCount(0);
+  // Day 2 opens at day 1's night; its first town after that, past day 1's 8 h.
+  const town = daySections(page).nth(1).getByRole("listitem").nth(1);
+  const name = (await town.getByRole("button").getAttribute("aria-label"))?.replace(
+    "Spend a night at ",
+    "",
+  );
+  await town.getByRole("button").click();
+  await expect(nightLine(page, 0)).toHaveText(new RegExp(`^Night in ${name} · leaves `));
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Long day: (8|9) h \d+ min driving$/),
+  ).toBeVisible();
+  const settings = page.getByRole("region", { name: trip.settings });
+  await expect(settings.getByText(new RegExp(`^Ends at ${name}: (8|9) h \\d+ min$`))).toBeVisible();
+});
+
+test("keeps both nights chosen with two quick clicks", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const later = daySections(page).nth(2).getByRole("listitem").nth(5).getByRole("button");
+  const name = (await later.getAttribute("aria-label"))?.replace("Spend a night at ", "") ?? "";
+  // The address takes a moment to follow each click; the second lands before the first is in.
+  await page.route(/_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Spend a night at City 36" }).click();
+  await page.getByRole("button", { name: `Spend a night at ${name}` }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`night=City\\+36%2C.*night=${name.replace(" ", "\\+")}%2C`),
+  );
+  await expect(nightLine(page, 0)).toHaveText("Night in City 36 · leaves Sun 10:00");
+});
+
+test("adds a night by search, saying why one off the route ends no day", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  await choose(page, trip.nightSearch, "Oslo", "Choose Oslo, Norway");
+  await expect(page).toHaveURL(/night=Oslo/);
+  const note = page.getByText(/^Oslo is [\d,]+ km off this route/);
+  await expect(note).toBeVisible();
+  await expect(daySections(page)).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove the night at Oslo" }).click();
+  await expect(page).not.toHaveURL(/night=/);
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: trip.nightSearch })).toBeFocused();
+});
+
+test("keeps focus near a night removed with the button that goes with it", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const city36 = page.getByRole("button", { name: "Spend a night at City 36" });
+  const remove = { name: "Remove the night at City 36" };
+
+  // From the day's foot, onto the town's moon.
+  await city36.click();
+  await expect(city36).toHaveAttribute("aria-pressed", "true");
+  await daySections(page).first().getByRole("button", remove).click();
+  await expect(page).not.toHaveURL(/night=/);
+  await expect(city36).toBeFocused();
+
+  // From the settings' row, onto that day's hours.
+  await city36.click();
+  const settings = page.getByRole("region", { name: trip.settings });
+  await settings.getByRole("button", remove).click();
+  await expect(page).not.toHaveURL(/night=/);
+  await expect(settings.getByRole("textbox", { name: "Hours driven on day 1" })).toBeFocused();
+
+  // A night's own stop goes with its moon: into the search for another.
+  const night = await cityNight(page, 37);
+  await page.goto(`${sharedTrip}&spacing=200&${night}`);
+  const city37 = page.getByRole("button", { name: "Spend a night at City 37" });
+  await expect(city37).toHaveAttribute("aria-pressed", "true");
+  await city37.click();
+  await expect(page).not.toHaveURL(/night=/);
+  await expect(page.getByRole("searchbox", { name: trip.nightSearch })).toBeFocused();
+});
+
+test("keeps a chosen night as the spacing changes, listing it on its own where no town is", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  const night = await cityNight(page, 37);
+  await page.goto(`${sharedTrip}&${night}`);
+  await expect(nightLine(page, 0)).toHaveText("Night in City 37 · leaves Sun 10:00");
+  const spacing = page.getByRole("slider", { name: trip.spacing });
+  await spacing.focus();
+  await page.keyboard.press("End");
+  await expect(page).toHaveURL(/spacing=200/);
+  await expect(nightLine(page, 0)).toHaveText("Night in City 37 · leaves Sun 10:00");
+  await expect(page.getByRole("button", { name: "Spend a night at City 37" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("keeps places picked but not searched when the route page is dropped from memory", async ({
   page,
 }) => {

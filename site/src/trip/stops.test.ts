@@ -8,6 +8,7 @@ import {
   buildStops,
   countryAt,
   hoursByStop,
+  isChosenNight,
   type Stop,
   sampleStepKm,
   stopsWithin,
@@ -411,6 +412,7 @@ describe("withNights", () => {
     expect(withNights(listed, route, null, [aville])).toEqual({
       stops: listed,
       nights: [1],
+      ends: [{ night: aville, index: 1 }],
       setAside: [],
     });
   });
@@ -455,6 +457,18 @@ describe("withNights", () => {
     expect(setAside[0]?.offRoadKm).toBeCloseTo(40, 0);
     expect(names(stops)).toContain("Fine");
     expect(nights).toEqual([3]);
+  });
+
+  it("knows a place found by search for a night already chosen, by its stop or where set aside", () => {
+    const placed = withNights(listed, route, null, [
+      night("Aville", 100),
+      night("Ravenna", 150, 40),
+    ]);
+    // Found by search: a little off the town list's coordinates.
+    expect(isChosenNight(placed, night("Aville", 101, 0.5).place)).toBe(true);
+    expect(isChosenNight(placed, night("Ravenna", 150, 40).place)).toBe(true);
+    expect(isChosenNight(placed, night("Beetown", 200).place)).toBe(false);
+    expect(isChosenNight(placed, night("Ceeburg", 101, 0.5).place)).toBe(false);
   });
 
   describe("on a route that turns back at its stop on the way", () => {

@@ -23,6 +23,14 @@ import {
 import { DRIVE_HOURS } from "@/trip/trip-url";
 import { usePauseCommit } from "@/trip/use-pause-commit";
 
+/** What a settings row says of a day ending at a chosen night, and how to drop that night. */
+export interface ChosenDay {
+  text: string;
+  inputLabel: string;
+  removeLabel: string;
+  remove: () => void;
+}
+
 export type DriveDaysText = Translate<
   | "trip.drivingDay"
   | "trip.driveDayHours"
@@ -40,7 +48,13 @@ export function useDriveDays(
     drive,
     daysNeeded,
     change,
-  }: { drive: number[]; daysNeeded: number; change: (drive: number[]) => void },
+    chosenDays,
+  }: {
+    drive: number[];
+    daysNeeded: number;
+    change: (drive: number[]) => void;
+    chosenDays: (ChosenDay | null)[];
+  },
   t: DriveDaysText,
 ) {
   const id = useId();
@@ -62,13 +76,14 @@ export function useDriveDays(
   });
 
   // Removing a day takes away its focused button: focus Add day instead. Adding the last day
-  // allowed disables Add day under focus: focus that day's hours instead.
+  // allowed disables Add day under focus, and removing a day's night takes its button away:
+  // focus that day's hours instead (a number: the day's key).
   const addButton = useRef<HTMLButtonElement>(null);
-  const lastHours = useRef<HTMLInputElement>(null);
-  const [moveFocus, setMoveFocus] = useState<"add" | "lastHours" | null>(null);
+  const hoursInputs = useRef(new Map<number, HTMLInputElement>());
+  const [moveFocus, setMoveFocus] = useState<"add" | number | null>(null);
   useEffect(() => {
     if (moveFocus === null) return;
-    (moveFocus === "add" ? addButton : lastHours).current?.focus();
+    (moveFocus === "add" ? addButton.current : hoursInputs.current.get(moveFocus))?.focus();
     setMoveFocus(null);
   }, [moveFocus]);
 
@@ -96,24 +111,37 @@ export function useDriveDays(
   const more = daysPastListed(drive, daysNeeded);
 
   return {
-    rows: days.map(({ key, text }, index) => ({
-      key,
-      day: t("trip.drivingDay", { day: index + 1 }),
-      inputLabel: t("trip.driveDayHours", { day: index + 1 }),
-      removeLabel: t("trip.removeDriveDay", { day: index + 1 }),
-      value: text,
-      error: wrongHours(text)
-        ? t("trip.driveHoursWrong", { min: DRIVE_HOURS.min, max: DRIVE_HOURS.max })
-        : null,
-      errorId: `${id}-day-${key}-error`,
-      inputRef: index === days.length - 1 ? lastHours : undefined,
-      change: (event: ChangeEvent<HTMLInputElement>) =>
-        setDays(days.map((day) => (day.key === key ? { key, text: event.target.value } : day))),
-      remove: () => {
-        setMoveFocus("add");
-        commit(days.filter((day) => day.key !== key));
-      },
-    })),
+    rows: days.map(({ key, text }, index) => {
+      const chosen = chosenDays[index] ?? null;
+      return {
+        key,
+        day: t("trip.drivingDay", { day: index + 1 }),
+        inputLabel: chosen?.inputLabel ?? t("trip.driveDayHours", { day: index + 1 }),
+        chosen: chosen && {
+          ...chosen,
+          remove: () => {
+            setMoveFocus(key);
+            chosen.remove();
+          },
+        },
+        removeLabel: t("trip.removeDriveDay", { day: index + 1 }),
+        value: text,
+        error: wrongHours(text)
+          ? t("trip.driveHoursWrong", { min: DRIVE_HOURS.min, max: DRIVE_HOURS.max })
+          : null,
+        errorId: `${id}-day-${key}-error`,
+        inputRef: (input: HTMLInputElement | null) => {
+          if (input) hoursInputs.current.set(key, input);
+          else hoursInputs.current.delete(key);
+        },
+        change: (event: ChangeEvent<HTMLInputElement>) =>
+          setDays(days.map((day) => (day.key === key ? { key, text: event.target.value } : day))),
+        remove: () => {
+          setMoveFocus("add");
+          commit(days.filter((day) => day.key !== key));
+        },
+      };
+    }),
     empty: days.length === 0,
     repeats: last !== undefined && more > 0 ? t("trip.driveThen", { hours: last, more }) : null,
     editor,
@@ -123,7 +151,9 @@ export function useDriveDays(
     },
     canAdd: !allDays(days),
     add: () => {
-      if (allDays(commit(withDayAdded(days)))) setMoveFocus("lastHours");
+      const next = commit(withDayAdded(days));
+      const added = next.at(-1);
+      if (allDays(next) && added) setMoveFocus(added.key);
     },
     addButton,
     clear: () => {

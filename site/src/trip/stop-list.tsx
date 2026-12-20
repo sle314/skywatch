@@ -1,5 +1,7 @@
 import { useTranslations } from "next-intl";
+import type { RefCallback, RefObject } from "react";
 import type { CityListDraft } from "@/cities/city-lists";
+import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
 import { DayHours } from "@/trip/day-hours";
@@ -7,15 +9,21 @@ import { SaveRouteList } from "@/trip/save-route-list";
 import {
   DayFact,
   DayFacts,
+  DayFooter,
   DayHeader,
   DayNight,
   DayRoute,
   DaySection,
   DayTitle,
+  DayWarning,
   ListError,
   ListSpinner,
+  NightButton,
   NightNote,
   NightNotes,
+  NightNoteText,
+  NightSearch,
+  RemoveNightButton,
   StopCondition,
   StopCountry,
   StopItem,
@@ -37,9 +45,16 @@ import {
   TownsSourceLink,
   WeatherFigure,
 } from "@/trip/stop-list.style";
-import type { TripDay } from "@/trip/trip-days.helpers";
+import type { setAsideNotes, TripDay } from "@/trip/trip-days.helpers";
+import type { TripNight } from "@/trip/trip-url";
 import type { TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
+import type { City } from "@/weather/types";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
+
+/** A day of the trip, its foot's Remove ready to drop the night it ends at. */
+type ListedDay = Omit<TripDay, "removeNight"> & {
+  removeNight: (NonNullable<TripDay["removeNight"]> & { remove: () => void }) | null;
+};
 
 /** The places along the chosen route, a section per day of driving, each with its arrival time
  * and the weather then, or the places alone for a trip without a departure. */
@@ -58,6 +73,12 @@ export function StopList({
   timesIn,
   drivingNote,
   setAside,
+  toggleNight,
+  removeNight,
+  moonRef,
+  searchRef,
+  canAddNight,
+  addNight,
   credit,
   forecastLoading,
   forecastFailed,
@@ -70,7 +91,7 @@ export function StopList({
   retryable: boolean;
   retry: () => void;
   summary: string;
-  days: TripDay[];
+  days: ListedDay[];
   oneDay: boolean;
   timed: boolean;
   /** The hours driven each day, which each day's header sets. */
@@ -80,7 +101,15 @@ export function StopList({
   /** How the arrival times were worked out: without stops, or the hours driven each day. */
   drivingNote: string;
   /** Why a chosen night ends no day, one note each. */
-  setAside: { key: string; text: string }[];
+  setAside: ReturnType<typeof setAsideNotes>;
+  /** Chooses the night at the stop at an index, or drops the nights ending the day there. */
+  toggleNight: (index: number) => void;
+  removeNight: (night: TripNight) => void;
+  /** Registers a stop's moon, by its row's id, so focus can move to it. */
+  moonRef: (stop: string) => RefCallback<HTMLButtonElement>;
+  searchRef: RefObject<HTMLInputElement | null>;
+  canAddNight: boolean;
+  addNight: (city: City) => void;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
   forecastLoading: boolean;
   forecastFailed: boolean;
@@ -118,7 +147,12 @@ export function StopList({
       {setAside[0] && (
         <NightNotes>
           {setAside.map((note) => (
-            <NightNote key={note.key}>{note.text}</NightNote>
+            <NightNote key={note.key}>
+              <NightNoteText>{note.text}</NightNoteText>
+              <RemoveNightButton label={note.removeLabel} onClick={() => removeNight(note.night)}>
+                {t("removeNightText")}
+              </RemoveNightButton>
+            </NightNote>
           ))}
         </NightNotes>
       )}
@@ -133,6 +167,7 @@ export function StopList({
               <DayFacts>
                 <DayFact>{day.header.drive}</DayFact>
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
+                {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
                 <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
               </DayFacts>
             </DayHeader>
@@ -145,6 +180,17 @@ export function StopList({
                     <StopName>{row.name}</StopName>
                     <StopCountry>{row.country}</StopCountry>
                     <StopKm>{row.km}</StopKm>
+                    {row.night && (
+                      <NightButton
+                        ref={moonRef(row.id)}
+                        label={row.night.label}
+                        pressed={row.night.pressed}
+                        disabled={row.night.disabled}
+                        onClick={() => toggleNight(row.index)}
+                      >
+                        {row.night.text}
+                      </NightButton>
+                    )}
                   </StopPlace>
                   {row.weather && (
                     <StopWeather>
@@ -164,10 +210,24 @@ export function StopList({
                 </StopItem>
               ))}
             </Stops>
-            {day.night && <DayNight>{day.night}</DayNight>}
+            {(day.night || day.removeNight) && (
+              <DayFooter>
+                {day.night && <DayNight>{day.night}</DayNight>}
+                {day.removeNight && (
+                  <RemoveNightButton label={day.removeNight.label} onClick={day.removeNight.remove}>
+                    {t("removeNightText")}
+                  </RemoveNightButton>
+                )}
+              </DayFooter>
+            )}
           </DaySection>
         ))}
       </StopsDays>
+      {canAddNight && (
+        <NightSearch>
+          <CitySearch onPick={addNight} label={t("nightSearch")} choose inputRef={searchRef} />
+        </NightSearch>
+      )}
       {timed && <StopsNote>{timesIn}</StopsNote>}
       {timed && <StopsNote>{drivingNote}</StopsNote>}
       {credit && (
