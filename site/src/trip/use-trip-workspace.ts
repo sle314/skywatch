@@ -1,9 +1,18 @@
 import { usePathname, useRouter } from "next/navigation";
-import { type ChangeEvent, startTransition, use, useMemo, useOptimistic, useState } from "react";
+import {
+  type ChangeEvent,
+  startTransition,
+  use,
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useState,
+} from "react";
 import { browser } from "react-dom";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
 import { hourStart } from "@/shared/clock";
+import { tabStorage } from "@/shared/page-storage";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
@@ -19,6 +28,7 @@ import {
   viaOnRoute,
 } from "@/trip/stops";
 import { driveDays, stopTimes } from "@/trip/timeline";
+import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/trip-storage";
 import {
   departureInstant,
   holdsTrip,
@@ -71,12 +81,23 @@ export function useTripWorkspace(t: GraphText) {
   // When the places shown change (a link, a find, a kept trip's places waiting for Find routes),
   // the fields show them again; the same ones again (the view shown again) leave what was typed.
   const shownPlaces = placesOf(waiting ?? settings);
-  const [draft, setDraft] = useState<Places>(shownPlaces);
+  // Places picked before Next dropped this page (it keeps only the last few shown) come back.
+  const [draft, setDraft] = useState<Places>(
+    () => keptPlaces(loadPicked(tabStorage()), shownPlaces) ?? shownPlaces,
+  );
   const [followed, setFollowed] = useState<Places>(shownPlaces);
   if (!samePlaces(followed, shownPlaces)) {
     setFollowed(shownPlaces);
     setDraft(shownPlaces);
   }
+  const shownQuery = placesQuery(shownPlaces);
+  const draftQuery = placesQuery(draft);
+  useEffect(() => {
+    savePicked(
+      tabStorage(),
+      draftQuery === shownQuery ? null : { shown: shownQuery, draft: draftQuery },
+    );
+  }, [shownQuery, draftQuery]);
 
   // The slider shows the value being dragged; the address, and so the towns, change on release.
   const [spacing, setSpacing] = useState(settings.spacing);

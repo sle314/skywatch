@@ -2,10 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   clearTrip,
   holdUnsearched,
+  keptPlaces,
+  loadPicked,
   loadTrip,
   namesPlace,
+  placesQuery,
   queryToRestore,
   returnsToKeptTrip,
+  savePicked,
   saveTrip,
   shownTrip,
   stillRestoring,
@@ -205,5 +209,50 @@ describe("holdUnsearched", () => {
   it("brings back a trip with no route to search whole", () => {
     const start = "from=Zagreb%2CCroatia%2C45.81444%2C15.97798";
     expect(holdUnsearched(start, () => false)).toEqual({ query: start, waiting: null });
+  });
+});
+
+describe("the places picked but not searched", () => {
+  const shown = parseTrip(new URLSearchParams(query));
+  const picked = {
+    ...shown,
+    to: parseTrip(new URLSearchParams("to=Porto%2CPortugal%2C41.15%2C-8.61")).to,
+  };
+
+  it("come back over the same places shown, until forgotten", () => {
+    const storage = memoryStorage();
+    savePicked(storage, { shown: placesQuery(shown), draft: placesQuery(picked) });
+    const kept = keptPlaces(loadPicked(storage), shown);
+    expect(kept?.to?.name).toBe("Porto");
+    expect(kept?.from?.name).toBe("Zagreb");
+    savePicked(storage, null);
+    expect(loadPicked(storage)).toBeNull();
+  });
+
+  it("are ignored over another trip shown", () => {
+    const stored = { shown: placesQuery(shown), draft: placesQuery(picked) };
+    expect(keptPlaces(stored, { from: null, via: null, to: null })).toBeNull();
+    expect(keptPlaces(null, shown)).toBeNull();
+  });
+
+  it("are nothing when what is stored can't be read", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const storage = memoryStorage();
+    storage.setItem("weather-trip-places", "[1]");
+    expect(loadPicked(storage)).toBeNull();
+    expect(warn).toHaveBeenCalledWith("stored_value_unreadable", { key: "weather-trip-places" });
+    storage.setItem("weather-trip-places", "{not json");
+    expect(loadPicked(storage)).toBeNull();
+    expect(warn).toHaveBeenCalledWith("trip_places_load_failed", expect.anything());
+  });
+
+  it("are only lost when the browser refuses storage", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(loadPicked(null)).toBeNull();
+    expect(loadPicked(refusing)).toBeNull();
+    expect(() => savePicked(refusing, { shown: "", draft: query })).not.toThrow();
+    expect(warn).toHaveBeenCalledWith("trip_places_save_failed", {
+      error: "The quota has been exceeded.",
+    });
   });
 });

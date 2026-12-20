@@ -569,3 +569,35 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await expect(day1).toHaveValue("4");
   await expect(page).toHaveURL(/drive=4(&|$)/);
 });
+
+test("keeps places picked but not searched when the route page is dropped from memory", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  const calls = await fakeRouteApi(page);
+  await page.goto("/route");
+  await choose(page, trip.endSearch, "Lisbon", "Choose Lisbon, Portugal");
+  // Client navigations through three other pages, so Next drops the route page.
+  await page.getByRole("link", { name: messages.views.city }).click();
+  await expect(page).toHaveURL(/\/city/);
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.site.privacy }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("searchbox", { name: trip.startSearch, includeHidden: true }),
+  ).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("weather-trip-places"))).toContain(
+    "Lisbon",
+  );
+  await page.goBack();
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toBeVisible();
+  await choose(page, trip.startSearch, "Zagreb", "Choose Zagreb, Croatia");
+  await expect(page.getByRole("button", { name: trip.find })).toBeEnabled();
+  expect(calls.routes).toBe(0);
+
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("weather-trip-places"))).toBeNull();
+});
