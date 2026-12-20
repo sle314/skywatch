@@ -6,8 +6,8 @@ import {
   DuplicateListNameError,
   deleteCityList,
   hasDays,
-  isIsoDate,
-  type ListCity,
+  InvalidListError,
+  ListTooLongError,
   loadSavedCityLists,
   moveCity,
   recallCityList,
@@ -18,6 +18,8 @@ import {
   setCityDay,
   storedTrip,
 } from "@/cities/city-lists";
+import type { ListCity } from "@/cities/list-validation";
+import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import type { City } from "@/weather/types";
 
 const cities: City[] = ["London", "Paris", "Rome"].map((name, i) => ({
@@ -98,13 +100,6 @@ describe("days", () => {
       { ...paris, day: 1 },
       { ...rome, day: 3 },
     ]);
-  });
-
-  it("knows a real date", () => {
-    expect(isIsoDate("2027-02-28")).toBe(true);
-    expect(isIsoDate("2027-02-29")).toBe(false);
-    expect(isIsoDate("2027-2-28")).toBe(false);
-    expect(isIsoDate(20270228)).toBe(false);
   });
 });
 
@@ -194,11 +189,40 @@ describe("saved lists", () => {
     expect(() => saveCityList(storage, { name: "trip", cities: reverseCities(cities) })).toThrow(
       DuplicateListNameError,
     );
-    expect(() => saveCityList(storage, { name: "Empty", cities: [] })).toThrow();
-    expect(() => saveCityList(storage, { name: "  ", cities })).toThrow();
-    expect(() => saveCityList(storage, { name: "x".repeat(81), cities })).toThrow();
+    expect(() => saveCityList(storage, { name: "Empty", cities: [] })).toThrow(InvalidListError);
+    expect(() => saveCityList(storage, { name: "  ", cities })).toThrow(InvalidListError);
+    expect(() => saveCityList(storage, { name: "x".repeat(81), cities })).toThrow(InvalidListError);
     expect(loadSavedCityLists(storage)).toHaveLength(1);
     expect(loadSavedCityLists(storage)?.[0]?.cities).toEqual(cities);
+  });
+
+  it("refuses a new list named as another with accents written composed or decomposed", () => {
+    saveCityList(storage, { name: "Zürich", cities });
+    expect(() => saveCityList(storage, { name: "ZU\u0308RICH", cities })).toThrow(
+      DuplicateListNameError,
+    );
+  });
+
+  it("still updates two older lists named alike except for composed or decomposed accents", () => {
+    const composed = { id: "a", name: "Café", cities };
+    const decomposed = { id: "b", name: "Cafe\u0301", cities };
+    storage.items.set("weather-saved-city-lists", JSON.stringify([composed, decomposed]));
+    saveCityList(storage, { name: decomposed.name, cities: [rome] }, "b");
+    saveCityList(storage, { name: "Café", cities: [paris] }, "b");
+    saveCityList(storage, { name: composed.name, cities: [london] }, "a");
+    expect(loadSavedCityLists(storage)?.map((list) => [list.name, list.cities])).toEqual([
+      ["Café", [london]],
+      ["Café", [paris]],
+    ]);
+  });
+
+  it("refuses an update taking another list's name, as before", () => {
+    saveCityList(storage, { name: "Trip", cities }, "a");
+    saveCityList(storage, { name: "Other", cities }, "b");
+    expect(() => saveCityList(storage, { name: "TRIP", cities }, "b")).toThrow(
+      DuplicateListNameError,
+    );
+    expect(loadSavedCityLists(storage)?.map((list) => list.name)).toEqual(["Trip", "Other"]);
   });
 
   it("keeps each place's day and the list's first day", () => {
@@ -207,9 +231,9 @@ describe("saved lists", () => {
     const [saved] = loadSavedCityLists(storage) ?? [];
     expect(saved?.start).toBe("2026-12-19");
     expect(saved && recallCityList(saved)).toEqual(trip);
-    expect(() =>
-      saveCityList(storage, { name: "Bad", cities: trip, start: "2026-02-30" }),
-    ).toThrow();
+    expect(() => saveCityList(storage, { name: "Bad", cities: trip, start: "2026-02-30" })).toThrow(
+      InvalidListError,
+    );
   });
 
   it("reads a list with a bad first day or day, dropping only those", () => {
@@ -226,6 +250,34 @@ describe("saved lists", () => {
     expect(loadSavedCityLists(storage)).toEqual([
       { id: "a", name: "Trip", cities: [london, { ...paris, day: 4 }] },
     ]);
+  });
+
+  it(`refuses a new list of more than ${MAX_LIST_CITIES} places, writing nothing`, () => {
+    const places = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ ...london, id: String(index) }));
+    saveCityList(storage, { name: "Full", cities: places(MAX_LIST_CITIES) });
+    expect(() =>
+      saveCityList(storage, { name: "Long", cities: places(MAX_LIST_CITIES + 1) }),
+    ).toThrow(ListTooLongError);
+    const withBadPlace = places(MAX_LIST_CITIES + 1).with(0, { ...london, name: "London\0" });
+    expect(() => saveCityList(storage, { name: "Bad", cities: withBadPlace })).toThrow(
+      ListTooLongError,
+    );
+    expect(loadSavedCityLists(storage)?.map((list) => list.name)).toEqual(["Full"]);
+  });
+
+  it("still reads and deletes a list stored before the limits, past them", () => {
+    const old = {
+      id: "old",
+      name: "Old",
+      cities: Array.from({ length: MAX_LIST_CITIES + 1 }, (_, index) => ({
+        ...london,
+        id: `${index}`,
+      })),
+    };
+    storage.items.set("weather-saved-city-lists", JSON.stringify([old]));
+    expect(loadSavedCityLists(storage)).toEqual([old]);
+    expect(deleteCityList(storage, "old")).toEqual([]);
   });
 
   it("trims names", () => {

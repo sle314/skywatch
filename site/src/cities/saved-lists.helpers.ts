@@ -2,11 +2,13 @@ import {
   type CityListDraft,
   DuplicateListNameError,
   hasDays,
-  type ListCity,
+  InvalidListError,
+  ListTooLongError,
   lastDay,
-  type SavedCityList,
   SavedListsUnreadableError,
 } from "@/cities/city-lists";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
+import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import type { Translate } from "@/i18n";
 
 export type SavedListsText = Translate<
@@ -21,6 +23,8 @@ export type SavedListsText = Translate<
   | "savedLists.updated"
   | "savedLists.deleted"
   | "savedLists.duplicate"
+  | "savedLists.tooLong"
+  | "savedLists.invalid"
   | "savedLists.storageFailed"
   | "savedLists.unreadable"
 >;
@@ -52,15 +56,21 @@ export const updateDraft = (list: SavedCityList, cities: ListCity[], start?: str
   listDraft(list.name, cities, start ?? (hasDays(cities) ? undefined : list.start));
 
 export type ListWriteText = Translate<
-  "savedLists.duplicate" | "savedLists.unreadable" | "savedLists.storageFailed"
+  | "savedLists.duplicate"
+  | "savedLists.tooLong"
+  | "savedLists.invalid"
+  | "savedLists.unreadable"
+  | "savedLists.storageFailed"
 >;
 
 /** What to tell the user when saving, updating or deleting a list fails with `error`. */
 export function listWriteError(error: unknown, t: ListWriteText): string {
   if (error instanceof DuplicateListNameError) return t("savedLists.duplicate");
+  if (error instanceof ListTooLongError) return t("savedLists.tooLong", { max: MAX_LIST_CITIES });
   console.warn("city_list_save_failed", {
     error: error instanceof Error ? error.message : String(error),
   });
+  if (error instanceof InvalidListError) return t("savedLists.invalid");
   return error instanceof SavedListsUnreadableError
     ? t("savedLists.unreadable")
     : t("savedLists.storageFailed");

@@ -188,6 +188,8 @@
     "updated": "Updated {name}",
     "deleted": "Deleted {name}",
     "duplicate": "A list with this name already exists. Choose another name or update the saved list.",
+    "tooLong": "A list can hold at most {max} places. Remove some, or for a route choose a wider spacing.",
+    "invalid": "This list holds something that can't be saved, such as a place with an unreadable name.",
     "storageFailed": "Could not save changes. Browser storage may be full or unavailable."
   },
   "trip": {

@@ -1,10 +1,5 @@
-import {
-  clearDays,
-  hasDays,
-  type ListCity,
-  type SavedCityList,
-  setCityDay,
-} from "@/cities/city-lists";
+import { clearDays, hasDays, setCityDay } from "@/cities/city-lists";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
 
 /** The cities being looked at and, when they have days, the date of the trip's first day. */
 export interface WorkingTrip {

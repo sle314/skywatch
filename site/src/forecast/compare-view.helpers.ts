@@ -1,4 +1,5 @@
-import { hasDays, type ListCity } from "@/cities/city-lists";
+import { hasDays } from "@/cities/city-lists";
+import type { ListCity } from "@/cities/list-validation";
 import type { Translate } from "@/i18n";
 import { laterDate, mediumDay, weekday, weekdayDate } from "@/i18n/format";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";

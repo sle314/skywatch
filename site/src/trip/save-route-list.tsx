@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type CityListDraft, MAX_LIST_NAME } from "@/cities/city-lists";
+import type { CityListDraft } from "@/cities/city-lists";
+import { MAX_LIST_NAME } from "@/cities/list-validation";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
   CloseButton,

@@ -1,5 +1,5 @@
 import { type ChangeEvent, useState } from "react";
-import type { ListCity } from "@/cities/city-lists";
+import type { ListCity } from "@/cities/list-validation";
 import {
   type CityDayText,
   cityDayView,

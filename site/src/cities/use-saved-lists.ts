@@ -2,14 +2,13 @@ import { type ChangeEvent, type FormEvent, useState } from "react";
 import {
   type CityStorage,
   deleteCityList,
-  type ListCity,
   loadSavedCityLists,
   recallCityList,
-  type SavedCityList,
   SavedListsUnreadableError,
   saveCityList,
-  validName,
 } from "@/cities/city-lists";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
+import { validName } from "@/cities/list-validation";
 import {
   listDraft,
   listWriteError,

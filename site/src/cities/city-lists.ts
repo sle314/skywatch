@@ -1,19 +1,20 @@
+import {
+  checkedList,
+  isCity,
+  isDay,
+  isIsoDate,
+  isSavedList,
+  type ListCity,
+  nameKey,
+  readCity,
+  readList,
+  type SavedCityList,
+} from "@/cities/list-validation";
 import { isRecord } from "@/shared/json";
 import type { City } from "@/weather/types";
 
 /** The parts of `localStorage` used here, so tests can hand in a fake. */
 export type CityStorage = Pick<Storage, "getItem" | "setItem">;
-
-/** A place in a list, with the day of the trip it is visited on: 0 (or absent) is the first. */
-export type ListCity = City & { day?: number };
-
-export interface SavedCityList {
-  id: string;
-  name: string;
-  cities: ListCity[];
-  /** The date of the trip's first day, `YYYY-MM-DD`, when the list has days. */
-  start?: string;
-}
 
 /** What is saved as a list: its name, places and first day. */
 export interface CityListDraft {
@@ -21,10 +22,6 @@ export interface CityListDraft {
   cities: ListCity[];
   start?: string;
 }
-
-export const MAX_LIST_NAME = 80;
-/** The last day a place can be set to, counted from 0; a slow trip can run past the forecast. */
-export const MAX_DAY = 99;
 
 export const CITIES_KEY = "weather-cities";
 const LISTS_KEY = "weather-saved-city-lists";
@@ -35,68 +32,25 @@ export class DuplicateListNameError extends Error {
   }
 }
 
+/** The list holds more places than a list can. */
+export class ListTooLongError extends Error {
+  constructor() {
+    super("list_too_long");
+  }
+}
+
+/** The list holds something no list can be saved with, such as an empty or over-long text. */
+export class InvalidListError extends Error {
+  constructor() {
+    super("invalid_city_list");
+  }
+}
+
 /** The stored lists aren't a list at all, so changing them would destroy what is there. */
 export class SavedListsUnreadableError extends Error {
   constructor() {
     super("saved_lists_unreadable");
   }
-}
-
-const inRange = (value: unknown, limit: number): value is number =>
-  typeof value === "number" && Math.abs(value) <= limit;
-
-function isCity(value: unknown): value is City {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    value.id !== "" &&
-    typeof value.name === "string" &&
-    value.name !== "" &&
-    typeof value.country === "string" &&
-    inRange(value.latitude, 90) &&
-    inRange(value.longitude, 180)
-  );
-}
-
-const isDay = (value: unknown): value is number =>
-  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_DAY;
-
-/** Whether `value` is a real calendar date written `YYYY-MM-DD`. */
-export function isIsoDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
-
-/** The city with a day that can't be one dropped, so a bad day never costs the place. */
-function readCity(city: City & { day?: unknown }): ListCity {
-  const { day, ...rest } = city;
-  return isDay(day) && day > 0 ? { ...rest, day } : rest;
-}
-
-function isSavedList(value: unknown): value is SavedCityList {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    value.id !== "" &&
-    typeof value.name === "string" &&
-    validName(value.name) !== null &&
-    Array.isArray(value.cities) &&
-    value.cities.length > 0 &&
-    value.cities.every(isCity)
-  );
-}
-
-function readList(list: SavedCityList): SavedCityList {
-  const { start, ...rest } = list;
-  const read = { ...rest, cities: list.cities.map(readCity) };
-  return isIsoDate(start) ? { ...read, start } : read;
-}
-
-/** The trimmed name, or null when it is empty or too long. */
-export function validName(name: string): string | null {
-  const trimmed = name.trim();
-  return trimmed && trimmed.length <= MAX_LIST_NAME ? trimmed : null;
 }
 
 /** The array stored under `key` (empty when there is none), or null when what is there isn't
@@ -118,8 +72,9 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** The cities and first day in the text stored under `CITIES_KEY`, which earlier versions
- * wrote as the bare list of cities; anything unreadable is dropped. */
+/** The cities and first day in the text stored under `CITIES_KEY` (one key, so another tab's
+ * change or a refused write never leaves them out of step; earlier versions wrote the bare list
+ * of cities); anything unreadable is dropped. */
 export function storedTrip(text: string | null): { cities: ListCity[]; start?: string } {
   if (text === null) return { cities: [] };
   const parsed = parseJson(text);
@@ -166,24 +121,36 @@ function withList<T>(entries: T[], list: SavedCityList): (T | SavedCityList)[] {
     : [...entries, list];
 }
 
+/** Whether another list has `list`'s name: by `nameKey` for a new list; for an update only by
+ * lowercase, skipping lists already sharing its key, so older lists differing only in how an
+ * accent is encoded stay updatable. */
+function nameTaken(lists: SavedCityList[], list: SavedCityList, typed: string): boolean {
+  const key = nameKey(list.name);
+  const others = lists.filter((entry) => entry.id !== list.id);
+  const stored = lists.find((entry) => entry.id === list.id);
+  if (!stored) return others.some((entry) => nameKey(entry.name) === key);
+  const lower = typed.trim().toLowerCase();
+  const oldKey = nameKey(stored.name);
+  return others.some(
+    (entry) => entry.name.toLowerCase() === lower && nameKey(entry.name) !== oldKey,
+  );
+}
+
 /** Saves a new list, or replaces the one with `id`. Throws `DuplicateListNameError` when
- * another list has the name (in any case), `SavedListsUnreadableError`, or the browser's error
- * when it refuses. */
+ * another list has the name (`nameTaken`), `ListTooLongError`, `InvalidListError`,
+ * `SavedListsUnreadableError`, or the browser's error when it refuses. */
 export function saveCityList(
   storage: CityStorage,
   { name, cities, start }: CityListDraft,
   id: string = crypto.randomUUID(),
 ): SavedCityList[] {
-  const trimmed = validName(name);
-  if (trimmed === null || cities.length === 0) throw new Error("invalid_city_list");
-  if (start !== undefined && !isIsoDate(start)) throw new Error("invalid_city_list");
-  const copies = cities.map((city) => readCity({ ...city }));
-  const list = { id, name: trimmed, cities: copies, ...(start ? { start } : {}) };
-  const { entries, lists } = listsToChange(storage);
-  const lower = trimmed.toLowerCase();
-  if (lists.some((entry) => entry.id !== id && entry.name.toLowerCase() === lower)) {
-    throw new DuplicateListNameError();
+  const checked = checkedList({ id, name, cities, start });
+  if (!checked.ok) {
+    throw checked.problem === "tooLong" ? new ListTooLongError() : new InvalidListError();
   }
+  const { list } = checked;
+  const { entries, lists } = listsToChange(storage);
+  if (nameTaken(lists, list, name)) throw new DuplicateListNameError();
   storage.setItem(LISTS_KEY, JSON.stringify(withList(entries, list)));
   return withList(lists, list);
 }

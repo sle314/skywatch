@@ -31,7 +31,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   (the day it was loaded on, or the day Compare shows whenever its days or places change
   there, moved by stepping), which loading in Compare selects again (a past one opens on
   today, one beyond the forecast on its last day); Compare opened without a date shows the
-  trip's first day, and the Days setting can't be lowered below it.
+  trip's first day, and the Days setting can't be lowered below it. A newly saved or updated
+  list holds at most 250 places (a route at 25 km spacing reaches that at about 6,250 km); a
+  longer list saved before the limit still loads.
 - **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
   optionally a place to pass, the departure (the next full hour by default; optional: without
   one the route is its list of towns, with no times or weather) and how far apart
@@ -51,6 +53,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
   first day, as loading it from the lists would; a place reached past day 100 goes on day 100.
+  A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Route graph** (on `/route`, with a departure, once the forecast is in): above the stops,
   the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight

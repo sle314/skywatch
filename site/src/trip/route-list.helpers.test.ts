@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ListTooLongError, saveCityList } from "@/cities/city-lists";
+import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import {
   calendarDays,
   defaultListName,
@@ -176,6 +178,25 @@ describe("routeListDraft", () => {
     const days = draft.cities.map((city) => city.day ?? 0);
     expect(days.slice(99, 102)).toEqual([98, 99, 99]);
     expect(days.at(-1)).toBe(99);
+  });
+
+  it(`can't be saved with more than ${MAX_LIST_CITIES} towns`, () => {
+    const long = [
+      stop("start", "start", "Zagreb", "HR", 0),
+      ...Array.from({ length: MAX_LIST_CITIES - 1 }, (_, k) =>
+        stop("town", `town-${k + 1}`, `Town ${k + 1}`, "SI", k + 1),
+      ),
+      stop("end", "end", "Lisbon", "PT", MAX_LIST_CITIES),
+    ];
+    const draft = routeListDraft(long, places, driveDays(long, []), null);
+    expect(draft.cities).toHaveLength(MAX_LIST_CITIES + 1);
+    const items = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+    };
+    expect(() => saveCityList(storage, draft)).toThrow(ListTooLongError);
+    expect(items.size).toBe(0);
   });
 
   describe("driving 8 h a day", () => {

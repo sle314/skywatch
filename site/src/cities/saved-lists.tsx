@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ListCity, MAX_LIST_NAME, type SavedCityList } from "@/cities/city-lists";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
+import { MAX_LIST_NAME } from "@/cities/list-validation";
 import {
   CloseButton,
   DeleteIcon,

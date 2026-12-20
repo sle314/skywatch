@@ -1,4 +1,6 @@
-import { type CityListDraft, type ListCity, MAX_DAY } from "@/cities/city-lists";
+import type { CityListDraft } from "@/cities/city-lists";
+import type { ListCity } from "@/cities/list-validation";
+import { MAX_DAY } from "@/cities/list-validation";
 import { countryName, instantDate } from "@/i18n/format";
 import type { Stop } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";

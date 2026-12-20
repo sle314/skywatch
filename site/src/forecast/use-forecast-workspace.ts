@@ -2,7 +2,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { use, useState, useSyncExternalStore } from "react";
 import { browser } from "react-dom";
 import { citiesStore } from "@/cities/cities-store";
-import { addCity, type ListCity, removeCity, type SavedCityList } from "@/cities/city-lists";
+import { addCity, removeCity } from "@/cities/city-lists";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import {
   steppedTrip,
   tripStart,
@@ -15,6 +16,7 @@ import { compareViewView } from "@/forecast/compare-view.helpers";
 import {
   askedDate,
   DEFAULT_DAYS,
+  dateHref,
   dateToKeep,
   type ForecastView,
   type HeadingText,
@@ -55,7 +57,7 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   const holdDays = () => setDays(shownDays);
   const goTo = (picked: string | null) => {
     holdDays();
-    router.replace(picked ? `${pathname}?date=${picked}` : pathname, { scroll: false });
+    router.replace(dateHref(pathname, picked), { scroll: false });
   };
   const setTrip = (next: WorkingTrip) => {
     holdDays();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   askedDate,
+  dateHref,
   dateToKeep,
   daysToReach,
   leastDays,
@@ -128,5 +129,12 @@ describe("dateToKeep", () => {
     expect(dateToKeep("compare", null, trip, trip, "2026-12-25")).toBeNull();
     expect(dateToKeep("compare", null, cleared, cleared, "2026-12-19")).toBeNull();
     expect(dateToKeep("city", null, trip, cleared, "2026-12-19")).toBeNull();
+  });
+});
+
+describe("dateHref", () => {
+  it("opens the page on the date, or as it is without one", () => {
+    expect(dateHref("/", "2026-12-20")).toBe("/?date=2026-12-20");
+    expect(dateHref("/city", null)).toBe("/city");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ListCity } from "@/cities/city-lists";
+import type { ListCity } from "@/cities/list-validation";
 import {
   CityRowCountry,
   CityRowDay,

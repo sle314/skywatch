@@ -4,11 +4,11 @@ import { citiesStore } from "@/cities/cities-store";
 import {
   type CityListDraft,
   recallCityList,
-  type SavedCityList,
   SavedListsUnreadableError,
   saveCityList,
-  validName,
 } from "@/cities/city-lists";
+import type { SavedCityList } from "@/cities/list-validation";
+import { validName } from "@/cities/list-validation";
 import { type ListWriteText, listWriteError } from "@/cities/saved-lists.helpers";
 import { listOpening } from "@/forecast/forecast-workspace.helpers";
 import type { Translate } from "@/i18n";

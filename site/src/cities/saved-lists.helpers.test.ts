@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { DuplicateListNameError, SavedListsUnreadableError } from "@/cities/city-lists";
+import {
+  DuplicateListNameError,
+  InvalidListError,
+  ListTooLongError,
+  SavedListsUnreadableError,
+} from "@/cities/city-lists";
 import {
   listDraft,
   listWriteError,
@@ -79,13 +84,18 @@ describe("updateDraft", () => {
 });
 
 describe("listWriteError", () => {
-  const t = (key: string) => key;
+  const t = (key: string, values?: Record<string, string | number>) =>
+    `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
 
-  it("tells a taken name, unreadable lists and a refused write apart", () => {
+  it("tells a taken name, a list too long or invalid, unreadable lists and a refused write apart", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       expect(listWriteError(new DuplicateListNameError(), t)).toBe("savedLists.duplicate");
       expect(warn).not.toHaveBeenCalled();
+      expect(listWriteError(new ListTooLongError(), t)).toBe('savedLists.tooLong {"max":250}');
+      expect(warn).not.toHaveBeenCalled();
+      expect(listWriteError(new InvalidListError(), t)).toBe("savedLists.invalid");
+      expect(warn).toHaveBeenCalledWith("city_list_save_failed", { error: "invalid_city_list" });
       expect(listWriteError(new SavedListsUnreadableError(), t)).toBe("savedLists.unreadable");
       expect(listWriteError(new DOMException("full", "QuotaExceededError"), t)).toBe(
         "savedLists.storageFailed",

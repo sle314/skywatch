@@ -1,5 +1,5 @@
-import type { SavedCityList } from "@/cities/city-lists";
 import { coordinates } from "@/cities/coordinates";
+import type { SavedCityList } from "@/cities/list-validation";
 import { loadedStart, loadedTrip, type WorkingTrip } from "@/cities/working-trip";
 import type { Translate } from "@/i18n";
 import { daysFrom } from "@/i18n/format";
@@ -40,8 +40,7 @@ export function leastDays(view: ForecastView, today: Date, trip: WorkingTrip, da
 
 /** A saved list opened on `view`: the trip it becomes, and the day to show, its first day moved
  * within the forecast from `today`, only in the comparison, as a date on the single-city view
- * opens that day's hours instead. Loading from the lists and opening a saved route both go
- * through here. */
+ * opens that day's hours instead. */
 export function listOpening(view: ForecastView, list: SavedCityList, today: Date) {
   const reachable = forecastDates(today);
   return {
@@ -49,6 +48,10 @@ export function listOpening(view: ForecastView, list: SavedCityList, today: Date
     date: view === "compare" ? (loadedStart(list, reachable) ?? null) : null,
   };
 }
+
+/** The page at `path`, opened on `date` when there is one. */
+export const dateHref = (path: string, date: string | null) =>
+  date ? `${path}?date=${date}` : path;
 
 /** The day the address asks for; the comparison falls back to the trip's own first day, so
  * coming back from another view shows the trip where it was. */

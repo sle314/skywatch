@@ -7,8 +7,9 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
-import { type ListCity, moveCity, reverseCities, type SavedCityList } from "@/cities/city-lists";
+import { moveCity, reverseCities } from "@/cities/city-lists";
 import { type CityPanelText, cityPanelView, dragTransform } from "@/cities/city-panel.helpers";
+import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import type { City } from "@/weather/types";
 
 export interface CityPanelProps {
