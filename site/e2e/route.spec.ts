@@ -19,7 +19,13 @@ const spacingValue = (page: Page, text: string) =>
 const routeCards = (page: Page) =>
   page.getByRole("list", { name: trip.routes, exact: true }).getByRole("button");
 
-const stops = (page: Page) => page.getByRole("list", { name: trip.stops }).getByRole("listitem");
+const stopsRegion = (page: Page) => page.getByRole("region", { name: trip.stops });
+
+/** Every row of every day, a night's stop counted again as the next day's first. */
+const stops = (page: Page) => stopsRegion(page).getByRole("listitem");
+
+/** The sections of a trip of more than one day; one day has none. */
+const daySections = (page: Page) => stopsRegion(page).getByRole("region");
 
 test("finds routes and shows the weather at each town on the way", async ({ page }) => {
   const openMeteo = await fakeOpenMeteo(page);
@@ -442,7 +448,16 @@ test("opens an untimed route's list in Compare with nothing to update", async ({
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=none&drive=8`);
-  await expect(stops(page)).toHaveCount(55);
+  await expect(stops(page)).toHaveCount(57);
+  // Without a departure the days are numbered, each with its night and no times.
+  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page).nth(1)).toHaveAccessibleName("Day 2");
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Night in [^·]+$/),
+  ).toBeVisible();
+  await expect(stopsRegion(page)).not.toContainText("Leaves");
   await saveRoute(page);
   await page.goto("/lists");
   await page.getByRole("button", { name: "Open Zagreb → Lisbon in Compare cities" }).click();
@@ -484,18 +499,38 @@ test("spreads the drive over days, with a night on the way at the end of each", 
   await fakeRouteApi(page);
   // Leaving Sat 10:00, 4 h then 8 h a day: three days drive at most 22 of the 25.7 h.
   await page.goto(`${sharedTrip}&drive=4%2C8`);
-  await expect(stops(page)).toHaveCount(55);
+  // Each night's stop also opens the next day.
+  await expect(stops(page)).toHaveCount(58);
   await expect(page.getByText("Drives 4 h, 8 h a day, each day leaving at 10:00.")).toBeVisible();
   await expect(page.getByText(trip.nonStop)).toHaveCount(0);
-  await expect(stops(page).filter({ hasText: "Night here · leaves" })).toHaveCount(3);
-  for (const leaves of ["Sun 10:00", "Mon 10:00", "Tue 10:00"]) {
-    await expect(stops(page).filter({ hasText: `Night here · leaves ${leaves}` })).toHaveCount(1);
+  await expect(daySections(page)).toHaveCount(4);
+  const dates = ["Sat, Dec 19", "Sun, Dec 20", "Mon, Dec 21", "Tue, Dec 22"];
+  for (const [index, date] of dates.entries()) {
+    await expect(daySections(page).nth(index)).toHaveAccessibleName(`Day ${index + 1} · ${date}`);
   }
-  for (const day of ["Sat, Dec 19", "Sun, Dec 20", "Mon, Dec 21", "Tue, Dec 22"]) {
-    await expect(stops(page).filter({ hasText: day })).toHaveCount(1);
+  for (const [index, leaves] of ["Sun 10:00", "Mon 10:00", "Tue 10:00"].entries()) {
+    const day = daySections(page).nth(index);
+    await expect(day.getByText(/^Night in .+ · leaves /)).toHaveText(
+      new RegExp(`^Night in .+ · leaves ${leaves}$`),
+    );
+    await expect(day.getByText(/^Leaves 10:00, arrives \d\d:\d\d$/)).toBeVisible();
+    // The next day starts where this one ended, leaving in the morning.
+    const line = (await day.getByText(/^Night in /).textContent()) ?? "";
+    const night = line.replace(/^Night in (.+) · leaves .*$/, "$1");
+    const opening = daySections(page)
+      .nth(index + 1)
+      .getByRole("listitem")
+      .first();
+    await expect(opening).toContainText(night);
+    await expect(opening).toContainText("10:00");
   }
-  // Lisbon is reached on the fourth day.
+  // Lisbon is reached on the fourth day, which ends there.
   await expect(stops(page).filter({ hasText: "Wed, Dec 23" })).toHaveCount(0);
+  await expect(
+    daySections(page)
+      .last()
+      .getByText(/^Night in /),
+  ).toHaveCount(0);
   await expect(stops(page).last()).toContainText("Lisbon");
   const settings = page.getByRole("region", { name: trip.settings });
   await expect(settings.getByRole("textbox", { name: "Hours driven on day 1" })).toHaveValue("4");
@@ -508,6 +543,18 @@ test("spreads the drive over days, with a night on the way at the end of each", 
   await expect(lisbonRow.getByRole("heading", { name: /Day 4 · Tue, Dec 22/ })).toBeVisible();
 });
 
+test("stacks the days one above the other on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const first = await daySections(page).first().boundingBox();
+  const second = await daySections(page).nth(1).boundingBox();
+  expect(first && second && second.y >= first.y + first.height).toBe(true);
+  expect(first?.x).toBe(second?.x);
+});
+
 test("writes the hours driven each day to the address, and drives without stops again", async ({
   page,
 }) => {
@@ -518,7 +565,8 @@ test("writes the hours driven each day to the address, and drives without stops 
   const settings = page.getByRole("region", { name: trip.settings });
   await settings.getByRole("button", { name: trip.addDriveDay }).click();
   await expect(page).toHaveURL(/drive=8(&|$)/);
-  await expect(stops(page).filter({ hasText: "Night here · leaves Sun 10:00" })).toHaveCount(1);
+  await expect(daySections(page)).toHaveCount(3);
+  await expect(stopsRegion(page).getByText(/^Night in .+ · leaves Sun 10:00$/)).toHaveCount(1);
   await settings.getByRole("button", { name: trip.addDriveDay }).click();
   const day2 = settings.getByRole("textbox", { name: "Hours driven on day 2" });
   // Typing writes after a pause, without leaving the input.
@@ -539,7 +587,7 @@ test("writes the hours driven each day to the address, and drives without stops 
 
   await settings.getByRole("button", { name: trip.driveNonStop }).click();
   await expect(page).not.toHaveURL(/drive=/);
-  await expect(stops(page).filter({ hasText: "Night here" })).toHaveCount(0);
+  await expect(daySections(page)).toHaveCount(0);
   await expect(page.getByText(trip.nonStop)).toBeVisible();
 });
 
@@ -549,13 +597,13 @@ test("moves the nights as hours are typed, without leaving the field or searchin
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   const calls = await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  const nights = stops(page).filter({ hasText: "Night here" });
-  await expect(nights).toHaveCount(2);
+  const days = daySections(page);
+  await expect(days).toHaveCount(3);
   const settings = page.getByRole("region", { name: trip.settings });
   const day1 = settings.getByRole("textbox", { name: "Hours driven on day 1" });
   await day1.fill("4");
   await expect(page).toHaveURL(/drive=4(&|$)/);
-  await expect.poll(() => nights.count()).toBeGreaterThan(2);
+  await expect.poll(() => days.count()).toBeGreaterThan(3);
   await expect(day1).toBeFocused();
   expect(calls.routes).toBe(1);
 
@@ -572,7 +620,7 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(stops(page)).toHaveCount(55);
+  await expect(stops(page)).toHaveCount(57);
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();

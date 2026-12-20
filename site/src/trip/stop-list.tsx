@@ -4,18 +4,24 @@ import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
 import { SaveRouteList } from "@/trip/save-route-list";
 import {
+  DayFact,
+  DayHeader,
+  DayNight,
+  DayRoute,
+  DaySection,
+  DayTitle,
   ListError,
   ListSpinner,
   StopCondition,
   StopCountry,
-  StopDay,
   StopItem,
   StopKm,
   StopName,
-  StopNight,
   StopNote,
   StopPlace,
+  StopRowDate,
   Stops,
+  StopsDays,
   StopsHeading,
   StopsNote,
   StopsSection,
@@ -27,11 +33,12 @@ import {
   TownsSourceLink,
   WeatherFigure,
 } from "@/trip/stop-list.style";
-import type { stopRows, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
+import type { TripDay } from "@/trip/trip-days.helpers";
+import type { TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
-/** The places along the chosen route, each with its arrival time and the weather then, or the
- * places alone for a trip without a departure. */
+/** The places along the chosen route, a section per day of driving, each with its arrival time
+ * and the weather then, or the places alone for a trip without a departure. */
 export function StopList({
   shown,
   loading,
@@ -39,7 +46,7 @@ export function StopList({
   retryable,
   retry,
   summary,
-  rows,
+  days,
   timed,
   timesIn,
   drivingNote,
@@ -55,7 +62,7 @@ export function StopList({
   retryable: boolean;
   retry: () => void;
   summary: string;
-  rows: ReturnType<typeof stopRows>;
+  days: TripDay[];
   timed: boolean;
   timesIn: string;
   /** How the arrival times were worked out: without stops, or the hours driven each day. */
@@ -70,7 +77,7 @@ export function StopList({
   const t = useTranslations("trip");
   if (!shown) return null;
   return (
-    <StopsSection>
+    <StopsSection label={t("stops")}>
       <StopsHeading>
         <StopsTitle>{t("stops")}</StopsTitle>
         <StopsSummary>{summary}</StopsSummary>
@@ -94,35 +101,49 @@ export function StopList({
           </Button>
         </ListError>
       )}
-      <Stops label={t("stops")}>
-        {rows.map((row) => (
-          <StopItem key={row.id} chosen={row.chosen} timed={timed}>
-            {row.day && <StopDay>{row.day}</StopDay>}
-            {row.time && <StopTime>{row.time}</StopTime>}
-            <StopPlace>
-              <StopName>{row.name}</StopName>
-              <StopCountry>{row.country}</StopCountry>
-              <StopKm>{row.km}</StopKm>
-            </StopPlace>
-            {row.weather && (
-              <StopWeather>
-                <ConditionIcon kind={row.weather.kind} />
-                <StopCondition>{row.weather.condition}</StopCondition>
-                <Temperature band={row.weather.temperature.band} size="sm">
-                  {row.weather.temperature.text}
-                </Temperature>
-                {row.weather.rain && <WeatherFigure>{row.weather.rain}</WeatherFigure>}
-                {row.weather.chance && (
-                  <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
-                )}
-                <WeatherFigure>{row.weather.wind}</WeatherFigure>
-              </StopWeather>
+      <StopsDays>
+        {days.map((day) => (
+          <DaySection key={day.key} label={day.header?.title ?? null}>
+            {day.header && (
+              <DayHeader>
+                <DayTitle>{day.header.title}</DayTitle>
+                <DayRoute>{day.header.route}</DayRoute>
+                <DayFact>{day.header.drive}</DayFact>
+                {day.header.times && <DayFact>{day.header.times}</DayFact>}
+              </DayHeader>
             )}
-            {row.note && <StopNote>{row.note}</StopNote>}
-            {row.night && <StopNight timed={timed}>{row.night}</StopNight>}
-          </StopItem>
+            <Stops label={day.label}>
+              {day.rows.map((row) => (
+                <StopItem key={row.id} chosen={row.chosen} timed={timed}>
+                  {row.heading && <StopRowDate>{row.heading}</StopRowDate>}
+                  {row.time && <StopTime>{row.time}</StopTime>}
+                  <StopPlace>
+                    <StopName>{row.name}</StopName>
+                    <StopCountry>{row.country}</StopCountry>
+                    <StopKm>{row.km}</StopKm>
+                  </StopPlace>
+                  {row.weather && (
+                    <StopWeather>
+                      <ConditionIcon kind={row.weather.kind} />
+                      <StopCondition>{row.weather.condition}</StopCondition>
+                      <Temperature band={row.weather.temperature.band} size="sm">
+                        {row.weather.temperature.text}
+                      </Temperature>
+                      {row.weather.rain && <WeatherFigure>{row.weather.rain}</WeatherFigure>}
+                      {row.weather.chance && (
+                        <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
+                      )}
+                      <WeatherFigure>{row.weather.wind}</WeatherFigure>
+                    </StopWeather>
+                  )}
+                  {row.note && <StopNote>{row.note}</StopNote>}
+                </StopItem>
+              ))}
+            </Stops>
+            {day.night && <DayNight>{day.night}</DayNight>}
+          </DaySection>
         ))}
-      </Stops>
+      </StopsDays>
       {timed && <StopsNote>{timesIn}</StopsNote>}
       {timed && <StopsNote>{drivingNote}</StopsNote>}
       {credit && (

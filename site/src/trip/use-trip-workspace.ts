@@ -28,6 +28,7 @@ import {
   viaOnRoute,
 } from "@/trip/stops";
 import { driveDays, stopTimes } from "@/trip/timeline";
+import { tripDays } from "@/trip/trip-days.helpers";
 import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/trip-storage";
 import {
   departureInstant,
@@ -317,7 +318,16 @@ export function useTripWorkspace(t: GraphText) {
       retryable: towns.status === "failed" && towns.error === "unavailable",
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
-      rows: stops ? stopRows(stops, timeline, times, weather, t, timeZone) : [],
+      days: stops
+        ? tripDays(
+            stops,
+            timeline,
+            times,
+            stopRows(stops, times, weather, t, timeZone),
+            t,
+            timeZone,
+          )
+        : [],
       timed,
       timesIn: t("trip.timesIn", { zone: timeZone }),
       drivingNote: driveNote(settings.drive, departure, t, timeZone) ?? t("trip.nonStop"),

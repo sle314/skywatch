@@ -2,8 +2,12 @@ import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/utils";
 
-export function StopsSection({ children }: { children: ReactNode }) {
-  return <section className="flex flex-col gap-3">{children}</section>;
+export function StopsSection({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="flex flex-col gap-3">
+      {children}
+    </section>
+  );
 }
 
 export function StopsHeading({ children }: { children: ReactNode }) {
@@ -44,12 +48,50 @@ export function ListError({ message, children }: { message: string; children: Re
   );
 }
 
+export function StopsDays({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-3">{children}</div>;
+}
+
+/** A day of driving as a card of its own; `label` names it, null for a trip of one day. */
+export function DaySection({ label, children }: { label: string | null; children: ReactNode }) {
+  return (
+    <section
+      aria-label={label ?? undefined}
+      className="flex flex-col divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+    >
+      {children}
+    </section>
+  );
+}
+
+export function DayHeader({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 bg-secondary/30 px-3 py-2.5 sm:px-4">{children}</div>
+  );
+}
+
+export function DayTitle({ children }: { children: string }) {
+  return (
+    <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">{children}</h3>
+  );
+}
+
+export function DayRoute({ children }: { children: string }) {
+  return <p className="truncate text-sm font-medium">{children}</p>;
+}
+
+export function DayFact({ children }: { children: string }) {
+  return <p className="text-xs text-muted-foreground tabular-nums">{children}</p>;
+}
+
+/** Where the day ends, under its last stop. */
+export function DayNight({ children }: { children: string }) {
+  return <p className="px-3 py-2 text-xs font-medium text-primary sm:px-4">{children}</p>;
+}
+
 export function Stops({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ol
-      aria-label={label}
-      className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 empty:hidden"
-    >
+    <ol aria-label={label} className="divide-y empty:hidden">
       {children}
     </ol>
   );
@@ -80,7 +122,8 @@ export function StopItem({
   );
 }
 
-export function StopDay({ children }: { children: string }) {
+/** The date over a row reached on another date than the row before it. */
+export function StopRowDate({ children }: { children: string }) {
   return (
     <p className="col-span-full pt-1 text-[10px] font-semibold tracking-wider text-primary uppercase sm:text-xs">
       {children}
@@ -127,17 +170,6 @@ export function WeatherFigure({ children }: { children: string }) {
 export function StopNote({ children }: { children: string }) {
   return (
     <span className="col-start-2 text-xs text-muted-foreground italic sm:col-start-3">
-      {children}
-    </span>
-  );
-}
-
-/** Where a day of driving ends, under the stop's other details. */
-export function StopNight({ timed, children }: { timed: boolean; children: string }) {
-  return (
-    <span
-      className={cn("text-xs font-medium text-primary", timed && "col-span-full sm:col-start-2")}
-    >
       {children}
     </span>
   );
