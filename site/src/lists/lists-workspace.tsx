@@ -7,12 +7,13 @@ import { ListNotes } from "@/lists/list-notes";
 import {
   CardActions,
   CardChanges,
-  CardOpens,
   DeleteButton,
+  EditButton,
   EmptyLists,
   ListCard,
   ListCards,
   ListFirstDay,
+  ListHead,
   ListName,
   ListSummary,
   ListsBody,
@@ -55,46 +56,44 @@ export function ListsWorkspace() {
             <ListCards label={t("lists.cards")}>
               {page.rows.map((row) => (
                 <ListCard key={row.list.id}>
-                  <ListName>{row.list.name}</ListName>
-                  <ListSummary>{row.summary}</ListSummary>
-                  {row.firstDay && <ListFirstDay>{row.firstDay}</ListFirstDay>}
-                  {row.unsaved && <ListUnsaved>{row.unsaved}</ListUnsaved>}
-                  <CardActions>
-                    <CardOpens>
-                      <Button
-                        size="sm"
-                        aria-label={row.openLabel}
-                        onClick={() => page.open(row.list)}
-                      >
-                        {t("lists.openInCompare")}
-                      </Button>
-                      {row.routeLabel && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          aria-label={row.routeLabel}
-                          onClick={() => page.openRoute(row.list)}
-                        >
-                          {t("lists.openAsRoute")}
-                        </Button>
-                      )}
-                    </CardOpens>
+                  <ListHead>
+                    <ListName>{row.list.name}</ListName>
                     <CardChanges>
-                      <Button
-                        size="sm"
-                        variant="outline"
+                      <EditButton
+                        label={row.editLabel}
                         disabled={!row.canEdit}
-                        aria-label={row.editLabel}
                         onClick={() => page.edit(row.list)}
                       >
                         {row.edit}
-                      </Button>
+                      </EditButton>
                       <DeleteButton
                         label={row.deleteLabel}
                         disabled={!page.canChange}
                         onClick={() => page.remove(row.list)}
                       />
                     </CardChanges>
+                  </ListHead>
+                  <ListSummary>{row.summary}</ListSummary>
+                  {row.firstDay && <ListFirstDay>{row.firstDay}</ListFirstDay>}
+                  {row.unsaved && <ListUnsaved>{row.unsaved}</ListUnsaved>}
+                  <CardActions>
+                    <Button
+                      size="sm"
+                      aria-label={row.openLabel}
+                      onClick={() => page.open(row.list)}
+                    >
+                      {t("lists.openInCompare")}
+                    </Button>
+                    {row.routeLabel && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        aria-label={row.routeLabel}
+                        onClick={() => page.openRoute(row.list)}
+                      >
+                        {t("lists.openAsRoute")}
+                      </Button>
+                    )}
                   </CardActions>
                 </ListCard>
               ))}

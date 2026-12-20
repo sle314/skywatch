@@ -16,7 +16,7 @@ export function EditorForm({
   children: ReactNode;
 }) {
   return (
-    <form aria-label={label} onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form aria-label={label} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       {children}
     </form>
   );

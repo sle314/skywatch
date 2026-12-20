@@ -1,4 +1,4 @@
-import { LoaderCircle, Trash2 } from "lucide-react";
+import { LoaderCircle, Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
@@ -27,7 +27,7 @@ export function ListsSubtitle({ children }: { children: string }) {
 }
 
 export function ListsBody({ children }: { children: ReactNode }) {
-  return <div className="flex w-full max-w-3xl flex-col gap-4 p-3 sm:p-6">{children}</div>;
+  return <div className="flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">{children}</div>;
 }
 
 export function OpenNote({ children }: { children: string }) {
@@ -62,8 +62,13 @@ export function ListCard({ children }: { children: ReactNode }) {
   return <li className="flex flex-col rounded-xl border bg-card p-4">{children}</li>;
 }
 
+/** The list's name, with Edit and Delete at the far end, apart from the ways to open it. */
+export function ListHead({ children }: { children: ReactNode }) {
+  return <div className="flex items-start justify-between gap-3">{children}</div>;
+}
+
 export function ListName({ children }: { children: string }) {
-  return <h2 className="text-base font-semibold break-words">{children}</h2>;
+  return <h2 className="min-w-0 pt-0.5 text-base font-semibold break-words">{children}</h2>;
 }
 
 export function ListSummary({ children }: { children: string }) {
@@ -82,14 +87,29 @@ export function CardActions({ children }: { children: ReactNode }) {
   return <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">{children}</div>;
 }
 
-/** The card's ways to open its list, kept together when the actions wrap on a narrow card. */
-export function CardOpens({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2">{children}</div>;
+/** Pulled into the card's corner by the ghost buttons' own padding, so their icons line up with
+ * the card's text. */
+export function CardChanges({ children }: { children: ReactNode }) {
+  return <div className="-me-2 -mt-1 flex shrink-0 items-center gap-2">{children}</div>;
 }
 
-/** Edit and Delete, kept together at the card's end. */
-export function CardChanges({ children }: { children: ReactNode }) {
-  return <div className="ms-auto flex items-center gap-2">{children}</div>;
+export function EditButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button size="sm" variant="ghost" disabled={disabled} aria-label={label} onClick={onClick}>
+      <Pencil aria-hidden="true" />
+      {children}
+    </Button>
+  );
 }
 
 export function DeleteButton({
@@ -102,7 +122,14 @@ export function DeleteButton({
   onClick: () => void;
 }) {
   return (
-    <Button size="sm" variant="ghost" disabled={disabled} aria-label={label} onClick={onClick}>
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20"
+      disabled={disabled}
+      aria-label={label}
+      onClick={onClick}
+    >
       <Trash2 aria-hidden="true" />
     </Button>
   );

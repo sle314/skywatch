@@ -42,6 +42,25 @@ async function expectInside(inner: Locator, outer: Locator) {
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width + 0.5);
 }
 
+/** The card's buttons fit inside it: Edit and Delete beside its name, its two ways to open the
+ * list side by side below, well apart from them. */
+async function expectCardButtons(card: Locator, listName: string) {
+  const buttons = card.getByRole("button");
+  await expect(buttons).toHaveCount(4);
+  for (const button of await buttons.all()) await expectInside(button, card);
+  const [name, edit, remove, compare, route] = await Promise.all([
+    box(card.getByRole("heading", { name: listName })),
+    box(card.getByRole("button", { name: `Edit ${listName}` })),
+    box(card.getByRole("button", { name: `Delete ${listName}` })),
+    box(card.getByRole("button", { name: `Open ${listName} in Compare cities` })),
+    box(card.getByRole("button", { name: `Open ${listName} as a route` })),
+  ]);
+  expect(edit.x).toBeGreaterThan(name.x + name.width);
+  expect(Math.round(remove.y)).toBe(Math.round(edit.y));
+  expect(compare.y - (edit.y + edit.height)).toBeGreaterThanOrEqual(8);
+  expect(Math.round(route.y)).toBe(Math.round(compare.y));
+}
+
 /** The nav is one row, nothing in it cut off. */
 async function expectOneRow(page: Page) {
   const links = nav(page).getByRole("link");
@@ -155,13 +174,19 @@ test.describe("on a phone", () => {
     expect(c.y).toBeGreaterThan(a.y);
     const [first, second] = await Promise.all([box(cards(page).first()), box(cards(page).nth(1))]);
     expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
-    // The card's buttons fit inside it, its two ways to open the list side by side.
-    const buttons = cards(page).first().getByRole("button");
-    await expect(buttons).toHaveCount(4);
-    for (const button of await buttons.all()) await expectInside(button, cards(page).first());
-    const [compare, route] = await Promise.all([box(buttons.nth(0)), box(buttons.nth(1))]);
-    expect(Math.round(route.y)).toBe(Math.round(compare.y));
+    // The card's buttons fit inside it: Edit and Delete beside its name, its two ways to open
+    // the list side by side below.
+    await expectCardButtons(cards(page).first(), "Trip");
   });
+});
+
+test("keeps a long name clear of its card's buttons on a wide screen", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const name = "Summer road trip from Lisbon to Oslo with the long way round through the Alps";
+  await withLists(page, [{ ...trip, name }, home]);
+  await page.goto("/lists");
+  await expectCardButtons(cards(page).first(), name);
 });
 
 for (const width of [640, 768, 1024]) {
