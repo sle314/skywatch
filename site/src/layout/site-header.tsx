@@ -1,7 +1,12 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { AccountMenu } from "@/accounts/account-menu";
-import { SiteHeaderBar, SiteHeaderRow, SiteNameLink } from "@/layout/site-header.style";
+import {
+  SiteHeaderBar,
+  SiteHeaderLink,
+  SiteHeaderRow,
+  SiteNameLink,
+} from "@/layout/site-header.style";
 import { ThemeToggle } from "@/layout/theme-toggle";
 
 export async function SiteHeader() {
@@ -13,6 +18,7 @@ export async function SiteHeader() {
         <Suspense fallback={null}>
           <AccountMenu />
         </Suspense>
+        <SiteHeaderLink href="/privacy">{t("privacy")}</SiteHeaderLink>
         <ThemeToggle />
       </SiteHeaderRow>
     </SiteHeaderBar>

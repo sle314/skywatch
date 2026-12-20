@@ -124,7 +124,9 @@ for the person, and no email address is received.
 Once:
 
 1. In the Google Cloud console, set up the OAuth consent screen: external, the app's name and a
-   support email, scopes `openid` and `profile` only. Set its publishing status to "In
+   support email, scopes `openid` and `profile` only. Under Branding, the home page is the site's
+   address, the privacy policy `/privacy` on it (the header links to it, as Google asks), and the
+   authorized domain the site's host. Set its publishing status to "In
    production" (while "Testing", only listed test users can sign in; these scopes need no
    verification by Google).
 2. Create an OAuth client of type Web application with the redirect URIs

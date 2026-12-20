@@ -1,7 +1,8 @@
 {
   "site": {
     "name": "Skywatch",
-    "description": "Compare the coming days' weather, five times a day, for every place you care about, and along the drive between them."
+    "description": "Compare the coming days' weather, five times a day, for every place you care about, and along the drive between them.",
+    "privacy": "Privacy"
   },
   "theme": {
     "toggle": "Change theme: {current}",
@@ -27,7 +28,8 @@
   },
   "pages": {
     "city": "Single city",
-    "route": "Route forecast"
+    "route": "Route forecast",
+    "privacy": "Privacy"
   },
   "forecast": {
     "loading": "Loading your cities",
@@ -334,5 +336,33 @@
     "adviceYours": "Your departure",
     "leaveThen": "Leave then",
     "leaveAt": "Leave {when}"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "updated": "Last updated 20 December 2026",
+    "summary": {
+      "heading": "In short",
+      "text": "Skywatch shows weather forecasts for the places you choose and along the drives you plan. It needs no account, shows no ads and uses no analytics or tracking. If you sign in with Google, your saved city lists are kept in your account so you have them on every device; nothing else is kept about you."
+    },
+    "browser": {
+      "heading": "What stays in your browser",
+      "text": "Your cities, saved city lists, the trip you are planning and your light or dark theme are kept in your browser's own storage on your device. They are not sent to Skywatch's server and you can remove them at any time by clearing this site's data in your browser."
+    },
+    "account": {
+      "heading": "If you sign in with Google",
+      "text": "Signing in is optional. Skywatch asks Google only for your basic profile: Google's id for you, your name and your profile picture. It does not ask for your email address. Your name and picture are only shown in the site's header and are kept in an encrypted session cookie on your device, never in a database; the cookie expires 30 days after your last visit, or when you sign out. Skywatch's database keeps your saved city lists (their names, cities and start dates), stored under your Google id. If the database cannot be reached, a list you save is kept in your browser until it can be moved to your account."
+    },
+    "services": {
+      "heading": "Services the site uses",
+      "text": "Forecasts come from <openMeteo>Open-Meteo</openMeteo>: your browser asks it directly for the weather at the places you look at. Routes are planned by <graphHopper>GraphHopper</graphHopper>: when you search for a route, Skywatch's server sends it the start, destination and any place you pass through. These services receive the coordinates of those places, and Open-Meteo also sees your browser's IP address, as with any website."
+    },
+    "hosting": {
+      "heading": "Hosting",
+      "text": "The site runs on <vercel>Vercel</vercel>, which keeps the usual short-lived server logs of requests (such as IP addresses) to run and protect the service. Saved lists of signed-in visitors are stored with <neon>Neon</neon>, in Frankfurt, Germany. Your data is not sold or shared with anyone else."
+    },
+    "deleting": {
+      "heading": "Removing your data",
+      "text": "Deleting a list in the saved lists dialog removes it from your account at once; once you delete all your lists, nothing about you is kept in the database. Signing out removes the session cookie. You can also remove Skywatch's access to your Google account at any time in your <googlePermissions>Google account's connections</googlePermissions>."
+    }
   }
 }

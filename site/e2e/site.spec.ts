@@ -45,3 +45,14 @@ test("without the account variables a sign-in error in the address shows nothing
   await expect(page.getByRole("heading", { name: messages.forecast.compareTitle })).toBeVisible();
   await expect(page.getByText(messages.account.signInFailed)).toHaveCount(0);
 });
+
+test("the header links to the privacy page", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: messages.site.privacy }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: messages.privacy.title })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: messages.privacy.deleting.heading }),
+  ).toBeVisible();
+});
