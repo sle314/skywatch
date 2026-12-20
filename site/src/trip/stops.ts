@@ -260,9 +260,9 @@ export function buildStops(
   ];
 }
 
-/** From the departure to the arrival at the last stop. */
-export function tripSpan(stops: Stop[], departure: number): Span {
-  return { from: departure, to: departure + (stops.at(-1)?.seconds ?? 0) * 1000 };
+/** From the departure to the last arrival (`arrivals`, one instant per stop). */
+export function tripSpan(departure: number, arrivals: number[]): Span {
+  return { from: departure, to: arrivals.at(-1) ?? departure };
 }
 
 export type WeatherAt =
@@ -279,26 +279,27 @@ export function weatherAt(hours: TimedWeather[], instant: number, days: Span): W
   return weather ? { status: "found", weather } : { status: "beyond" };
 }
 
-const arrivesWithin = (stop: Stop, departure: number, days: Span) => {
-  const hour = nearestHour(departure + stop.seconds * 1000);
+const arrivesWithin = (arrival: number | undefined, days: Span) => {
+  if (arrival === undefined) return false;
+  const hour = nearestHour(arrival);
   return hour >= days.from && hour <= days.to;
 };
 
-/** The stops worth a forecast: those the car reaches within the days asked about. */
-export function stopsWithin(stops: Stop[], departure: number, days: Span): Stop[] {
-  return stops.filter((stop) => arrivesWithin(stop, departure, days));
+/** The stops worth a forecast: those the car reaches (at `arrivals`, one per stop) within the
+ * days asked about. */
+export function stopsWithin(stops: Stop[], arrivals: number[], days: Span): Stop[] {
+  return stops.filter((_, index) => arrivesWithin(arrivals[index], days));
 }
 
 /** Every stop's hours, from those fetched for `stopsWithin` in its order; none for the rest. */
 export function hoursByStop(
-  stops: Stop[],
-  departure: number,
+  arrivals: number[],
   days: Span,
   fetched: TimedWeather[][],
 ): TimedWeather[][] {
   let next = 0;
-  return stops.map((stop) => {
-    if (!arrivesWithin(stop, departure, days)) return [];
+  return arrivals.map((arrival) => {
+    if (!arrivesWithin(arrival, days)) return [];
     const hours = fetched[next] ?? [];
     next += 1;
     return hours;

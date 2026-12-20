@@ -352,3 +352,71 @@ test("opens a route saved 12 days ahead on its departure date", async ({ page })
   const lisbonRow = page.getByRole("main").getByRole("listitem").filter({ hasText: "Lisbon" });
   await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Fri, Jan 1/ })).toBeVisible();
 });
+
+test("spreads the drive over days, with a night on the way at the end of each", async ({
+  page,
+}) => {
+  // The towns along the fake route have no fixture of their own.
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  // Leaving Sat 10:00, 4 h then 8 h a day: three days drive at most 22 of the 25.7 h.
+  await page.goto(`${sharedTrip}&drive=4%2C8`);
+  await expect(stops(page)).toHaveCount(55);
+  await expect(page.getByText("Drives 4 h, 8 h a day, each day leaving at 10:00.")).toBeVisible();
+  await expect(page.getByText(trip.nonStop)).toHaveCount(0);
+  await expect(stops(page).filter({ hasText: "Night here · leaves" })).toHaveCount(3);
+  for (const leaves of ["Sun 10:00", "Mon 10:00", "Tue 10:00"]) {
+    await expect(stops(page).filter({ hasText: `Night here · leaves ${leaves}` })).toHaveCount(1);
+  }
+  for (const day of ["Sat, Dec 19", "Sun, Dec 20", "Mon, Dec 21", "Tue, Dec 22"]) {
+    await expect(stops(page).filter({ hasText: day })).toHaveCount(1);
+  }
+  // Lisbon is reached on the fourth day.
+  await expect(stops(page).filter({ hasText: "Wed, Dec 23" })).toHaveCount(0);
+  await expect(stops(page).last()).toContainText("Lisbon");
+  const settings = page.getByRole("region", { name: trip.settings });
+  await expect(settings.getByRole("textbox", { name: "Hours driven on day 1" })).toHaveValue("4");
+  await expect(settings.getByText("then 8 h a day")).toBeVisible();
+
+  await saveRoute(page);
+  await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
+  await expect(page).toHaveURL(/\/\?date=2026-12-19$/);
+  const lisbonRow = page.getByRole("main").getByRole("listitem").filter({ hasText: "Lisbon" });
+  await expect(lisbonRow.getByRole("heading", { name: /Day 4 · Tue, Dec 22/ })).toBeVisible();
+});
+
+test("writes the hours driven each day to the address, and drives without stops again", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  const settings = page.getByRole("region", { name: trip.settings });
+  await settings.getByRole("button", { name: trip.addDriveDay }).click();
+  await expect(page).toHaveURL(/drive=8(&|$)/);
+  await expect(stops(page).filter({ hasText: "Night here · leaves Sun 10:00" })).toHaveCount(1);
+  await settings.getByRole("button", { name: trip.addDriveDay }).click();
+  const day2 = settings.getByRole("textbox", { name: "Hours driven on day 2" });
+  // Typing alone writes nothing; Enter or leaving the input does.
+  await day2.fill("10.5");
+  await expect(page).toHaveURL(/drive=8%2C8(&|$)/);
+  await day2.press("Enter");
+  await expect(page).toHaveURL(/drive=8%2C10.5(&|$)/);
+  // A value that isn't a day's driving isn't written, and says why.
+  await day2.fill("20");
+  await day2.blur();
+  await expect(day2).toHaveAttribute("aria-invalid", "true");
+  await expect(day2).toHaveAccessibleDescription("Enter 0.5 to 16 hours, in half hours.");
+  await expect(page).toHaveURL(/drive=8%2C10.5(&|$)/);
+  // A day left blank is dropped.
+  await day2.fill("");
+  await day2.blur();
+  await expect(page).toHaveURL(/drive=8(&|$)/);
+  await expect(day2).toHaveCount(0);
+
+  await settings.getByRole("button", { name: trip.driveNonStop }).click();
+  await expect(page).not.toHaveURL(/drive=/);
+  await expect(stops(page).filter({ hasText: "Night here" })).toHaveCount(0);
+  await expect(page.getByText(trip.nonStop)).toBeVisible();
+});

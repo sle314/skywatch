@@ -6,6 +6,7 @@ import {
   routeListDraft,
 } from "@/trip/route-list.helpers";
 import type { Stop } from "@/trip/stops";
+import { driveDays } from "@/trip/timeline";
 
 const zagreb = {
   id: "45.81444-15.97798",
@@ -122,6 +123,16 @@ describe("routeListCities", () => {
       [`${zagreb.id}~2`, 1],
     ]);
   });
+
+  it("puts a place reached past a list's last day on that day, not the first", () => {
+    const stops = [
+      stop("start", "start", "Zagreb", "HR", 0),
+      stop("town", "town-1", "Ljubljana", "SI", 1),
+      stop("end", "end", "Lisbon", "PT", 2),
+    ];
+    const days = routeListCities(stops, places, [0, 99, 130]).map((city) => city.day);
+    expect(days).toEqual([undefined, 99, 99]);
+  });
 });
 
 describe("routeListDraft", () => {
@@ -134,16 +145,70 @@ describe("routeListDraft", () => {
 
   it("starts a timed trip's list on the departure's date, each place on its day", () => {
     // Leaving Sat 19 Dec 2026 10:00 in Zagreb.
-    const draft = routeListDraft(stops, places, Date.UTC(2026, 11, 19, 9), "Europe/Zagreb");
+    const timeline = driveDays(stops, []);
+    const draft = routeListDraft(
+      stops,
+      places,
+      timeline,
+      Date.UTC(2026, 11, 19, 9),
+      "Europe/Zagreb",
+    );
     expect(draft.name).toBe("Zagreb → Lisbon");
     expect(draft.start).toBe("2026-12-19");
     expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 1]);
   });
 
   it("puts every place of a trip without a departure on the first day, with no first date", () => {
-    const draft = routeListDraft(stops, places, null, "Europe/Zagreb");
+    const draft = routeListDraft(stops, places, driveDays(stops, []), null, "Europe/Zagreb");
     expect(draft.start).toBeUndefined();
     expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 0]);
+  });
+
+  it("keeps a slow trip's late places on the list's last day", () => {
+    // Half an hour a day past a town every half hour: town k is reached on day k − 1.
+    const slow = [
+      stop("start", "start", "Zagreb", "HR", 0),
+      ...Array.from({ length: 120 }, (_, k) =>
+        stop("town", `town-${k + 1}`, `Town ${k + 1}`, "SI", (k + 1) / 2),
+      ),
+    ];
+    const draft = routeListDraft(slow, places, driveDays(slow, [0.5]), null);
+    const days = draft.cities.map((city) => city.day ?? 0);
+    expect(days.slice(99, 102)).toEqual([98, 99, 99]);
+    expect(days.at(-1)).toBe(99);
+  });
+
+  describe("driving 8 h a day", () => {
+    afterEach(() => vi.unstubAllEnvs());
+    // A night at Bled, 7 h on (Sun 01:00 leaving Sat 18:00), as Graz at 9 h is past 8 h + 10%;
+    // the next day leaves Bled Sun 18:00.
+    const driven = [
+      stop("start", "start", "Zagreb", "HR", 0),
+      stop("town", "town-1", "Ljubljana", "SI", 3),
+      stop("town", "town-2", "Bled", "SI", 7),
+      stop("town", "town-3", "Graz", "AT", 9),
+      stop("end", "end", "Lisbon", "PT", 14),
+    ];
+
+    it("puts a timed trip's places on their calendar days, past midnight on the next", () => {
+      vi.stubEnv("TZ", "Europe/Zagreb");
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      // Leaving Sat 19 Dec 2026 18:00 in Zagreb (17:00Z): Ljubljana Sat 21:00, Bled Sun 01:00,
+      // Graz Sun 20:00, Lisbon Mon 01:00.
+      const draft = routeListDraft(
+        driven,
+        places,
+        driveDays(driven, [8]),
+        Date.UTC(2026, 11, 19, 17),
+        timeZone,
+      );
+      expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 1, 1, 2]);
+    });
+
+    it("puts an untimed trip's places on their days of driving", () => {
+      const draft = routeListDraft(driven, places, driveDays(driven, [8]), null);
+      expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 0, 1, 1]);
+    });
   });
 });
 

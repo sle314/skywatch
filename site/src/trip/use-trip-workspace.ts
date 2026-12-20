@@ -16,6 +16,7 @@ import {
   tripSpan,
   viaOnRoute,
 } from "@/trip/stops";
+import { driveDays, stopTimes } from "@/trip/timeline";
 import {
   departureInstant,
   holdsTrip,
@@ -29,6 +30,7 @@ import {
   departureOnLeave,
   departureToKeep,
   departureTyped,
+  driveNote,
   type Places,
   placeText,
   routeCards,
@@ -80,6 +82,8 @@ export function useTripWorkspace(t: TripText) {
   // The checkbox shows the latest click until the address has it; the weather follows the address.
   const [shownTimed, showTimed] = useOptimistic(settings.timed);
   const { timed } = settings;
+  // The daily hours likewise show the latest edit until the address has it.
+  const [shownDrive, showDrive] = useOptimistic(settings.drive);
 
   // The departure field shows the address's, or what is typed until the address has it.
   const [departField, setDepartField] = useState<DepartureField>(UNTOUCHED);
@@ -93,6 +97,7 @@ export function useTripWorkspace(t: TripText) {
     ...settings,
     spacing,
     timed: shownTimed,
+    drive: shownDrive,
     depart: departureToKeep(departField, settings.depart),
   };
 
@@ -141,12 +146,21 @@ export function useTripWorkspace(t: TripText) {
     });
   }, [route, from, via, to, candidates, samples, settings.spacing]);
   const departure = departureInstant(depart) ?? now.getTime();
+  const timeline = useMemo(
+    () => (stops ? driveDays(stops, settings.drive) : []),
+    [stops, settings.drive],
+  );
+  // Without a departure there are no arrival hours to ask the weather for.
+  const times = useMemo(
+    () => (timed ? stopTimes(timeline, departure) : null),
+    [timed, timeline, departure],
+  );
   // Times are the viewer's clock, wherever the stops are.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  // Without a departure there are no arrival hours to ask the weather for.
-  const days = stops && timed ? forecastDays(tripSpan(stops, departure), now.getTime()) : null;
+  const days =
+    stops && times ? forecastDays(tripSpan(departure, times.arrivals), now.getTime()) : null;
   // Stops reached before or beyond the forecast's days say so without being asked about.
-  const asked = stops && days ? stopsWithin(stops, departure, days) : [];
+  const asked = stops && times && days ? stopsWithin(stops, times.arrivals, days) : [];
   const forecastKey = days ? routeForecastKey(asked, days) : null;
   const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async () => {
     const result = days ? await loadRouteForecast(asked, days) : null;
@@ -188,6 +202,15 @@ export function useTripWorkspace(t: TripText) {
         if (departureInstant(typed) !== null) go({ ...current, depart: typed });
       },
       endDepart: () => setDepartField(departureOnLeave),
+      drive: {
+        drive: shownDrive,
+        daysNeeded: (timeline.at(-1)?.day ?? 0) + 1,
+        change: (drive: number[]) =>
+          startTransition(() => {
+            showDrive(drive);
+            go({ ...current, drive });
+          }),
+      },
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
       changeSpacing: (value: number | readonly number[]) =>
@@ -231,9 +254,10 @@ export function useTripWorkspace(t: TripText) {
       rows: stops
         ? stopRows(
             stops,
-            timed ? departure : null,
-            forecast.status === "done" && days
-              ? { days, hours: hoursByStop(stops, departure, days, forecast.value) }
+            timeline,
+            times,
+            forecast.status === "done" && days && times
+              ? { days, hours: hoursByStop(times.arrivals, days, forecast.value) }
               : null,
             t,
             timeZone,
@@ -241,12 +265,14 @@ export function useTripWorkspace(t: TripText) {
         : [],
       timed,
       timesIn: t("trip.timesIn", { zone: timeZone }),
-      nonStop: t("trip.nonStop"),
+      drivingNote: driveNote(settings.drive, departure, t, timeZone) ?? t("trip.nonStop"),
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,
-      list: stops ? routeListDraft(stops, addressPlaces, timed ? departure : null, timeZone) : null,
+      list: stops
+        ? routeListDraft(stops, addressPlaces, timeline, timed ? departure : null, timeZone)
+        : null,
     },
   };
 }

@@ -12,6 +12,7 @@ import {
   StopItem,
   StopKm,
   StopName,
+  StopNight,
   StopNote,
   StopPlace,
   Stops,
@@ -41,7 +42,7 @@ export function StopList({
   rows,
   timed,
   timesIn,
-  nonStop,
+  drivingNote,
   credit,
   forecastLoading,
   forecastFailed,
@@ -57,7 +58,8 @@ export function StopList({
   rows: ReturnType<typeof stopRows>;
   timed: boolean;
   timesIn: string;
-  nonStop: string;
+  /** How the arrival times were worked out: without stops, or the hours driven each day. */
+  drivingNote: string;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
   forecastLoading: boolean;
   forecastFailed: boolean;
@@ -115,11 +117,12 @@ export function StopList({
               </StopWeather>
             )}
             {row.note && <StopNote>{row.note}</StopNote>}
+            {row.night && <StopNight timed={timed}>{row.night}</StopNight>}
           </StopItem>
         ))}
       </Stops>
       {timed && <StopsNote>{timesIn}</StopsNote>}
-      {timed && <StopsNote>{nonStop}</StopsNote>}
+      {timed && <StopsNote>{drivingNote}</StopsNote>}
       {credit && (
         <TownsCredit>
           {t.rich(credit.message, {

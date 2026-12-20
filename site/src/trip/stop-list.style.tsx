@@ -132,6 +132,17 @@ export function StopNote({ children }: { children: string }) {
   );
 }
 
+/** Where a day of driving ends, under the stop's other details. */
+export function StopNight({ timed, children }: { timed: boolean; children: string }) {
+  return (
+    <span
+      className={cn("text-xs font-medium text-primary", timed && "col-span-full sm:col-start-2")}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function StopsNote({ children }: { children: string }) {
   return <p className="px-1 text-xs text-muted-foreground">{children}</p>;
 }

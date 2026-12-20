@@ -16,8 +16,6 @@ The list of towns with their arrival weather is built (see `docs/product.md`). S
   on y. The stops already carry their arrival and hourly forecast to draw it from.
 - Advice: compare departure times across the forecast days and suggest when to leave to
   avoid the worst weather.
-- Driving hours per day for multi-day trips: a list of daily driving intervals (say 4 h the
-  first day, 8 h the second, 3 h the third), with overnight gaps between them.
 - Show each stop's local time.
 - Drop `towns` from the `/api/towns` answer once no open page can still be running the
   script from before `candidates` (one release after it).

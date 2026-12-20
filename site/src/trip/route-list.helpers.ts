@@ -1,6 +1,7 @@
-import type { CityListDraft, ListCity } from "@/cities/city-lists";
+import { type CityListDraft, type ListCity, MAX_DAY } from "@/cities/city-lists";
 import { countryName, instantDate } from "@/i18n/format";
 import type { Stop } from "@/trip/stops";
+import { stopTimes, type TimelineStop } from "@/trip/timeline";
 import type { Places } from "@/trip/trip-workspace.helpers";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -27,7 +28,8 @@ function ownPlace(stop: Stop, places: Places) {
 /** The route's named stops as places of a city list, in order, each on its day of the trip
  * (`days`, one per stop). Km marks are left out, as a list holds places. A place met again (a
  * town passed on the way back, a round trip's end) gets its own id, `~2`, `~3`…, so each visit
- * keeps its day. */
+ * keeps its day. A place reached past a list's last day goes on that day, as a list read back
+ * drops a later day and would put the place on the first. */
 export function routeListCities(stops: Stop[], places: Places, days: number[]): ListCity[] {
   const seen = new Map<string, number>();
   const cities: ListCity[] = [];
@@ -44,7 +46,7 @@ export function routeListCities(stops: Stop[], places: Places, days: number[]): 
     const visits = (seen.get(city.id) ?? 0) + 1;
     seen.set(city.id, visits);
     const id = visits > 1 ? `${city.id}~${visits}` : city.id;
-    const day = days[index] ?? 0;
+    const day = Math.min(days[index] ?? 0, MAX_DAY);
     cities.push(day > 0 ? { ...city, id, day } : { ...city, id });
   });
   return cities;
@@ -56,22 +58,20 @@ export const defaultListName = (places: Places) =>
 
 /**
  * The list a route is saved as: its named stops, each on the calendar day it is reached when the
- * trip has a `departure` (from which the list then starts), or all on the first day without one.
+ * trip has a `departure` (from which the list then starts), or on its day of driving
+ * (`timeline`) without one, as there is no clock to tell midnight by.
  */
 export function routeListDraft(
   stops: Stop[],
   places: Places,
+  timeline: TimelineStop[],
   departure: number | null,
   timeZone?: string,
 ): CityListDraft {
   const days =
     departure === null
-      ? stops.map(() => 0)
-      : calendarDays(
-          stops.map((stop) => departure + stop.seconds * 1000),
-          departure,
-          timeZone,
-        );
+      ? timeline.map((stop) => stop.day)
+      : calendarDays(stopTimes(timeline, departure).arrivals, departure, timeZone);
   const draft = { name: defaultListName(places), cities: routeListCities(stops, places, days) };
   return departure === null ? draft : { ...draft, start: instantDate(departure, timeZone) };
 }

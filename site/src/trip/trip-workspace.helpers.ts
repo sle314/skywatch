@@ -1,8 +1,9 @@
 import type { Translate } from "@/i18n";
-import { clockTime, countryName, instantDate, instantDay } from "@/i18n/format";
+import { clockTime, countryName, instantDate, instantDay, instantWeekday } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import { type Stop, weatherAt } from "@/trip/stops";
+import type { StopTimes, TimelineStop } from "@/trip/timeline";
 import { departureInstant, type TripSettings } from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import {
@@ -35,6 +36,11 @@ export type TripText = ConditionText &
     | "trip.past"
     | "trip.timesIn"
     | "trip.nonStop"
+    | "trip.drivingDay"
+    | "trip.nightHere"
+    | "trip.nightLeaves"
+    | "trip.driveNote"
+    | "trip.driveHours"
     | "day.degrees"
     | "day.percent"
     | "day.speed"
@@ -141,14 +147,59 @@ function weatherView(weather: TimedWeather, t: TripText) {
 const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
+/** The heading a row starts: with `times`, the date whenever it changes (so a day driven past
+ * midnight shows the new one); without, "Day 2" where each day of driving starts, when the trip
+ * takes more than one. */
+function rowHeading(
+  timeline: TimelineStop[],
+  times: StopTimes | null,
+  index: number,
+  t: TripText,
+  timeZone?: string,
+): string | null {
+  if (times) {
+    const arrival = times.arrivals[index] ?? 0;
+    const previous = times.arrivals[index - 1];
+    const newDay =
+      previous === undefined || instantDate(previous, timeZone) !== instantDate(arrival, timeZone);
+    return newDay ? instantDay(arrival, timeZone) : null;
+  }
+  if (!timeline.some((stop) => stop.overnight)) return null;
+  const day = timeline[index]?.day ?? 0;
+  const startsDay = index === 0 || timeline[index - 1]?.overnight === true;
+  return startsDay ? t("trip.drivingDay", { day: day + 1 }) : null;
+}
+
+/** "Night here · leaves Sun 08:00" at a stop a day of driving ends at, unless the car leaves as
+ * soon as it gets in (a long stretch, such as a ferry, ran past the morning). */
+function nightText(
+  timeline: TimelineStop[],
+  times: StopTimes | null,
+  index: number,
+  t: TripText,
+  timeZone?: string,
+): string | null {
+  if (!timeline[index]?.overnight) return null;
+  if (!times) return t("trip.nightHere");
+  const leaves = times.leaves[index];
+  if (leaves === undefined || leaves === null || leaves === times.arrivals[index]) return null;
+  return t("trip.nightLeaves", {
+    day: instantWeekday(leaves, timeZone),
+    time: clockTime(leaves, timeZone),
+  });
+}
+
 /**
  * The list of stops: where, how far, when the car gets there (with the day whenever it
- * changes), and the weather then. `forecast` holds each stop's hours and the days they were
- * asked over, or null while loading. Without a `departure` the rows are the places alone.
+ * changes), where each night is spent, and the weather then. `timeline` holds each stop's day
+ * of driving; `times` the instants, null without a departure, when the rows are the places
+ * alone. `forecast` holds each stop's hours and the days they were asked over, or null while
+ * loading.
  */
 export function stopRows(
   stops: Stop[],
-  departure: number | null,
+  timeline: TimelineStop[],
+  times: StopTimes | null,
   forecast: { days: Span; hours: TimedWeather[][] } | null,
   t: TripText,
   timeZone?: string,
@@ -161,21 +212,32 @@ export function stopRows(
       name: stopName(stop, t),
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
+      day: rowHeading(timeline, times, index, t, timeZone),
+      night: nightText(timeline, times, index, t, timeZone),
     };
-    if (departure === null) return { ...place, time: null, day: null, weather: null, note: null };
-    const arrival = departure + stop.seconds * 1000;
-    const previous = stops[index - 1];
-    const newDay =
-      !previous ||
-      instantDate(departure + previous.seconds * 1000, timeZone) !== instantDate(arrival, timeZone);
+    const arrival = times?.arrivals[index];
+    if (arrival === undefined) return { ...place, time: null, weather: null, note: null };
     const at = forecast ? weatherAt(forecast.hours[index] ?? [], arrival, forecast.days) : null;
     return {
       ...place,
       time: clockTime(arrival, timeZone),
-      day: newDay ? instantDay(arrival, timeZone) : null,
       weather: at?.status === "found" ? weatherView(at.weather, t) : null,
       note: at && at.status !== "found" ? t(`trip.${at.status}`) : null,
     };
+  });
+}
+
+/** "Drives 4 h, 8 h, 3 h a day, each day leaving at 08:00", or null when driving without stops. */
+export function driveNote(
+  drive: number[],
+  departure: number,
+  t: TripText,
+  timeZone?: string,
+): string | null {
+  if (drive.length === 0) return null;
+  return t("trip.driveNote", {
+    hours: drive.map((hours) => t("trip.driveHours", { hours })).join(", "),
+    time: clockTime(departure, timeZone),
   });
 }
 

@@ -1,13 +1,15 @@
 import { createTranslator } from "next-intl";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
+import { driveDays, stopTimes } from "@/trip/timeline";
 import {
   departureOnAddress,
   departureOnLeave,
   departureToKeep,
   departureTyped,
+  driveNote,
   durationText,
   placeText,
   routeCards,
@@ -176,6 +178,8 @@ describe("stopRows", () => {
     stop("town", "Ljubljana", 140, 7200),
   ];
   const departure = Date.parse("2026-12-19T22:00:00Z");
+  const nonStop = driveDays(stops, []);
+  const times = stopTimes(nonStop, departure);
   const weather = (time: number): TimedWeather => ({
     time,
     temperature: 3,
@@ -194,16 +198,16 @@ describe("stopRows", () => {
       [weather(departure)],
     ];
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
-    const rows = stopRows(stops, departure, { days, hours: forecast }, t, "UTC");
+    const rows = stopRows(stops, nonStop, times, { days, hours: forecast }, t, "UTC");
     expect(rows.map((row) => [row.name, row.country, row.km, row.time, row.day])).toEqual([
       ["Zagreb", "Croatia", "0 km", "22:00", "Sat, Dec 19"],
       ["Km 150", "Slovenia", "150 km", "23:23", null],
       ["Ljubljana", "Slovenia", "140 km", "00:00", "Sun, Dec 20"],
     ]);
     expect(rows.map((row) => row.chosen)).toEqual([true, false, false]);
-    expect(stopRows([stop("via", "Novo Mesto", 70, 3000)], departure, null, t)[0]?.chosen).toBe(
-      true,
-    );
+    const via = [stop("via", "Novo Mesto", 70, 3000)];
+    expect(stopRows(via, driveDays(via, []), null, null, t)[0]?.chosen).toBe(true);
+    expect(rows.every((row) => row.night === null)).toBe(true);
     expect(rows[1]?.weather).toEqual({
       kind: "rain",
       condition: "Slight rain",
@@ -216,7 +220,7 @@ describe("stopRows", () => {
   });
 
   it("shows no weather while the forecast loads", () => {
-    const rows = stopRows(stops, departure, null, t, "UTC");
+    const rows = stopRows(stops, nonStop, times, null, t, "UTC");
     expect(rows.every((row) => row.weather === null && row.note === null)).toBe(true);
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   });
@@ -224,7 +228,7 @@ describe("stopRows", () => {
   it("lists the places alone without a departure", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const hours = stops.map(() => [weather(departure)]);
-    const rows = stopRows(stops, null, { days, hours }, t, "UTC");
+    const rows = stopRows(stops, nonStop, null, { days, hours }, t, "UTC");
     expect(rows.map((row) => [row.name, row.country, row.km, row.chosen])).toEqual([
       ["Zagreb", "Croatia", "0 km", true],
       ["Km 150", "Slovenia", "150 km", false],
@@ -235,5 +239,64 @@ describe("stopRows", () => {
         (row) => row.time === null && row.day === null && row.weather === null && row.note === null,
       ),
     ).toBe(true);
+  });
+
+  describe("over days of driving", () => {
+    // Driving 2 h a day from Sat 22:00 UTC: the first night is at Ljubljana (1 h on), as Celje
+    // (2.5 h) is past 2 h + 10%; the second day leaves Sun 22:00 and crosses midnight before
+    // Maribor.
+    const driven = [
+      stop("start", "Zagreb", 0, 0),
+      stop("town", "Ljubljana", 140, 3600),
+      stop("town", "Celje", 200, 3600 * 2.5),
+      stop("end", "Maribor", 260, 3600 * 3),
+    ];
+    const timeline = driveDays(driven, [2]);
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("dates a row when the date changes, midnight within a day too, and marks each night", () => {
+      // Days start at the departure's time on the viewer's clock.
+      vi.stubEnv("TZ", "UTC");
+      const rows = stopRows(driven, timeline, stopTimes(timeline, departure), null, t, "UTC");
+      expect(rows.map((row) => [row.name, row.time, row.day, row.night])).toEqual([
+        ["Zagreb", "22:00", "Sat, Dec 19", null],
+        ["Ljubljana", "23:00", null, "Night here · leaves Sun 22:00"],
+        ["Celje", "23:30", "Sun, Dec 20", null],
+        ["Maribor", "00:00", "Mon, Dec 21", null],
+      ]);
+    });
+
+    it("marks no night where the car leaves as soon as it gets in, after a long stretch", () => {
+      vi.stubEnv("TZ", "UTC");
+      // 30 h to Lisbon on a 2 h day: in Mon 04:00, past Sunday's 22:00, so it drives straight on.
+      const ferry = [
+        stop("start", "Zagreb", 0, 0),
+        stop("town", "Ljubljana", 140, 3600 * 30),
+        stop("end", "Maribor", 260, 3600 * 31),
+      ];
+      const overrun = driveDays(ferry, [2]);
+      const rows = stopRows(ferry, overrun, stopTimes(overrun, departure), null, t, "UTC");
+      expect(rows.map((row) => row.night)).toEqual([null, null, null]);
+    });
+
+    it("heads each day of driving without a departure", () => {
+      const rows = stopRows(driven, timeline, null, null, t, "UTC");
+      expect(rows.map((row) => [row.name, row.time, row.day, row.night])).toEqual([
+        ["Zagreb", null, "Day 1", null],
+        ["Ljubljana", null, null, "Night here"],
+        ["Celje", null, "Day 2", null],
+        ["Maribor", null, null, null],
+      ]);
+    });
+  });
+});
+
+describe("driveNote", () => {
+  it("names the hours each day and the time the car leaves each morning", () => {
+    const departure = Date.parse("2026-12-19T08:00:00Z");
+    expect(driveNote([4, 8.5, 3], departure, t, "UTC")).toBe(
+      "Drives 4 h, 8.5 h, 3 h a day, each day leaving at 08:00.",
+    );
+    expect(driveNote([], departure, t, "UTC")).toBeNull();
   });
 });

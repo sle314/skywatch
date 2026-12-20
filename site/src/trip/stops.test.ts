@@ -419,7 +419,8 @@ describe("stopsWithin and hoursByStop", () => {
   const days = { from: Date.parse("2026-12-19T01:00Z"), to: Date.parse("2026-12-19T05:00Z") };
 
   it("asks only about the stops reached within the days, and gives each stop its own hours", () => {
-    const asked = stopsWithin(stops, departure, days);
+    const arrivals = stops.map((stop) => departure + stop.seconds * 1000);
+    const asked = stopsWithin(stops, arrivals, days);
     expect(asked.map((stop) => stop.km)).toEqual([150, 300, 450]);
     const fetched = asked.map((stop) => [
       {
@@ -431,9 +432,13 @@ describe("stopsWithin and hoursByStop", () => {
         windSpeed: 0,
       },
     ]);
-    expect(
-      hoursByStop(stops, departure, days, fetched).map((hours) => hours[0]?.time ?? null),
-    ).toEqual([null, 150, 300, 450, null]);
+    expect(hoursByStop(arrivals, days, fetched).map((hours) => hours[0]?.time ?? null)).toEqual([
+      null,
+      150,
+      300,
+      450,
+      null,
+    ]);
   });
 });
 
@@ -455,9 +460,10 @@ describe("tripSamples", () => {
 
 describe("tripSpan", () => {
   it("runs from the departure to the last arrival", () => {
-    const points = [0, 50, 117].map(sample);
-    const stops = buildStops(points, points, [], { from, to, countries, spacingKm: 50 });
-    expect(tripSpan(stops, 1_000_000)).toEqual({ from: 1_000_000, to: 1_000_000 + 117 * 40_000 });
-    expect(tripSpan([], 5)).toEqual({ from: 5, to: 5 });
+    expect(tripSpan(1_000_000, [1_000_000, 2_000_000, 9_000_000])).toEqual({
+      from: 1_000_000,
+      to: 9_000_000,
+    });
+    expect(tripSpan(5, [])).toEqual({ from: 5, to: 5 });
   });
 });

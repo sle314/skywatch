@@ -47,7 +47,18 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trip is kept between views and visits, like the cities (a departure already past moves to
   the next full hour); New trip starts over. Save as city list keeps the named towns (not km
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the
-  departure date as its first day (all on day 1 without a departure); Open in Compare cities
-  then loads it as the cities, on that first day, as loading it from the lists would.
+  departure date as its first day (without a departure, on its day of driving: all on day 1
+  when driven without stops); Open in Compare cities then loads it as the cities, on that
+  first day, as loading it from the lists would; a place reached past day 100 goes on day 100.
+- **Driving per day** (on `/route`): without it, arrivals assume driving without stops. List
+  the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
+  later days, say 4 h, then 8 h a day): each day ends at the last stop reached within its hours
+  and a tenth, or at a town before it within the day's last quarter of hours (at least its last
+  hour) rather than a km mark (the next stop when none is that near), the night
+  is spent there, and the next day leaves at the departure's time of day, or on arrival if a
+  long stretch such as a ferry gets in later. Rows show the date as it changes and "Night here"
+  with the next morning's departure; without a departure, "Day 2" where each day starts. The
+  hours are in the address, written on leaving the daily hours or pressing Enter (a day left
+  blank is dropped), and the settings say how many days the trip takes past those listed.
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

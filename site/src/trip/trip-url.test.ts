@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   departureInstant,
+  driveHoursOf,
   holdsTrip,
   nextFullHour,
   parsePlace,
   parseTrip,
   placeParam,
   restoredQuery,
+  routePoints,
   SPACING_KM,
   tripQuery,
 } from "@/trip/trip-url";
@@ -51,6 +53,22 @@ describe("places in the address", () => {
   });
 });
 
+describe("routePoints", () => {
+  it("runs from the start through the via place to the destination", () => {
+    expect(routePoints({ from: zagreb, via: null, to: lisbon })).toEqual([zagreb, lisbon]);
+    expect(routePoints({ from: zagreb, via: lisbon, to: zagreb })).toEqual([
+      zagreb,
+      lisbon,
+      zagreb,
+    ]);
+  });
+
+  it("is null until both a start and a destination are set", () => {
+    expect(routePoints({ from: zagreb, via: lisbon, to: null })).toBeNull();
+    expect(routePoints({ from: null, via: null, to: lisbon })).toBeNull();
+  });
+});
+
 describe("parseTrip and tripQuery", () => {
   it("round-trips the settings, leaving defaults out", () => {
     const settings = {
@@ -61,15 +79,24 @@ describe("parseTrip and tripQuery", () => {
       depart: "2026-12-20T08:00",
       spacing: 75,
       route: 1,
+      drive: [4, 8.5, 3],
     };
     const query = tripQuery(settings);
     expect(query).toBe(
       "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333" +
-        "&depart=2026-12-20T08%3A00&spacing=75&route=1",
+        "&depart=2026-12-20T08%3A00&spacing=75&route=1&drive=4%2C8.5%2C3",
     );
     expect(parseTrip(new URLSearchParams(query))).toEqual(settings);
     expect(
-      tripQuery({ ...settings, from: null, to: null, depart: null, spacing: 50, route: 0 }),
+      tripQuery({
+        ...settings,
+        from: null,
+        to: null,
+        depart: null,
+        spacing: 50,
+        route: 0,
+        drive: [],
+      }),
     ).toBe("");
   });
 
@@ -82,6 +109,7 @@ describe("parseTrip and tripQuery", () => {
       depart: null,
       spacing: SPACING_KM.default,
       route: 0,
+      drive: [],
     });
     const odd = parseTrip(new URLSearchParams("spacing=1000&route=-1&depart=tomorrow"));
     expect(odd).toMatchObject({ spacing: SPACING_KM.max, route: 0, depart: null });
@@ -96,6 +124,30 @@ describe("parseTrip and tripQuery", () => {
     expect(tripQuery(untimed)).toBe("depart=none&spacing=100");
     // A departure still held, as Find pins one, is left out.
     expect(tripQuery({ ...untimed, depart: "2026-12-20T08:00" })).toBe("depart=none&spacing=100");
+  });
+
+  it("reads the hours driven each day, dropping entries that aren't a day's driving", () => {
+    expect(parseTrip(new URLSearchParams("drive=4,8,3")).drive).toEqual([4, 8, 3]);
+    expect(parseTrip(new URLSearchParams("drive=4%2C8%2C3")).drive).toEqual([4, 8, 3]);
+    // Too short, too long, not on a half hour, blank, not a number.
+    expect(parseTrip(new URLSearchParams("drive=0,4,16.5,7.25,,x,16,0.5")).drive).toEqual([
+      4, 16, 0.5,
+    ]);
+    expect(parseTrip(new URLSearchParams("drive=")).drive).toEqual([]);
+    const many = Array.from({ length: 20 }, (_, day) => 1 + day / 2).join(",");
+    expect(parseTrip(new URLSearchParams(`drive=${many}`)).drive).toHaveLength(14);
+    expect(tripQuery({ ...parseTrip(new URLSearchParams("drive=4.5")) })).toBe("drive=4.5");
+  });
+
+  it("reads one day's hours, or null when they aren't a day's driving", () => {
+    expect(["4", " 8.5 ", "16", "0.5"].map(driveHoursOf)).toEqual([4, 8.5, 16, 0.5]);
+    expect(["", "0", "16.5", "7.25", "x"].map(driveHoursOf)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("keeps reading a link without depart as leaving at the next full hour", () => {

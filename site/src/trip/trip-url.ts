@@ -4,9 +4,13 @@ import type { City } from "@/weather/types";
 
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
 // ?from=Zagreb,Croatia,45.81444,15.97798&to=…&via=…&depart=2026-12-20T08:00&spacing=50&route=1
-// (depart=none for a trip without a departure; no depart at all means the next full hour).
+// (depart=none for a trip without a departure; no depart at all means the next full hour),
+// and &drive=4,8,3 for the hours driven each day (none: without overnight stops).
 
 export const SPACING_KM = { min: 25, max: 200, step: 25, default: 50 } as const;
+
+/** Hours driven in a day, and how many days can be listed (the last repeats after them). */
+export const DRIVE_HOURS = { min: 0.5, max: 16, step: 0.5, default: 8, days: 14 } as const;
 
 export interface TripSettings {
   from: City | null;
@@ -20,6 +24,8 @@ export interface TripSettings {
   spacing: number;
   /** Which of the routes found is chosen, 0 for the first. */
   route: number;
+  /** Hours driven each day, the last repeating for later days; empty to drive without stops. */
+  drive: number[];
 }
 
 interface Params {
@@ -69,6 +75,31 @@ function spacingOf(value: string | null): number {
   return Math.min(SPACING_KM.max, Math.max(SPACING_KM.min, stepped));
 }
 
+/** Whether `hours` is a day's driving the trip can hold: within `DRIVE_HOURS`, on its step. */
+function isDriveHours(hours: number): boolean {
+  return (
+    hours >= DRIVE_HOURS.min &&
+    hours <= DRIVE_HOURS.max &&
+    Number.isInteger(hours / DRIVE_HOURS.step)
+  );
+}
+
+/** The hours `text` stands for, or null when it isn't a day's driving (blank included). */
+export function driveHoursOf(text: string): number | null {
+  const hours = numberOf(text);
+  return isDriveHours(hours) ? hours : null;
+}
+
+// An entry that isn't a day's driving is dropped, not the whole list.
+function driveOf(value: string | null): number[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map(driveHoursOf)
+    .filter((hours) => hours !== null)
+    .slice(0, DRIVE_HOURS.days);
+}
+
 export function parseTrip(params: Params): TripSettings {
   const depart = params.get("depart");
   return {
@@ -79,6 +110,7 @@ export function parseTrip(params: Params): TripSettings {
     depart: depart !== null && departureInstant(depart) !== null ? depart : null,
     spacing: spacingOf(params.get("spacing")),
     route: wholeNumber(params.get("route")) ?? 0,
+    drive: driveOf(params.get("drive")),
   };
 }
 
@@ -92,11 +124,12 @@ export function tripQuery(settings: TripSettings): string {
   else if (settings.depart) params.set("depart", settings.depart);
   if (settings.spacing !== SPACING_KM.default) params.set("spacing", String(settings.spacing));
   if (settings.route > 0) params.set("route", String(settings.route));
+  if (settings.drive.length > 0) params.set("drive", settings.drive.join(","));
   return params.toString();
 }
 
 /** A moment as local wall time to the minute, e.g. "2026-12-19T10:00". */
-function wallTime(moment: Date): string {
+export function wallTime(moment: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${localDay(moment)}T${two(moment.getHours())}:${two(moment.getMinutes())}`;
 }

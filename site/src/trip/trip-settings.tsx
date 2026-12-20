@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ChangeEvent } from "react";
+import { DriveDays } from "@/trip/drive-days";
 import { PlaceField } from "@/trip/place-field";
 import {
   DepartureInput,
@@ -26,7 +27,8 @@ interface Field {
   clear: () => void;
 }
 
-/** Where the trip starts and ends, when it leaves, and how far apart its towns are. */
+/** The trip's places, its departure (or none), the hours driven each day and how far apart its
+ * towns are. */
 export function TripSettingsForm({
   from,
   via,
@@ -37,6 +39,7 @@ export function TripSettingsForm({
   depart,
   changeDepart,
   endDepart,
+  drive,
   spacing,
   spacingText,
   changeSpacing,
@@ -55,6 +58,7 @@ export function TripSettingsForm({
   depart: string;
   changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
   endDepart: () => void;
+  drive: { drive: number[]; daysNeeded: number; change: (drive: number[]) => void };
   spacing: number;
   spacingText: string;
   changeSpacing: (value: number | readonly number[]) => void;
@@ -85,6 +89,7 @@ export function TripSettingsForm({
           />
         )}
       </SettingRow>
+      <DriveDays {...drive} />
       <SettingRow>
         <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>
         <SpacingSlider
