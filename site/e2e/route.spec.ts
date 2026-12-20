@@ -499,11 +499,10 @@ test("writes the hours driven each day to the address, and drives without stops 
   await expect(stops(page).filter({ hasText: "Night here · leaves Sun 10:00" })).toHaveCount(1);
   await settings.getByRole("button", { name: trip.addDriveDay }).click();
   const day2 = settings.getByRole("textbox", { name: "Hours driven on day 2" });
-  // Typing alone writes nothing; Enter or leaving the input does.
+  // Typing writes after a pause, without leaving the input.
   await day2.fill("10.5");
-  await expect(page).toHaveURL(/drive=8%2C8(&|$)/);
-  await day2.press("Enter");
   await expect(page).toHaveURL(/drive=8%2C10.5(&|$)/);
+  await expect(day2).toBeFocused();
   // A value that isn't a day's driving isn't written, and says why.
   await day2.fill("20");
   await day2.blur();
@@ -520,4 +519,53 @@ test("writes the hours driven each day to the address, and drives without stops 
   await expect(page).not.toHaveURL(/drive=/);
   await expect(stops(page).filter({ hasText: "Night here" })).toHaveCount(0);
   await expect(page.getByText(trip.nonStop)).toBeVisible();
+});
+
+test("moves the nights as hours are typed, without leaving the field or searching again", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  const calls = await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  const nights = stops(page).filter({ hasText: "Night here" });
+  await expect(nights).toHaveCount(2);
+  const settings = page.getByRole("region", { name: trip.settings });
+  const day1 = settings.getByRole("textbox", { name: "Hours driven on day 1" });
+  await day1.fill("4");
+  await expect(page).toHaveURL(/drive=4(&|$)/);
+  await expect.poll(() => nights.count()).toBeGreaterThan(2);
+  await expect(day1).toBeFocused();
+  expect(calls.routes).toBe(1);
+
+  // Typing on while the first write arrives keeps what is typed.
+  await day1.fill("1");
+  await expect(page).toHaveURL(/drive=1(&|$)/);
+  await day1.press("End");
+  await day1.press("0");
+  await expect(page).toHaveURL(/drive=10(&|$)/);
+  await expect(day1).toHaveValue("10");
+});
+
+test("never writes typed hours from a page the visitor went back to", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(stops(page)).toHaveCount(55);
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.views.route }).click();
+  const day1 = page
+    .getByRole("region", { name: trip.settings })
+    .getByRole("textbox", { name: "Hours driven on day 1" });
+  await expect(day1).toHaveValue("8");
+  await day1.fill("4");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  // Neither the pause nor a blur on hiding the route writes and brings it back.
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+
+  await page.goForward();
+  await expect(day1).toHaveValue("4");
+  await expect(page).toHaveURL(/drive=4(&|$)/);
 });

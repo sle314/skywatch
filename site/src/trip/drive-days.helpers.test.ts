@@ -6,6 +6,7 @@ import {
   daysOnAddress,
   daysPastListed,
   driveDaysOf,
+  pausedDrive,
   sameDrive,
   withDayAdded,
   wrongHours,
@@ -69,6 +70,27 @@ describe("daysOnAddress", () => {
   it("follows the address when it changes from outside, under new keys", () => {
     expect(daysOnAddress(typed("4", ""), [6])).toEqual([{ key: 2, text: "6" }]);
     expect(daysOnAddress(typed("4"), [])).toEqual([]);
+  });
+
+  it("keeps typing on when the editor's own pause write arrives", () => {
+    const days = typed("10");
+    expect(daysOnAddress(days, [1], [1])).toBe(days);
+  });
+
+  it("follows another change even after a pause write", () => {
+    expect(daysOnAddress(typed("10"), [6], [1])).toEqual([{ key: 1, text: "6" }]);
+  });
+});
+
+describe("pausedDrive", () => {
+  it("answers the typed hours when they differ from the address", () => {
+    expect(pausedDrive(typed("4", "8,5"), [8])).toEqual([4, 8.5]);
+  });
+
+  it("writes nothing new, blank or wrong while typing", () => {
+    expect(pausedDrive(typed("8"), [8])).toBeNull();
+    expect(pausedDrive(typed("4", ""), [8])).toBeNull();
+    expect(pausedDrive(typed("20"), [8])).toBeNull();
   });
 });
 

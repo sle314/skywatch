@@ -3,7 +3,9 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   useEffect,
+  useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -11,10 +13,12 @@ import type { Translate } from "@/i18n";
 import {
   allDays,
   committedDays,
+  DRIVE_COMMIT_MS,
   type DriveDay,
   daysOnAddress,
   daysPastListed,
   driveDaysOf,
+  pausedDrive,
   sameDrive,
   withDayAdded,
   wrongHours,
@@ -29,9 +33,10 @@ export type DriveDaysText = Translate<
   | "trip.driveHoursWrong"
 >;
 
-/** The hours typed for each day, written to the address (`change`) when focus leaves the editor
- * or on Enter, and at once on adding or removing a day, as each write asks for a new forecast;
- * `drive` is what the address holds, `daysNeeded` the days the trip takes. */
+/** The hours typed for each day, written to the address (`change`) after a pause in typing, when
+ * focus leaves the editor or on Enter, and at once on adding or removing a day; not on every
+ * keystroke, as each write may ask for a new forecast. `drive` is what the address holds,
+ * `daysNeeded` the days the trip takes. */
 export function useDriveDays(
   {
     drive,
@@ -42,13 +47,38 @@ export function useDriveDays(
 ) {
   const id = useId();
   const [days, setDays] = useState(() => driveDaysOf(drive));
+  const [written, setWritten] = useState<number[] | null>(null);
   // When the address's hours change (a link, New trip, the editor's own write), the inputs
   // follow unless they already say it.
   const [followed, setFollowed] = useState(drive);
   if (!sameDrive(followed, drive)) {
     setFollowed(drive);
-    setDays(daysOnAddress(days, drive));
+    setDays(daysOnAddress(days, drive, written));
+    if (!sameDrive(written, drive)) setWritten(null);
   }
+
+  // Hiding the page (Activity, on going to another view) may blur the input under it; a write
+  // then would bring the visitor back to the route. Layout cleanups run before that blur.
+  const shown = useRef(false);
+  useLayoutEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
+  // Timed from an effect, not the change handler, so hiding the page or a new address cancels it.
+  const writePaused = useEffectEvent((next: number[]) => {
+    if (!shown.current) return;
+    setWritten(next);
+    change(next);
+  });
+  useEffect(() => {
+    const next = pausedDrive(days, drive);
+    if (next === null) return;
+    const timer = setTimeout(() => writePaused(next), DRIVE_COMMIT_MS);
+    return () => clearTimeout(timer);
+  }, [days, drive]);
 
   // Removing a day takes away its focused button: focus Add day instead. Adding the last day
   // allowed disables Add day under focus: focus that day's hours instead.
@@ -63,6 +93,8 @@ export function useDriveDays(
 
   // Text that isn't a day's driving is kept, not written, so its error stays in view.
   const commit = (next: DriveDay[]): DriveDay[] => {
+    if (!shown.current) return days;
+    setWritten(null);
     const saved = committedDays(next);
     if (saved === null) {
       setDays(next);

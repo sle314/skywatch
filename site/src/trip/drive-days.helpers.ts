@@ -41,10 +41,28 @@ export const wrongHours = (text: string) => !isBlank(text) && typedHours(text) =
 export const sameDrive = (a: number[] | null | undefined, b: number[]) =>
   a != null && a.length === b.length && a.every((hours, index) => hours === b[index]);
 
-/** The days once the address's hours change to `drive`: kept when they already say it (the
- * editor's own write arriving), else the address's under new keys. */
-export const daysOnAddress = (days: DriveDay[], drive: number[]) =>
-  sameDrive(committedDays(days)?.drive, drive) ? days : driveDaysOf(drive, nextKey(days));
+/** The days once the address's hours change to `drive`: kept when they already say it, or when
+ * `drive` is what the editor itself `written` after a pause (typing on since then must
+ * survive that write arriving), else the address's under new keys. */
+export const daysOnAddress = (
+  days: DriveDay[],
+  drive: number[],
+  written: number[] | null = null,
+) =>
+  sameDrive(committedDays(days)?.drive, drive) || sameDrive(written, drive)
+    ? days
+    : driveDaysOf(drive, nextKey(days));
+
+/** How long typing pauses before the typed hours are written. */
+export const DRIVE_COMMIT_MS = 600;
+
+/** The hours to write after a pause in typing, or null: nothing new, or a day blank or not a
+ * day's driving (blank is dropped only on leaving the editor). */
+export function pausedDrive(days: DriveDay[], drive: number[]): number[] | null {
+  if (days.some((day) => isBlank(day.text))) return null;
+  const saved = committedDays(days);
+  return saved && !sameDrive(saved.drive, drive) ? saved.drive : null;
+}
 
 /** Whether every day the editor takes is listed, so no more can be added. */
 export const allDays = (days: unknown[]) => days.length >= DRIVE_HOURS.days;
