@@ -1,5 +1,6 @@
+import type { SavedCityList } from "@/cities/city-lists";
 import { coordinates } from "@/cities/coordinates";
-import type { WorkingTrip } from "@/cities/working-trip";
+import { loadedStart, loadedTrip, type WorkingTrip } from "@/cities/working-trip";
 import type { Translate } from "@/i18n";
 import { daysFrom } from "@/i18n/format";
 import type { SiteView } from "@/layout/view-switcher.helpers";
@@ -26,21 +27,28 @@ export function daysToReach(dates: string[], date: string | null): number {
 }
 
 /** Every day the forecast holds, from `today`. */
-export const forecastDates = (today: Date) => daysFrom(today, MAX_FORECAST_DAYS);
+const forecastDates = (today: Date) => daysFrom(today, MAX_FORECAST_DAYS);
 
-/** The Days setting raised, never lowered, to reach `date` within the forecast from `today`. */
-export const raisedDays = (days: number, today: Date, date: string | null) =>
-  Math.max(days, daysToReach(forecastDates(today), date));
+/** The fewest days the Days setting may show: enough to reach the `date` asked for and, in the
+ * comparison, the trip's first day, so lowering Days never moves the trip (and the first day the
+ * next change stores) to today. */
+export function leastDays(view: ForecastView, today: Date, trip: WorkingTrip, date: string | null) {
+  const dates = forecastDates(today);
+  const start = view === "compare" ? (trip.start ?? null) : null;
+  return Math.max(daysToReach(dates, date), daysToReach(dates, start));
+}
 
-/** The fewest days the comparison's Days setting may show: enough to reach the trip's first day,
- * so lowering it never moves the trip (and the next change's stored first day) to today. */
-export const leastDays = (view: ForecastView, today: Date, trip: WorkingTrip) =>
-  view === "compare" ? daysToReach(forecastDates(today), trip.start ?? null) : 0;
-
-/** The day to show once a saved list is loaded as `trip`: its first day, and only in the
- * comparison, as a date on the single-city view opens that day's hours instead. */
-export const dateOnLoad = (view: ForecastView, trip: WorkingTrip): string | null =>
-  view === "compare" ? (trip.start ?? null) : null;
+/** A saved list opened on `view`: the trip it becomes, and the day to show, its first day moved
+ * within the forecast from `today`, only in the comparison, as a date on the single-city view
+ * opens that day's hours instead. Loading from the lists and opening a saved route both go
+ * through here. */
+export function listOpening(view: ForecastView, list: SavedCityList, today: Date) {
+  const reachable = forecastDates(today);
+  return {
+    trip: loadedTrip(list, reachable),
+    date: view === "compare" ? (loadedStart(list, reachable) ?? null) : null,
+  };
+}
 
 /** The day the address asks for; the comparison falls back to the trip's own first day, so
  * coming back from another view shows the trip where it was. */

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   askedDate,
-  dateOnLoad,
   dateToKeep,
   daysToReach,
   leastDays,
-  raisedDays,
+  listOpening,
   selectedCity,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
@@ -50,36 +49,58 @@ describe("daysToReach", () => {
   });
 });
 
-describe("raisedDays", () => {
-  const today = new Date(2026, 11, 19, 9);
-
-  it("raises the setting to reach a date, never lowers it", () => {
-    expect(raisedDays(3, today, "2026-12-25")).toBe(7);
-    expect(raisedDays(10, today, "2026-12-25")).toBe(10);
-    expect(raisedDays(3, today, "2027-02-01")).toBe(3);
-    expect(raisedDays(3, today, null)).toBe(3);
-  });
-});
-
 describe("leastDays", () => {
   const today = new Date(2026, 11, 19, 9);
   const trip = { cities: [{ ...oslo, day: 1 }], start: "2026-12-25" };
 
-  it("keeps the comparison reaching the trip's first day", () => {
-    expect(leastDays("compare", today, trip)).toBe(7);
-    expect(leastDays("compare", today, { cities: [oslo] })).toBe(0);
-    expect(leastDays("compare", today, { ...trip, start: "2026-12-01" })).toBe(0);
-    expect(leastDays("city", today, trip)).toBe(0);
+  it("reaches the date asked for, in either view", () => {
+    expect(leastDays("compare", today, { cities: [] }, "2026-12-21")).toBe(3);
+    expect(leastDays("city", today, { cities: [] }, "2026-12-21")).toBe(3);
+    expect(leastDays("compare", today, { cities: [] }, "2027-02-01")).toBe(0);
+    expect(leastDays("compare", today, { cities: [] }, null)).toBe(0);
+  });
+
+  it("keeps the comparison reaching the trip's first day too", () => {
+    expect(leastDays("compare", today, trip, "2026-12-21")).toBe(7);
+    expect(leastDays("compare", today, { ...trip, start: "2026-12-01" }, null)).toBe(0);
+    expect(leastDays("city", today, trip, null)).toBe(0);
+  });
+
+  it("reaches a far date asked for again, whatever Days was lowered to", () => {
+    // Open in Compare on Dec 31, Days lowered to 3, the same route opened again on Dec 31.
+    expect(leastDays("compare", today, { cities: [oslo] }, "2026-12-31")).toBe(13);
   });
 });
 
-describe("dateOnLoad", () => {
-  const trip = { cities: [], start: "2026-12-25" };
+describe("listOpening", () => {
+  const today = new Date(2026, 11, 19, 9);
+  const list = {
+    id: "l",
+    name: "Trip",
+    cities: [lisbon, { ...oslo, day: 2 }],
+    start: "2026-12-25",
+  };
 
-  it("selects a loaded trip's first day only in the comparison", () => {
-    expect(dateOnLoad("compare", trip)).toBe("2026-12-25");
-    expect(dateOnLoad("city", trip)).toBeNull();
-    expect(dateOnLoad("compare", { cities: [] })).toBeNull();
+  it("opens a list as its trip, on its first day only in the comparison", () => {
+    expect(listOpening("compare", list, today)).toEqual({
+      trip: { cities: list.cities, start: "2026-12-25" },
+      date: "2026-12-25",
+    });
+    expect(listOpening("city", list, today).date).toBeNull();
+    expect(listOpening("compare", { ...list, start: undefined }, today).date).toBeNull();
+  });
+
+  it("moves a past first day to today, for the trip and the day shown alike", () => {
+    const opened = listOpening("compare", { ...list, start: "2026-12-01" }, today);
+    expect(opened.trip.start).toBe("2026-12-19");
+    expect(opened.date).toBe("2026-12-19");
+  });
+
+  it("shows the first day of a list without days, which keeps none as its trip's", () => {
+    // A route saved from a departure whose places are all reached on the day it leaves.
+    const opened = listOpening("compare", { ...list, cities: [lisbon, oslo] }, today);
+    expect(opened.trip).toEqual({ cities: [lisbon, oslo] });
+    expect(opened.date).toBe("2026-12-25");
   });
 });
 

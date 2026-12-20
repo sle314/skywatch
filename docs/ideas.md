@@ -19,7 +19,6 @@ The list of towns with their arrival weather is built (see `docs/product.md`). S
 - Driving hours per day for multi-day trips: a list of daily driving intervals (say 4 h the
   first day, 8 h the second, 3 h the third), with overnight gaps between them.
 - Show each stop's local time.
-- Save a route as a city list, so it opens in the comparison too.
 - Drop `towns` from the `/api/towns` answer once no open page can still be running the
   script from before `candidates` (one release after it).
 

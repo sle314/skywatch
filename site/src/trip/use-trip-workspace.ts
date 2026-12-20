@@ -6,6 +6,7 @@ import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routi
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
+import { routeListDraft } from "@/trip/route-list.helpers";
 import {
   buildStops,
   hoursByStop,
@@ -245,6 +246,7 @@ export function useTripWorkspace(t: TripText) {
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,
+      list: stops ? routeListDraft(stops, addressPlaces, timed ? departure : null, timeZone) : null,
     },
   };
 }

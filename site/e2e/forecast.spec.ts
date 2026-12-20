@@ -198,6 +198,30 @@ test("raises the forecast days to reach a date in the address", async ({ page })
   await expect(page.getByText("13d", { exact: true })).toBeVisible();
 });
 
+test("keeps a date in the address reached after Days is lowered", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon]);
+  await page.goto("/?date=2026-12-31");
+  const daysShown = page.getByText("13d", { exact: true }).filter({ visible: true });
+  await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
+  await expect(daysShown).toBeVisible();
+
+  // The cities have no days, so only the date asked for holds Days up.
+  await page.getByRole("slider").filter({ visible: true }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Home");
+  await expect(daysShown).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
+
+  // Back to the same date on the kept Compare page, after a visit to another view.
+  await page.getByRole("link", { name: messages.views.city }).click();
+  await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/\?date=2026-12-31$/);
+  await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
+  await expect(daysShown).toBeVisible();
+});
+
 test("shows the same cities in every view", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon]);

@@ -46,8 +46,13 @@ function routeForecast() {
 
 /** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to 09:00
  * that morning in Zagreb. An instant, not a local time: the runner's time zone differs (UTC
- * in CI). Tests never reach the real service. Answers how many forecast requests it has served. */
-export async function fakeOpenMeteo(page: Page, { failForecasts = false } = {}) {
+ * in CI). Tests never reach the real service. A place with no fixture of its own gets the
+ * `anyForecast` fixture when one is named, else an error. Answers how many forecast requests it
+ * has served. */
+export async function fakeOpenMeteo(
+  page: Page,
+  { failForecasts = false, anyForecast = null as string | null } = {},
+) {
   const calls = { forecasts: 0 };
   await page.clock.setFixedTime(new Date("2026-12-19T08:00:00Z"));
   await page.route("https://*.open-meteo.com/**", async (route) => {
@@ -59,7 +64,7 @@ export async function fakeOpenMeteo(page: Page, { failForecasts = false } = {}) 
       return route.fulfill({ json: count === 1 ? places[0] : places });
     }
     if (url.pathname === "/v1/forecast") {
-      const name = FORECASTS[url.searchParams.get("latitude") ?? ""];
+      const name = FORECASTS[url.searchParams.get("latitude") ?? ""] ?? anyForecast;
       if (failForecasts || !name) return route.fulfill({ status: 500, body: "{}" });
       return route.fulfill({ contentType: "application/json", body: fixture(name) });
     }

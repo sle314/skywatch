@@ -1,7 +1,6 @@
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import {
   type CityStorage,
-  DuplicateListNameError,
   deleteCityList,
   type ListCity,
   loadSavedCityLists,
@@ -11,7 +10,13 @@ import {
   saveCityList,
   validName,
 } from "@/cities/city-lists";
-import { listDraft, type SavedListsText, savedListsView } from "@/cities/saved-lists.helpers";
+import {
+  listDraft,
+  listWriteError,
+  type SavedListsText,
+  savedListsView,
+  updateDraft,
+} from "@/cities/saved-lists.helpers";
 import { pageStorage } from "@/shared/page-storage";
 
 type Status = { text: string; failed: boolean } | null;
@@ -37,18 +42,7 @@ export function useSavedLists(
       setStatus({ text: done, failed: false });
       return true;
     } catch (error) {
-      if (error instanceof DuplicateListNameError) {
-        setStatus({ text: t("savedLists.duplicate"), failed: true });
-        return false;
-      }
-      console.warn("city_list_save_failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      const text =
-        error instanceof SavedListsUnreadableError
-          ? t("savedLists.unreadable")
-          : t("savedLists.storageFailed");
-      setStatus({ text, failed: true });
+      setStatus({ text: listWriteError(error, t), failed: true });
       return false;
     }
   };
@@ -92,7 +86,7 @@ export function useSavedLists(
     update: (list: SavedCityList) => {
       if (!confirmed(t("savedLists.confirmUpdate", { name: list.name }))) return;
       write(
-        (storage) => saveCityList(storage, listDraft(list.name, cities, start), list.id),
+        (storage) => saveCityList(storage, updateDraft(list, cities, start), list.id),
         t("savedLists.updated", { name: list.name }),
       );
     },

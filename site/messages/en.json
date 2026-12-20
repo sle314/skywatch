@@ -237,6 +237,11 @@
     "beyond": "No forecast yet",
     "past": "No forecast for past hours",
     "timesIn": "Times in {zone}",
-    "nonStop": "Arrival times assume driving without breaks or overnight stops."
+    "nonStop": "Arrival times assume driving without breaks or overnight stops.",
+    "saveList": "Save as city list",
+    "saveListTitle": "Save the route as a city list",
+    "saveListDescription": "The towns along the way, in order, become a list you can open in Compare cities. Km marks are left out.",
+    "saveListDays": "Each place is set to the day you reach it, counted from the departure date.",
+    "openInCompare": "Open in Compare cities"
   }
 }

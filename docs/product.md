@@ -45,6 +45,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   Arrivals past the 16-day forecast say there is no forecast yet. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure already past moves to
-  the next full hour); New trip starts over.
+  the next full hour); New trip starts over. Save as city list keeps the named towns (not km
+  marks) as a city list, each place on the day it is reached in the viewer's calendar and the
+  departure date as its first day (all on day 1 without a departure); Open in Compare cities
+  then loads it as the cities, on that first day, as loading it from the lists would.
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

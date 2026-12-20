@@ -283,3 +283,72 @@ test("starts over with New trip", async ({ page }) => {
   await expect(page.getByRole("button", { name: trip.newTrip })).toHaveCount(0);
   expect(await tripKept(page)).toBeNull();
 });
+
+const saveDialog = (page: Page) => page.getByRole("dialog", { name: trip.saveListTitle });
+
+async function saveRoute(page: Page) {
+  await page.getByRole("button", { name: trip.saveList }).click();
+  await expect(saveDialog(page).getByLabel(messages.savedLists.name)).toHaveValue(
+    "Zagreb → Lisbon",
+  );
+  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await expect(saveDialog(page).getByText("Saved Zagreb → Lisbon")).toBeVisible();
+}
+
+test("saves the route as a city list, each place on the day it is reached", async ({ page }) => {
+  // The towns along the fake route have no fixture of their own.
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  // Compare is visited first, so it is a page kept alive, hidden, when the list opens there.
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page.getByText(messages.forecast.noCities)).toBeVisible();
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(stops(page)).toHaveCount(55);
+
+  // Leaving Sat 10:00, the stops after midnight in Zagreb are reached on Sunday.
+  await saveRoute(page);
+  await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
+  await expect(page).toHaveURL(/\/\?date=2026-12-19$/);
+  await expect(page.getByRole("heading", { name: "Saturday" })).toBeVisible();
+  // The comparison's rows, each headed by its day; the side panel lists the places too.
+  const rows = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: /Day \d+ · / }) });
+  await expect(rows.first()).toContainText("Zagreb");
+  await expect(rows.first().getByRole("heading", { name: /Day 1 · Sat, Dec 19/ })).toBeVisible();
+  await expect(rows.nth(1)).toContainText("City 4");
+  const lisbonRow = rows.filter({ hasText: "Lisbon" });
+  await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Sun, Dec 20/ })).toBeVisible();
+  // Km marks are not places, so the gap's mark is left out.
+  await expect(rows.filter({ hasText: "Km 255" })).toHaveCount(0);
+
+  await page
+    .locator("aside")
+    .filter({ visible: true })
+    .getByRole("button", { name: messages.savedLists.open })
+    .click();
+  const lists = page.getByRole("dialog", { name: messages.savedLists.title });
+  await expect(lists.getByRole("heading", { name: "Zagreb → Lisbon" })).toBeVisible();
+  await expect(lists.getByText(/over 2 days · Zagreb → City 4 → .* → Lisbon$/)).toBeVisible();
+});
+
+test("opens a route saved 12 days ahead on its departure date", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-31T10%3A00`);
+  await expect(stops(page)).toHaveCount(55);
+  await saveRoute(page);
+  // The same name again is refused, as in the saved lists.
+  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await expect(saveDialog(page).getByRole("alert")).toHaveText(messages.savedLists.duplicate);
+
+  // The list saved first still opens, on its first day rather than today.
+  await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
+  await expect(page).toHaveURL(/\/\?date=2026-12-31$/);
+  await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
+  const lisbonRow = page.getByRole("main").getByRole("listitem").filter({ hasText: "Lisbon" });
+  await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Fri, Jan 1/ })).toBeVisible();
+});

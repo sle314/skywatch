@@ -4,7 +4,6 @@ import { browser } from "react-dom";
 import { citiesStore } from "@/cities/cities-store";
 import { addCity, type ListCity, removeCity, type SavedCityList } from "@/cities/city-lists";
 import {
-  loadedTrip,
   steppedTrip,
   tripStart,
   tripWithCities,
@@ -16,13 +15,11 @@ import { compareViewView } from "@/forecast/compare-view.helpers";
 import {
   askedDate,
   DEFAULT_DAYS,
-  dateOnLoad,
   dateToKeep,
   type ForecastView,
-  forecastDates,
   type HeadingText,
   leastDays,
-  raisedDays,
+  listOpening,
   selectedCity,
   workspaceHeading,
 } from "@/forecast/forecast-workspace.helpers";
@@ -50,21 +47,25 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   const param = searchParams.get("date");
   const date = askedDate(view, param, trip);
 
-  // A date asked for (a link, the trip's first day) raises the Days setting to reach it, once
-  // per date, so the setting can still be lowered afterwards.
-  const [reached, setReached] = useState<string | null>(null);
-  if (date !== reached) {
-    setReached(date);
-    setDays(raisedDays(days, today, date));
-  }
+  const least = leastDays(view, today, trip, date);
+  const shownDays = Math.max(days, least);
 
-  const goTo = (picked: string | null) =>
+  // A change made here keeps the days shown, so stepping back from a far date asked for doesn't
+  // shrink them as that date stops holding them up.
+  const holdDays = () => setDays(shownDays);
+  const goTo = (picked: string | null) => {
+    holdDays();
     router.replace(picked ? `${pathname}?date=${picked}` : pathname, { scroll: false });
-  const dates = daysFrom(today, days);
+  };
+  const setTrip = (next: WorkingTrip) => {
+    holdDays();
+    citiesStore.set(next);
+  };
+  const dates = daysFrom(today, shownDays);
   const shown = compareViewView(dates, date).current;
   const tripView = { shown, compare };
   const keepTrip = (next: WorkingTrip) => {
-    citiesStore.set(next);
+    setTrip(next);
     const kept = dateToKeep(view, param, trip, next, shown);
     if (kept) goTo(kept);
   };
@@ -83,13 +84,9 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
     onRemove: (id: string) => keepCities(removeCity(cities, id)),
     onReorder: keepCities,
     onLoad: (list: SavedCityList) => {
-      const loaded = loadedTrip(list, forecastDates(today));
-      citiesStore.set(loaded);
-      const start = dateOnLoad(view, loaded);
-      if (start === null) return;
-      // Raised here too: loading the same list again leaves the address, and so `reached`, as it was.
-      setDays(raisedDays(days, today, start));
-      goTo(start);
+      const { trip: loaded, date: start } = listOpening(view, list, today);
+      setTrip(loaded);
+      if (start !== null) goTo(start);
     },
   };
 
@@ -98,14 +95,14 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
     heading: workspaceHeading(view, cities, city, t),
     compare,
     city,
-    days,
+    days: shownDays,
     dates,
     changeDays: (value: number | readonly number[]) =>
-      setDays(Math.max(leastDays(view, today, trip), sliderValue(value, DEFAULT_DAYS))),
+      setDays(Math.max(least, sliderValue(value, DEFAULT_DAYS))),
     date,
     selectDate: (picked: string | null) => {
       // Stepping the comparison moves a trip with days along with it.
-      if (compare && picked) citiesStore.set(steppedTrip(trip, picked));
+      if (compare && picked) setTrip(steppedTrip(trip, picked));
       goTo(picked);
     },
     setCityDay: (id: string, day: number) => keepTrip(tripWithDay(trip, id, day, shown)),
