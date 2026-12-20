@@ -33,18 +33,24 @@ function psqlError(stderr: string): Error {
 }
 
 /**
- * A database reached by running `psql` once per call inside the Docker container named
- * `container`, over its loopback. Each call is its own connection, as each of Neon's HTTP calls is.
+ * The database `database` reached as `user` by running `psql` once per call inside the Docker
+ * container named `container`, over its loopback, where any login gets in without a password.
+ * Each call is its own connection, as each of Neon's HTTP calls is.
  */
-export function psqlDb(container: string) {
-  const psql = ["exec", "-i", container, "psql", "--host", "127.0.0.1", "--username", "postgres"];
+export function psqlDb(container: string, user: string, database: string) {
+  const psql = ["exec", "-i", container, "psql", "--host", "127.0.0.1"];
+  const login = ["--username", user, "--dbname", database];
 
   /** Runs `script` in one psql session, answering one line per row printed. */
   function run(script: string): Promise<string[]> {
     return new Promise((resolve, reject) => {
-      const child = spawn("docker", [...psql, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"], {
-        stdio: ["pipe", "pipe", "pipe"],
-      });
+      const child = spawn(
+        "docker",
+        [...psql, ...login, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
+        {
+          stdio: ["pipe", "pipe", "pipe"],
+        },
+      );
       let stdout = "";
       let stderr = "";
       child.stdout.on("data", (chunk) => {

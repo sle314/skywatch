@@ -1,0 +1,5 @@
+# The CLI uploads every file it doesn't ignore: keep real env files (`.env.hosted` holds the
+# database's passwords) off Vercel, whose variables come from its own settings.
+.env*
+!.env.example
+!.env.hosted.example

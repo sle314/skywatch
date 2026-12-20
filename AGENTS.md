@@ -32,8 +32,8 @@ Commit hooks (prek: Biome, tsc) only format, lint and type-check; the pre-push h
 `scripts/check.sh site --quick` and Semgrep; the build and e2e run only in CI and a full
 `scripts/check.sh`. Never skip a hook.
 `.claude/settings.json` denies Claude's Read and Edit tools on real `.env` files (`.env`,
-`.env.local`, `.env.*.local`, `.env.production`, `.env.development`, `.env.test`) and denies
-`git push`. A shell command can still read those files: the rule guards against accidents,
+`.env.local`, `.env.*.local`, `.env.production`, `.env.development`, `.env.test`,
+`.env.hosted`) and denies `git push`. A shell command can still read those files: the rule guards against accidents,
 it is not a wall. Don't work around it, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and
 lints that file and hands back what it can't fix: fix it before moving on.
 
@@ -158,12 +158,24 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   stored as `name_key`, never SQL `lower()`. `DATABASE_URL` comes from the environment only
   (`site/.env.example`); never log it or rows' contents. Schema changes are new files in
   `site/db/migrations/` (never edit one applied), applied by `pnpm db:migrate`
-  (`site/db/migrate.ts`, logic in `accounts/migrations.ts`), which each deploy runs before its
-  build (`deploy.yml`, when GitHub's `production` environment has `DATABASE_URL`): a migration
-  must work with the code still live. Unit tests fake the `Db` or
+  (`site/db/migrate.ts`, logic in `accounts/migrations.ts`) as the migrator login at
+  `MIGRATE_DATABASE_URL` (it refuses any other login), which each deploy runs before its build (`deploy.yml`, when GitHub's
+  `production` environment has that secret): a migration must work with the code still live.
+  Two logins, made once by `pnpm db:logins` as Neon's owner (`site/db/logins.ts`, SQL and steps
+  in `accounts/logins.ts`, URL checks in `logins.helpers.ts`, run in one transaction, safe to run
+  again): `skywatch_migrator` owns the tables, may only read and add to `schema_migrations` (the
+  owner's), and can't make roles; `skywatch_site` (`DATABASE_URL`) gets only `select`, `insert`,
+  `update` and `delete` on the migrator's tables, through default privileges, never on
+  `schema_migrations`; each run first takes back anything else the site holds (refusing a site
+  login that owns anything) and takes `create` on `public` and `temporary` on the database from
+  `public`, then checks the site has nothing more (`SITE_EXCESS`). A migration runs as the migrator, so the site can use what it creates
+  without a grant; role names and passwords reach SQL only through Postgres' `format`
+  (`%I`, `%L`), and it runs with `search_path = pg_catalog, pg_temp` (naming `public.` where
+  meant), so a function the migrator put in `public` never runs as the owner. Unit tests fake the `Db` or
   Neon's `fetch`; `scripts/db-check.sh` (Docker, not in `check.sh`; CI runs it on every run)
-  runs the contract and the migrations against a throwaway Postgres: run it after changing SQL
-  or a migration. `migrate` applies each file under a transaction-scoped advisory lock, checking
+  sets up the logins as a non-superuser owner like Neon's `neondb_owner`, migrates as the migrator and runs the contract as the site's login against
+  a throwaway Postgres, checking what each login must not do: run it after changing SQL, a
+  migration or the logins. `migrate` applies each file under a transaction-scoped advisory lock, checking
   again under it, so two runs at once take turns, also through Neon's pooled URL.
 - Google sign-in: Auth.js (`next-auth` v5), wired in
   `site/src/accounts/auth.ts` (server only, JWT sessions in an encrypted cookie, no database

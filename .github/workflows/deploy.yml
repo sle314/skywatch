@@ -64,19 +64,25 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
-      # Accounts are optional: without the secret the site deploys with them off.
+      # Accounts are optional: without the secret the site deploys with them off. A DATABASE_URL
+      # secret alone is from before the split logins: deploying would skip the migrations.
       - name: Is there a database to migrate?
         id: db
         if: steps.head.outputs.current == 'true'
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::notice::No DATABASE_URL in the production environment, so no migrations ran"
+          if [ -z "$MIGRATE_DATABASE_URL" ] && [ -n "$OLD_DATABASE_URL" ]; then
+            echo "::error::The production environment has DATABASE_URL but no MIGRATE_DATABASE_URL: finish setting up the split logins (README, Accounts database)"
+            exit 1
+          fi
+          if [ -z "$MIGRATE_DATABASE_URL" ]; then
+            echo "::notice::No MIGRATE_DATABASE_URL in the production environment, so no migrations ran"
             echo "migrate=false" >> "$GITHUB_OUTPUT"
           else
             echo "migrate=true" >> "$GITHUB_OUTPUT"
           fi
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MIGRATE_DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+          OLD_DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - if: steps.db.outputs.migrate == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -95,7 +101,7 @@ jobs:
         working-directory: site
         run: pnpm db:migrate
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MIGRATE_DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
       # Built without the production domains, so a job cancelled or timed out mid-build
       # leaves a deployment that never goes live.
       - name: Build on Vercel

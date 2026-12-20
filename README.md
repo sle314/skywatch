@@ -36,7 +36,8 @@ pnpm dev            # http://localhost:3000
 | `pnpm format` | Biome fixes |
 | `scripts/check.sh` | everything CI runs but `db-check.sh` (`--quick` skips build and e2e) |
 | `scripts/db-check.sh` | the account list store against a real Postgres in Docker (see below) |
-| `pnpm db:migrate` | applies new migrations to the database at `DATABASE_URL` |
+| `pnpm db:logins` | makes the database's two logins, as its owner (see Accounts database) |
+| `pnpm db:migrate` | applies new migrations as the migrator at `MIGRATE_DATABASE_URL` |
 
 After cloning, `uvx prek install` sets up the commit and push hooks.
 
@@ -81,26 +82,69 @@ A signed-in visitor's saved lists are kept in a
 `@neondatabase/serverless` over HTTP. Without `DATABASE_URL` (or any of the sign-in variables) accounts
 are off and lists stay in the browser.
 
-| Variable | Does |
-|---|---|
-| `DATABASE_URL` | Neon's pooled connection string, server only, never logged |
+| Variable | Where | Does |
+|---|---|---|
+| `DATABASE_URL` | Vercel, `site/.env.local` | the site's own login, `skywatch_site`: reads and writes the saved lists only |
+| `MIGRATE_DATABASE_URL` | GitHub secret, `site/.env.hosted` | the migrator, `skywatch_migrator`: owns the tables and applies the migrations |
+| `DATABASE_ADMIN_URL` | `site/.env.hosted`, for one run | Neon's owner, `neondb_owner`: only makes the two logins |
+
+None is ever logged. After the setup below nothing runs as Neon's owner, who can also make
+roles and databases: the site can't change the tables or read the migration record, and the
+migrator can't make roles.
 
 Once per database:
 
-1. In Neon, create a free project in AWS eu-central-1 (Frankfurt, beside Vercel's `fra1`) and
-   copy the pooled connection string as `DATABASE_URL` into `site/.env.local`, into the
-   Vercel project's environment variables for Production (it takes effect on the next deploy),
-   and as the secret `DATABASE_URL` of the GitHub environment `production` (see Deploy), which
-   lets each deploy apply the migrations.
-2. `scripts/db-check.sh` (needs Docker): applies `site/db/migrations` to a throwaway
-   `postgres:17-alpine` container and runs the list store's contract
-   (`site/src/accounts/list-store.contract.ts`) through the store's own code and SQL, via
-   `psql` inside the container. Not part of `scripts/check.sh`; CI runs it on every run.
-3. Optional: `cd site && pnpm db:migrate` applies the migrations not yet applied (recorded in
-   `schema_migrations`) to the database at `DATABASE_URL`, read from the environment or
-   `.env.local`. Each deploy runs it before building, when GitHub has the secret; by hand it is
-   for a database without one, or to migrate ahead of a deploy. Two runs at once take turns (an
-   advisory lock).
+1. **Neon:** create a free project in AWS eu-central-1 (Frankfurt, beside Vercel's `fra1`). In
+   its dashboard, Connect shows the owner's connection string: copy it.
+2. **Two passwords:** choose one for each login, long, random and URL-safe, such as two runs
+   of `openssl rand -hex 20` (Neon refuses a password set in SQL with under 60 bits of
+   entropy). Don't create the roles in Neon's console: those can do more than they need, and
+   the setup refuses them.
+3. **`.env.hosted`:** copy `site/.env.hosted.example` to `site/.env.hosted` (git-ignored). Put
+   the owner's string in `DATABASE_ADMIN_URL`; in `MIGRATE_DATABASE_URL` the same string with
+   the user `skywatch_migrator` and its password; in `DATABASE_URL` the same string with the
+   user `skywatch_site` and its password (Neon's pooled host, with `-pooler` after the endpoint
+   id, works for it too).
+4. **Logins:** from `site/`, run `pnpm db:logins`. As the owner, in one transaction, it makes
+   both logins (or sets their passwords, when they exist), gives the site's login only `select`,
+   `insert`, `update` and `delete` on the app's tables, now and in future, lets the migrator make
+   tables but not roles, keeps `schema_migrations` with the owner (the migrator may only read it
+   and add to it), and hands the migrator any table the owner made earlier (a database
+   migrated as the owner before). Run again, it takes back whatever else the site's login was
+   given before granting its rights, and refuses a site login that owns anything. It also takes
+   from every role by default (`public`) `create` on the `public` schema, which Postgres 14 and
+   older grant, and `temporary` on the database, which no login here needs (the owner keeps it). It checks that both addresses name the
+   owner's server and database, and prints no address or password. Neon takes passwords only
+   in plaintext, so the statements that set them carry them as written: a server logging
+   statements would log them too. Run it again, with the admin address back, to change the
+   passwords: the new ones take effect at once, so then put the new addresses in Vercel's
+   `DATABASE_URL`, GitHub's `MIGRATE_DATABASE_URL` and `site/.env.local` (step 7) and redeploy
+   (Actions, deploy, Run workflow); until then the site's accounts fail.
+5. **Remove the admin address** from `site/.env.hosted`.
+6. **Migrate:** `pnpm db:migrate` applies the migrations not yet applied (recorded in
+   `schema_migrations`) as the migrator, reading `MIGRATE_DATABASE_URL` from the environment
+   or `.env.hosted`, and refuses to run as any other login (tables the owner made would be out
+   of the site's reach). Each deploy runs it before building once GitHub has the secret (next step);
+   by hand it is for the first run, or to migrate ahead of a deploy. Two runs at once take turns
+   (an advisory lock).
+7. **Secrets:** put `DATABASE_URL` (the site's login) in `site/.env.local` and in the Vercel
+   project's environment variables for Production (it takes effect on the next deploy), and
+   `MIGRATE_DATABASE_URL` (the migrator) as a secret of the GitHub environment `production`
+   (see Deploy), which lets each deploy apply the migrations. A `DATABASE_URL` secret left there
+   from before the split is no longer read: delete it.
+8. **Retire the owner's password:** in Neon's console, Roles, reset `neondb_owner`'s password,
+   so no copy of the owner's address works any more: the admin address used in step 4, and any
+   older one (a Vercel `DATABASE_URL` from before the split, now replaced in step 7; a GitHub
+   `DATABASE_URL` secret, deleted in step 7; `site/.env.local`, updated in step 7). Do it once
+   the new `DATABASE_URL` is deployed, as a site still on the owner's address stops working.
+   Run `pnpm db:logins` again later with the new owner address from Connect.
+
+`scripts/db-check.sh` (needs Docker) runs the same setup against a throwaway
+`postgres:17-alpine` container, as an owner made as Neon makes one (`neondb_owner`, in a
+`neon_superuser` group, not a superuser, owning the database `neondb`), applies `site/db/migrations` as the migrator, and runs the list
+store's contract (`site/src/accounts/list-store.contract.ts`) as the site's login, through the
+store's own code and SQL, via `psql` inside the container; it also checks what each login must
+not be able to do. Not part of `scripts/check.sh`; CI runs it on every run.
 
 A migration is a new `site/db/migrations/NNNN_name.sql`, applied in name order, each in its own
 transaction; never edit one already applied. A deploy applies it before its build goes live, and
@@ -150,8 +194,8 @@ off (`site/vercel.json`), so nothing unchecked deploys. Once:
 1. `cd site && npx vercel link` (creates the Vercel project; set its root directory to `site`).
 2. In GitHub, add an environment `production` with the secrets `VERCEL_TOKEN`,
    `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the last two are in `site/.vercel/project.json`).
-   With accounts, add `DATABASE_URL` there too (Accounts database, step 1); without it the
-   deploy skips the migrations with a notice.
+   With accounts, add `MIGRATE_DATABASE_URL` there too (the migrator's login, Accounts
+   database, step 7); without it the deploy skips the migrations with a notice.
 3. In the Vercel project's settings, add `GRAPHHOPPER_API_KEY` as an environment variable for
    Production (and Preview if wanted). It is read at request time, so it needs no rebuild of
    the code, only a redeploy to take effect.

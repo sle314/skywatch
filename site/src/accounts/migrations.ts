@@ -26,8 +26,9 @@ export const LOCK_TIMEOUT = "set local lock_timeout = '30s'";
  * `-pooler` URL), which may send the run's next statement down another server session. */
 export const LOCK_MIGRATIONS = "select pg_advisory_xact_lock(hashtext('schema_migrations'))";
 
-/** No migration file creates this, so the first run has somewhere to record itself. */
-export const CREATE_MIGRATIONS_TABLE = `create table if not exists schema_migrations (
+/** No migration file creates this, so the first run has somewhere to record itself. Named with
+ * its schema for the logins' setup, which searches only `pg_catalog`. */
+export const CREATE_MIGRATIONS_TABLE = `create table if not exists public.schema_migrations (
   version text primary key,
   applied_at timestamptz not null default now()
 )`;

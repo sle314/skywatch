@@ -8,12 +8,14 @@
       "Read(**/.env.production)",
       "Read(**/.env.development)",
       "Read(**/.env.test)",
+      "Read(**/.env.hosted)",
       "Edit(**/.env)",
       "Edit(**/.env.local)",
       "Edit(**/.env.*.local)",
       "Edit(**/.env.production)",
       "Edit(**/.env.development)",
       "Edit(**/.env.test)",
+      "Edit(**/.env.hosted)",
       "Bash(git push)",
       "Bash(git push *)"
     ]
