@@ -5,9 +5,13 @@ import { DialogClose, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/utils";
 
-export function SaveListTrigger({ children }: { children: string }) {
+/** `disabled` as `aria-disabled`, so a press while the stops reload keeps focus. */
+export function SaveListTrigger({ disabled, children }: { disabled: boolean; children: string }) {
   return (
-    <DialogTrigger render={<Button variant="outline" size="sm" />}>
+    <DialogTrigger
+      aria-disabled={disabled}
+      render={<Button variant="outline" size="sm" className="aria-disabled:opacity-50" />}
+    >
       <ListPlus aria-hidden="true" />
       {children}
     </DialogTrigger>

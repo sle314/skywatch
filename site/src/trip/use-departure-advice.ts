@@ -52,9 +52,10 @@ export function useDepartureAdvice(trip: DepartureAdviceTrip | null, t: AdviceTe
 
   const ask = () => setAsked(key === null ? null : { key, at: Date.now() });
   return {
-    shown: trip !== null,
     asked: shownKey !== null,
     ask,
+    /** Closes the advice; asking again reuses the forecast already fetched. */
+    hide: () => setAsked(null),
     loading: forecast.status === "loading",
     failed: forecast.status === "failed",
     retry: () => {

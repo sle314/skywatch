@@ -1,0 +1,85 @@
+import { useTranslations } from "next-intl";
+import type { ComponentProps, RefCallback, RefObject } from "react";
+import type { CityListDraft } from "@/cities/city-lists";
+import { AdvicePanel } from "@/trip/departure-advice";
+import { RouteGraph } from "@/trip/route-graph";
+import type { RouteGraphView } from "@/trip/route-graph.helpers";
+import { RoutePicker } from "@/trip/route-picker";
+import {
+  AdviseButton,
+  GraphNote,
+  GraphPanel,
+  GraphToggle,
+  ToolsActions,
+  ToolsArea,
+  ToolsRow,
+} from "@/trip/route-tools.style";
+import { SaveRouteList } from "@/trip/save-route-list";
+import type { DepartureAdviceTrip } from "@/trip/use-departure-advice";
+import { useRouteTools } from "@/trip/use-route-tools";
+
+const ADVICE_ID = "route-advice";
+const GRAPH_ID = "route-graph";
+
+/** The routes to choose from, and once they are found, the tools beside them: When to leave?,
+ * Save as city list and Whole route, each kept in place while the stops reload; the advice and
+ * the chart open full width under the row, the chart only while there are routes to draw. */
+export function RouteTools({
+  routes,
+  advice,
+  graph,
+  forecast,
+  list,
+  routesRef,
+  actionsRef,
+}: {
+  routes: Omit<ComponentProps<typeof RoutePicker>, "ref">;
+  advice: DepartureAdviceTrip | null;
+  graph: RouteGraphView | null;
+  /** The routes, stops or forecast on the way, or the forecast failed. */
+  forecast: { loading: boolean; failed: boolean };
+  list: CityListDraft | null;
+  routesRef: RefObject<HTMLElement | null>;
+  /** The tools beside the routes, which go with them. */
+  actionsRef: RefCallback<HTMLElement>;
+}) {
+  const t = useTranslations();
+  const tools = useRouteTools({ advice, graph, forecast, routesRef }, t);
+  return (
+    <ToolsArea>
+      <ToolsRow>
+        <RoutePicker ref={routesRef} {...routes} />
+        {routes.found && (
+          <ToolsActions ref={actionsRef}>
+            <AdviseButton
+              ref={tools.advise.ref}
+              expanded={tools.advise.expanded}
+              controls={ADVICE_ID}
+              disabled={tools.advise.disabled}
+              onClick={tools.advise.press}
+            >
+              {t("trip.adviseButton")}
+            </AdviseButton>
+            <SaveRouteList draft={list} />
+            <GraphToggle
+              expanded={tools.graph.open}
+              controls={GRAPH_ID}
+              onClick={tools.graph.toggle}
+            >
+              {t("trip.wholeRoute")}
+            </GraphToggle>
+          </ToolsActions>
+        )}
+      </ToolsRow>
+      {tools.advice && (
+        <AdvicePanel ref={tools.advise.panelRef} id={ADVICE_ID} advice={tools.advice} />
+      )}
+      {routes.found && tools.graph.open && (
+        <GraphPanel id={GRAPH_ID}>
+          <RouteGraph graph={tools.graph.view} />
+          <GraphNote busy={tools.graph.busy}>{tools.graph.note && t(tools.graph.note)}</GraphNote>
+        </GraphPanel>
+      )}
+    </ToolsArea>
+  );
+}

@@ -2,9 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { ViewSwitcher } from "@/layout/view-switcher";
-import { DepartureAdvice } from "@/trip/departure-advice";
-import { RouteGraph } from "@/trip/route-graph";
-import { RoutePicker } from "@/trip/route-picker";
+import { RouteTools } from "@/trip/route-tools";
 import { StopList } from "@/trip/stop-list";
 import { TripSettingsForm } from "@/trip/trip-settings";
 import {
@@ -35,9 +33,7 @@ export function TripWorkspace() {
       <TripBody>
         <TripSettingsForm {...trip.settings} />
         <TripResults>
-          <RoutePicker {...trip.routes} />
-          <RouteGraph graph={trip.graph} />
-          <DepartureAdvice trip={trip.advice} />
+          <RouteTools {...trip.tools} />
           <StopList {...trip.stops} />
         </TripResults>
       </TripBody>

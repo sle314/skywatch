@@ -14,7 +14,7 @@ export type SaveRouteListText = SaveNewListText & KeptNoteText;
 /** The dialog that saves a route's `draft` as a city list, in the account when signed in and
  * in this browser otherwise, then offers to open it in Compare cities, where it replaces the
  * cities being compared. */
-export function useSaveRouteList(draft: CityListDraft, t: SaveRouteListText) {
+export function useSaveRouteList(draft: CityListDraft | null, t: SaveRouteListText) {
   const router = useRouter();
   const { place, expired, checkTimedOut } = useListPlace();
   const [open, setOpen] = useState(false);
@@ -25,26 +25,29 @@ export function useSaveRouteList(draft: CityListDraft, t: SaveRouteListText) {
 
   return {
     open,
+    ready: draft !== null,
     openChange: (next: boolean) => {
-      setOpen(next);
       if (next) {
+        if (draft === null) return;
         setName(draft.name);
         setStatus(null);
         setSaved(null);
       }
+      setOpen(next);
     },
-    countsDays: draft.start !== undefined,
+    countsDays: draft?.start !== undefined,
     kept: keptNote(place, checkTimedOut, t),
     expired,
     name,
     changeName: (event: ChangeEvent<HTMLInputElement>) => setName(event.target.value),
-    canSave: draft.cities.length > 0 && validName(name) !== null && place !== "unknown" && !busy,
+    canSave:
+      (draft?.cities.length ?? 0) > 0 && validName(name) !== null && place !== "unknown" && !busy,
     status,
     saved: saved !== null,
     save: async (event: FormEvent) => {
       event.preventDefault();
       const trimmed = validName(name);
-      if (trimmed === null || draft.cities.length === 0) return;
+      if (trimmed === null || !draft || draft.cities.length === 0) return;
       setBusy(true);
       try {
         const result = await saveNewList({ ...draft, name: trimmed }, t);

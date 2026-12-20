@@ -25,6 +25,8 @@ async function openSettings(page: Page) {
   return page.getByRole("region", { name: trip.settings });
 }
 
+const saveDialog = (page: Page) => page.getByRole("dialog", { name: trip.saveListTitle });
+
 const routeCards = (page: Page) =>
   page.getByRole("list", { name: trip.routes, exact: true }).getByRole("button");
 
@@ -60,9 +62,11 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(cards.first()).toContainText("2,693 km");
   await expect(cards.first()).toContainText("25 h 40 min");
   await expect(cards.first()).toContainText("Via A1");
-  await expect(cards.first()).toContainText(
-    "Croatia → Slovenia → Italy → France → Spain → Portugal",
-  );
+  const countries = "Croatia → Slovenia → Italy → France → Spain → Portugal";
+  await expect(cards.first()).toContainText(countries);
+  // Cut short to fit the chip, the whole text is in its name and its tooltip.
+  await expect(cards.first()).toHaveAccessibleName(new RegExp(countries));
+  await expect(cards.first().getByTitle(countries)).toBeVisible();
   await expect(cards.nth(1)).toContainText("Via A26");
   await expect(page).toHaveURL(/from=Zagreb.*to=Lisbon.*depart=2026-12-19T10%3A00/);
 
@@ -201,24 +205,30 @@ test("leaves the focus be when the route view shows again", async ({ page }) => 
   ]);
 });
 
-test("puts focus on the Start field when Edit goes with the routes", async ({ page }) => {
+test("puts focus on the routes when Edit or a tool beside them goes with them", async ({
+  page,
+}) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
-  await page.goto(sharedTrip);
-  const edit = page.getByRole("button", { name: trip.editTrip });
-  await edit.focus();
-  // Another trip's routes, held on their way, take the summary with the old ones.
-  await page.route("**/api/routes", () => {});
-  await page.evaluate(() =>
-    window.history.pushState(
-      null,
-      "",
-      "/route?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
-    ),
-  );
-  await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
-  await expect(edit).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Clear Lisbon" })).toBeFocused();
+  const hold = () => {};
+  for (const name of [trip.editTrip, trip.adviseButton, trip.saveList, trip.wholeRoute]) {
+    await page.unroute("**/api/routes", hold);
+    await page.goto(sharedTrip);
+    const control = page.getByRole("button", { name, exact: true });
+    await control.focus();
+    // Another trip's routes, held on their way, take the summary and the tools with the old ones.
+    await page.route("**/api/routes", hold);
+    await page.evaluate(() =>
+      window.history.pushState(
+        null,
+        "",
+        "/route?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
+      ),
+    );
+    await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
+    await expect(control).toHaveCount(0);
+    await expect(page.getByRole("region", { name: trip.routes })).toBeFocused();
+  }
 });
 
 test("keeps the settings open while searching and after a failed search", async ({ page }) => {
@@ -299,7 +309,11 @@ test("advises when to leave only when asked, and leaves then", async ({ page }) 
   const adviceRequests = Math.ceil((await stops(page).count()) / perRequest);
 
   const advice = page.getByRole("region", { name: trip.advice });
-  await advice.getByRole("button", { name: trip.adviseButton }).click();
+  const advise = page.getByRole("button", { name: trip.adviseButton });
+  await expect(advise).toHaveAttribute("aria-expanded", "false");
+  await expect(advice).toHaveCount(0);
+  await advise.click();
+  await expect(advise).toHaveAttribute("aria-expanded", "true");
   // Every Saturday departure arrives dry by Sunday 20:40 UTC; the first of them wins the tie.
   await expect(
     advice.getByText(
@@ -310,6 +324,10 @@ test("advises when to leave only when asked, and leaves then", async ({ page }) 
 
   await advice.getByRole("button", { name: "Leave Sat, Dec 19 at 10:00" }).click();
   await expect(page).toHaveURL(/depart=2026-12-19T10%3A00/);
+  // Leaving then closes the advice, focus back on its button.
+  await expect(advice).toHaveCount(0);
+  await expect(advise).toHaveAttribute("aria-expanded", "false");
+  await expect(advise).toBeFocused();
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-19T10:00");
   await expect(stops(page).first()).toContainText("10:00");
   const end = stops(page).last();
@@ -319,7 +337,7 @@ test("advises when to leave only when asked, and leaves then", async ({ page }) 
   const leftRequests = openMeteo.forecasts;
   expect(leftRequests).toBe(tripRequests + adviceRequests + 1);
 
-  await advice.getByRole("button", { name: trip.adviseButton }).click();
+  await advise.click();
   await expect(
     advice.getByText(
       "Your departure, Sat, Dec 19 at 10:00, gives the best weather on the way of the 22 compared.",
@@ -327,6 +345,50 @@ test("advises when to leave only when asked, and leaves then", async ({ page }) 
   ).toBeVisible();
   await expect(advice.getByText(trip.adviceYours, { exact: true })).toBeVisible();
   expect(openMeteo.forecasts).toBe(leftRequests);
+  // Pressed again, it closes the advice.
+  await advise.click();
+  await expect(advice).toHaveCount(0);
+  await expect(advise).toBeFocused();
+});
+
+test("puts focus back on When to leave? when the advice closes under it", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  await expect(stops(page).last()).toContainText("2.4 mm");
+  const advice = page.getByRole("region", { name: trip.advice });
+  const advise = page.getByRole("button", { name: trip.adviseButton });
+  await advise.click();
+  const leave = advice.getByRole("button", { name: "Leave Sat, Dec 19 at 10:00" });
+  await leave.focus();
+  // A new UTC day moves the forecast's days on, a new question: the advice closes.
+  await page.clock.setFixedTime(new Date("2026-12-20T00:30:00Z"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(advice).toHaveCount(0);
+  await expect(advise).toBeFocused();
+});
+
+test("puts focus on the routes when the advice closes with When to leave?", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  await expect(stops(page).last()).toContainText("2.4 mm");
+  const advice = page.getByRole("region", { name: trip.advice });
+  await page.getByRole("button", { name: trip.adviseButton }).click();
+  await advice.getByRole("button", { name: "Leave Sat, Dec 19 at 10:00" }).focus();
+  // Another trip's routes, held on their way, take the tools with the old ones.
+  await page.route("**/api/routes", () => {});
+  await page.evaluate(() =>
+    window.history.pushState(
+      null,
+      "",
+      "/route?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
+    ),
+  );
+  await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
+  await expect(advice).toHaveCount(0);
+  await expect(page.getByRole("button", { name: trip.adviseButton })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: trip.routes })).toBeFocused();
 });
 
 test("draws the rain and temperature along the way, with a table, and the weather now without a departure", async ({
@@ -337,6 +399,13 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
   const graph = page.getByRole("figure").filter({ hasText: trip.graph });
+  const wholeRoute = page.getByRole("button", { name: trip.wholeRoute });
+  await expect(stops(page).last()).toContainText("2.4 mm");
+  // Closed until asked for.
+  await expect(graph).toHaveCount(0);
+  await expect(wholeRoute).toHaveAttribute("aria-expanded", "false");
+  await wholeRoute.click();
+  await expect(wholeRoute).toHaveAttribute("aria-expanded", "true");
   await expect(graph).toBeVisible();
   const summary = /^Wettest: 2\.4 mm at .+, Mon \d{2}:\d{2}; 8 to 13 °C$/;
   await expect(graph.getByText(summary)).toBeVisible();
@@ -361,6 +430,7 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await page.getByRole("checkbox", { name: trip.timed }).uncheck();
   await expect(page).toHaveURL(/depart=none/);
   await expect(stops(page)).toHaveCount(55);
+  await expect(wholeRoute).toHaveAttribute("aria-expanded", "true");
   const now = "Weather now, not when you get there: No rain on the way; 13 °C all the way";
   await expect(graph.getByText(now, { exact: true })).toBeVisible();
   await expect(drawing).toHaveAccessibleName(now);
@@ -372,6 +442,141 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("row").nth(2)).toContainText("55 km");
   // The stops themselves still list no weather.
   await expect(page.getByRole("list", { name: trip.stops })).not.toContainText(/\d mm/);
+});
+
+test("keeps the whole route's chart open as the route and spacing change", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  const graph = page.getByRole("figure").filter({ hasText: trip.graph });
+  const wholeRoute = page.getByRole("button", { name: trip.wholeRoute });
+  const advise = page.getByRole("button", { name: trip.adviseButton });
+  const save = page.getByRole("button", { name: trip.saveList });
+  await wholeRoute.click();
+  await expect(graph).toBeVisible();
+
+  // The tools stay where they are while the other route's towns load, and work once listed.
+  let listTowns = () => {};
+  const listed = new Promise<void>((resolve) => {
+    listTowns = resolve;
+  });
+  await page.route("**/api/towns", async (route) => {
+    await listed;
+    await route.fallback();
+  });
+  const boxes = async () =>
+    Promise.all([advise, save, wholeRoute].map((button) => button.boundingBox()));
+  const before = await boxes();
+  await routeCards(page).nth(1).click();
+  await expect(advise).toHaveAttribute("aria-disabled", "true");
+  expect(await boxes()).toEqual(before);
+  listTowns();
+  await expect(stops(page).last()).toContainText("2,811 km");
+  await expect(graph).toBeVisible();
+  await save.click();
+  await expect(saveDialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await openSettings(page);
+  await page.getByRole("slider", { name: trip.spacing }).focus();
+  await page.keyboard.press("End");
+  await expect(page).toHaveURL(/spacing=200/);
+  await expect(wholeRoute).toHaveAttribute("aria-expanded", "true");
+  await expect(stopsRegion(page).getByText(/, one about every 200 km$/)).toBeVisible();
+  await expect(graph).toBeVisible();
+});
+
+test("tells the whole route's loading and failure in one live region", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("https://*.open-meteo.com/v1/forecast**", async (route) => {
+    await answered;
+    await route.fulfill({ status: 500, body: "{}" });
+  });
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  await page.getByRole("button", { name: trip.wholeRoute }).click();
+  const note = page.locator("#route-graph").getByRole("status");
+  await expect(note).toHaveText(trip.loadingForecast);
+  // Marked, so a new element taking its place would fail the check below.
+  await note.evaluate((element) => element.setAttribute("data-first", ""));
+  answer();
+  await expect(note).toHaveText(trip.forecastFailed);
+  await expect(note).toHaveAttribute("data-first", "");
+});
+
+test("says the whole route has no forecast yet for a trip past it", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  // The fixtures' forecast ends with 2026-12-22 (UTC).
+  await page.goto(`${sharedTrip}&depart=2026-12-30T10%3A00`);
+  await expect(stops(page).last()).toContainText(trip.beyond);
+  await page.getByRole("button", { name: trip.wholeRoute }).click();
+  await expect(page.getByText(trip.graphNoForecast)).toBeVisible();
+});
+
+test("shows the whole route's panel only while there are routes", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  // The panel the Whole route button opens, which has no role of its own.
+  const panel = page.locator("#route-graph");
+  await page.getByRole("button", { name: trip.wholeRoute }).click();
+  await expect(panel.getByRole("figure")).toBeVisible();
+
+  await openSettings(page);
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(routeCards(page)).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/routes", async (route) => {
+    await answered;
+    await route.fulfill({ status: 503, json: { ok: false, error: "notConfigured" } });
+  });
+  await choose(page, trip.startSearch, "Lisbon", "Choose Lisbon, Portugal");
+  await choose(page, trip.endSearch, "Zagreb", "Choose Zagreb, Croatia");
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  answer();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(trip.notConfigured);
+  await expect(panel).toHaveCount(0);
+});
+
+test("puts the routes and their tools in one row, the days in the first screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
+  for (const name of [trip.adviseButton, trip.saveList, trip.wholeRoute]) {
+    const button = await page.getByRole("button", { name }).boundingBox();
+    expect(
+      routes &&
+        button &&
+        button.y < routes.y + routes.height &&
+        button.y + button.height > routes.y,
+    ).toBe(true);
+  }
+  // The first day's heading and its first stop show without scrolling.
+  const firstDay = daySections(page).first();
+  const [heading, firstRow] = await Promise.all(
+    [firstDay.getByRole("heading").first(), firstDay.getByRole("listitem").first()].map((each) =>
+      each.boundingBox(),
+    ),
+  );
+  expect(heading && heading.y + heading.height).toBeLessThanOrEqual(900);
+  expect(firstRow && firstRow.y + firstRow.height).toBeLessThanOrEqual(900);
 });
 
 test("moves every arrival when another departure is typed", async ({ page }) => {
@@ -444,6 +649,10 @@ test("lists places by km when towns can't be looked up, and retries", async ({ p
   await expect(stops(page)).toHaveCount(55);
   await expect(stops(page).nth(1)).toContainText("Km 50");
   await expect(stops(page).nth(1)).toContainText("Clear");
+  // The km marks' forecast loads, so the whole route is drawn, not said to lie past the forecast.
+  await page.getByRole("button", { name: trip.wholeRoute }).click();
+  await expect(page.locator("#route-graph").getByRole("figure")).toBeVisible();
+  await expect(page.getByText(trip.graphNoForecast)).toHaveCount(0);
   await page.getByRole("button", { name: trip.retry }).click();
   await expect(stops(page).nth(1)).toContainText("City 4");
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
@@ -554,8 +763,6 @@ test("starts over with New trip", async ({ page }) => {
   await expect(page.getByRole("button", { name: trip.newTrip })).toHaveCount(0);
   expect(await tripKept(page)).toBeNull();
 });
-
-const saveDialog = (page: Page) => page.getByRole("dialog", { name: trip.saveListTitle });
 
 async function saveRoute(page: Page) {
   await page.getByRole("button", { name: trip.saveList }).click();

@@ -19,13 +19,14 @@ import {
 import { useSaveRouteList } from "@/trip/use-save-route-list";
 
 /** Saves the route's named stops as a city list, in the account when signed in and in this
- * browser otherwise, each on the day it is reached, and offers to open it in Compare cities. */
-export function SaveRouteList({ draft }: { draft: CityListDraft }) {
+ * browser otherwise, each on the day it is reached, and offers to open it in Compare cities.
+ * `draft` is null while the stops are found again, its button then kept in place, doing nothing. */
+export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
   const t = useTranslations();
   const save = useSaveRouteList(draft, t);
   return (
     <Dialog open={save.open} onOpenChange={save.openChange}>
-      <SaveListTrigger>{t("trip.saveList")}</SaveListTrigger>
+      <SaveListTrigger disabled={!save.ready}>{t("trip.saveList")}</SaveListTrigger>
       <SaveListDialog>
         <DialogHeader>
           <DialogTitle>{t("trip.saveListTitle")}</DialogTitle>

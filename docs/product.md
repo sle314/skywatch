@@ -79,7 +79,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   optionally a place to pass, the departure (the next full hour by default; optional: without
   one the route is its list of towns, with no times, and its graph the weather now) and how far apart
   the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
-  (one when passing a via place) show as cards (distance, driving time, the roads that set each
+  (one when passing a via place) show as routes to choose from, in a row (distance, driving time, the roads that set each
   apart, the countries crossed);
   for the chosen one, a town about every N km is listed (within 25% of it, a bigger town a
   little further preferred over a small one on the mark, a km mark where none is near; never
@@ -97,13 +97,14 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
   which also keep it open as routes load, after a reload too), which Edit opens again and closes;
   they stay open on an empty page, while searching
-  and after a failed search, and stay open once found when entered during the search. Save as city list keeps the named towns (not km
+  and after a failed search, and stay open once found when entered during the search. Save as city list, in the row beside the routes, keeps the named towns (not km
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
   first day, as opening it from the Lists page would; a place reached past day 100 goes on day 100.
   A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Route graph** (on `/route`, once the forecast is in): above the stops,
+- **Route graph** (on `/route`, behind Whole route in the row beside the routes, closed until
+  opened; it says when the forecast is still loading or holds none of the trip's days): above the stops,
   the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight
   starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
@@ -114,7 +115,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the current hour along a km axis (each town named with its km from the start), from today's
   forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
   the wettest stop without an hour; the table gives each stop's km instead of its arrival.
-- **When to leave** (on `/route`, once the stops are listed): "When to leave?" asks for the
+- **When to leave** (on `/route`, in the row beside the routes, working once the stops are
+  listed; pressed again, it closes the advice): "When to leave?" asks for the
   whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00
   to 20:00 on each day whose whole trip (with its days of driving) the forecast holds, by the
   weather on the way: rain weighed by its chance (by its amount alone where the forecast gives

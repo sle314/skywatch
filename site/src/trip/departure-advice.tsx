@@ -1,14 +1,12 @@
 import { useTranslations } from "next-intl";
+import type { Ref } from "react";
 import {
   AdviceError,
-  AdviceHeading,
   AdviceOption,
   AdviceOptions,
   AdviceSection,
   AdviceSentence,
   AdviceSpinner,
-  AdviceTitle,
-  AdviseButton,
   LeaveButton,
   OptionText,
   OptionVerdict,
@@ -16,22 +14,22 @@ import {
   RetryButton,
   YoursTag,
 } from "@/trip/departure-advice.style";
-import { type DepartureAdviceTrip, useDepartureAdvice } from "@/trip/use-departure-advice";
+import type { useDepartureAdvice } from "@/trip/use-departure-advice";
 
-/** When to leave for the weather on the way: asked for with a button, then a sentence and a
- * few departures to choose from. */
-export function DepartureAdvice({ trip }: { trip: DepartureAdviceTrip | null }) {
+/** When to leave for the weather on the way, once asked: a sentence and a few departures to
+ * choose from. */
+export function AdvicePanel({
+  ref,
+  id,
+  advice,
+}: {
+  ref: Ref<HTMLElement>;
+  id: string;
+  advice: ReturnType<typeof useDepartureAdvice>;
+}) {
   const t = useTranslations();
-  const advice = useDepartureAdvice(trip, t);
-  if (!advice.shown) return null;
   return (
-    <AdviceSection label={t("trip.advice")}>
-      <AdviceHeading>
-        <AdviceTitle>{t("trip.advice")}</AdviceTitle>
-        {!advice.asked && (
-          <AdviseButton onClick={advice.ask}>{t("trip.adviseButton")}</AdviseButton>
-        )}
-      </AdviceHeading>
+    <AdviceSection ref={ref} id={id} label={t("trip.advice")}>
       {advice.loading && <AdviceSpinner label={t("trip.adviceLoading")} />}
       {advice.failed && (
         <AdviceError message={t("trip.adviceFailed")}>

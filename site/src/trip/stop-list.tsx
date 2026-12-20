@@ -1,11 +1,9 @@
 import { useTranslations } from "next-intl";
 import type { RefCallback, RefObject } from "react";
-import type { CityListDraft } from "@/cities/city-lists";
 import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
 import { DayHours } from "@/trip/day-hours";
-import { SaveRouteList } from "@/trip/save-route-list";
 import {
   DayFact,
   DayFacts,
@@ -83,7 +81,6 @@ export function StopList({
   forecastLoading,
   forecastFailed,
   retryForecast,
-  list,
 }: {
   shown: boolean;
   loading: boolean;
@@ -114,8 +111,6 @@ export function StopList({
   forecastLoading: boolean;
   forecastFailed: boolean;
   retryForecast: () => void;
-  /** The named stops as a city list to save, once the stops are listed. */
-  list: CityListDraft | null;
 }) {
   const t = useTranslations("trip");
   if (!shown) return null;
@@ -124,7 +119,6 @@ export function StopList({
       <StopsHeading>
         <StopsTitle>{t("stops")}</StopsTitle>
         <StopsSummary>{summary}</StopsSummary>
-        {list && <SaveRouteList draft={list} />}
       </StopsHeading>
       {loading && <ListSpinner label={t("findingTowns")} />}
       {failed && (

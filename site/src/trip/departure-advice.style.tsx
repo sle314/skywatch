@@ -1,32 +1,27 @@
-import { CalendarClock, LoaderCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { LoaderCircle } from "lucide-react";
+import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 
-export function AdviceSection({ label, children }: { label: string; children: ReactNode }) {
+export function AdviceSection({
+  ref,
+  id,
+  label,
+  children,
+}: {
+  ref: Ref<HTMLElement>;
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <section
+      ref={ref}
+      id={id}
       aria-label={label}
       className="flex flex-col gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10 sm:p-4"
     >
       {children}
     </section>
-  );
-}
-
-export function AdviceHeading({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center justify-between gap-2 px-1">{children}</div>;
-}
-
-export function AdviceTitle({ children }: { children: string }) {
-  return <h2 className="text-sm font-semibold tracking-tight">{children}</h2>;
-}
-
-export function AdviseButton({ onClick, children }: { onClick: () => void; children: string }) {
-  return (
-    <Button variant="outline" size="sm" onClick={onClick}>
-      <CalendarClock aria-hidden="true" />
-      {children}
-    </Button>
   );
 }
 

@@ -1,5 +1,13 @@
 import { usePathname, useRouter } from "next/navigation";
-import { type ChangeEvent, startTransition, use, useMemo, useOptimistic, useState } from "react";
+import {
+  type ChangeEvent,
+  startTransition,
+  use,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+} from "react";
 import { browser } from "react-dom";
 import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
@@ -223,8 +231,10 @@ export function useTripWorkspace(t: GraphText & SummaryText) {
     places: placesQuery(addressPlaces),
     changed,
   });
-  // The summary goes when its routes do (searching again), the form opening in its place.
-  const routesGoneRef = useFocusHandoff(fold.start);
+  // The summary and the tools beside the routes go when the routes do (searching again), the
+  // form opening in the summary's place: focus goes to the routes, or the Start field.
+  const routesRef = useRef<HTMLElement>(null);
+  const routesGoneRef = useFocusHandoff(() => routesRef.current ?? fold.start());
 
   return {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
@@ -307,33 +317,56 @@ export function useTripWorkspace(t: GraphText & SummaryText) {
         else if (routes.status === "failed") routes.retry();
       },
     },
-    routes: {
-      idleNote: routes.status === "idle" ? t(ready ? "trip.notSearched" : "trip.needPlaces") : null,
-      loading: routes.status === "loading",
-      error: routes.status === "failed" ? t(`trip.${routes.error}`) : null,
-      // Only a planner that didn't answer may answer on a second try.
-      retryable: routes.status === "failed" && routes.error === "unavailable",
-      retry: routes.retry,
-      found: found.length > 0,
-      cards: routeCards(found, selected, t),
-      select: (index: number) => go({ ...current, route: index }),
-    },
-    graph:
-      stops && weather
-        ? times
-          ? routeGraph(stops, timeline, times, weather, t, timeZone)
-          : routeGraphNow(stops, thisHour, weather, t, timeZone)
+    tools: {
+      routesRef,
+      actionsRef: routesGoneRef,
+      routes: {
+        idleNote:
+          routes.status === "idle" ? t(ready ? "trip.notSearched" : "trip.needPlaces") : null,
+        loading: routes.status === "loading",
+        error: routes.status === "failed" ? t(`trip.${routes.error}`) : null,
+        // Only a planner that didn't answer may answer on a second try.
+        retryable: routes.status === "failed" && routes.error === "unavailable",
+        retry: routes.retry,
+        found: routesFound,
+        cards: routeCards(found, selected, t),
+        select: (index: number) => go({ ...current, route: index }),
+      },
+      graph:
+        stops && weather
+          ? times
+            ? routeGraph(stops, timeline, times, weather, t, timeZone)
+            : routeGraphNow(stops, thisHour, weather, t, timeZone)
+          : null,
+      // The routes or stops being found count as the forecast on its way: it can't be asked for
+      // before.
+      forecast: {
+        loading:
+          routes.status === "loading" ||
+          towns.status === "loading" ||
+          forecast.status === "loading",
+        failed: forecast.status === "failed",
+      },
+      advice: stops
+        ? {
+            stops,
+            timeline,
+            departure: timed ? departure : null,
+            now: now.getTime(),
+            timeZone,
+            leave,
+          }
         : null,
-    advice: stops
-      ? {
-          stops,
-          timeline,
-          departure: timed ? departure : null,
-          now: now.getTime(),
-          timeZone,
-          leave,
-        }
-      : null,
+      list: stops
+        ? routeListDraft(
+            stops,
+            { ...addressPlaces, nights },
+            timeline,
+            timed ? departure : null,
+            timeZone,
+          )
+        : null,
+    },
     stops: {
       shown: route !== null,
       loading: towns.status === "loading",
@@ -363,15 +396,6 @@ export function useTripWorkspace(t: GraphText & SummaryText) {
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,
-      list: stops
-        ? routeListDraft(
-            stops,
-            { ...addressPlaces, nights },
-            timeline,
-            timed ? departure : null,
-            timeZone,
-          )
-        : null,
     },
   };
 }
