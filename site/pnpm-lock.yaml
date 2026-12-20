@@ -175,6 +175,9 @@ importers:
       '@dnd-kit/sortable':
         specifier: 10.0.0
         version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@neondatabase/serverless':
+        specifier: 1.2.2
+        version: 1.2.2
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -736,6 +739,10 @@ packages:
   '@modelcontextprotocol/server@2.5.0':
     resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
     engines: {node: '>=20'}
+
+  '@neondatabase/serverless@1.2.2':
+    resolution: {integrity: sha512-Zkq+/V9o34IKntqe8c0JMjxQ+MLF/t695x4IXHMKchHk/rn8rqpC1oZ3qouh1UFMDr/nRlrCtSlcsaxTmeclJg==}
+    engines: {node: '>=19.0.0'}
 
   '@next/env@16.5.1':
     resolution: {integrity: sha512-D1m3eyvnEKz7i2HtYrcghprEvR5WGLI1AfVaWRmJzdWy2glqibp9r03UGhdqyR5XVKmLVvn7eABIvDDe622CgA==}
@@ -3042,6 +3049,8 @@ snapshots:
       '@modelcontextprotocol/core': 2.5.0
       '@opentelemetry/api': 1.9.1
       zod: 4.6.7
+
+  '@neondatabase/serverless@1.2.2': {}
 
   '@next/env@16.5.1': {}
 

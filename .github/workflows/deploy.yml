@@ -64,6 +64,38 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
+      # Accounts are optional: without the secret the site deploys with them off.
+      - name: Is there a database to migrate?
+        id: db
+        if: steps.head.outputs.current == 'true'
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::No DATABASE_URL in the production environment, so no migrations ran"
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - if: steps.db.outputs.migrate == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: site/package.json
+          standalone: true
+      # The runtime dependencies only, no install scripts and no cache: the next step hands
+      # them the database's password.
+      - name: Install what the migrations need
+        if: steps.db.outputs.migrate == 'true'
+        working-directory: site
+        run: pnpm install --frozen-lockfile --prod --ignore-scripts
+      # Before the build, so new code never meets an older schema; a migration then has to work
+      # with the code still live until the promote (or for good, if the build fails).
+      - name: Apply database migrations
+        if: steps.db.outputs.migrate == 'true'
+        working-directory: site
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # Built without the production domains, so a job cancelled or timed out mid-build
       # leaves a deployment that never goes live.
       - name: Build on Vercel

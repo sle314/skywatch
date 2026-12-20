@@ -117,6 +117,13 @@ export function listStoreContract(makeStore: () => ListStore | Promise<ListStore
     expect(ids(await save("alice", list("new"))).at(-1)).toBe("new");
   });
 
+  it(`answers a taken name before the limit, at ${MAX_LISTS} lists`, async () => {
+    await save("alice", list("trip", "Trip"));
+    for (let index = 1; index < MAX_LISTS; index += 1) await save("alice", list(String(index)));
+    expect(await save("alice", list("new", "trip"))).toEqual({ ok: false, error: "duplicate" });
+    expect(listsOf(await store.all("alice"))).toHaveLength(MAX_LISTS);
+  });
+
   it("leaves the lists as they are when deleting an id that isn't there", async () => {
     await save("alice", list("a"));
     expect(ids(await store.remove("alice", "missing"))).toEqual(["a"]);

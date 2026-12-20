@@ -18,7 +18,7 @@ Playwright, checked in CI and deployed to Vercel from GitHub Actions.
   Vercel read `.node-version`; change both together.
 - pnpm 12, pinned in `site/package.json`. Node 26 no longer bundles corepack, so
   `npm install -g corepack && corepack enable` provides it.
-- Docker, for Semgrep.
+- Docker, for Semgrep and `scripts/db-check.sh`.
 - uv, for prek, the git hook runner.
 
 ## Run it
@@ -35,6 +35,8 @@ pnpm dev            # http://localhost:3000
 | `pnpm build && pnpm e2e` | Playwright against a production build (Open-Meteo faked from `e2e/fixtures`) |
 | `pnpm format` | Biome fixes |
 | `scripts/check.sh` | everything CI runs (`--quick` skips build and e2e) |
+| `scripts/db-check.sh` | the account list store against a real Postgres in Docker (opt-in, see below) |
+| `pnpm db:migrate` | applies new migrations to the database at `DATABASE_URL` |
 
 After cloning, `uvx prek install` sets up the commit and push hooks.
 
@@ -71,6 +73,33 @@ curl -L -o "$dl/cities5000.zip" https://download.geonames.org/export/dump/cities
 unzip "$dl/cities5000.zip" -d "$dl"
 python3 -I scripts/towns-data.py "$dl/cities5000.txt"   # rewrites site/src/routing/data/towns.tsv
 ```
+
+### Accounts database
+
+Saved lists will move to the signed-in account (not wired up yet); they are kept in a
+[Neon](https://neon.com/) Postgres database, reached from the server only through
+`@neondatabase/serverless` over HTTP. Without `DATABASE_URL` the store is off and lists stay in
+the browser.
+
+| Variable | Does |
+|---|---|
+| `DATABASE_URL` | Neon's pooled connection string, server only, never logged |
+
+Once per database:
+
+1. In Neon, create a free project in AWS eu-central-1 (Frankfurt, beside Vercel's `fra1`) and
+   copy the pooled connection string as `DATABASE_URL` into `site/.env.local` and into the
+   Vercel project's environment variables for Production (it takes effect on the next deploy).
+2. `scripts/db-check.sh` (needs Docker): applies `site/db/migrations` to a throwaway
+   `postgres:17-alpine` container and runs the list store's contract
+   (`site/src/accounts/list-store.contract.ts`) through the store's own code and SQL, via
+   `psql` inside the container. Not part of `scripts/check.sh` or CI.
+3. `cd site && pnpm db:migrate` applies the migrations not yet applied (recorded in
+   `schema_migrations`) to the database at `DATABASE_URL`, read from the environment or
+   `.env.local`. Run it again after adding a migration, before deploying code that needs it.
+
+A migration is a new `site/db/migrations/NNNN_name.sql`, applied in name order, each in its own
+transaction; never edit one already applied.
 
 ## Deploy
 

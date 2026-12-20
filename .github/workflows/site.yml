@@ -47,3 +47,26 @@ jobs:
       - run: ../scripts/check-traces.sh
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
+
+  # The account store and the migrations against a real Postgres, in Docker (ubuntu runners
+  # have it); the container itself runs without a network. On every run, beside the checks: it
+  # takes about a minute, and a run picking what changed could miss a change an earlier failed
+  # run already carried.
+  db-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: site/package.json
+          standalone: true
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: ../scripts/db-check.sh

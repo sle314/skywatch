@@ -91,6 +91,19 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   session). Tests never call them: unit
   tests fake `fetch`, e2e answers the browser's calls to `/api/*` with `page.route`
   (`e2e/routes-api.ts`).
+- Database (Neon Postgres, for account lists; nothing calls it yet): server only, through
+  `@neondatabase/serverless`'s HTTP driver behind the small `Db` port in
+  `site/src/accounts/db.ts` (`neon-db.ts` builds it, an 8 s timeout per call). Stores
+  implement `ListStore` (`accounts/list-store.ts`), run `checkedList` in `save` and answer
+  typed errors; `list-store.contract.ts` holds the behaviour every store shares. SQL lives as
+  plain strings in `accounts/list-sql.ts`, parameterised only (`$n` with a cast on each, never
+  text built from values), every statement scoped by `owner = $1`. Names clash by `nameKey`,
+  stored as `name_key`, never SQL `lower()`. `DATABASE_URL` comes from the environment only
+  (`site/.env.example`); never log it or rows' contents. Schema changes are new files in
+  `site/db/migrations/` (never edit one applied), applied by `pnpm db:migrate`
+  (`site/db/migrate.ts`, logic in `accounts/migrations.ts`). Unit tests fake the `Db` or
+  Neon's `fetch`; `scripts/db-check.sh` (Docker, opt-in, not in CI) runs the contract and the
+  migrations against a throwaway Postgres: run it after changing SQL or a migration.
 - Ask before adding a dependency.
 
 ## Site components
