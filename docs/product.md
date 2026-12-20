@@ -92,7 +92,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
   comes back in the form, "Not searched yet", until Find routes, as only that or a link with
   the places searches routes. New trip starts over. The settings span the top of the page and
-  the results follow it full width, the days up to four side by side on a wide screen. Save as city list keeps the named towns (not km
+  the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold
+  into one line telling the trip searched ("Zagreb → Lisbon · Sat, Dec 19, 10:00 · 8 h a day · a
+  town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
+  which also keep it open as routes load, after a reload too), which Edit opens again and closes;
+  they stay open on an empty page, while searching
+  and after a failed search, and stay open once found when entered during the search. Save as city list keeps the named towns (not km
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that

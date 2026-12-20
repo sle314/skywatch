@@ -1,26 +1,31 @@
 import { useTranslations } from "next-intl";
-import type { ChangeEvent, ComponentProps } from "react";
+import type { ChangeEvent, ComponentProps, RefCallback, RefObject } from "react";
 import { DriveDays } from "@/trip/drive-days";
 import { PlaceField } from "@/trip/place-field";
 import {
   DepartureInput,
   DepartureToggle,
+  EditButton,
   FindButton,
   SettingLabel,
   SettingRow,
   SettingsActions,
+  SettingsArea,
   SettingsDrive,
   SettingsOptions,
   SettingsPanel,
   SettingsPlaces,
+  SettingsSummary,
   SpacingSlider,
   SpacingValue,
   StartOverButton,
   SwapButton,
+  TripSummaryLine,
 } from "@/trip/trip-settings.style";
 import { SPACING_KM } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
+const FORM_ID = "trip-settings";
 const DEPARTURE_ID = "trip-departure";
 const SPACING_LABEL = "trip-spacing-label";
 
@@ -32,8 +37,18 @@ interface Field {
 }
 
 /** The trip's places, its departure (or none), the hours driven each day and how far apart its
- * towns are. */
+ * towns are; once its routes are found, folded into a line telling the trip (`summary`), which
+ * Edit opens. */
 export function TripSettingsForm({
+  summary,
+  summaryRef,
+  open,
+  toggle,
+  toggleRef,
+  formRef,
+  onFormFocus,
+  startRef,
+  startClearRef,
   from,
   via,
   to,
@@ -53,6 +68,15 @@ export function TripSettingsForm({
   canStartOver,
   startOver,
 }: {
+  summary: string | null;
+  summaryRef: RefCallback<HTMLElement>;
+  open: boolean;
+  toggle: () => void;
+  toggleRef: RefObject<HTMLButtonElement | null>;
+  formRef: RefObject<HTMLElement | null>;
+  onFormFocus: () => void;
+  startRef: RefObject<HTMLInputElement | null>;
+  startClearRef: RefObject<HTMLButtonElement | null>;
   from: Field;
   via: Field;
   to: Field;
@@ -74,51 +98,73 @@ export function TripSettingsForm({
 }) {
   const t = useTranslations("trip");
   return (
-    <SettingsPanel label={t("settings")}>
-      <SettingsPlaces>
-        <PlaceField label={t("start")} searchLabel={t("startSearch")} {...from} />
-        <SwapButton label={t("swap")} onClick={swap} />
-        <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
-        <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
-      </SettingsPlaces>
-      <SettingsOptions>
-        <SettingRow>
-          <SettingLabel htmlFor={timed ? DEPARTURE_ID : undefined}>{t("departure")}</SettingLabel>
-          <DepartureToggle checked={timed} onChange={changeTimed}>
-            {t("timed")}
-          </DepartureToggle>
-          {timed && (
-            <DepartureInput
-              id={DEPARTURE_ID}
-              value={depart}
-              onChange={changeDepart}
-              onBlur={endDepart}
-            />
-          )}
-        </SettingRow>
-        <SettingRow>
-          <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>
-          <SpacingSlider
-            value={spacing}
-            min={SPACING_KM.min}
-            max={SPACING_KM.max}
-            step={SPACING_KM.step}
-            labelledBy={SPACING_LABEL}
-            onChange={changeSpacing}
-            onCommit={commitSpacing}
+    <SettingsArea>
+      {summary && (
+        <SettingsSummary ref={summaryRef}>
+          <TripSummaryLine>{summary}</TripSummaryLine>
+          <EditButton ref={toggleRef} expanded={open} controls={FORM_ID} onClick={toggle}>
+            {t("editTrip")}
+          </EditButton>
+        </SettingsSummary>
+      )}
+      <SettingsPanel
+        ref={formRef}
+        id={FORM_ID}
+        label={t("settings")}
+        hidden={!open}
+        onFocus={onFormFocus}
+      >
+        <SettingsPlaces>
+          <PlaceField
+            label={t("start")}
+            searchLabel={t("startSearch")}
+            inputRef={startRef}
+            clearRef={startClearRef}
+            {...from}
           />
-          <SpacingValue>{spacingText}</SpacingValue>
-        </SettingRow>
-        <SettingsDrive>
-          <DriveDays {...drive} />
-        </SettingsDrive>
-        <SettingsActions>
-          <FindButton disabled={!canFind} onClick={find}>
-            {t("find")}
-          </FindButton>
-          {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
-        </SettingsActions>
-      </SettingsOptions>
-    </SettingsPanel>
+          <SwapButton label={t("swap")} onClick={swap} />
+          <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
+          <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
+        </SettingsPlaces>
+        <SettingsOptions>
+          <SettingRow>
+            <SettingLabel htmlFor={timed ? DEPARTURE_ID : undefined}>{t("departure")}</SettingLabel>
+            <DepartureToggle checked={timed} onChange={changeTimed}>
+              {t("timed")}
+            </DepartureToggle>
+            {timed && (
+              <DepartureInput
+                id={DEPARTURE_ID}
+                value={depart}
+                onChange={changeDepart}
+                onBlur={endDepart}
+              />
+            )}
+          </SettingRow>
+          <SettingRow>
+            <SettingLabel id={SPACING_LABEL}>{t("spacing")}</SettingLabel>
+            <SpacingSlider
+              value={spacing}
+              min={SPACING_KM.min}
+              max={SPACING_KM.max}
+              step={SPACING_KM.step}
+              labelledBy={SPACING_LABEL}
+              onChange={changeSpacing}
+              onCommit={commitSpacing}
+            />
+            <SpacingValue>{spacingText}</SpacingValue>
+          </SettingRow>
+          <SettingsDrive>
+            <DriveDays {...drive} />
+          </SettingsDrive>
+          <SettingsActions>
+            <FindButton disabled={!canFind} onClick={find}>
+              {t("find")}
+            </FindButton>
+            {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
+          </SettingsActions>
+        </SettingsOptions>
+      </SettingsPanel>
+    </SettingsArea>
   );
 }

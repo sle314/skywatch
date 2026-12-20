@@ -1,5 +1,5 @@
 import { MapPin, X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 
 export function PlaceFieldRoot({ children }: { children: ReactNode }) {
@@ -27,9 +27,17 @@ export function PlaceName({ children }: { children: string }) {
   return <span className="min-w-0 flex-1 truncate text-sm font-medium">{children}</span>;
 }
 
-export function ClearPlace({ label, onClick }: { label: string; onClick: () => void }) {
+export function ClearPlace({
+  ref,
+  label,
+  onClick,
+}: {
+  ref?: Ref<HTMLButtonElement>;
+  label: string;
+  onClick: () => void;
+}) {
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+    <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
       <X aria-hidden="true" />
     </Button>
   );

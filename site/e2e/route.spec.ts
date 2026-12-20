@@ -16,6 +16,15 @@ async function choose(page: Page, field: string, query: string, label: string) {
 const spacingValue = (page: Page, text: string) =>
   page.getByRole("region", { name: trip.settings }).getByText(text, { exact: true });
 
+/** The line the settings fold into once the routes are found. */
+const summaryLine = (page: Page) => page.getByRole("main").getByText(/ · a town every \d+ km$/);
+
+/** Opens the settings folded once the routes are found, answering their region. */
+async function openSettings(page: Page) {
+  await page.getByRole("button", { name: trip.editTrip }).click();
+  return page.getByRole("region", { name: trip.settings });
+}
+
 const routeCards = (page: Page) =>
   page.getByRole("list", { name: trip.routes, exact: true }).getByRole("button");
 
@@ -87,6 +96,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(page).toHaveURL(/route=1/);
   await expect(stops(page).last()).toContainText("2,811 km");
 
+  await openSettings(page);
   const spacing = page.getByRole("slider", { name: trip.spacing });
   await spacing.focus();
   await page.keyboard.press("End");
@@ -110,12 +120,157 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   expect(openMeteo.forecasts).toBe(forecastRequests);
 });
 
+test("folds the settings into one line once routes are found", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto("/route");
+  const settings = page.getByRole("region", { name: trip.settings });
+  const edit = page.getByRole("button", { name: trip.editTrip });
+  await expect(settings).toBeVisible();
+  await expect(edit).toHaveCount(0);
+
+  await choose(page, trip.startSearch, "Zagreb", "Choose Zagreb, Croatia");
+  await choose(page, trip.endSearch, "Lisbon", "Choose Lisbon, Portugal");
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(summaryLine(page)).toHaveText(
+    "Zagreb → Lisbon · Sat, Dec 19, 10:00 · Non-stop · a town every 50 km",
+  );
+  await expect(settings).toHaveCount(0);
+  await expect(edit).toHaveAttribute("aria-expanded", "false");
+  // The fold hid Find, which had focus, so focus is on Edit, where the form was.
+  await expect(edit).toBeFocused();
+
+  await edit.click();
+  // One name, its state told by aria-expanded alone.
+  await expect(edit).toHaveAttribute("aria-expanded", "true");
+  await expect(edit).toBeFocused();
+  await expect(settings).toBeVisible();
+  // A setting changed stays open to change more, the line following the address.
+  await page.getByRole("slider", { name: trip.spacing }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/spacing=100/);
+  await expect(settings).toBeVisible();
+  await expect(summaryLine(page)).toHaveText(/ · a town every 100 km$/);
+  // Find with the same places folds it again.
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(settings).toHaveCount(0);
+  await expect(edit).toBeFocused();
+});
+
+test("keeps places chosen but not searched in an open form across a reload", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(routeCards(page)).toHaveCount(2);
+  const settings = await openSettings(page);
+  await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
+
+  await page.reload();
+  await expect(routeCards(page)).toHaveCount(2);
+  // The old routes show, the form stays open with the place to search, and the line says so.
+  await expect(settings).toBeVisible();
+  await expect(settings).toContainText("Oslo, Norway");
+  await expect(page.getByRole("button", { name: trip.find })).toBeEnabled();
+  const edit = page.getByRole("button", { name: trip.editTrip });
+  await edit.click();
+  await expect(settings).toHaveCount(0);
+  await expect(page.getByRole("main").getByText(/ · changes not searched yet$/)).toBeVisible();
+});
+
+test("leaves the focus be when the route view shows again", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.views.route }).click();
+  const edit = page.getByRole("button", { name: trip.editTrip });
+  await edit.focus();
+  // Hidden with the view while it holds the focus, Edit hasn't left the page.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.goForward();
+  await expect(edit).toBeVisible();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  expect(await page.evaluate(() => [document.activeElement === document.body, scrollY])).toEqual([
+    true,
+    0,
+  ]);
+});
+
+test("puts focus on the Start field when Edit goes with the routes", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  const edit = page.getByRole("button", { name: trip.editTrip });
+  await edit.focus();
+  // Another trip's routes, held on their way, take the summary with the old ones.
+  await page.route("**/api/routes", () => {});
+  await page.evaluate(() =>
+    window.history.pushState(
+      null,
+      "",
+      "/route?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
+    ),
+  );
+  await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear Lisbon" })).toBeFocused();
+});
+
+test("keeps the settings open while searching and after a failed search", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/routes", async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await page.goto(sharedTrip);
+  await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
+  const settings = page.getByRole("region", { name: trip.settings });
+  await expect(settings).toBeVisible();
+  // Entered while the search runs, the form stays open and focused once the routes are found.
+  const via = page.getByRole("searchbox", { name: trip.viaSearch });
+  await via.fill("Par");
+  answer();
+  await expect(summaryLine(page)).toBeVisible();
+  await expect(routeCards(page)).toHaveCount(2);
+  await expect(settings).toBeVisible();
+  await expect(via).toBeFocused();
+  await expect(via).toHaveValue("Par");
+  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+
+  const failing = await page.context().newPage();
+  await fakeOpenMeteo(failing);
+  await fakeRouteApi(failing, { routesError: "notConfigured" });
+  await failing.goto(sharedTrip);
+  await expect(failing.getByRole("main").getByRole("alert")).toHaveText(trip.notConfigured);
+  await expect(failing.getByRole("region", { name: trip.settings })).toBeVisible();
+  await expect(failing.getByRole("button", { name: trip.editTrip })).toHaveCount(0);
+});
+
 test("a shared trip loads by itself, and says where the forecast ends", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   // The fixtures' forecast ends with 2026-12-22 (UTC).
   await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00`);
   await expect(routeCards(page)).toHaveCount(2);
+  // Found by itself, the trip folds into its line; Edit shows the form as the link set it.
+  await expect(page.getByRole("region", { name: trip.settings })).toHaveCount(0);
+  await expect(summaryLine(page)).toHaveText(
+    "Zagreb → Lisbon · Tue, Dec 22, 12:00 · Non-stop · a town every 50 km",
+  );
+  await openSettings(page);
   await expect(page.getByText("Zagreb, Croatia")).toBeVisible();
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-22T12:00");
   const start = stops(page).first();
@@ -202,6 +357,7 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("row").last()).toContainText("2.4 mm");
 
   // Without a departure: every stop's weather at 09:00 (08:00 UTC, clear), by km from the start.
+  await openSettings(page);
   await page.getByRole("checkbox", { name: trip.timed }).uncheck();
   await expect(page).toHaveURL(/depart=none/);
   await expect(stops(page)).toHaveCount(55);
@@ -223,6 +379,7 @@ test("moves every arrival when another departure is typed", async ({ page }) => 
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page).last()).toContainText("11:40");
+  await openSettings(page);
   await page.getByLabel(trip.departure, { exact: true }).fill("2026-12-20T08:00");
   await expect(page).toHaveURL(/depart=2026-12-20T08%3A00/);
   const start = stops(page).first();
@@ -237,6 +394,7 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page).first()).toContainText(/\d mm/);
+  await openSettings(page);
   const timed = page.getByRole("checkbox", { name: trip.timed });
   await expect(timed).toBeChecked();
 
@@ -260,6 +418,8 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(stops(page).last()).toContainText("Oslo");
   await expect(list).not.toContainText(/\d mm/);
 
+  // Other places found, the form folds again.
+  await openSettings(page);
   await timed.check();
   await expect(page).not.toHaveURL(/depart=/);
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-19T10:00");
@@ -321,6 +481,7 @@ test("keeps the trip when switching views and between visits", async ({ page }) 
   await page.getByRole("button", { name: trip.find }).click();
   await expect(page).toHaveURL(address);
   await expect(stops(page)).toHaveCount(55);
+  await expect(summaryLine(page)).toBeVisible();
   expect(calls.routes).toBe(3);
 });
 
@@ -333,7 +494,7 @@ test("keeps the trip when the Route link is clicked on it", async ({ page }) => 
 
   await page.getByRole("link", { name: messages.views.route }).click();
   await expect(page).toHaveURL(address);
-  await expect(page.getByRole("main").getByText("Zagreb, Croatia")).toBeVisible();
+  await expect(summaryLine(page)).toContainText("Zagreb → Lisbon");
   await expect(routeCards(page)).toHaveCount(2);
   await expect(stops(page)).toHaveCount(55);
 });
@@ -348,14 +509,14 @@ test("keeps each tab's own trip when switching views", async ({ page, context })
   await fakeOpenMeteo(other);
   await fakeRouteApi(other);
   await other.goto(`${sharedTrip}&spacing=200`);
-  await expect(spacingValue(other, "200 km")).toBeVisible();
+  await expect(summaryLine(other)).toContainText("a town every 200 km");
 
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   await expect(page).toHaveURL(/from=Zagreb/);
   await expect(page).not.toHaveURL(/spacing=200/);
-  await expect(spacingValue(page, "50 km")).toBeVisible();
+  await expect(summaryLine(page)).toContainText("a town every 50 km");
 });
 
 test("keeps a shared link just opened over an older trip", async ({ page }) => {
@@ -364,13 +525,13 @@ test("keeps a shared link just opened over an older trip", async ({ page }) => {
   await page.goto(sharedTrip);
   await expect(stops(page)).toHaveCount(55);
   await page.goto(`${sharedTrip}&spacing=200`);
-  await expect(spacingValue(page, "200 km")).toBeVisible();
+  await expect(summaryLine(page)).toContainText("a town every 200 km");
 
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   await expect(page).toHaveURL(/spacing=200/);
-  await expect(spacingValue(page, "200 km")).toBeVisible();
+  await expect(summaryLine(page)).toContainText("a town every 200 km");
 });
 
 test("starts over with New trip", async ({ page }) => {
@@ -380,8 +541,13 @@ test("starts over with New trip", async ({ page }) => {
   await expect(stops(page)).toHaveCount(55);
   expect(await tripKept(page)).toContain("from=Zagreb");
 
+  await openSettings(page);
   await page.getByRole("button", { name: trip.newTrip }).click();
   await expect(page).toHaveURL(/\/route$/);
+  // New trip goes away with the trip, so focus goes to the Start search.
+  await expect(page.getByRole("searchbox", { name: trip.startSearch })).toBeFocused();
+  await expect(summaryLine(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveCount(0);
   await expect(page.getByRole("searchbox", { name: trip.startSearch })).toHaveValue("");
   await expect(page.getByRole("searchbox", { name: trip.endSearch })).toHaveValue("");
   await expect(routeCards(page)).toHaveCount(0);
@@ -510,6 +676,7 @@ test("opens a saved route's list as a route, its days ending where the list's da
   await saveRoute(page);
   await page.keyboard.press("Escape");
   // A destination picked but not searched is replaced too, though the list ends at Lisbon again.
+  await openSettings(page);
   await page.getByRole("button", { name: "Clear Lisbon" }).click();
   await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
 
@@ -523,9 +690,14 @@ test("opens a saved route's list as a route, its days ending where the list's da
   expect(address.get("depart")).toBe("2026-12-21T10:00");
   expect(address.get("drive")).toBeNull();
   expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(nights);
-  await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toBeVisible();
-  await expect(page.getByRole("main").getByText("Oslo, Norway")).toHaveCount(0);
   await expect(daySections(page)).toHaveCount(3);
+  // The trip opened folds once found, though the form was open over the same places.
+  await expect(summaryLine(page)).toHaveText(
+    "Zagreb → Lisbon · Mon, Dec 21, 10:00 · 2 nights chosen, otherwise non-stop · a town every 50 km",
+  );
+  const settings = await openSettings(page);
+  await expect(settings.getByText("Lisbon, Portugal")).toBeVisible();
+  await expect(settings.getByText("Oslo, Norway")).toHaveCount(0);
   expect([await nightOf(0), await nightOf(1)]).toEqual(nights);
   await expect(
     daySections(page)
@@ -575,7 +747,7 @@ test("spreads the drive over days, with a night on the way at the end of each", 
       .getByText(/^Night in /),
   ).toHaveCount(0);
   await expect(stops(page).last()).toContainText("Lisbon");
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   await expect(settings.getByRole("textbox", { name: "Hours driven on day 1" })).toHaveValue("4");
   await expect(settings.getByText("then 8 h a day, 2 more days")).toBeVisible();
 
@@ -605,7 +777,7 @@ test("writes the hours driven each day to the address, and drives without stops 
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page)).toHaveCount(55);
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   await settings.getByRole("button", { name: trip.addDriveDay }).click();
   await expect(page).toHaveURL(/drive=8(&|$)/);
   await expect(daySections(page)).toHaveCount(3);
@@ -642,7 +814,7 @@ test("moves the nights as hours are typed, without leaving the field or searchin
   await page.goto(`${sharedTrip}&drive=8`);
   const days = daySections(page);
   await expect(days).toHaveCount(3);
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   const day1 = settings.getByRole("textbox", { name: "Hours driven on day 1" });
   await day1.fill("4");
   await expect(page).toHaveURL(/drive=4(&|$)/);
@@ -686,7 +858,7 @@ test("shows the days side by side on a wide screen, each setting its own hours",
   await expect(page).toHaveURL(/drive=8%2C1.5%2C8(&|$)/);
   await expect(day2).toBeFocused();
   await expect(day2).toHaveValue("1.5");
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   await expect(settings.getByRole("textbox", { name: "Hours driven on day 2" })).toHaveValue("1.5");
 
   // Left blank, a day writes nothing and shows its hours again.
@@ -727,7 +899,7 @@ test("lays the settings across the top of the page", async ({ page }) => {
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(daySections(page)).toHaveCount(3);
-  const settings = await page.getByRole("region", { name: trip.settings }).boundingBox();
+  const settings = await (await openSettings(page)).boundingBox();
   const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
   const results = await stopsRegion(page).boundingBox();
   expect(settings && routes && settings.y + settings.height <= routes.y).toBe(true);
@@ -779,9 +951,7 @@ test("waits for typing to pause even when a keystroke leaves the hours as they w
   await expect(daySections(page)).toHaveCount(3);
   const addresses: string[] = [];
   page.on("framenavigated", (frame) => addresses.push(frame.url()));
-  const day1 = page
-    .getByRole("region", { name: trip.settings })
-    .getByRole("textbox", { name: "Hours driven on day 1" });
+  const day1 = (await openSettings(page)).getByRole("textbox", { name: "Hours driven on day 1" });
   await day1.fill("");
   // "6," reads as 6 h; each key comes before the pause after the last ends.
   await day1.pressSequentially("6,5", { delay: 150 });
@@ -809,8 +979,7 @@ test("lets hours typed in a day's section before going back give way to a later 
   await expect(page).toHaveURL(/drive=8%2C4%2C8(&|$)/);
 
   // Changed in the settings, the section shows it and never writes its old text back.
-  await page
-    .getByRole("region", { name: trip.settings })
+  await (await openSettings(page))
     .getByRole("textbox", { name: "Hours driven on day 2" })
     .fill("6");
   await expect(page).toHaveURL(/drive=8%2C6%2C8(&|$)/);
@@ -827,9 +996,7 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
-  const day1 = page
-    .getByRole("region", { name: trip.settings })
-    .getByRole("textbox", { name: "Hours driven on day 1" });
+  const day1 = (await openSettings(page)).getByRole("textbox", { name: "Hours driven on day 1" });
   await expect(day1).toHaveValue("8");
   await day1.fill("4");
   await page.goBack();
@@ -854,12 +1021,14 @@ test("keeps the nights chosen while the trip's start and destination stay", asyn
   await expect(page).toHaveURL(new RegExp(`${lyon}(&|$)`));
 
   // Swapped, the trip is the same road, so its nights stay.
+  await openSettings(page);
   await page.getByRole("button", { name: trip.swap }).click();
   await page.getByRole("button", { name: trip.find }).click();
   await expect(page).toHaveURL(/from=Lisbon.*to=Zagreb/);
   await expect(page).toHaveURL(new RegExp(`${lyon}(&|$)`));
 
-  // A new destination is another trip.
+  // A new destination is another trip; the swapped trip found folded the settings again.
+  await openSettings(page);
   await page.getByRole("button", { name: "Clear Zagreb" }).click();
   await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
   await page.getByRole("button", { name: trip.find }).click();
@@ -964,7 +1133,7 @@ test("chooses a night's town from the stops, each day ending there, and drops it
   await expect(daySections(page)).toHaveCount(4);
 
   // The settings' first row says where the day ends; its hours still set the days after.
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   await expect(settings.getByText(/^Ends at City 36: 4 h \d+ min$/)).toBeVisible();
   const day1 = settings.getByRole("textbox", {
     name: "Hours driven on day 1, which ends at City 36",
@@ -986,7 +1155,8 @@ test("chooses a night's town from the stops, each day ending there, and drops it
   expect(calls.routes).toBe(2);
 
   // Back to 8 h a day: choosing day 3's town, out of a day's reach from the start, keeps day 1
-  // as the hours made it, and day 2 runs on to the town.
+  // as the hours made it, and day 2 runs on to the town. Reloaded, the settings folded again.
+  await openSettings(page);
   await settings.getByRole("textbox", { name: "Hours driven on day 1" }).fill("8");
   await expect(page).toHaveURL(/drive=8(&|$)/);
   await expect(nightLine(page, 0)).toHaveText(byHours[0] ?? "");
@@ -1028,7 +1198,7 @@ test("runs day 1 on to day 2's first town chosen as its night, warning of the lo
       .first()
       .getByText(/^Long day: (8|9) h \d+ min driving$/),
   ).toBeVisible();
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   await expect(settings.getByText(new RegExp(`^Ends at ${name}: (8|9) h \\d+ min$`))).toBeVisible();
 });
 
@@ -1085,7 +1255,7 @@ test("keeps focus near a night removed with the button that goes with it", async
 
   // From the settings' row, onto that day's hours.
   await city36.click();
-  const settings = page.getByRole("region", { name: trip.settings });
+  const settings = await openSettings(page);
   await settings.getByRole("button", remove).click();
   await expect(page).not.toHaveURL(/night=/);
   await expect(settings.getByRole("textbox", { name: "Hours driven on day 1" })).toBeFocused();
@@ -1108,6 +1278,7 @@ test("keeps a chosen night as the spacing changes, listing it on its own where n
   const night = await cityNight(page, 37);
   await page.goto(`${sharedTrip}&${night}`);
   await expect(nightLine(page, 0)).toHaveText("Night in City 37 · leaves Sun 10:00");
+  await openSettings(page);
   const spacing = page.getByRole("slider", { name: trip.spacing });
   await spacing.focus();
   await page.keyboard.press("End");

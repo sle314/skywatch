@@ -10,6 +10,8 @@ import { routeListDraft } from "@/trip/route-list.helpers";
 import { hoursByStop, isChosenNight, stopsWithin, tripSpan } from "@/trip/stops";
 import { driveDays, stopTimes } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
+import { placesQuery } from "@/trip/trip-storage";
+import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summary.helpers";
 import {
   DRIVE_HOURS,
   departureInstant,
@@ -42,15 +44,17 @@ import {
   TOWNS_CREDITS,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
+import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import { useKeptTrip } from "@/trip/use-kept-trip";
 import { useNightFocus } from "@/trip/use-night-focus";
 import { useRouteStops } from "@/trip/use-route-stops";
+import { useSettingsFold } from "@/trip/use-settings-fold";
 import { useTripPlaces } from "@/trip/use-trip-places";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
-export function useTripWorkspace(t: GraphText) {
+export function useTripWorkspace(t: GraphText & SummaryText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   const router = useRouter();
@@ -213,10 +217,41 @@ export function useTripWorkspace(t: GraphText) {
   );
   const ready = Boolean(draft.from && draft.to);
   const changed = !samePlaces(draft, addressPlaces);
+  const routesFound = found.length > 0;
+  const fold = useSettingsFold({
+    found: routesFound,
+    places: placesQuery(addressPlaces),
+    changed,
+  });
+  // The summary goes when its routes do (searching again), the form opening in its place.
+  const routesGoneRef = useFocusHandoff(fold.start);
 
   return {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
     settings: {
+      // Told from the address, the trip searched, whatever is being edited; the nights counted
+      // from the address until the stops are placed, so it doesn't read "Non-stop" meanwhile.
+      summary: routesFound
+        ? foldedSummary(
+            tripSummary(
+              settings,
+              departure,
+              placed?.nights.length ?? settings.nights.length,
+              t,
+              timeZone,
+            ),
+            changed,
+            t,
+          )
+        : null,
+      summaryRef: routesGoneRef,
+      open: fold.open,
+      toggle: fold.toggle,
+      toggleRef: fold.toggleRef,
+      formRef: fold.formRef,
+      onFormFocus: fold.onFormFocus,
+      startRef: fold.startRef,
+      startClearRef: fold.startClearRef,
       from: places.field("from"),
       via: places.field("via"),
       to: places.field("to"),
@@ -256,6 +291,7 @@ export function useTripWorkspace(t: GraphText) {
         forget();
         places.clear();
         setDepartField(UNTOUCHED);
+        fold.onStartOver();
       },
       // Finding the same places again only retries a failed search.
       find: () => {
@@ -266,6 +302,7 @@ export function useTripWorkspace(t: GraphText) {
         const pinned = waiting ? current.depart : (current.depart ?? depart);
         const route = routeOnFind(draft, waiting);
         const nights = nightsOnFind(draft, waiting, current);
+        fold.onFind(changed);
         if (changed) go({ ...current, ...draft, depart: pinned, route, nights });
         else if (routes.status === "failed") routes.retry();
       },

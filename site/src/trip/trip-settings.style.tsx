@@ -1,15 +1,95 @@
-import { ArrowDownUp, ArrowLeftRight, RotateCcw, Search } from "lucide-react";
-import type { ChangeEvent, ReactNode } from "react";
+import {
+  ArrowDownUp,
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw,
+  Search,
+} from "lucide-react";
+import type { ChangeEvent, ReactNode, Ref, RefCallback } from "react";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Slider } from "@/shared/ui/slider";
 
+export function SettingsArea({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-3">{children}</div>;
+}
+
+/** The trip searched, in one line, with the button that opens its settings under it. */
+export function SettingsSummary({
+  ref,
+  children,
+}: {
+  ref: RefCallback<HTMLElement>;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      ref={ref}
+      className="flex items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10"
+    >
+      {children}
+    </div>
+  );
+}
+
+export function TripSummaryLine({ children }: { children: string }) {
+  return <p className="min-w-0 flex-1 text-sm font-medium">{children}</p>;
+}
+
+export function EditButton({
+  ref,
+  expanded,
+  controls,
+  onClick,
+  children,
+}: {
+  ref: Ref<HTMLButtonElement>;
+  expanded: boolean;
+  controls: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      ref={ref}
+      variant="outline"
+      size="sm"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onClick={onClick}
+    >
+      {children}
+      {expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+    </Button>
+  );
+}
+
 /** The settings across the page's width, laid out by its own width: stacked on phones, each
- * group's fields side by side on wide screens. */
-export function SettingsPanel({ label, children }: { label: string; children: ReactNode }) {
+ * group's fields side by side on wide screens. Kept mounted while folded, so what is typed in it
+ * stays. */
+export function SettingsPanel({
+  ref,
+  id,
+  label,
+  hidden,
+  onFocus,
+  children,
+}: {
+  ref: Ref<HTMLElement>;
+  id: string;
+  label: string;
+  hidden: boolean;
+  onFocus: () => void;
+  children: ReactNode;
+}) {
   return (
     <section
+      ref={ref}
+      id={id}
       aria-label={label}
+      hidden={hidden}
+      onFocus={onFocus}
       className="@container flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10"
     >
       {children}

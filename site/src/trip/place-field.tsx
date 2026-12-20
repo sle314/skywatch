@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { CitySearch } from "@/cities/city-search";
 import {
   ClearPlace,
@@ -16,6 +17,8 @@ export function PlaceField({
   clearLabel,
   pick,
   clear,
+  inputRef,
+  clearRef,
 }: {
   label: string;
   searchLabel: string;
@@ -23,6 +26,10 @@ export function PlaceField({
   clearLabel: string;
   pick: (city: City) => void;
   clear: () => void;
+  /** The search's input, while it shows. */
+  inputRef?: Ref<HTMLInputElement>;
+  /** Its Clear button, while the place chosen shows. */
+  clearRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <PlaceFieldRoot>
@@ -30,10 +37,10 @@ export function PlaceField({
       {place ? (
         <PlaceChip>
           <PlaceName>{place}</PlaceName>
-          <ClearPlace label={clearLabel} onClick={clear} />
+          <ClearPlace ref={clearRef} label={clearLabel} onClick={clear} />
         </PlaceChip>
       ) : (
-        <CitySearch onPick={pick} label={searchLabel} choose />
+        <CitySearch onPick={pick} label={searchLabel} inputRef={inputRef} choose />
       )}
     </PlaceFieldRoot>
   );
