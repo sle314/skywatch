@@ -1,3 +1,4 @@
+import { recallCityList } from "@/cities/city-lists";
 import { coordinates } from "@/cities/coordinates";
 import type { SavedCityList } from "@/cities/list-validation";
 import { loadedStart, loadedTrip, type WorkingTrip } from "@/cities/working-trip";
@@ -52,6 +53,13 @@ export function listOpening(view: ForecastView, list: SavedCityList, today: Date
 /** The page at `path`, opened on `date` when there is one. */
 export const dateHref = (path: string, date: string | null) =>
   date ? `${path}?date=${date}` : path;
+
+/** A saved list opened in Compare cities from another page: the trip it becomes (a copy, so
+ * changing it never changes the list) and the address to go to, on its first day. */
+export function compareOpening(list: SavedCityList, today: Date) {
+  const { trip, date } = listOpening("compare", { ...list, cities: recallCityList(list) }, today);
+  return { trip, href: dateHref("/", date) };
+}
 
 /** The day the address asks for; the comparison falls back to the trip's own first day, so
  * coming back from another view shows the trip where it was. */

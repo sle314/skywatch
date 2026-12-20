@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   askedDate,
+  compareOpening,
   dateHref,
   dateToKeep,
   daysToReach,
@@ -102,6 +103,30 @@ describe("listOpening", () => {
     const opened = listOpening("compare", { ...list, cities: [lisbon, oslo] }, today);
     expect(opened.trip).toEqual({ cities: [lisbon, oslo] });
     expect(opened.date).toBe("2026-12-25");
+  });
+});
+
+describe("compareOpening", () => {
+  const today = new Date(2026, 11, 19, 9);
+  const list = {
+    id: "l",
+    name: "Trip",
+    cities: [lisbon, { ...oslo, day: 2 }],
+    start: "2026-12-01",
+  };
+
+  it("opens a list in the comparison on its first day, moved within the forecast", () => {
+    const opened = compareOpening(list, today);
+    expect(opened).toEqual({
+      trip: { cities: list.cities, start: "2026-12-19" },
+      href: "/?date=2026-12-19",
+    });
+    // A copy: changing the trip never changes the list.
+    expect(opened.trip.cities[1]).not.toBe(list.cities[1]);
+  });
+
+  it("opens a list without a first day on the comparison's own day", () => {
+    expect(compareOpening({ ...list, start: undefined }, today).href).toBe("/");
   });
 });
 
