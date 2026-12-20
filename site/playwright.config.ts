@@ -18,5 +18,8 @@ export default defineConfig({
     url: "http://localhost:3100",
     // Never test a server left running from an older build.
     reuseExistingServer: false,
+    // Accounts stay off even when .env.local holds their keys: Next keeps a variable already in
+    // the environment, even an empty one, over .env.local, and an empty one counts as unset.
+    env: { AUTH_SECRET: "", AUTH_GOOGLE_ID: "", AUTH_GOOGLE_SECRET: "", DATABASE_URL: "" },
   },
 });

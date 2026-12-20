@@ -4,8 +4,9 @@ Skywatch shows the coming days' weather for many cities side by side, five times
 from Open-Meteo's free forecast, and the weather along a driving route. It runs in the browser:
 the cities and saved city lists live in its `localStorage`, and there is no database. The only
 server code is two route handlers that call the routing and place services for the route
-forecast. What it is for is in
-`docs/product.md`, how to run it in `README.md`, ideas for later in `docs/ideas.md`.
+forecast, and Google sign-in (Auth.js at `/api/auth`), offered only when its keys are set. What
+it is for is in `docs/product.md`, how to run it in `README.md`, ideas for later in
+`docs/ideas.md`.
 
 | Part    | What    | Stack                                                            |
 | ------- | ------- | ---------------------------------------------------------------- |
@@ -104,6 +105,19 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   (`site/db/migrate.ts`, logic in `accounts/migrations.ts`). Unit tests fake the `Db` or
   Neon's `fetch`; `scripts/db-check.sh` (Docker, opt-in, not in CI) runs the contract and the
   migrations against a throwaway Postgres: run it after changing SQL or a migration.
+- Google sign-in (saved lists don't use it yet): Auth.js (`next-auth` v5), wired in
+  `site/src/accounts/auth.ts` (server only, JWT sessions in an encrypted cookie, no database
+  adapter, scopes `openid profile`); its callbacks are pure functions in `auth.helpers.ts`,
+  tested without loading Auth.js. The owner id is `google:<Google's sub>`, from
+  `account.providerAccountId`, never `token.sub` (a new random id at each sign-in without an
+  adapter). Server code asks `currentOwner()` / `accountState()` (`accounts/session.ts`), which
+  answer null / off without calling `auth()` unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`,
+  `AUTH_GOOGLE_SECRET` and `DATABASE_URL` are all set, and signed out (logged as
+  `session_read_failed`) when `auth()` throws; tests mock `accounts/auth.ts`. Reading
+  the session is request-time: keep it behind `connection()` and a `<Suspense>` boundary, as
+  the header's `AccountMenu` does. Auth.js's own unstyled pages are never shown: `pages` sends
+  them to `/`, where a failed or cancelled sign-in's `?error=` shows a dismissible notice beside
+  the sign-in button. e2e runs with the four variables empty.
 - Ask before adding a dependency.
 
 ## Site components

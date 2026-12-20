@@ -25,3 +25,23 @@ test("an unknown address shows the not-found page", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: messages.notFound.title })).toBeVisible();
 });
+
+test("without the account variables there is no sign-in", async ({ page, request }) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: messages.forecast.compareTitle })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Change theme/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: messages.account.signIn })).toHaveCount(0);
+  for (const path of ["session", "providers", "signin", "error"]) {
+    expect((await request.get(`/api/auth/${path}`)).status()).toBe(404);
+  }
+});
+
+test("without the account variables a sign-in error in the address shows nothing", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/?error=OAuthCallbackError");
+  await expect(page.getByRole("heading", { name: messages.forecast.compareTitle })).toBeVisible();
+  await expect(page.getByText(messages.account.signInFailed)).toHaveCount(0);
+});

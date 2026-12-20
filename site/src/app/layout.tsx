@@ -36,6 +36,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     cities,
     savedLists,
     trip,
+    account,
   } = await getMessages();
   return (
     <RootHtml sans={sans} mono={mono}>
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             cities,
             savedLists,
             trip,
+            account,
           }}
         >
           <SiteHeader />

@@ -7,6 +7,13 @@
     "toggle": "Change theme: {current}",
     "name": "{theme, select, light {Light theme} dark {Dark theme} other {System theme}}"
   },
+  "account": {
+    "signIn": "Sign in with Google",
+    "signOut": "Sign out",
+    "signedIn": "Signed in",
+    "signInFailed": "Sign-in was cancelled or failed. Try again.",
+    "dismiss": "Dismiss"
+  },
   "notFound": {
     "title": "Not found",
     "body": "There is nothing at this address.",

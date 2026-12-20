@@ -101,6 +101,37 @@ Once per database:
 A migration is a new `site/db/migrations/NNNN_name.sql`, applied in name order, each in its own
 transaction; never edit one already applied.
 
+### Google sign-in
+
+The header offers "Sign in with Google" ([Auth.js](https://authjs.dev/), `next-auth` v5) once
+all four account variables are set; with any one missing there is no sign-in and `/api/auth`
+answers 404. Sessions live in an encrypted cookie only (no database tables), for 30 days from
+signing in. Google is asked for `openid profile` only: the account is known by Google's own id
+for the person, and no email address is received.
+
+| Variable | Does |
+|---|---|
+| `AUTH_SECRET` | encrypts the session cookie; `npx auth secret` or `openssl rand -base64 33` |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | the Google OAuth client |
+| `AUTH_TRUST_HOST` | `true` for a local `pnpm start` with the keys set; `pnpm dev` and Vercel need none |
+
+Once:
+
+1. In the Google Cloud console, set up the OAuth consent screen: external, the app's name and a
+   support email, scopes `openid` and `profile` only. Set its publishing status to "In
+   production" (while "Testing", only listed test users can sign in; these scopes need no
+   verification by Google).
+2. Create an OAuth client of type Web application with the redirect URIs
+   `http://localhost:3000/api/auth/callback/google` and
+   `https://<vercel domain>/api/auth/callback/google`. Google takes no wildcards, so a Preview
+   deployment can sign in only on a fixed preview domain added there too.
+3. Put `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (with `DATABASE_URL`, above) in
+   `site/.env.local` and in the Vercel project's environment variables for Production, then
+   redeploy.
+
+The e2e tests always run with the four variables empty (`playwright.config.ts`), so they check
+the site without sign-in even where `.env.local` holds the keys.
+
 ## Deploy
 
 A push to `main` runs the checks, then `.github/workflows/deploy.yml` builds on Vercel and
