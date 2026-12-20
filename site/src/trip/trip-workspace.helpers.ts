@@ -126,6 +126,20 @@ export function routeOnFind(draft: Places, waiting: Waiting | null): number {
   return waiting && samePlaces(draft, waiting) ? waiting.route : 0;
 }
 
+/** The nights Find routes searches with: those of the trip they were chosen on (a kept trip
+ * waiting for Find, else the address's) while its start and destination stay, either way round,
+ * as a new stop on the way, route or spacing keeps them on the same trip; none for a new start or
+ * destination, whose route the old nights wouldn't lie on. Swapped, each night's pass swaps too,
+ * as the way out becomes the way back; without a stop on the way there is only one. */
+export function nightsOnFind(
+  draft: Places,
+  trip: Pick<TripSettings, "from" | "to" | "nights">,
+): TripSettings["nights"] {
+  if (sameSpot(draft.from, trip.from) && sameSpot(draft.to, trip.to)) return trip.nights;
+  if (!sameSpot(draft.from, trip.to) || !sameSpot(draft.to, trip.from)) return [];
+  return trip.nights.map((night) => ({ ...night, back: draft.via !== null && !night.back }));
+}
+
 /** "Zagreb, Croatia" */
 export function placeText(place: City): string {
   return place.country ? `${place.name}, ${place.country}` : place.name;

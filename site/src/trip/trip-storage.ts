@@ -86,8 +86,8 @@ export function queryToRestore(
 }
 
 /** A kept trip's places held out of its address for Find routes, with the route picked among
- * the ones found for them. */
-export type Waiting = Pick<TripSettings, "from" | "via" | "to" | "route">;
+ * the ones found for them and the nights chosen on it. */
+export type Waiting = Pick<TripSettings, "from" | "via" | "to" | "route" | "nights">;
 
 /** A kept trip as the route view brings it back: its address query, and what is held out of it
  * for Find routes (null when nothing is). */
@@ -103,16 +103,16 @@ export function holdUnsearched(query: string, holdsRoutes: (points: LatLon[]) =>
   const settings = parseTrip(new URLSearchParams(query));
   const points = routePoints(settings);
   if (points === null || holdsRoutes(points)) return { query, waiting: null };
-  const { from, via, to, route } = settings;
-  const rest = { ...settings, from: null, via: null, to: null, route: 0 };
-  return { query: tripQuery(rest), waiting: { from, via, to, route } };
+  const { from, via, to, route, nights } = settings;
+  const rest = { ...settings, from: null, via: null, to: null, route: 0, nights: [] };
+  return { query: tripQuery(rest), waiting: { from, via, to, route, nights } };
 }
 
 /** The kept trip still coming back, or null once the address shows it or names a place, even one
  * that can't be read: that address is shown as it is, never the trip shown before. */
 export function stillRestoring(
   restored: string | null,
-  address: Pick<URLSearchParams, "has" | "get">,
+  address: Pick<URLSearchParams, "has" | "get" | "getAll">,
 ): string | null {
   if (namesPlace(address) || restored === tripQuery(parseTrip(address))) return null;
   return restored;

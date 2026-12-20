@@ -20,6 +20,7 @@ import { parseTrip } from "@/trip/trip-url";
 
 const query =
   "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
+const night = "night=Lyon%2CFrance%2C45.76%2C4.83";
 
 function memoryStorage(): TripStorage {
   const items = new Map<string, string>();
@@ -97,6 +98,16 @@ describe("an address with no place", () => {
       to: { name: "Lisbon" },
       depart: null,
     });
+  });
+
+  it("counts nights alone as naming no place, so the kept trip comes back with its own", () => {
+    const kept = stores();
+    saveTrip(kept, `${query}&night=Bordeaux%2CFrance%2C44.84%2C-0.58`);
+    expect(namesPlace(address(night))).toBe(false);
+    const restored = queryToRestore(address(night), kept, now);
+    expect(parseTrip(new URLSearchParams(restored ?? "")).nights).toEqual([
+      { place: expect.objectContaining({ name: "Bordeaux" }), back: false },
+    ]);
   });
 
   it("stays as it is when nothing is kept", () => {
@@ -181,6 +192,14 @@ describe("stillRestoring", () => {
     expect(stillRestoring("spacing=100", new URLSearchParams())).toBe("spacing=100");
     expect(stillRestoring("", new URLSearchParams())).toBeNull();
   });
+
+  it("drops a trip coming back once the address shows it, nights and all", () => {
+    const trip = `${query}&${night}`;
+    expect(stillRestoring(trip, new URLSearchParams(night))).toBe(trip);
+    expect(
+      stillRestoring(`spacing=100&${night}`, new URLSearchParams(`spacing=100&${night}`)),
+    ).toBeNull();
+  });
 });
 
 describe("holdUnsearched", () => {
@@ -203,7 +222,18 @@ describe("holdUnsearched", () => {
       via: null,
       to: { name: "Lisbon" },
       route: 1,
+      nights: [],
     });
+  });
+
+  it("holds the nights back with the places, and keeps them when the trip comes back whole", () => {
+    const withNight = `${trip}&${night}`;
+    const { query: rest, waiting } = holdUnsearched(withNight, () => false);
+    expect(rest).toBe("depart=2026-12-22T12%3A00&spacing=100");
+    expect(waiting?.nights).toEqual([
+      { place: expect.objectContaining({ name: "Lyon" }), back: false },
+    ]);
+    expect(holdUnsearched(withNight, () => true)).toEqual({ query: withNight, waiting: null });
   });
 
   it("brings back a trip with no route to search whole", () => {

@@ -80,6 +80,7 @@ describe("parseTrip and tripQuery", () => {
       spacing: 75,
       route: 1,
       drive: [4, 8.5, 3],
+      nights: [],
     };
     const query = tripQuery(settings);
     expect(query).toBe(
@@ -110,6 +111,7 @@ describe("parseTrip and tripQuery", () => {
       spacing: SPACING_KM.default,
       route: 0,
       drive: [],
+      nights: [],
     });
     const odd = parseTrip(new URLSearchParams("spacing=1000&route=-1&depart=tomorrow"));
     expect(odd).toMatchObject({ spacing: SPACING_KM.max, route: 0, depart: null });
@@ -148,6 +150,47 @@ describe("parseTrip and tripQuery", () => {
       null,
       null,
     ]);
+  });
+
+  it("reads the nights chosen, in the order given, with the pass on the way back", () => {
+    const lyon = {
+      ...zagreb,
+      id: "45.76-4.83",
+      name: "Lyon",
+      country: "France",
+      latitude: 45.76,
+      longitude: 4.83,
+    };
+    const nights = [
+      { place: lyon, back: false },
+      { place: lisbon, back: true },
+      { place: zagreb, back: false },
+    ];
+    const query = tripQuery({ ...parseTrip(new URLSearchParams()), nights });
+    expect(query).toBe(
+      "night=Lyon%2CFrance%2C45.76%2C4.83&night=Lisbon%2CPortugal%2C38.71667%2C-9.13333%2C2" +
+        "&night=Zagreb%2CCroatia%2C45.81444%2C15.97798",
+    );
+    expect(parseTrip(new URLSearchParams(query)).nights).toEqual(nights);
+  });
+
+  it("drops a night that isn't a place, and any field after a place but the way back's", () => {
+    const read = (query: string) => parseTrip(new URLSearchParams(query)).nights;
+    expect(read("night=Lyon&night=Lyon,France,95,4.83&night=")).toEqual([]);
+    expect(read("night=Lyon,France,45.76,4.83,3")).toEqual([
+      { place: expect.objectContaining({ name: "Lyon", latitude: 45.76 }), back: false },
+    ]);
+    // A name with a comma is still read as one, not as a place with a field after it.
+    expect(read("night=Saint,Lyon,France,45.76,4.83")).toEqual([
+      { place: expect.objectContaining({ name: "Saint,Lyon", country: "France" }), back: false },
+    ]);
+  });
+
+  it("keeps at most a night for each day the address keeps", () => {
+    const many = Array.from({ length: 20 }, (_, index) => `night=Town ${index},FR,45,${index}`);
+    const nights = parseTrip(new URLSearchParams(many.join("&"))).nights;
+    expect(nights).toHaveLength(14);
+    expect(nights[13]?.place.name).toBe("Town 13");
   });
 
   it("keeps reading a link without depart as leaving at the next full hour", () => {
@@ -244,6 +287,13 @@ describe("a kept trip", () => {
     const restored = restoredQuery(`${kept}&depart=none`, now);
     expect(restored).toContain("depart=none");
     expect(parseTrip(new URLSearchParams(restored))).toMatchObject({ timed: false, depart: null });
+  });
+
+  it("keeps the nights chosen", () => {
+    const restored = restoredQuery(`${kept}&night=Lyon%2CFrance%2C45.76%2C4.83%2C2`, now);
+    expect(parseTrip(new URLSearchParams(restored)).nights).toEqual([
+      { place: expect.objectContaining({ name: "Lyon" }), back: true },
+    ]);
   });
 
   it("is a trip only when it names a place", () => {

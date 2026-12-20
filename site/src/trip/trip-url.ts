@@ -5,7 +5,9 @@ import type { City } from "@/weather/types";
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
 // ?from=Zagreb,Croatia,45.81444,15.97798&to=…&via=…&depart=2026-12-20T08:00&spacing=50&route=1
 // (depart=none for a trip without a departure; no depart at all means the next full hour),
-// and &drive=4,8,3 for the hours driven each day (none: without overnight stops).
+// and &drive=4,8,3 for the hours driven each day (none: without overnight stops), and a
+// &night=Lyon,France,45.76,4.83 per place a night is chosen at (",2" after it: on the way back
+// from the stop on the way, for a route that turns back there).
 
 export const SPACING_KM = { min: 25, max: 200, step: 25, default: 50 } as const;
 
@@ -26,10 +28,20 @@ export interface TripSettings {
   route: number;
   /** Hours driven each day, the last repeating for later days; empty to drive without stops. */
   drive: number[];
+  /** Places chosen to spend a night at, at most `DRIVE_HOURS.days`. */
+  nights: TripNight[];
+}
+
+/** A place chosen to spend a night at; `back` when it is the pass on the way back from the stop
+ * on the way, for a route that turns back there and passes it twice. */
+export interface TripNight {
+  place: City;
+  back: boolean;
 }
 
 interface Params {
   get(name: string): string | null;
+  getAll(name: string): string[];
 }
 
 const coordinate = (value: number) => String(Math.round(value * 100_000) / 100_000);
@@ -57,6 +69,24 @@ export function parsePlace(value: string | null): City | null {
   const onEarth = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
   if (!name || !onEarth) return null;
   return { id: `${latitude}-${longitude}`, name, country: country.trim(), latitude, longitude };
+}
+
+/** The night's field after its place for the pass on the way back. */
+const BACK = "2";
+
+const nightParam = (night: TripNight) =>
+  night.back ? `${placeParam(night.place)},${BACK}` : placeParam(night.place);
+
+/** A night's place, read with its pass when a field follows the place's coordinates; any field
+ * there other than the way back's is dropped. */
+function parseNight(value: string): TripNight | null {
+  const cut = value.lastIndexOf(",");
+  const before = cut < 0 ? null : parsePlace(value.slice(0, cut));
+  if (before && value.split(",").length > 4) {
+    return { place: before, back: value.slice(cut + 1) === BACK };
+  }
+  const place = parsePlace(value);
+  return place ? { place, back: false } : null;
 }
 
 const UNTIMED = "none";
@@ -111,6 +141,11 @@ export function parseTrip(params: Params): TripSettings {
     spacing: spacingOf(params.get("spacing")),
     route: wholeNumber(params.get("route")) ?? 0,
     drive: driveOf(params.get("drive")),
+    nights: params
+      .getAll("night")
+      .map(parseNight)
+      .filter((night) => night !== null)
+      .slice(0, DRIVE_HOURS.days),
   };
 }
 
@@ -125,6 +160,7 @@ export function tripQuery(settings: TripSettings): string {
   if (settings.spacing !== SPACING_KM.default) params.set("spacing", String(settings.spacing));
   if (settings.route > 0) params.set("route", String(settings.route));
   if (settings.drive.length > 0) params.set("drive", settings.drive.join(","));
+  for (const night of settings.nights) params.append("night", nightParam(night));
   return params.toString();
 }
 

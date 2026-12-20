@@ -46,6 +46,7 @@ import {
   departureToKeep,
   departureTyped,
   driveNote,
+  nightsOnFind,
   type Places,
   placesOf,
   placeText,
@@ -293,7 +294,8 @@ export function useTripWorkspace(t: GraphText) {
         // for this keep its departure as it was, "the next full hour" included.
         const pinned = waiting ? current.depart : (current.depart ?? depart);
         const route = routeOnFind(draft, waiting);
-        if (changed) go({ ...current, ...draft, depart: pinned, route });
+        const nights = nightsOnFind(draft, waiting ?? settings);
+        if (changed) go({ ...current, ...draft, depart: pinned, route, nights });
         else if (routes.status === "failed") routes.retry();
       },
     },

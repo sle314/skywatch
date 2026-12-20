@@ -11,6 +11,7 @@ import {
   departureTyped,
   driveNote,
   durationText,
+  nightsOnFind,
   placesOf,
   placeText,
   routeCards,
@@ -53,6 +54,47 @@ describe("sameSpot and samePlaces", () => {
   });
 });
 
+describe("nightsOnFind", () => {
+  const zagreb = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
+  const lisbon = { ...zagreb, id: "l", name: "Lisbon", latitude: 38.72, longitude: -9.13 };
+  const lyon = { ...zagreb, id: "y", name: "Lyon", latitude: 45.76, longitude: 4.83 };
+  const oslo = { ...zagreb, id: "o", name: "Oslo", latitude: 59.91, longitude: 10.75 };
+  const nights = [{ place: lyon, back: false }];
+  const trip = { from: zagreb, to: lisbon, nights };
+
+  it("keeps the nights for the same start and destination, either way round", () => {
+    expect(nightsOnFind({ from: zagreb, via: null, to: lisbon }, trip)).toBe(nights);
+    expect(nightsOnFind({ from: lisbon, via: null, to: zagreb }, trip)).toEqual(nights);
+  });
+
+  it("swaps each night's pass when the start and destination swap round a stop on the way", () => {
+    const passes = [
+      { place: lyon, back: false },
+      { place: oslo, back: true },
+    ];
+    const turning = { from: zagreb, to: lisbon, nights: passes };
+    expect(nightsOnFind({ from: lisbon, via: oslo, to: zagreb }, turning)).toEqual([
+      { place: lyon, back: true },
+      { place: oslo, back: false },
+    ]);
+    expect(nightsOnFind({ from: zagreb, via: oslo, to: lisbon }, turning)).toBe(passes);
+    // Without a stop on the way the route passes each place once.
+    expect(nightsOnFind({ from: lisbon, via: null, to: zagreb }, turning)).toEqual([
+      { place: lyon, back: false },
+      { place: oslo, back: false },
+    ]);
+  });
+
+  it("keeps them for a new stop on the way", () => {
+    expect(nightsOnFind({ from: zagreb, via: oslo, to: lisbon }, trip)).toBe(nights);
+  });
+
+  it("drops them for a new start or destination", () => {
+    expect(nightsOnFind({ from: zagreb, via: null, to: oslo }, trip)).toEqual([]);
+    expect(nightsOnFind({ from: oslo, via: null, to: lisbon }, trip)).toEqual([]);
+  });
+});
+
 describe("placesOf and routeOnFind", () => {
   const zagreb = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
   const lisbon = {
@@ -62,7 +104,7 @@ describe("placesOf and routeOnFind", () => {
     latitude: 38.72,
     longitude: -9.13,
   };
-  const waiting = { from: zagreb, via: null, to: lisbon, route: 2 };
+  const waiting = { from: zagreb, via: null, to: lisbon, route: 2, nights: [] };
 
   it("takes only the places", () => {
     expect(placesOf(waiting)).toEqual({ from: zagreb, via: null, to: lisbon });

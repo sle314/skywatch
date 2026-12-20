@@ -761,6 +761,30 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await expect(page).toHaveURL(/drive=4(&|$)/);
 });
 
+test("keeps the nights chosen while the trip's start and destination stay", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  const lyon = "night=Lyon%2CFrance%2C45.76%2C4.83";
+  await page.goto(`${sharedTrip}&${lyon}`);
+  await expect(stops(page)).toHaveCount(55);
+  await page.reload();
+  await expect(stops(page)).toHaveCount(55);
+  await expect(page).toHaveURL(new RegExp(`${lyon}(&|$)`));
+
+  // Swapped, the trip is the same road, so its nights stay.
+  await page.getByRole("button", { name: trip.swap }).click();
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(page).toHaveURL(/from=Lisbon.*to=Zagreb/);
+  await expect(page).toHaveURL(new RegExp(`${lyon}(&|$)`));
+
+  // A new destination is another trip.
+  await page.getByRole("button", { name: "Clear Zagreb" }).click();
+  await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(page).toHaveURL(/to=Oslo/);
+  await expect(page).not.toHaveURL(/night=/);
+});
+
 test("keeps places picked but not searched when the route page is dropped from memory", async ({
   page,
 }) => {
