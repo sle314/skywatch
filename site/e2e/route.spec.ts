@@ -616,6 +616,127 @@ test("moves the nights as hours are typed, without leaving the field or searchin
   await expect(day1).toHaveValue("10");
 });
 
+test("shows the days side by side on a wide screen, each setting its own hours", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  const calls = await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  const days = daySections(page);
+  await expect(days).toHaveCount(3);
+  const first = await days.first().boundingBox();
+  const second = await days.nth(1).boundingBox();
+  expect(second?.y).toBe(first?.y);
+  expect(second && first && second.x > first.x + first.width).toBe(true);
+
+  const day2 = days.nth(1).getByRole("textbox", { name: "Hours driven on day 2, in its section" });
+  await expect(day2).toHaveValue("8");
+  // Worked out from the hours when the input took focus, so typing on after a write that
+  // lengthens the trip writes what the visitor means.
+  await day2.fill("1");
+  await expect(page).toHaveURL(/drive=8%2C1%2C8(&|$)/);
+  await expect(days).toHaveCount(4);
+  await day2.press("End");
+  await day2.press(".");
+  await day2.press("5");
+  await expect(page).toHaveURL(/drive=8%2C1.5%2C8(&|$)/);
+  await expect(day2).toBeFocused();
+  await expect(day2).toHaveValue("1.5");
+  const settings = page.getByRole("region", { name: trip.settings });
+  await expect(settings.getByRole("textbox", { name: "Hours driven on day 2" })).toHaveValue("1.5");
+
+  // Left blank, a day writes nothing and shows its hours again.
+  await day2.fill("");
+  await day2.blur();
+  await expect(day2).toHaveValue("1.5");
+  await expect(page).toHaveURL(/drive=8%2C1.5%2C8(&|$)/);
+  expect(calls.routes).toBe(1);
+});
+
+test("splits a trip without stops from its results on a phone, keeping the input", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  const calls = await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  await expect(daySections(page)).toHaveCount(0);
+  await expect(stopsRegion(page).getByRole("textbox")).toHaveAccessibleName(trip.dayHoursEvery);
+  // Day 1's input, named for its day once the trip is split.
+  const hours = stopsRegion(page).getByRole("textbox").first();
+  await expect(hours).toHaveValue("");
+  await expect(hours).toHaveAttribute("placeholder", trip.dayHoursNonStop);
+
+  await hours.fill("4");
+  await expect(page).toHaveURL(/drive=4(&|$)/);
+  await expect.poll(() => daySections(page).count()).toBeGreaterThan(3);
+  await hours.press("End");
+  await hours.press(".");
+  await hours.press("5");
+  await expect(page).toHaveURL(/drive=4.5(&|$)/);
+  await expect(hours).toBeFocused();
+  await expect(hours).toHaveValue("4.5");
+
+  // Blank and Enter drive without stops again, still in the same input.
+  await hours.fill("");
+  await hours.press("Enter");
+  await expect(page).not.toHaveURL(/drive=/);
+  await expect(daySections(page)).toHaveCount(0);
+  await expect(hours).toBeFocused();
+  expect(calls.routes).toBe(1);
+});
+
+test("waits for typing to pause even when a keystroke leaves the hours as they were", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  const addresses: string[] = [];
+  page.on("framenavigated", (frame) => addresses.push(frame.url()));
+  const day1 = page
+    .getByRole("region", { name: trip.settings })
+    .getByRole("textbox", { name: "Hours driven on day 1" });
+  await day1.fill("");
+  // "6," reads as 6 h; each key comes before the pause after the last ends.
+  await day1.pressSequentially("6,5", { delay: 150 });
+  await expect(page).toHaveURL(/drive=6.5(&|$)/);
+  expect(addresses.filter((address) => /drive=6(&|$)/.test(address))).toEqual([]);
+});
+
+test("lets hours typed in a day's section before going back give way to a later change", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(3);
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.getByRole("link", { name: messages.views.route }).click();
+  const day2 = daySections(page)
+    .nth(1)
+    .getByRole("textbox", { name: "Hours driven on day 2, in its section" });
+  await day2.fill("4");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/drive=8%2C4%2C8(&|$)/);
+
+  // Changed in the settings, the section shows it and never writes its old text back.
+  await page
+    .getByRole("region", { name: trip.settings })
+    .getByRole("textbox", { name: "Hours driven on day 2" })
+    .fill("6");
+  await expect(page).toHaveURL(/drive=8%2C6%2C8(&|$)/);
+  await expect(day2).toHaveValue("6");
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(/drive=8%2C6%2C8(&|$)/);
+});
+
 test("never writes typed hours from a page the visitor went back to", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);

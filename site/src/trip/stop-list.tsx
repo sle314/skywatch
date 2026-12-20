@@ -2,9 +2,11 @@ import { useTranslations } from "next-intl";
 import type { CityListDraft } from "@/cities/city-lists";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
+import { DayHours } from "@/trip/day-hours";
 import { SaveRouteList } from "@/trip/save-route-list";
 import {
   DayFact,
+  DayFacts,
   DayHeader,
   DayNight,
   DayRoute,
@@ -47,7 +49,10 @@ export function StopList({
   retry,
   summary,
   days,
+  oneDay,
   timed,
+  drive,
+  changeDrive,
   timesIn,
   drivingNote,
   credit,
@@ -63,7 +68,11 @@ export function StopList({
   retry: () => void;
   summary: string;
   days: TripDay[];
+  oneDay: boolean;
   timed: boolean;
+  /** The hours driven each day, which each day's header sets. */
+  drive: number[];
+  changeDrive: (drive: number[]) => void;
   timesIn: string;
   /** How the arrival times were worked out: without stops, or the hours driven each day. */
   drivingNote: string;
@@ -101,17 +110,20 @@ export function StopList({
           </Button>
         </ListError>
       )}
-      <StopsDays>
+      <StopsDays single={oneDay}>
+        {/* Day 1 keeps its key and place whether or not the trip has others, so its hours input
+            keeps focus and what is typed as a write splits or joins the days. */}
         {days.map((day) => (
-          <DaySection key={day.key} label={day.header?.title ?? null}>
-            {day.header && (
-              <DayHeader>
-                <DayTitle>{day.header.title}</DayTitle>
-                <DayRoute>{day.header.route}</DayRoute>
+          <DaySection key={day.key} label={day.header.title}>
+            <DayHeader slim={day.header.slim}>
+              {day.header.title && <DayTitle>{day.header.title}</DayTitle>}
+              {day.header.route && <DayRoute>{day.header.route}</DayRoute>}
+              <DayFacts>
                 <DayFact>{day.header.drive}</DayFact>
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
-              </DayHeader>
-            )}
+                <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
+              </DayFacts>
+            </DayHeader>
             <Stops label={day.label}>
               {day.rows.map((row) => (
                 <StopItem key={row.id} chosen={row.chosen} timed={timed}>

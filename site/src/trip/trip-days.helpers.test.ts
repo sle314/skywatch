@@ -41,7 +41,7 @@ function daysOf(
     },
   ]);
   const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours };
-  return tripDays(stops, timeline, at, stopRows(stops, at, forecast, t, "UTC"), t, "UTC");
+  return tripDays(stops, timeline, at, stopRows(stops, at, forecast, t, "UTC"), drive, t, "UTC");
 }
 
 describe("tripDays", () => {
@@ -60,10 +60,26 @@ describe("tripDays", () => {
   beforeEach(() => vi.stubEnv("TZ", "UTC"));
   afterEach(() => vi.unstubAllEnvs());
 
-  it("keeps a trip without nights one list without a header, dated where the date changes", () => {
+  it("keeps a trip without nights one list with a slim header, dated where the date changes", () => {
     const [day, ...more] = daysOf(driven, [], leaving);
     expect(more).toEqual([]);
-    expect(day).toMatchObject({ key: "day-1", label: "Along the way", header: null, night: null });
+    expect(day).toMatchObject({ key: "day-1", label: "Along the way", night: null });
+    expect(day?.header).toEqual({
+      slim: true,
+      title: null,
+      route: null,
+      drive: "260 km · 3 h 0 min driving",
+      times: null,
+      hours: {
+        day: 1,
+        days: 1,
+        value: "",
+        label: "Hours per day (blank: non-stop)",
+        unit: "h a day",
+        placeholder: "non-stop",
+        fixed: null,
+      },
+    });
     expect(day?.rows.map((row) => [row.name, row.time, row.heading])).toEqual([
       ["Zagreb", "22:00", "Sat, Dec 19"],
       ["Ljubljana", "23:00", null],
@@ -74,7 +90,7 @@ describe("tripDays", () => {
 
   it("gives each day its route, distance, driving time, times and night", () => {
     const days = daysOf(driven, [2], leaving);
-    expect(days.map((day) => [day.key, day.label, day.header, day.night])).toEqual([
+    expect(days.map((day) => [day.key, day.label, day.header, day.night])).toMatchObject([
       [
         "day-1",
         "Day 1 stops",
@@ -83,6 +99,7 @@ describe("tripDays", () => {
           route: "Zagreb → Ljubljana",
           drive: "140 km · 1 h 0 min driving",
           times: "Leaves 22:00, arrives 23:00",
+          hours: { day: 1, value: "2", label: "Hours driven on day 1, in its section", unit: "h" },
         },
         "Night in Ljubljana · leaves Sun 22:00",
       ],
@@ -94,6 +111,7 @@ describe("tripDays", () => {
           route: "Ljubljana → Maribor",
           drive: "120 km · 2 h 0 min driving",
           times: "Leaves 22:00, arrives 00:00",
+          hours: { day: 2, value: "2", label: "Hours driven on day 2, in its section" },
         },
         null,
       ],
@@ -139,5 +157,70 @@ describe("tripDays", () => {
     expect(days).toHaveLength(2);
     expect(days.map((day) => day.night)).toEqual([null, null]);
     expect(days[1]?.header?.times).toBe("Leaves 04:00, arrives 05:00");
+  });
+
+  describe("each day's hours", () => {
+    const hoursOf = (stops: Stop[], drive: number[], timeline = driveDays(stops, drive)) =>
+      tripDays(stops, timeline, null, stopRows(stops, null, null, t), drive, t).map(
+        (day) => day.header.hours,
+      );
+
+    it("shows a one-day trip's hours, when short enough for its hours", () => {
+      expect(hoursOf(driven, [8])).toEqual([
+        expect.objectContaining({ value: "8", label: "Hours per day (blank: non-stop)" }),
+      ]);
+    });
+
+    it("sets every day from any day's input on a trip of several days without stops", () => {
+      const timeline = driveDays(driven, []).map((stop, index) => ({
+        ...stop,
+        overnight: index === 1,
+      }));
+      expect(hoursOf(driven, [], timeline)).toEqual([
+        expect.objectContaining({
+          value: "",
+          label: "Hours per day, from day 1's section (blank: non-stop)",
+        }),
+        expect.objectContaining({
+          value: "",
+          label: "Hours per day, from day 2's section (blank: non-stop)",
+        }),
+      ]);
+    });
+
+    // An hour between towns on a one-hour day: a night at each.
+    const long = Array.from({ length: 17 }, (_, index) =>
+      stop(
+        index === 0 ? "start" : index === 16 ? "end" : "town",
+        `Town ${index}`,
+        index * 90,
+        index,
+      ),
+    );
+
+    it("lets day 14 set every day after it, which show its hours", () => {
+      const hours = hoursOf(long, [1, 1.5]);
+      expect(hours).toHaveLength(16);
+      expect(hours[12]).toMatchObject({
+        value: "1.5",
+        label: "Hours driven on day 13, in its section",
+      });
+      expect(hours[13]).toMatchObject({
+        value: "1.5",
+        label: "Hours driven on day 14 and after, in its section",
+        fixed: null,
+      });
+      expect(hours.slice(14)).toEqual([
+        expect.objectContaining({ label: null, fixed: "1.5 h, as day 14" }),
+        expect.objectContaining({ label: null, fixed: "1.5 h, as day 14" }),
+      ]);
+    });
+
+    it("says day 14 alone when it is the last", () => {
+      const fourteen = [...long.slice(0, 14), { ...long[14], kind: "end" } as Stop];
+      const hours = hoursOf(fourteen, [1]);
+      expect(hours).toHaveLength(14);
+      expect(hours[13]?.label).toBe("Hours driven on day 14, in its section");
+    });
   });
 });

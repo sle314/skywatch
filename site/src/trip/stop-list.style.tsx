@@ -48,8 +48,21 @@ export function ListError({ message, children }: { message: string; children: Re
   );
 }
 
-export function StopsDays({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-3">{children}</div>;
+/** The days of driving, side by side as the results get wide enough (by their own width, as the
+ * settings share the row on wide screens), stacked on phones. */
+export function StopsDays({ single, children }: { single: boolean; children: ReactNode }) {
+  return (
+    <div className="@container">
+      <div
+        className={cn(
+          "grid items-start gap-3",
+          !single && "@2xl:grid-cols-2 @2xl:gap-4 @5xl:grid-cols-3",
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /** A day of driving as a card of its own; `label` names it, null for a trip of one day. */
@@ -57,17 +70,29 @@ export function DaySection({ label, children }: { label: string | null; children
   return (
     <section
       aria-label={label ?? undefined}
-      className="flex flex-col divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+      className="@container flex min-w-0 flex-col divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
     >
       {children}
     </section>
   );
 }
 
-export function DayHeader({ children }: { children: ReactNode }) {
+/** A day's heading, route and figures; `slim` for a trip of one day, its figures alone. */
+export function DayHeader({ slim, children }: { slim: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 bg-secondary/30 px-3 py-2.5 sm:px-4">{children}</div>
+    <div
+      className={cn(
+        "flex flex-col gap-0.5 px-3 @md:px-4",
+        slim ? "py-2" : "bg-secondary/30 py-2.5",
+      )}
+    >
+      {children}
+    </div>
   );
+}
+
+export function DayFacts({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{children}</div>;
 }
 
 export function DayTitle({ children }: { children: string }) {
@@ -81,12 +106,12 @@ export function DayRoute({ children }: { children: string }) {
 }
 
 export function DayFact({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground tabular-nums">{children}</p>;
+  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
 /** Where the day ends, under its last stop. */
 export function DayNight({ children }: { children: string }) {
-  return <p className="px-3 py-2 text-xs font-medium text-primary sm:px-4">{children}</p>;
+  return <p className="px-3 py-2 text-xs font-medium text-primary @md:px-4">{children}</p>;
 }
 
 export function Stops({ label, children }: { label: string; children: ReactNode }) {
@@ -110,9 +135,9 @@ export function StopItem({
   return (
     <li
       className={cn(
-        "grid items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:px-4",
+        "grid items-center gap-x-3 gap-y-1.5 px-3 py-2.5 @md:px-4",
         timed
-          ? "grid-cols-[3.5rem_minmax(0,1fr)] sm:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)]"
+          ? "grid-cols-[3.5rem_minmax(0,1fr)] @xl:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)]"
           : "grid-cols-[minmax(0,1fr)]",
         chosen && "bg-secondary/50",
       )}
@@ -125,7 +150,7 @@ export function StopItem({
 /** The date over a row reached on another date than the row before it. */
 export function StopRowDate({ children }: { children: string }) {
   return (
-    <p className="col-span-full pt-1 text-[10px] font-semibold tracking-wider text-primary uppercase sm:text-xs">
+    <p className="col-span-full pt-1 text-[10px] font-semibold tracking-wider text-primary uppercase @md:text-xs">
       {children}
     </p>
   );
@@ -153,14 +178,14 @@ export function StopKm({ children }: { children: string }) {
 
 export function StopWeather({ children }: { children: ReactNode }) {
   return (
-    <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:col-start-3">
+    <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs @xl:col-start-3">
       {children}
     </span>
   );
 }
 
 export function StopCondition({ children }: { children: string }) {
-  return <span className="text-muted-foreground sm:min-w-24">{children}</span>;
+  return <span className="text-muted-foreground @xl:min-w-24">{children}</span>;
 }
 
 export function WeatherFigure({ children }: { children: string }) {
@@ -169,7 +194,7 @@ export function WeatherFigure({ children }: { children: string }) {
 
 export function StopNote({ children }: { children: string }) {
   return (
-    <span className="col-start-2 text-xs text-muted-foreground italic sm:col-start-3">
+    <span className="col-start-2 text-xs text-muted-foreground italic @xl:col-start-3">
       {children}
     </span>
   );

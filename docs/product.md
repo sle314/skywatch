@@ -118,12 +118,17 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the last km mark within the hours (the next stop when there is none). The night is spent
   there, and the next day leaves at the departure's time of day, or on arrival if a
   long stretch such as a ferry gets in later. The stops are split into a section per day
-  ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), stacked on phones, each with its
-  from → to, km and driving time, the times it leaves and arrives, and "Night in Lyon" with the
-  next morning's departure at its foot; the next day opens at that night's stop. Rows show the
-  date where it changes within a day (one day without nights is one list, as before). The
-  hours are in the address, written after a short pause in typing, on leaving the daily hours
-  or pressing Enter (a day left blank is dropped on leaving), and the settings say how many days the trip takes past those listed
+  ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
+  wide enough and stacked on phones, each with its from → to, km and driving time, the times it
+  leaves and arrives, its hours, and "Night in Lyon" with the next morning's departure at its
+  foot; the next day opens at that night's stop. Rows show the date where it changes within a
+  day (one day without nights is one list, as before, under a slim header with its driving
+  and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the
+  other days keep theirs, and day 14, the last the address keeps, sets every day after it
+  (later days show "8 h, as day 14"); on a one-day or non-stop trip the input sets every day,
+  and blank drives without stops. The hours are in the address, written after a short pause
+  in typing, on leaving the hours or pressing Enter (a day left blank is dropped on leaving
+  the settings' editor, and puts its hours back in a day's header), and the settings say how many days the trip takes past those listed
   ("then 8 h a day, 2 more days").
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

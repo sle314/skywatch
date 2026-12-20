@@ -79,3 +79,51 @@ export function withDayAdded(days: DriveDay[]): DriveDay[] {
 /** How many days the trip takes past those listed, driving the last day's hours; 0 for none. */
 export const daysPastListed = (drive: number[], daysNeeded: number) =>
   drive.length > 0 ? Math.max(0, daysNeeded - drive.length) : 0;
+
+/** The hours with day `day` (from 1) driving `hours` and every other day as before: days before
+ * it without an entry of their own get the repeating last value, and days after it that the last
+ * value covered keep it, those the change adds to the trip too. Null past the days the address
+ * keeps; there day 14's entry, the last, sets every later day. */
+export function dayHoursChange(drive: number[], day: number, hours: number): number[] | null {
+  if (day < 1 || day > DRIVE_HOURS.days) return null;
+  const last = drive.at(-1);
+  if (last === undefined) return [hours];
+  const before = Array.from({ length: day - 1 }, (_, index) => drive[index] ?? last);
+  const after = drive.length > day ? drive.slice(day) : day < DRIVE_HOURS.days ? [last] : [];
+  return [...before, hours, ...after];
+}
+
+/** The address's hours and the trip's days when a day's hours input took focus: every write
+ * until it is left is worked out from them, so a pause in typing doesn't change what is written. */
+export interface DayHoursBase {
+  drive: number[];
+  days: number;
+}
+
+/** Whether a day's input sets every day's hours: on a trip of one day, or one driven without
+ * stops, which has no last value to repeat. */
+export const uniformHours = (base: DayHoursBase) => base.days === 1 || base.drive.length === 0;
+
+/** The hours day `day`'s input writes for `text`, or null for none: not a day's driving, or
+ * blank on a day of its own, as dropping its entry would shift every later day's hours. Set
+ * for every day, blank drives without stops. */
+export function dayHoursWrite(base: DayHoursBase, day: number, text: string): number[] | null {
+  const uniform = uniformHours(base);
+  if (isBlank(text)) return uniform ? [] : null;
+  const hours = typedHours(text);
+  if (hours === null) return null;
+  return uniform ? [hours] : dayHoursChange(base.drive, day, hours);
+}
+
+/** What a day's hours input writes after a pause in typing: `dayHoursWrite`'s, but never for
+ * blank (written only on leaving or Enter) nor what the address already holds. */
+export function pausedDayHours(
+  base: DayHoursBase | null,
+  day: number,
+  typed: string | null,
+  drive: number[],
+): number[] | null {
+  if (base === null || typed === null || isBlank(typed)) return null;
+  const next = dayHoursWrite(base, day, typed);
+  return next && !sameDrive(next, drive) ? next : null;
+}

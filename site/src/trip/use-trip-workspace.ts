@@ -223,6 +223,23 @@ export function useTripWorkspace(t: GraphText) {
       go({ ...current, timed: true, depart: wallTime(new Date(at)) });
     });
   };
+  // The days of driving the stops are listed in.
+  const drivingDays = stops
+    ? tripDays(
+        stops,
+        timeline,
+        times,
+        stopRows(stops, times, weather, t, timeZone),
+        shownDrive,
+        t,
+        timeZone,
+      )
+    : [];
+  const changeDrive = (drive: number[]) =>
+    startTransition(() => {
+      showDrive(drive);
+      go({ ...current, drive });
+    });
   const ready = Boolean(draft.from && draft.to);
   const changed = !samePlaces(draft, addressPlaces);
 
@@ -253,11 +270,7 @@ export function useTripWorkspace(t: GraphText) {
       drive: {
         drive: shownDrive,
         daysNeeded: (timeline.at(-1)?.day ?? 0) + 1,
-        change: (drive: number[]) =>
-          startTransition(() => {
-            showDrive(drive);
-            go({ ...current, drive });
-          }),
+        change: changeDrive,
       },
       spacing,
       spacingText: t("trip.spacingValue", { km: spacing }),
@@ -318,17 +331,11 @@ export function useTripWorkspace(t: GraphText) {
       retryable: towns.status === "failed" && towns.error === "unavailable",
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
-      days: stops
-        ? tripDays(
-            stops,
-            timeline,
-            times,
-            stopRows(stops, times, weather, t, timeZone),
-            t,
-            timeZone,
-          )
-        : [],
+      days: drivingDays,
+      oneDay: drivingDays.length <= 1,
       timed,
+      drive: shownDrive,
+      changeDrive,
       timesIn: t("trip.timesIn", { zone: timeZone }),
       drivingNote: driveNote(settings.drive, departure, t, timeZone) ?? t("trip.nonStop"),
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,

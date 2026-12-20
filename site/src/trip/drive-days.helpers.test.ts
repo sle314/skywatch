@@ -3,9 +3,12 @@ import {
   allDays,
   committedDays,
   type DriveDay,
+  dayHoursChange,
+  dayHoursWrite,
   daysOnAddress,
   daysPastListed,
   driveDaysOf,
+  pausedDayHours,
   pausedDrive,
   sameDrive,
   withDayAdded,
@@ -140,5 +143,66 @@ describe("allDays", () => {
   it("is reached at 14 days, when no more can be added", () => {
     expect(allDays(typed(...Array(13).fill("4")))).toBe(false);
     expect(allDays(typed(...Array(14).fill("4")))).toBe(true);
+  });
+});
+
+describe("dayHoursChange", () => {
+  it("fills earlier days with the last value and keeps later days' hours", () => {
+    expect(dayHoursChange([8], 3, 5)).toEqual([8, 8, 5, 8]);
+    expect(dayHoursChange([4, 8, 3], 2, 6)).toEqual([4, 6, 3]);
+    expect(dayHoursChange([8], 1, 5)).toEqual([5, 8]);
+  });
+
+  it("keeps the days the change adds to the trip as the other days, from its last day", () => {
+    // Two days of 8 h; day 2 set to 2 h may add a third day, which drives 8 h, not 2.
+    expect(dayHoursChange([8], 2, 2)).toEqual([8, 2, 8]);
+    // Day 2 holds the last entry: the days after it keep its old value.
+    expect(dayHoursChange([8, 6], 2, 2)).toEqual([8, 2, 6]);
+  });
+
+  it("lets day 14 set every later day, as the address keeps 14", () => {
+    expect(dayHoursChange([8], 14, 5)).toEqual([...Array(13).fill(8), 5]);
+    expect(dayHoursChange([8], 15, 5)).toBeNull();
+  });
+});
+
+describe("dayHoursWrite", () => {
+  it("writes day 1's entry for every day on a trip of one day, blank driving without stops", () => {
+    const one = (drive: number[]) => ({ drive, days: 1 });
+    expect(dayHoursWrite(one([]), 1, "4")).toEqual([4]);
+    expect(dayHoursWrite(one([8]), 1, "4,5")).toEqual([4.5]);
+    // Days the trip may take later drive the same, as the input's label says.
+    expect(dayHoursWrite(one([4, 8, 3]), 1, "6")).toEqual([6]);
+    expect(dayHoursWrite(one([8]), 1, " ")).toEqual([]);
+    expect(dayHoursWrite(one([8]), 1, "20")).toBeNull();
+  });
+
+  it("sets every day from any day of a trip driven without stops", () => {
+    expect(dayHoursWrite({ drive: [], days: 3 }, 2, "6")).toEqual([6]);
+    expect(dayHoursWrite({ drive: [], days: 3 }, 2, "")).toEqual([]);
+  });
+
+  it("sets its own day otherwise, writing nothing for blank", () => {
+    const base = { drive: [8], days: 2 };
+    expect(dayHoursWrite(base, 2, "1")).toEqual([8, 1, 8]);
+    // Worked out from the hours on focus, not those its own write since gave the trip.
+    expect(dayHoursWrite(base, 2, "1.5")).toEqual([8, 1.5, 8]);
+    expect(dayHoursWrite(base, 2, "")).toBeNull();
+    expect(dayHoursWrite(base, 2, "x")).toBeNull();
+  });
+});
+
+describe("pausedDayHours", () => {
+  const base = { drive: [8], days: 2 };
+
+  it("writes after a pause what differs from the address", () => {
+    expect(pausedDayHours(base, 2, "1", [8])).toEqual([8, 1, 8]);
+    expect(pausedDayHours(base, 2, "1", [8, 1, 8])).toBeNull();
+  });
+
+  it("writes nothing unfocused, untyped or blank", () => {
+    expect(pausedDayHours(null, 2, "1", [8])).toBeNull();
+    expect(pausedDayHours(base, 2, null, [8])).toBeNull();
+    expect(pausedDayHours({ drive: [8], days: 1 }, 1, "", [8])).toBeNull();
   });
 });

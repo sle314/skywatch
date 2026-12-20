@@ -3,9 +3,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   useEffect,
-  useEffectEvent,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -13,7 +11,6 @@ import type { Translate } from "@/i18n";
 import {
   allDays,
   committedDays,
-  DRIVE_COMMIT_MS,
   type DriveDay,
   daysOnAddress,
   daysPastListed,
@@ -24,6 +21,7 @@ import {
   wrongHours,
 } from "@/trip/drive-days.helpers";
 import { DRIVE_HOURS } from "@/trip/trip-url";
+import { usePauseCommit } from "@/trip/use-pause-commit";
 
 export type DriveDaysText = Translate<
   | "trip.drivingDay"
@@ -57,28 +55,11 @@ export function useDriveDays(
     if (!sameDrive(written, drive)) setWritten(null);
   }
 
-  // Hiding the page (Activity, on going to another view) may blur the input under it; a write
-  // then would bring the visitor back to the route. Layout cleanups run before that blur.
-  const shown = useRef(false);
-  useLayoutEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
-
-  // Timed from an effect, not the change handler, so hiding the page or a new address cancels it.
-  const writePaused = useEffectEvent((next: number[]) => {
-    if (!shown.current) return;
+  const typed = days.map((day) => day.text).join("\n");
+  const shown = usePauseCommit(pausedDrive(days, drive), typed, (next) => {
     setWritten(next);
     change(next);
   });
-  useEffect(() => {
-    const next = pausedDrive(days, drive);
-    if (next === null) return;
-    const timer = setTimeout(() => writePaused(next), DRIVE_COMMIT_MS);
-    return () => clearTimeout(timer);
-  }, [days, drive]);
 
   // Removing a day takes away its focused button: focus Add day instead. Adding the last day
   // allowed disables Add day under focus: focus that day's hours instead.
