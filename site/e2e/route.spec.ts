@@ -115,7 +115,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
 
   await page.keyboard.press("Home");
   await expect(spacingValue(page, "25 km")).toBeVisible();
-  await expect(stops(page)).toHaveCount(114);
+  await expect(stops(page)).toHaveCount(113);
   await expect(stops(page).first()).toContainText("Clear");
   const forecastRequests = openMeteo.forecasts;
 

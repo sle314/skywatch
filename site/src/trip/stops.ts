@@ -255,28 +255,39 @@ export interface PlacedTown {
 
 /** How far either side of the target a stop may be, as a share of the spacing. */
 const WINDOW = 0.25;
-/** A stop is never closer than this share of the spacing to the end of its leg, which stands
- * for it, as `sampleRoute` keeps its samples. */
+/** A stop is never closer than this share of the spacing to the end of its stretch, which
+ * stands for it, as `sampleRoute` keeps its samples. */
 const END_GAP = 1 / 3;
+/** The least gap between two stops, as a share of the spacing, however the towns fall. */
+const MIN_GAP = 0.5;
 
 /**
- * The stops between a leg's ends, each about `spacingKm` past the last: the best-scoring town
- * within `WINDOW` of that target, else a km mark on it. A bigger town counts for more, so it
- * wins over a smaller one about as well placed, not one far better placed.
+ * The stops between two fixed points of the trip (`fromKm`, `toKm`), spread evenly. Each pass
+ * counts the gaps left as the spacing fits into what is left after the stop before, rounded, so
+ * every gap aims within a quarter of the spacing, and aims at an even share of it: a town placed
+ * off its target doesn't push the rest out of line. Each takes the best-scoring town within
+ * `WINDOW` of its target, and at least `MIN_GAP` past the stop before, else a km mark on the
+ * target. A bigger town counts for more, so it wins over a smaller one about as well placed, not
+ * one far better placed.
  */
-function spacedStops(
+export function spacedStops(
   points: RoutePoint[],
   towns: PlacedTown[],
-  leg: { fromKm: number; toKm: number },
+  stretch: { fromKm: number; toKm: number },
   spacingKm: number,
   countries: RouteCountry[],
 ): Stop[] {
   if (spacingKm <= 0) return [];
+  const { fromKm, toKm } = stretch;
   const radiusKm = townRadiusKm(spacingKm);
-  const cutKm = leg.toKm - spacingKm * END_GAP;
+  const cutKm = toKm - spacingKm * END_GAP;
   const stops: Stop[] = [];
-  for (let target = leg.fromKm + spacingKm; target <= cutKm; ) {
-    const lowKm = target - spacingKm * WINDOW;
+  let previousKm = fromKm;
+  for (;;) {
+    const gapsLeft = Math.round((toKm - previousKm) / spacingKm);
+    if (gapsLeft < 2) break;
+    const target = previousKm + (toKm - previousKm) / gapsLeft;
+    const lowKm = Math.max(target - spacingKm * WINDOW, previousKm + spacingKm * MIN_GAP);
     const highKm = Math.min(target + spacingKm * WINDOW, cutKm);
     let best: { placed: PlacedTown; score: number; offset: number } | null = null;
     for (const placed of towns) {
@@ -291,7 +302,7 @@ function spacedStops(
     const stop = best ? townStop(best.placed, countries) : markStop(points, target, countries);
     if (!stop) break;
     stops.push(stop);
-    target = stop.km + spacingKm;
+    previousKm = stop.km;
   }
   return stops;
 }
@@ -322,41 +333,34 @@ function markStop(points: RoutePoint[], km: number, countries: RouteCountry[]): 
   };
 }
 
+/** What the stops are built from: the route, the points the towns were looked up around and
+ * the trip's own places. */
+export interface StopsTrip {
+  from: City;
+  to: City;
+  via?: ViaOnRoute | null;
+  countries: RouteCountry[];
+  spacingKm: number;
+}
+
 /**
- * The trip's stops: its start, towns about every `spacingKm` between (`spacedStops`), its stop
- * on the way, and its end. `candidates[i]` are the towns found near `samples[i + 1]`; each is
- * placed where it lies on the route. The stop on the way is a fixed stop the spacing starts
- * again from. A town is listed once, except when the route turns back at the stop on the way,
- * the one turnaround the trip knows of: then each way finds its own towns, placed on its own
- * part of the route, and the way back may list one again. A town named like one of the trip's
- * own places within a spacing of it as the crow flies is left out, as that place stands for it.
+ * The towns found along the trip, in route order, each placed where it lies on the route.
+ * `candidates[i]` are the towns found near `samples[i + 1]`. A town is placed once, except when
+ * the route turns back at the stop on the way, the one turnaround the trip knows of: then each
+ * way finds its own towns, placed on its own part of the route, and the way back may place one
+ * again. A town named like one of the trip's own places within a spacing of it as the crow
+ * flies is left out, as that place stands for it.
  */
-export function buildStops(
+export function placedTowns(
   points: RoutePoint[],
   samples: RoutePoint[],
   candidates: Town[][],
-  trip: {
-    from: City;
-    to: City;
-    via?: ViaOnRoute | null;
-    countries: RouteCountry[];
-    spacingKm: number;
-  },
-): Stop[] {
+  trip: StopsTrip,
+): PlacedTown[] {
   const first = samples[0];
   const last = samples.at(-1);
   if (!first || !last) return [];
-  const place = (city: City, point: RoutePoint, kind: "start" | "via" | "end"): Stop => ({
-    id: kind,
-    kind,
-    name: city.name,
-    countryCode: countryAt(trip.countries, point.km),
-    latitude: city.latitude,
-    longitude: city.longitude,
-    km: point.km,
-    seconds: point.seconds,
-  });
-  const { via, spacingKm, countries } = trip;
+  const { via, spacingKm } = trip;
   // As the crow flies, so a namesake on a winding approach still counts as near.
   const own = [trip.from, trip.to, ...(via ? [via.city] : [])];
   const standsFor = (town: Town) =>
@@ -393,29 +397,61 @@ export function buildStops(
     });
   };
 
-  const viaKm = via ? Math.min(Math.max(via.at.km, first.km), last.km) : null;
-  const legs =
-    viaKm === null
-      ? [{ fromKm: first.km, toKm: last.km }]
-      : [
-          { fromKm: first.km, toKm: viaKm },
-          { fromKm: viaKm, toKm: last.km },
-        ];
-  // Without a turnaround a town belongs to the leg where the route passes it closest.
-  const whole = via?.turnsBack ? null : placed(first.km, last.km);
-  const legStops = legs.map((leg) => {
-    const towns = whole
-      ? whole.filter(({ at }) => at.km >= leg.fromKm && at.km <= leg.toKm)
-      : placed(leg.fromKm, leg.toKm);
-    return spacedStops(points, towns, leg, spacingKm, countries);
-  });
+  // Without a turnaround a town belongs to the leg where the route passes it closest; with one,
+  // each leg's towns lie in its own km range.
+  const viaKm = via ? Math.min(Math.max(via.at.km, first.km), last.km) : last.km;
+  const legs = via?.turnsBack
+    ? [placed(first.km, viaKm), placed(viaKm, last.km)]
+    : [placed(first.km, last.km)];
+  return legs.flat().sort((a, b) => a.at.km - b.at.km);
+}
 
-  const [before = [], after = []] = legStops;
+/** The towns of `towns` placed between two fixed points, ends left out. */
+export const townsBetween = (towns: PlacedTown[], fromKm: number, toKm: number) =>
+  towns.filter(({ at }) => at.km > fromKm && at.km < toKm);
+
+/**
+ * The trip's stops: its start, towns spread evenly between each pair of its fixed points
+ * (`spacedStops`), its stop on the way, and its end. The stop on the way is a fixed stop the
+ * spacing starts again from.
+ */
+export function buildStops(
+  points: RoutePoint[],
+  samples: RoutePoint[],
+  candidates: Town[][],
+  trip: StopsTrip,
+): Stop[] {
+  const first = samples[0];
+  const last = samples.at(-1);
+  if (!first || !last) return [];
+  const place = (city: City, point: RoutePoint, kind: "start" | "via" | "end"): Stop => ({
+    id: kind,
+    kind,
+    name: city.name,
+    countryCode: countryAt(trip.countries, point.km),
+    latitude: city.latitude,
+    longitude: city.longitude,
+    km: point.km,
+    seconds: point.seconds,
+  });
+  const { via, spacingKm, countries } = trip;
+  const towns = placedTowns(points, samples, candidates, trip);
+  // Each leg's towns lie in its own km range, a turnaround's way back included.
+  const between = (fromKm: number, toKm: number) =>
+    spacedStops(points, townsBetween(towns, fromKm, toKm), { fromKm, toKm }, spacingKm, countries);
+  if (!via) {
+    return [
+      place(trip.from, first, "start"),
+      ...between(first.km, last.km),
+      place(trip.to, last, "end"),
+    ];
+  }
+  const viaKm = Math.min(Math.max(via.at.km, first.km), last.km);
   return [
     place(trip.from, first, "start"),
-    ...before,
-    ...(via ? [place(via.city, via.at, "via")] : []),
-    ...after,
+    ...between(first.km, viaKm),
+    place(via.city, via.at, "via"),
+    ...between(viaKm, last.km),
     place(trip.to, last, "end"),
   ];
 }

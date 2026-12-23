@@ -9,8 +9,10 @@ import {
   countryAt,
   hoursByStop,
   isChosenNight,
+  placedTowns,
   type Stop,
   sampleStepKm,
+  spacedStops,
   stopsWithin,
   townRadiusKm,
   tripSamples,
@@ -104,7 +106,8 @@ describe("buildStops", () => {
     expect(stops[0]).toMatchObject({ km: 0, seconds: 0 });
     expect(stops[1]?.km).toBeCloseTo(100, 1);
     expect(stops[1]).toMatchObject({ id: "Novo Mesto", longitude: onMap(100, 2).longitude });
-    expect(stops[2]).toMatchObject({ id: "km-200", km: 200, seconds: 7200 });
+    // Spread evenly over what is left after the town: (250 − 100) / 2 on.
+    expect(stops[2]).toMatchObject({ id: "km-175", km: 175, seconds: 6300 });
     expect(stops[3]).toMatchObject({ km: 250, seconds: 9000 });
   });
 
@@ -114,8 +117,9 @@ describe("buildStops", () => {
     const stops = stopsAlong(straight(300), [small, placeAt("Big", 109, 50_000)]);
     expect(stops[1]?.name).toBe("Big");
     expect(stops[1]?.km).toBeCloseTo(109, 1);
-    // The next stop is a spacing on from the one taken.
-    expect(stops[2]).toMatchObject({ kind: "mark", km: stops[1] ? stops[1].km + 100 : 0 });
+    // The next stop is half of what is left on from the one taken, so the rest stay even.
+    const taken = stops[1]?.km ?? 0;
+    expect(stops[2]).toMatchObject({ kind: "mark", km: taken + (300 - taken) / 2 });
     // A town of 20,000 there scores 0.97 and loses.
     expect(stopsAlong(straight(300), [small, placeAt("Bigger", 109, 20_000)])[1]?.name).toBe(
       "Small",
@@ -179,13 +183,48 @@ describe("buildStops", () => {
     expect(new Set(stops.map((stop) => stop.id)).size).toBe(stops.length);
   });
 
+  it("spreads the stops between two fixed points evenly, as many as the spacing fits, rounded", () => {
+    // 1,000 km at 150: round(6.67) − 1 = 6 stops, every 1,000 / 7 km.
+    const marks = between(stopsAlong(straight(1000), [], { spacingKm: 150 }));
+    expect(marks.map((stop) => stop.km)).toEqual(
+      Array.from({ length: 6 }, (_, index) => expect.closeTo(((index + 1) * 1000) / 7, 6)),
+    );
+  });
+
+  it("spreads the rest evenly from a town placed off its target", () => {
+    // The town at 120 is 20 km past its target of 100; the three after it share the 380 km left.
+    const stops = between(stopsAlong(straight(500), [placeAt("Late", 120, 5_000)]));
+    expect(stops.map((stop) => Math.round(stop.km))).toEqual([120, 215, 310, 405]);
+  });
+
+  it("places each town once and each stop past the last, through a run of late picks", () => {
+    // Each town is worth more than the one before by more than its 1 km costs, so every stop
+    // takes the last town its window reaches.
+    const towns = Array.from({ length: 999 }, (_, index) => {
+      const km = index + 1;
+      return { town: placeAt(`T${km}`, km, 5_000 * 10 ** (km / 10)), at: road(km), offRoadKm: 0 };
+    });
+    const stops = spacedStops(straight(1000), towns, { fromKm: 0, toKm: 1000 }, 100, countries);
+    // Each stop lands a quarter of the spacing late, so fewer fit than the 9 an even split
+    // would make: the count is taken again from what is left after each.
+    expect(stops).toHaveLength(7);
+    expect(stops.every((stop) => stop.kind === "town")).toBe(true);
+    expect(new Set(stops.map((stop) => stop.id)).size).toBe(stops.length);
+    for (const [index, gap] of gaps(stops).entries()) {
+      expect(gap, `gap ${index}`).toBeGreaterThanOrEqual(50);
+      expect(gap, `gap ${index}`).toBeLessThanOrEqual(150);
+    }
+    // The first is the far edge of its window, 100 + 25.
+    expect(stops[0]?.km).toBe(125);
+    expect(stops.at(-1)?.km).toBeLessThanOrEqual(1000 - 100 / 3);
+  });
+
   it("puts no stop within a third of the spacing of the end, however good the town", () => {
-    // Cut at 234 − 33.3 = 200.7: stops at 100 and 200, the town at 214 left out.
+    // One stop between, at 117; the town at 214 is past the cut at 234 − 33.3 = 200.7.
     const stops = stopsAlong(straight(234), [placeAt("Near the end", 214, 50_000)]);
     expect(stops.map((stop) => [stop.kind, stop.km])).toEqual([
       ["start", 0],
-      ["mark", 100],
-      ["mark", 200],
+      ["mark", 117],
       ["end", 234],
     ]);
   });
@@ -232,10 +271,10 @@ describe("buildStops", () => {
   it("finds a town a large spacing's mark misses, with samples close enough to reach it", () => {
     expect(sampleStepKm(200)).toBe(27);
     expect(sampleStepKm(100)).toBe(25);
-    // Sampled every 50 km, the points at 200 and 250 would lie 20 and 30 km from it.
-    const stops = stopsAlong(straight(500), [placeAt("Big", 220, 50_000)], { spacingKm: 200 });
+    // Sampled every 50 km, the points at 150 and 200 would both lie 25 km from it.
+    const stops = stopsAlong(straight(500), [placeAt("Big", 175, 50_000)], { spacingKm: 200 });
     expect(stops[1]?.name).toBe("Big");
-    expect(stops[1]?.km).toBeCloseTo(220, 1);
+    expect(stops[1]?.km).toBeCloseTo(175, 1);
   });
 
   it("puts the stop on the way where the route passes closest, leaving out its namesakes", () => {
@@ -256,7 +295,7 @@ describe("buildStops", () => {
     });
     expect(stops.map((stop) => [stop.kind, stop.name, stop.km])).toEqual([
       ["start", "Start", 0],
-      ["mark", "", 50],
+      ["mark", "", 40],
       ["via", "Novo Mesto", 80],
       ["end", "End", 117],
     ]);
@@ -339,8 +378,14 @@ describe("buildStops", () => {
     expect(finders).toEqual([18.75]);
     const tipKm = projectOnRoute(points, town)?.at.km ?? Number.NaN;
     expect(tipKm).toBeCloseTo(53.125, 1);
-    const stops = stopsAlong(points, [town], { spacingKm: 25 });
-    expect(stops.find((stop) => stop.name === "Hairpin")?.km).toBeCloseTo(tipKm, 6);
+    const placed = placedTowns(points, samples, lookup(samples, [town], 25), {
+      from: city("Start", 0),
+      to: city("End", 60),
+      countries,
+      spacingKm: 25,
+    });
+    expect(placed.map(({ at }) => at.km)).toHaveLength(1);
+    expect(placed[0]?.at.km).toBeCloseTo(tipKm, 6);
   });
 
   it("is empty without samples", () => {
