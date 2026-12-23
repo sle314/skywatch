@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cityDayView,
+  compareOpening,
   compareViewView,
   dayOptions,
   daysShown,
@@ -82,6 +83,14 @@ describe("cityDayView", () => {
     value: { utcOffsetSeconds: 0, timeZone: null, days: [day] },
   };
 
+  it("names the day's card and the name's button after the place", () => {
+    expect(cityDayView(done, city, "2026-12-20", false, t)).toMatchObject({
+      openLabel: 'forecast.openCityDay {"city":"A","day":"Dec 20, 2026"}',
+      townLabel: 'town.forecastFor {"place":"A"}',
+    });
+    expect(cityDayView(done, city, "2026-12-19", false, t).openLabel).toBe("");
+  });
+
   it("finds the day, or says it is missing", () => {
     expect(cityDayView(done, city, "2026-12-20", false, t).day).toBe(day);
     expect(cityDayView(done, city, "2026-12-19", false, t)).toMatchObject({
@@ -113,6 +122,30 @@ describe("cityDayView", () => {
     expect(cityDayView(done, city, "2026-12-20", false, t)).toMatchObject({
       heading: null,
       options: [],
+    });
+  });
+});
+
+describe("compareOpening", () => {
+  const city = { id: "a", name: "A", country: "Portugal", latitude: 1, longitude: 2, day: 3 };
+
+  it("opens a compared place on one day, with no trip", () => {
+    expect(compareOpening(city, { date: "2026-12-20", reach: "2026-12-20" }, null)).toEqual({
+      place: { id: "a", name: "A", country: "Portugal", latitude: 1, longitude: 2 },
+      km: null,
+      kmMark: false,
+      timed: null,
+      marks: [],
+      date: "2026-12-20",
+      reach: "2026-12-20",
+      opener: null,
+    });
+  });
+
+  it("opens on the days, reaching the day compared", () => {
+    expect(compareOpening(city, { date: null, reach: "2027-01-01" }, null)).toMatchObject({
+      date: null,
+      reach: "2027-01-01",
     });
   });
 });

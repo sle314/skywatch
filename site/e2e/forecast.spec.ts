@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
 
@@ -75,6 +75,190 @@ test("keeps focus on the day it opens and goes back to", async ({ page }) => {
   await expect(page.getByRole("button", { name: messages.detail.back })).toBeFocused();
   await page.getByRole("button", { name: messages.detail.back }).click();
   await expect(card).toBeFocused();
+});
+
+// The popup zooms in over 100 ms, so its box is read once that has run.
+async function settled(dialog: Locator) {
+  await dialog.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+  const box = await dialog.boundingBox();
+  if (!box) throw new Error("dialog not laid out");
+  return box;
+}
+
+test.describe("a city's forecast in a dialog", () => {
+  test("opens a city's forecast in a dialog", async ({ page }) => {
+    const calls = await fakeOpenMeteo(page);
+    await withCities(page, [lisbon, oslo]);
+    await page.goto("/compare");
+    const opener = page.getByRole("button", { name: "Forecast for Lisbon" });
+    await expect(page.getByRole("main").getByText("Clear").first()).toBeVisible();
+    const asked = calls.forecasts;
+
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "Lisbon" });
+    const cards = dialog.getByRole("button", { name: /^Details for Dec/ });
+    await expect(cards).toHaveCount(4);
+    await dialog.getByRole("button", { name: "Details for Dec 19, 2026" }).click();
+    await expect(dialog.getByRole("row")).toHaveCount(25);
+    await dialog.getByRole("button", { name: messages.detail.back }).click();
+    await expect(cards).toHaveCount(4);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await opener.click();
+    await expect(cards).toHaveCount(4);
+    expect(calls.forecasts).toBe(asked);
+  });
+
+  test("opens a compared day's hours from its card", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon, oslo]);
+    await page.goto("/compare");
+    const rows = page.getByRole("main").getByRole("listitem");
+    const lisbonCard = rows
+      .filter({ hasText: "Lisbon" })
+      .getByRole("button", { name: "Details for Lisbon on Dec 19, 2026" });
+    await expect(lisbonCard).toHaveCount(1);
+    // The card's button is named alone; the day's weather stays readable beside it.
+    const lisbonDay = rows.filter({ hasText: "Lisbon" }).getByRole("article");
+    await expect(lisbonDay.getByRole("button")).toHaveAccessibleName(
+      "Details for Lisbon on Dec 19, 2026",
+    );
+    await expect(lisbonDay.getByText("Morning")).toBeVisible();
+    // Each fact is named in text, as no tooltip shows through the covering button.
+    await expect(lisbonDay.getByText(messages.day.chance).first()).toBeAttached();
+    await expect(
+      rows
+        .filter({ hasText: "Oslo" })
+        .getByRole("button", { name: "Details for Oslo on Dec 19, 2026" }),
+    ).toHaveCount(1);
+
+    await lisbonCard.click();
+    const dialog = page.getByRole("dialog", { name: "Lisbon" });
+    await expect(dialog.getByRole("heading", { name: "Saturday" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: messages.town.close })).toBeFocused();
+  });
+
+  test("opens a later compared day's hours from its card", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon, oslo]);
+    await page.goto("/compare?date=2026-12-20");
+    await page.getByRole("button", { name: "Details for Oslo on Dec 20, 2026" }).click();
+    const dialog = page.getByRole("dialog", { name: "Oslo" });
+    await expect(dialog.getByRole("heading", { name: "Sunday" })).toBeVisible();
+  });
+
+  test("notes the town's clock only when it isn't the viewer's", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon, oslo]);
+    await page.goto("/compare");
+    // The viewer is in Zagreb, on Oslo's clock and an hour ahead of Lisbon's.
+    const note = (offset: string) => messages.town.hoursIn.replace("{offset}", offset);
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    await expect(page.getByRole("dialog", { name: "Lisbon" })).toHaveAccessibleDescription(
+      new RegExp(`${note("UTC")}$`),
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Forecast for Oslo" }).click();
+    const osloDialog = page.getByRole("dialog", { name: "Oslo" });
+    await expect(osloDialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+    await expect(osloDialog).toHaveAccessibleDescription("Norway");
+  });
+
+  test("closes on Back, staying on the page", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon]);
+    await page.goto("/city");
+    await page.getByRole("link", { name: messages.views.compare }).click();
+    await expect(page).toHaveURL(/\/compare$/);
+    const opener = page.getByRole("button", { name: "Forecast for Lisbon" });
+    await opener.click();
+    await expect(page.getByRole("dialog", { name: "Lisbon" })).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/compare$/);
+    await expect(opener).toBeFocused();
+
+    // Closed in the page, its entry goes with it, so Back then leaves as before.
+    await opener.click();
+    await expect(page.getByRole("dialog", { name: "Lisbon" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.history.state?.townDialog)).toBeUndefined();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/city$/);
+  });
+
+  test("keeps focus inside the dialog when a day opens and closes", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon]);
+    await page.goto("/compare");
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    const dialog = page.getByRole("dialog", { name: "Lisbon" });
+    const card = dialog.getByRole("button", { name: "Details for Dec 19, 2026" });
+    await card.click();
+    const back = dialog.getByRole("button", { name: messages.detail.back });
+    await expect(back).toBeFocused();
+    await back.click();
+    await expect(card).toBeFocused();
+  });
+
+  test("reopens a held town on its own day", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon]);
+    await page.goto("/compare");
+    await page.getByRole("button", { name: "Details for Lisbon on Dec 19, 2026" }).click();
+    const dialog = page.getByRole("dialog", { name: "Lisbon" });
+    await expect(dialog.getByRole("heading", { name: "Saturday" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    await expect(dialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+  });
+
+  test("says when the forecast can't load, and retries", async ({ page }) => {
+    await fakeOpenMeteo(page, { failForecasts: true });
+    await withCities(page, [lisbon]);
+    await page.goto("/compare");
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    const dialog = page.getByRole("dialog", { name: "Lisbon" });
+    await expect(dialog.getByText(messages.forecast.loadFailed)).toBeVisible();
+
+    await page.unrouteAll({ behavior: "wait" });
+    await fakeOpenMeteo(page);
+    await dialog.getByRole("button", { name: messages.forecast.retry }).click();
+    await expect(dialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+  });
+
+  test("fills a phone's screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon]);
+    await page.goto("/compare");
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    const dialog = page.getByRole("dialog", { name: "Lisbon" });
+    await dialog.getByRole("button", { name: "Details for Dec 19, 2026" }).click();
+    await expect(dialog.getByRole("listitem").first()).toBeVisible();
+    await expect(dialog.getByRole("table")).toBeHidden();
+    expect(await settled(dialog)).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+  });
+
+  test("centres the dialog on a desktop", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon]);
+    await page.goto("/compare");
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    const box = await settled(page.getByRole("dialog", { name: "Lisbon" }));
+    expect(box.width).toBeLessThan(1280);
+    expect(Math.abs(box.x - (1280 - box.x - box.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y - (720 - box.y - box.height))).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.height - 720 * 0.85)).toBeLessThanOrEqual(1);
+  });
 });
 
 test("reorders, reverses and removes cities", async ({ page }) => {

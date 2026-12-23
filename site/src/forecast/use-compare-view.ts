@@ -3,9 +3,11 @@ import type { ListCity } from "@/cities/list-validation";
 import {
   type CityDayText,
   cityDayView,
+  compareOpening,
   compareViewView,
   daysShown,
 } from "@/forecast/compare-view.helpers";
+import { useTownOpener } from "@/forecast/use-town-dialog";
 import { useForecast } from "@/weather/use-forecast";
 
 export function useCompareView(
@@ -18,8 +20,14 @@ export function useCompareView(
   // "Choose days" shows the pickers before any place has a day.
   const [choosing, setChoosing] = useState(false);
   const day = compareViewView(dates, chosen);
+  const town = useTownOpener();
   return {
     ...day,
+    town,
+    openTown: (city: ListCity, day: string | null, opener: HTMLElement) =>
+      town.show(compareOpening(city, { date: null, reach: day }, opener)),
+    openDay: (city: ListCity, day: string, opener: HTMLElement) =>
+      town.show(compareOpening(city, { date: day, reach: day }, opener)),
     empty: cities.length === 0,
     showDays: daysShown(cities, choosing),
     chooseDays: () => setChoosing(true),
@@ -37,11 +45,16 @@ export function useCityDay(
   date: string,
   showDays: boolean,
   onDayChange: (id: string, day: number) => void,
+  onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void,
+  onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void,
   t: CityDayText,
 ) {
   const forecast = useForecast(city);
+  const view = cityDayView(forecast, city, date, showDays, t);
   return {
-    ...cityDayView(forecast, city, date, showDays, t),
+    ...view,
+    openTown: (opener: HTMLElement) => onOpenTown(city, view.day?.date ?? null, opener),
+    openDay: (opener: HTMLElement) => view.day && onOpenDay(city, view.day.date, opener),
     retry: forecast.retry,
     changeDay: (event: ChangeEvent<HTMLSelectElement>) =>
       onDayChange(city.id, Number(event.target.value)),

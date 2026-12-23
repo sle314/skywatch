@@ -37,6 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     savedLists,
     lists,
     trip,
+    town,
     account,
   } = await getMessages();
   return (
@@ -60,6 +61,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             savedLists,
             lists,
             trip,
+            town,
             account,
           }}
         >

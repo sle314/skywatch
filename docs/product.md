@@ -112,7 +112,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   in the address (`?date=2026-12-20`) so it can be shared; a date further out than the chosen number of days raises it to reach the date. Each place can
   be set to a day of the trip ("Choose days", then "Visit on" per row), counted from the
   stepper's day, so stepping moves the whole trip; a place whose day lies past its forecast
-  says "No forecast yet" and keeps its day. "Same day for all" clears the days.
+  says "No forecast yet" and keeps its day. "Same day for all" clears the days. A city's name
+  opens its forecast in a dialog, the Single city view (full screen on a phone), its days
+  reaching the one compared; its day's card opens that day hour by hour there. Back closes the
+  dialog rather than leaving the page.
 - **Single city** (`/city`): one city's days as cards with five periods each (06:00, 10:00,
   14:00, 18:00, 22:00); a card opens the day's 24 hours with totals.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return

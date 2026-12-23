@@ -74,8 +74,27 @@ export function CityRowHeading({ children }: { children: ReactNode }) {
   );
 }
 
-export function CityRowName({ children }: { children: string }) {
-  return <span className="text-sm font-semibold tracking-tight">{children}</span>;
+/** The place's name, which opens its forecast in a dialog. */
+export function CityNameButton({
+  label,
+  onOpen,
+  children,
+}: {
+  label: string;
+  onOpen: (button: HTMLButtonElement) => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-haspopup="dialog"
+      onClick={(event) => onOpen(event.currentTarget)}
+      className="rounded-sm text-sm font-semibold tracking-tight underline-offset-4 hover:underline focus-visible:underline"
+    >
+      {children}
+    </button>
+  );
 }
 
 export function CityRowCountry({ children }: { children: string }) {

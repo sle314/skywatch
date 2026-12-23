@@ -3,10 +3,10 @@
 import { useTranslations } from "next-intl";
 import type { ListCity } from "@/cities/list-validation";
 import {
+  CityNameButton,
   CityRowCountry,
   CityRowDay,
   CityRowHeading,
-  CityRowName,
   CityRows,
   ComparePanel,
   DayChoice,
@@ -22,6 +22,7 @@ import {
   VisitDaySelect,
 } from "@/forecast/compare-view.style";
 import { DayCard } from "@/forecast/day-card";
+import { TownDialog } from "@/forecast/town-dialog";
 import { useCityDay, useCompareView } from "@/forecast/use-compare-view";
 import { Button } from "@/shared/ui/button";
 
@@ -88,11 +89,19 @@ export function CompareView({
                 date={view.current}
                 showDays={view.showDays}
                 onDayChange={onDayChange}
+                onOpenTown={view.openTown}
+                onOpenDay={view.openDay}
               />
             ))}
           </CityRows>
         </>
       )}
+      <TownDialog
+        town={view.town.town}
+        open={view.town.open}
+        onClose={view.town.close}
+        onClosed={view.town.closed}
+      />
     </ComparePanel>
   );
 }
@@ -102,55 +111,64 @@ function CityDay({
   date,
   showDays,
   onDayChange,
+  onOpenTown,
+  onOpenDay,
 }: {
   city: ListCity;
   date: string;
   showDays: boolean;
   onDayChange: (id: string, day: number) => void;
+  onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void;
+  onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void;
 }) {
   const t = useTranslations();
-  const { loading, failed, retry, day, missing, beyond, heading, visitDay, options, changeDay } =
-    useCityDay(city, date, showDays, onDayChange, t);
+  const view = useCityDay(city, date, showDays, onDayChange, onOpenTown, onOpenDay, t);
   return (
     <li>
       <CityRowHeading>
-        <CityRowName>{city.name}</CityRowName>
+        <CityNameButton label={view.townLabel} onOpen={view.openTown}>
+          {city.name}
+        </CityNameButton>
         <CityRowCountry>{city.country}</CityRowCountry>
-        {heading && <CityRowDay>{heading}</CityRowDay>}
+        {view.heading && <CityRowDay>{view.heading}</CityRowDay>}
       </CityRowHeading>
       {showDays && (
-        <VisitDaySelect label={t("forecast.visitDay")} value={visitDay} onChange={changeDay}>
-          {options.map((option) => (
+        <VisitDaySelect
+          label={t("forecast.visitDay")}
+          value={view.visitDay}
+          onChange={view.changeDay}
+        >
+          {view.options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
         </VisitDaySelect>
       )}
-      {loading && (
+      {view.loading && (
         <RowNote>
           <RowSpinner label={t("forecast.loadingCity", { name: city.name })} />
         </RowNote>
       )}
-      {failed && (
+      {view.failed && (
         <RowNote>
           <RowText failed>{t("forecast.loadFailed")}</RowText>
-          <Button size="sm" variant="outline" onClick={retry}>
+          <Button size="sm" variant="outline" onClick={view.retry}>
             {t("forecast.retry")}
           </Button>
         </RowNote>
       )}
-      {missing && (
+      {view.missing && (
         <RowNote>
           <RowText>{t("forecast.noDataForDate")}</RowText>
         </RowNote>
       )}
-      {beyond && (
+      {view.beyond && (
         <RowNote>
-          <RowText>{beyond}</RowText>
+          <RowText>{view.beyond}</RowText>
         </RowNote>
       )}
-      {day && <DayCard day={day} />}
+      {view.day && <DayCard day={view.day} openLabel={view.openLabel} onOpen={view.openDay} />}
     </li>
   );
 }

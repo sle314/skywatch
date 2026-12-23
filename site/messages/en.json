@@ -60,7 +60,13 @@
     "visitDay": "Visit on",
     "dayLabel": "Day {number} · {date}",
     "dayNumber": "Day {number}",
-    "dayBeyond": "No forecast yet for {date}"
+    "dayBeyond": "No forecast yet for {date}",
+    "openCityDay": "Details for {city} on {day}"
+  },
+  "town": {
+    "close": "Close",
+    "forecastFor": "Forecast for {place}",
+    "hoursIn": "Hours are the town's clock as of today, {offset}"
   },
   "day": {
     "snow": "Snow",

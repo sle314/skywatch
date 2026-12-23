@@ -4,11 +4,20 @@ import { cn } from "@/shared/utils";
 import type { ConditionKind } from "@/weather/conditions";
 import { washOf } from "@/weather/weather-looks";
 
-const CARD = "block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
+const CARD =
+  "relative block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
+
+// The button's own focus outline falls outside the card's clipped box, so the card shows it.
+const OPENS =
+  "transition hover:-translate-y-0.5 hover:shadow-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 
 const MARKED = "ring-2 ring-primary";
 
-/** The card; a button when it opens the day's details. A `marked` day is ringed. */
+/**
+ * The card. When it opens the day's details, a button named `label` covers it, so the whole
+ * card takes the click while its content stays readable as text rather than one long button
+ * name. A `marked` day is ringed.
+ */
 export function DayCardFrame({
   onOpen,
   label,
@@ -16,28 +25,26 @@ export function DayCardFrame({
   ref,
   children,
 }: {
-  onOpen?: () => void;
+  onOpen?: (button: HTMLButtonElement) => void;
   label?: string;
   marked?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
-  return onOpen ? (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onOpen}
-      aria-label={label}
-      className={cn(
-        CARD,
-        "transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
-        marked && MARKED,
-      )}
-    >
+  return (
+    <article className={cn(CARD, onOpen && OPENS, marked && MARKED)}>
       {children}
-    </button>
-  ) : (
-    <article className={cn(CARD, marked && MARKED)}>{children}</article>
+      {onOpen && (
+        <button
+          ref={ref}
+          type="button"
+          onClick={(event) => onOpen(event.currentTarget)}
+          className="absolute inset-0"
+        >
+          <span className="sr-only">{label}</span>
+        </button>
+      )}
+    </article>
   );
 }
 
@@ -151,6 +158,8 @@ export function PeriodFacts({ children }: { children: ReactNode }) {
 
 const FACT_ICONS = { chance: Droplets, wind: Wind, humidity: Thermometer };
 
+/** A fact named in text for screen readers, since a card's covering button keeps a hover
+ * tooltip from showing: the icon tells the facts apart on sight. */
 export function PeriodFact({
   fact,
   label,
@@ -162,8 +171,9 @@ export function PeriodFact({
 }) {
   const Icon = FACT_ICONS[fact];
   return (
-    <span className="flex items-center justify-center gap-1 text-muted-foreground" title={label}>
+    <span className="flex items-center justify-center gap-1 text-muted-foreground">
       <Icon aria-hidden="true" className="size-3" />
+      <span className="sr-only">{label}</span>
       {children}
     </span>
   );

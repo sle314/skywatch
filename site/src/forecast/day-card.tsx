@@ -36,7 +36,8 @@ export function DayCard({
 }: {
   day: DayForecast;
   marks?: string[];
-  onOpen?: () => void;
+  /** Called with the card's button, which focus can go back to. */
+  onOpen?: (button: HTMLButtonElement) => void;
   openLabel?: string;
   ref?: Ref<HTMLButtonElement>;
 }) {

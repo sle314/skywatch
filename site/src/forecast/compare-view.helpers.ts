@@ -1,5 +1,6 @@
 import { hasDays } from "@/cities/city-lists";
 import { type ListCity, MAX_DAY } from "@/cities/list-validation";
+import type { TownOpening } from "@/forecast/town-dialog.helpers";
 import type { Translate } from "@/i18n";
 import { laterDate, mediumDay, weekday, weekdayDate } from "@/i18n/format";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
@@ -7,7 +8,11 @@ import type { DayForecast } from "@/weather/types";
 import type { ForecastState } from "@/weather/use-forecast";
 
 export type CityDayText = Translate<
-  "forecast.dayLabel" | "forecast.dayNumber" | "forecast.dayBeyond"
+  | "forecast.dayLabel"
+  | "forecast.dayNumber"
+  | "forecast.dayBeyond"
+  | "forecast.openCityDay"
+  | "town.forecastFor"
 >;
 
 /** The day shown for every city: the chosen one when it is among `dates`, else the first. */
@@ -61,10 +66,33 @@ export function cityDayView(
     loading: state.status === "loading",
     failed: state.status === "failed",
     day,
+    // Every row compares the same day, so the card's name says whose it is.
+    openLabel: day ? t("forecast.openCityDay", { city: city.name, day: mediumDay(day.date) }) : "",
+    townLabel: t("town.forecastFor", { place: city.name }),
     missing: state.status === "done" && !day && !beyond,
     beyond: beyond ? t("forecast.dayBeyond", { date: weekdayDate(shown) }) : null,
     heading: showDays ? dayLabel(date, own, t) : null,
     visitDay: String(own),
     options: showDays ? dayOptions(date, own, t) : [],
+  };
+}
+
+/** A compared place opened in the town dialog: on `date`'s hours, or on its days, reaching the
+ * day compared (`reach`). */
+export function compareOpening(
+  city: ListCity,
+  { date, reach }: { date: string | null; reach: string | null },
+  opener: HTMLElement | null,
+): TownOpening {
+  const { id, name, country, latitude, longitude } = city;
+  return {
+    place: { id, name, country, latitude, longitude },
+    km: null,
+    kmMark: false,
+    timed: null,
+    marks: [],
+    date,
+    reach,
+    opener,
   };
 }
