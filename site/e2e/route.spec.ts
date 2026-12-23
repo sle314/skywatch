@@ -730,6 +730,49 @@ test("moves every arrival when another departure is typed", async ({ page }) => 
   await expect(stops(page).last()).toContainText("09:40");
 });
 
+type Recorded = { addresses: string[]; kept: string[] };
+
+/** Records every address the page writes in place, and every trip it keeps, from the start. */
+async function recordWrites(page: Page) {
+  await page.addInitScript(() => {
+    const recorded: Recorded = { addresses: [], kept: [] };
+    Object.assign(window, { recorded });
+    const replace = history.replaceState.bind(history);
+    history.replaceState = (data, unused, url) => {
+      if (url) recorded.addresses.push(String(url));
+      replace(data, unused, url);
+    };
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "weather-trip") recorded.kept.push(value);
+      setItem.call(this, key, value);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { recorded: Recorded }).recorded);
+}
+
+test.describe("typing a departure into the field's parts", () => {
+  // Parts are reached by their place: the year is third whether the browser puts the month or
+  // the day first, which follows the machine's language, not the page's.
+
+  test("writes no year on the way to the one typed", async ({ page }) => {
+    const writes = await recordWrites(page);
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    // Slower than an address commits, or a superseded write would never reach the history.
+    await field.pressSequentially("2026", { delay: 400 });
+    await expect(page).toHaveURL(/depart=2026-12-20T12%3A00(&|$)/);
+    const { addresses, kept } = await writes();
+    expect(addresses.filter((address) => address.includes("depart=0"))).toEqual([]);
+    expect(kept.filter((query) => query.includes("depart=0"))).toEqual([]);
+  });
+});
+
 test("lists only the towns without a departure, and keeps it so", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);

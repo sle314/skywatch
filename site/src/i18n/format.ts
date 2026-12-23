@@ -32,7 +32,9 @@ export const hourOfDay = (hour: number) => `${String(hour).padStart(2, "0")}:00`
 /** The calendar day a moment falls on where the browser is, e.g. "2026-12-19". */
 export function localDay(moment: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
-  return `${moment.getFullYear()}-${two(moment.getMonth() + 1)}-${two(moment.getDate())}`;
+  // Four digits for any year, so a date before 1000 still reads back as one.
+  const year = String(moment.getFullYear()).padStart(4, "0");
+  return `${year}-${two(moment.getMonth() + 1)}-${two(moment.getDate())}`;
 }
 
 /** The calendar date `days` days after `date` (`YYYY-MM-DD`). Counted on the date itself in UTC:

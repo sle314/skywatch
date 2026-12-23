@@ -34,6 +34,12 @@ describe("calendar days", () => {
     expect(localDay(moment)).toBe("2026-12-30");
     expect(daysFrom(moment, 3)).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
   });
+
+  it("writes a year before 1000 with four digits", () => {
+    const early = new Date(2026, 11, 20);
+    early.setFullYear(2, 11, 20);
+    expect(localDay(early)).toBe("0002-12-20");
+  });
 });
 
 describe("instants", () => {

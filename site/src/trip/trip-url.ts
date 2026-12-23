@@ -105,6 +105,12 @@ export const TRIP_PARAMS = [
 
 const DEPART = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
+// Date reads years 0–99 as 19xx, and the trip's day arithmetic breaks on years under four
+// digits; no real departure is that early. Past 9998, a trip's later days run into year 10000,
+// which a wall time's four-digit year can't hold.
+const MIN_YEAR = 1000;
+const MAX_YEAR = 9998;
+
 function wholeNumber(value: string | null): number | null {
   if (value === null || !/^\d+$/.test(value)) return null;
   return Number(value);
@@ -196,12 +202,14 @@ export function nextFullHour(now: Date): string {
 }
 
 /** The instant a local wall time stands for where the viewer is, or null when it isn't one: a
- * date that doesn't exist (31 February) or a part out of range (24:00) is refused, as Date would
- * roll it over. A time in the hour the clocks skip stands, moved on by that hour, as Date does. */
+ * date that doesn't exist (31 February), a part out of range (24:00) or a year before 1000 or
+ * after 9998 is refused, as Date would roll it over or misread it. A time in the hour the clocks
+ * skip stands, moved on by that hour, as Date does. */
 export function departureInstant(depart: string): number | null {
   const parts = DEPART.exec(depart)?.slice(1).map(Number);
   if (!parts) return null;
   const [year = 0, month = 0, day = 0, hour = 0, minute = 0] = parts;
+  if (year < MIN_YEAR || year > MAX_YEAR) return null;
   const daysInMonth = new Date(year, month, 0).getDate();
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return null;
   if (hour > 23 || minute > 59) return null;

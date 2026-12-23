@@ -264,6 +264,30 @@ describe("departure", () => {
   it("accepts the 29th of February only in a leap year", () => {
     expect(departureInstant("2028-02-29T10:00")).toBe(new Date(2028, 1, 29, 10).getTime());
     expect(departureInstant("2026-02-29T10:00")).toBeNull();
+    // Judged on the year itself: 1004 is a leap year, 1100 is not.
+    expect(departureInstant("1004-02-29T10:00")).not.toBeNull();
+    expect(departureInstant("1100-02-29T10:00")).toBeNull();
+  });
+
+  it("refuses a year before 1000, which Date or the trip's day count misreads", () => {
+    for (const early of [
+      "0000-12-20T10:00",
+      "0002-12-20T10:00",
+      "0099-12-31T23:45",
+      "0202-12-20T10:00",
+      "0999-12-31T23:45",
+    ]) {
+      expect(departureInstant(early)).toBeNull();
+    }
+    expect(parseTrip(new URLSearchParams("depart=0202-12-20T10:00")).depart).toBeNull();
+    expect(new Date(departureInstant("1000-01-01T00:00") ?? Number.NaN).getFullYear()).toBe(1000);
+  });
+
+  it("refuses a year after 9998, whose trip would run into year 10000", () => {
+    expect(departureInstant("9999-01-01T10:00")).toBeNull();
+    expect(departureInstant("9999-12-31T22:00")).toBeNull();
+    expect(parseTrip(new URLSearchParams("depart=9999-12-31T22:00")).depart).toBeNull();
+    expect(new Date(departureInstant("9998-12-31T22:00") ?? Number.NaN).getFullYear()).toBe(9998);
   });
 
   it("refuses a date or time that would roll over to another", () => {
