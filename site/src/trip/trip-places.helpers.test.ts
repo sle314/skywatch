@@ -5,6 +5,7 @@ import {
   movedVia,
   swappedPlaces,
   viasFull,
+  viaWarning,
   withoutVia,
   withVia,
 } from "@/trip/trip-places.helpers";
@@ -63,5 +64,10 @@ describe("the form's places to pass", () => {
     expect(movedVia(three, "via-1", -1)).toBe(three);
     expect(movedVia(three, "via-3", 1)).toBe(three);
     expect(movedVia(three, "via-9", 1)).toBe(three);
+  });
+
+  it("warns past 5 places to pass", () => {
+    expect(viaWarning(5)).toBe(false);
+    expect(viaWarning(6)).toBe(true);
   });
 });

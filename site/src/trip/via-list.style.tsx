@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, MapPin, X } from "lucide-react";
+import { ChevronDown, ChevronUp, MapPin, TriangleAlert, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 
@@ -48,12 +48,18 @@ export function ViaName({ children }: { children: string }) {
   return <span className="min-w-0 flex-1 truncate text-sm font-medium">{children}</span>;
 }
 
-/** Says the trip passes as many places as it can, so the search adds no more. A live region
- * mounted with the list, so it is announced as it appears; empty, it takes no room. */
-export function ViaFull({ children }: { children: string | null }) {
+/** A note under the list that so many places to pass get complicated, which blocks nothing, or
+ * that the trip passes as many as it can, so the search adds no more. A live region mounted with
+ * the list, so the note is announced as it appears; empty, it takes no room. */
+export function ViaWarning({ id, children }: { id: string; children: string | null }) {
   return (
-    <div role="status" className="empty:-mt-1.5">
-      {children && <p className="text-xs font-medium text-muted-foreground">{children}</p>}
+    <div id={id} role="status" className="empty:-mt-1.5">
+      {children && (
+        <p className="flex items-start gap-1.5 text-xs font-medium text-destructive">
+          <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+          {children}
+        </p>
+      )}
     </div>
   );
 }

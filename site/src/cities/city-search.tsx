@@ -23,12 +23,15 @@ export function CitySearch({
   choose,
   onKeyDown,
   inputRef,
+  describedBy,
 }: {
   onPick: (city: City) => void;
   label?: string;
   choose?: boolean;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   inputRef?: Ref<HTMLInputElement>;
+  /** The id of a note about the field, read with it. */
+  describedBy?: string;
 }) {
   const t = useTranslations();
   const search = useCitySearch(onPick, t, { label, choose });
@@ -42,6 +45,7 @@ export function CitySearch({
         onChange={change}
         onFocus={focus}
         onKeyDown={onKeyDown}
+        describedBy={describedBy}
       />
       {searching && (
         <SearchPopup>

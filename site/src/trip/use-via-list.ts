@@ -1,7 +1,8 @@
 import { type RefCallback, useEffect, useId, useRef } from "react";
 import type { Translate } from "@/i18n";
 import { useAnnouncement } from "@/shared/use-announcement";
-import { type DraftVia, viasFull } from "@/trip/trip-places.helpers";
+import { type DraftVia, viasFull, viaWarning } from "@/trip/trip-places.helpers";
+import { MAX_VIAS } from "@/trip/trip-url";
 import { placeText } from "@/trip/trip-workspace.helpers";
 import type { City } from "@/weather/types";
 
@@ -18,11 +19,20 @@ function afterMove(button: "up" | "down", to: number, count: number): "up" | "do
   return button;
 }
 
+type NoteText = Translate<"trip.viasFull" | "trip.viasComplicated">;
+
+/** The note under the list: that the trip can pass no more places, or that so many get
+ * complicated; none for a few. */
+function noteOf(count: number, t: NoteText): string | null {
+  if (viasFull(count)) return t("trip.viasFull", { max: MAX_VIAS });
+  return viaWarning(count) ? t("trip.viasComplicated") : null;
+}
+
 /** The places to pass as the form lists them, each with Move up and Move down (left out where
  * they can't move it) and Remove; focus follows a moved chip and goes to a neighbour's Remove
  * after a removal, and a polite status says what happened. Adding one from the search keeps
- * focus there so the next can be typed, the status saying where it went; `full` once the trip
- * can pass no more. */
+ * focus there so the next can be typed, the status saying where it went; a note says when the
+ * trip passes many places or as many as it can. */
 export function useViaList(
   {
     vias,
@@ -42,10 +52,13 @@ export function useViaList(
     | "trip.viaMoved"
     | "trip.viaRemoved"
     | "trip.viaAdded"
+    | "trip.viasFull"
+    | "trip.viasComplicated"
   >,
 ) {
   const searchRef = useRef<HTMLInputElement>(null);
   const captionId = useId();
+  const warningId = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const pending = useRef<FocusTarget | null>(null);
   const status = useAnnouncement();
@@ -82,9 +95,10 @@ export function useViaList(
 
   return {
     captionId,
-    full: viasFull(vias.length),
-    hasRows: vias.length > 0,
+    warningId,
     status: status.text,
+    note: noteOf(vias.length, t),
+    hasRows: vias.length > 0,
     rows: vias.map(({ key, city }, index) => ({
       key,
       number: String(index + 1),

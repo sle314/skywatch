@@ -299,6 +299,7 @@
     "viaRemoved": "{name} removed",
     "viaAdded": "{name} added, {position} of {count}",
     "viasFull": "A trip passes at most {max} places. Remove one to add another.",
+    "viasComplicated": "More than 5 places to pass gets complicated: the route takes them in this order, so check the order before finding routes.",
     "end": "Destination",
     "endSearch": "Search a destination…",
     "clear": "Clear {name}",

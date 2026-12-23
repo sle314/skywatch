@@ -194,16 +194,22 @@ test("keeps places chosen but not searched in an open form across a reload", asy
 /** The places to pass listed in the form, in order. */
 const viaChips = (page: Page) => page.getByRole("list", { name: trip.via }).getByRole("listitem");
 
-/** The fixture places a route request passes, told by their longitude. */
-const PLACE_BY_LONGITUDE: Record<number, string> = {
-  16: "Zagreb",
-  11: "Oslo",
-  5: "Lyon",
-  [-9]: "Lisbon",
+/** The fixture places a route request passes, told by their rounded latitude and longitude. */
+const PLACES: Record<string, string> = {
+  "46,16": "Zagreb",
+  "39,-9": "Lisbon",
+  "60,11": "Oslo",
+  "46,5": "Lyon",
+  "45,9": "Milan",
+  "48,16": "Vienna",
+  "48,12": "Munich",
+  "47,7": "Bern",
 };
 
-const pointNames = (points: { longitude: number }[]) =>
-  points.map(({ longitude }) => PLACE_BY_LONGITUDE[Math.round(longitude)] ?? "?");
+const pointNames = (points: { latitude: number; longitude: number }[]) =>
+  points.map(
+    ({ latitude, longitude }) => PLACES[`${Math.round(latitude)},${Math.round(longitude)}`] ?? "?",
+  );
 
 test("passes several places in order, and drops one removed", async ({ page }) => {
   await fakeOpenMeteo(page);
@@ -304,6 +310,60 @@ test("reorders and removes places to pass from the keyboard, focus following", a
   await page.getByRole("button", { name: trip.find }).click();
   await expect(page).toHaveURL(/via=Oslo.*via=Lyon/);
   expect(pointNames(calls.bodies.at(-1) ?? [])).toEqual(["Zagreb", "Oslo", "Lyon", "Lisbon"]);
+});
+
+test("warns past 5 places to pass, still finding the route through them all", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  const calls = await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(routeCards(page)).toHaveCount(2);
+  await openSettings(page);
+  const warning = page.getByRole("status").filter({ hasText: trip.viasComplicated });
+  const vias: [string, string][] = [
+    ["Oslo", "Choose Oslo, Norway"],
+    ["Lyon", "Choose Lyon, France"],
+    ["Mil", "Choose Milan, Italy"],
+    ["Vie", "Choose Vienna, Austria"],
+    ["Mun", "Choose Munich, Germany"],
+  ];
+  for (const [query, label] of vias) await choose(page, trip.viaSearch, query, label);
+  await expect(viaChips(page)).toHaveCount(5);
+  await expect(warning).toHaveCount(0);
+  // The live region waits, empty, so the note is announced as it fills it.
+  const search = page.getByRole("searchbox", { name: trip.viaSearch });
+  const region = page.locator(`[id="${await search.getAttribute("aria-describedby")}"]`);
+  await expect(region).toHaveAttribute("role", "status");
+  await expect(region).toBeEmpty();
+  await choose(page, trip.viaSearch, "Ber", "Choose Bern, Switzerland");
+  await expect(warning).toBeVisible();
+  await expect(region).toHaveText(trip.viasComplicated);
+  await expect(search).toHaveAccessibleDescription(trip.viasComplicated);
+
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(routeCards(page)).toHaveCount(1);
+  expect(pointNames(calls.bodies.at(-1) ?? [])).toEqual([
+    "Zagreb",
+    "Oslo",
+    "Lyon",
+    "Milan",
+    "Vienna",
+    "Munich",
+    "Bern",
+    "Lisbon",
+  ]);
+});
+
+test("passes the same place twice, removing one leaving the other", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await openSettings(page);
+  await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
+  await choose(page, trip.viaSearch, "Lyon", "Choose Lyon, France");
+  await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
+  await expect(viaChips(page)).toHaveText([/1.*Oslo/, /2.*Lyon/, /3.*Oslo/]);
+  await page.getByRole("button", { name: "Remove Oslo" }).first().click();
+  await expect(viaChips(page)).toHaveText([/1.*Lyon/, /2.*Oslo/]);
 });
 
 test("opens an old link with one place to pass as one chip", async ({ page }) => {

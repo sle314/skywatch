@@ -16,6 +16,7 @@ export function SearchField({
   onChange,
   onFocus,
   onKeyDown,
+  describedBy,
 }: {
   ref?: Ref<HTMLInputElement>;
   value: string;
@@ -23,6 +24,7 @@ export function SearchField({
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onFocus: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  describedBy?: string;
 }) {
   return (
     <label className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 focus-within:ring-3 focus-within:ring-ring/50">
@@ -35,6 +37,7 @@ export function SearchField({
         onFocus={onFocus}
         onKeyDown={onKeyDown}
         aria-label={label}
+        aria-describedby={describedBy}
         placeholder={label}
         autoComplete="off"
         className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"

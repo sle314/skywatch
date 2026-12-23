@@ -1,7 +1,6 @@
 import { useTranslations } from "next-intl";
 import { CitySearch } from "@/cities/city-search";
 import type { DraftVia } from "@/trip/trip-places.helpers";
-import { MAX_VIAS } from "@/trip/trip-url";
 import { useViaList } from "@/trip/use-via-list";
 import {
   MoveVia,
@@ -9,11 +8,11 @@ import {
   ViaCaption,
   ViaChip,
   ViaChips,
-  ViaFull,
   ViaListRoot,
   ViaName,
   ViaNumber,
   ViaStatus,
+  ViaWarning,
 } from "@/trip/via-list.style";
 import type { City } from "@/weather/types";
 
@@ -26,7 +25,10 @@ export function ViaList(props: {
   move: (key: string, step: -1 | 1) => void;
 }) {
   const t = useTranslations();
-  const { rows, hasRows, searchRef, add, captionId, full, status } = useViaList(props, t);
+  const { rows, hasRows, searchRef, add, captionId, warningId, status, note } = useViaList(
+    props,
+    t,
+  );
   return (
     <ViaListRoot>
       <ViaCaption id={captionId}>{t("trip.via")}</ViaCaption>
@@ -57,8 +59,14 @@ export function ViaList(props: {
           ))}
         </ViaChips>
       )}
-      <ViaFull>{full ? t("trip.viasFull", { max: MAX_VIAS }) : null}</ViaFull>
-      <CitySearch onPick={add} label={t("trip.viaSearch")} inputRef={searchRef} choose />
+      <ViaWarning id={warningId}>{note}</ViaWarning>
+      <CitySearch
+        onPick={add}
+        label={t("trip.viaSearch")}
+        inputRef={searchRef}
+        describedBy={warningId}
+        choose
+      />
       <ViaStatus>{status}</ViaStatus>
     </ViaListRoot>
   );

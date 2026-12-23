@@ -24,6 +24,10 @@ const SEARCHES: [prefix: string, fixture: string][] = [
   ["lis", "search-lisbon"],
   ["zag", "search-zagreb"],
   ["lyo", "search-lyon"],
+  ["mil", "search-milan"],
+  ["vie", "search-vienna"],
+  ["mun", "search-munich"],
+  ["ber", "search-bern"],
 ];
 
 const FORECASTS: Record<string, string> = {

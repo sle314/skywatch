@@ -61,6 +61,12 @@ export function movedVia(draft: Draft, key: string, step: -1 | 1): Draft {
   return { ...draft, vias };
 }
 
+/** More places to pass than this, and the order is easy to get wrong. */
+const EASY_VIAS = 5;
+
+/** Whether the form warns that this many places to pass get complicated. */
+export const viaWarning = (count: number) => count > EASY_VIAS;
+
 /** The trip the other way round: start and destination swapped, the places to pass reversed,
  * so it passes the same places on the same road. */
 export const swappedPlaces = <T extends { from: City | null; vias: unknown[]; to: City | null }>(
