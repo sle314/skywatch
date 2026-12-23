@@ -63,7 +63,7 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   city search going ahead of waiting forecast batches (URLs and parsing in `open-meteo.helpers.ts`;
   `forecast-store.ts` shares one request per place, asks for the places asked at the same time
   (a comparison's rows) together, 20 places a request, and a route's places together, as many
-  a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a few days, 40
+  a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a few days, 33
   over all 16), for a route only the trip's whole UTC days and the
   stops reached within them (without a departure, today's UTC day for every stop, for the
   graph's weather now), and the whole 16 days only when advice on when to leave is asked,

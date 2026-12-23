@@ -46,6 +46,7 @@ function routeForecast() {
         hour >= NO_CHANCE_FROM ? null : wet(hour) ? 85 : 5,
       ),
       wind_speed_10m: hours.map(() => 14),
+      wind_gusts_10m: hours.map(() => 30),
     },
   };
 }

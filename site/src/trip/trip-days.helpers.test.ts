@@ -50,6 +50,7 @@ function daysOf(
       precipitation: 0,
       precipitationProbability: 0,
       windSpeed: 10,
+      windGusts: null,
     },
   ]);
   const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours };

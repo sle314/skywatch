@@ -478,6 +478,7 @@ describe("stopRows", () => {
     precipitation: 0.44,
     precipitationProbability: 75,
     windSpeed: 14,
+    windGusts: null,
   });
 
   it("gives each stop its arrival and the weather then", () => {

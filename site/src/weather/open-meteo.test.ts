@@ -57,7 +57,7 @@ describe("fetchRouteForecast", () => {
     const fetch = fakeOpenMeteo();
     vi.stubGlobal("fetch", fetch);
     const result = await fetchRouteForecast(places, allForecastDays(days.from));
-    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(fetch).toHaveBeenCalledTimes(7);
     expect(result.ok && result.value.map((hours) => hours[0]?.temperature)).toEqual(
       places.map((place) => place.latitude),
     );

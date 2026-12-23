@@ -440,6 +440,7 @@ describe("weatherAt", () => {
     precipitation: 1.2,
     precipitationProbability: 80,
     windSpeed: 12,
+    windGusts: null,
   });
   const hours = [hour("2026-12-19T00:00Z"), hour("2026-12-19T01:00Z"), hour("2026-12-19T02:00Z")];
   const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
@@ -496,6 +497,7 @@ describe("stopsWithin and hoursByStop", () => {
         precipitation: 0,
         precipitationProbability: 0,
         windSpeed: 0,
+        windGusts: null,
       },
     ]);
     expect(hoursByStop(arrivals, days, fetched).map((hours) => hours[0]?.time ?? null)).toEqual([

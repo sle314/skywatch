@@ -51,6 +51,7 @@ function strips(at: (index: number) => Partial<TimedWeather> | null = () => ({})
             precipitation: 0,
             precipitationProbability: 5,
             windSpeed: 10,
+            windGusts: null,
             ...overrides,
           },
         ]

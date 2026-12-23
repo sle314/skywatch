@@ -252,6 +252,7 @@ describe("routeForecastUrl", () => {
       "precipitation",
       "precipitation_probability",
       "wind_speed_10m",
+      "wind_gusts_10m",
     ]);
   });
 });
@@ -270,14 +271,15 @@ describe("routePlacesPerRequest", () => {
     to: Date.parse("2026-12-19T23:00Z") + (dayCount - 1) * 86_400_000,
   });
 
-  it("asks 40 places a request over all 16 days, about 0.47 MB", () => {
-    expect(routePlacesPerRequest(allForecastDays(Date.parse("2026-12-19T08:30Z")))).toBe(40);
+  it("asks 33 places a request over all 16 days, about 0.47 MB", () => {
+    expect(routePlacesPerRequest(allForecastDays(Date.parse("2026-12-19T08:30Z")))).toBe(33);
   });
 
   it("asks more places a request over fewer days, up to ROUTE_PLACES_PER_REQUEST", () => {
-    expect(routePlacesPerRequest(span(8))).toBe(80);
-    expect(routePlacesPerRequest(span(7))).toBe(91);
-    expect(routePlacesPerRequest(span(6))).toBe(ROUTE_PLACES_PER_REQUEST);
+    expect(routePlacesPerRequest(span(8))).toBe(66);
+    expect(routePlacesPerRequest(span(7))).toBe(76);
+    expect(routePlacesPerRequest(span(6))).toBe(89);
+    expect(routePlacesPerRequest(span(5))).toBe(ROUTE_PLACES_PER_REQUEST);
     expect(routePlacesPerRequest(span(1))).toBe(ROUTE_PLACES_PER_REQUEST);
   });
 
@@ -318,6 +320,7 @@ describe("parseRouteForecast", () => {
       precipitation,
       precipitation_probability: [70, null],
       wind_speed_10m: [12.6, 8.2],
+      wind_gusts_10m: [31.7, null],
     },
   });
 
@@ -331,6 +334,7 @@ describe("parseRouteForecast", () => {
         precipitation: 0.4,
         precipitationProbability: 70,
         windSpeed: 13,
+        windGusts: 32,
       },
       {
         time: 1_766_106_000_000,
@@ -339,6 +343,7 @@ describe("parseRouteForecast", () => {
         precipitation: 0,
         precipitationProbability: null,
         windSpeed: 8,
+        windGusts: null,
       },
     ]);
     // An hour without a temperature is left out.
@@ -351,6 +356,16 @@ describe("parseRouteForecast", () => {
         (hour) => hour.precipitation,
       ),
     ).toEqual([null, 0]);
+  });
+
+  it("leaves the gusts unknown when the answer has none, or one past any measured", () => {
+    const { wind_gusts_10m: _, ...withoutGusts } = location([4.4, 5.6]).hourly;
+    const gusts = (json: unknown) =>
+      parseRouteForecast(json, 1)?.[0]?.map((hour) => hour.windGusts);
+    expect(gusts({ hourly: withoutGusts })).toEqual([null, null]);
+    expect(
+      gusts({ hourly: { ...location([4.4, 5.6]).hourly, wind_gusts_10m: [1e300, -5] } }),
+    ).toEqual([null, null]);
   });
 
   it("reads one place answered as an object", () => {

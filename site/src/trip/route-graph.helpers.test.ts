@@ -57,6 +57,7 @@ const weather = (time: number, overrides: Partial<TimedWeather> = {}): TimedWeat
   precipitation: 0,
   precipitationProbability: 5,
   windSpeed: 10,
+  windGusts: null,
   ...overrides,
 });
 

@@ -61,4 +61,6 @@ export interface TimedWeather {
   /** Percent, or null where Open-Meteo gives none (about the forecast's last day). */
   precipitationProbability: number | null;
   windSpeed: number;
+  /** Km/h, or null where Open-Meteo gives none. */
+  windGusts: number | null;
 }

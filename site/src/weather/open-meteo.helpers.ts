@@ -170,6 +170,7 @@ const ROUTE_HOURLY = [
   "precipitation",
   "precipitation_probability",
   "wind_speed_10m",
+  "wind_gusts_10m",
 ] as const;
 
 const HOUR_MS = 3_600_000;
@@ -222,14 +223,15 @@ const utcDate = (instant: number) => new Date(instant).toISOString().slice(0, 10
  * and proxies. */
 export const ROUTE_PLACES_PER_REQUEST = 100;
 
-/** A place's route hours answer about 730 bytes a day (11.7 KB for 16, measured 2026-12-20). */
-const ROUTE_PLACE_DAY_BYTES = 730;
+/** A place's route hours answer about 856 bytes a day with the gusts (two places over 16 days,
+ * 27,406 bytes, measured 2026-12-23), rounded up to 880. */
+const ROUTE_PLACE_DAY_BYTES = 880;
 
 /** About 0.47 MB: three requests at a time arrive within the 10-second timeout at about
  * 1.1 Mbit/s, as `FORECAST_PLACES_PER_REQUEST`'s do. */
 const ROUTE_REQUEST_BYTES = 470_000;
 
-/** Places per route forecast request over `days`: 40 over all 16, up to
+/** Places per route forecast request over `days`: 33 over all 16, up to
  * `ROUTE_PLACES_PER_REQUEST` over a few. */
 export function routePlacesPerRequest(days: Span): number {
   const dayCount = (dayStart(days.to) - dayStart(days.from)) / DAY_MS + 1;
@@ -280,6 +282,12 @@ export function routeForecastUrl(
 
 const roundedOrNull = (value: number | null) => (value === null ? null : Math.round(value));
 
+/** Past the strongest gust ever measured (408 km/h), so a gust beyond it is a bad value. */
+const MAX_GUSTS = 410;
+
+const gustsOrNull = (value: number | null) =>
+  value === null || value < 0 || value > MAX_GUSTS ? null : Math.round(value);
+
 function timedHours(location: unknown): TimedWeather[] | null {
   const hourly = isRecord(location) ? location.hourly : null;
   if (!isRecord(hourly) || !Array.isArray(hourly.time)) return null;
@@ -287,8 +295,8 @@ function timedHours(location: unknown): TimedWeather[] | null {
     const value = (field: (typeof ROUTE_HOURLY)[number]) => numberAt(hourly[field], index);
     const temperature = value("temperature_2m");
     const code = value("weather_code");
-    // Missing wind reads as calm; missing rain or its chance stays unknown, as 0 would make a
-    // wet hour look dry.
+    // Missing wind reads as calm; missing rain, its chance or the gusts stay unknown, as 0
+    // would make a wet or gusty hour look calm.
     if (typeof time !== "number" || temperature === null || code === null) return [];
     return [
       {
@@ -298,6 +306,7 @@ function timedHours(location: unknown): TimedWeather[] | null {
         precipitation: value("precipitation"),
         precipitationProbability: roundedOrNull(value("precipitation_probability")),
         windSpeed: Math.round(value("wind_speed_10m") ?? 0),
+        windGusts: gustsOrNull(value("wind_gusts_10m")),
       },
     ];
   });
