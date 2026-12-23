@@ -65,13 +65,19 @@ export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
     });
     if (!result.ok) return result;
     routesFound.add(key);
-    return { ok: true, routes: result.routes.map(withFerries) };
+    return { ok: true, routes: result.routes.map(normalised) };
   });
 }
 
-// A server from before ferries were marked answers none; the stops then read none.
-const withFerries = (route: Route): Route =>
-  Array.isArray(route.ferries) ? route : { ...route, ferries: [] };
+/** A route as a server from before this page's may answer it: without ferries (then read as
+ * none), or with its one stop on the way as `via`. */
+type AnsweredRoute = Route & { via?: { km: number; seconds: number } };
+
+const normalised = ({ via, ...route }: AnsweredRoute): Route => ({
+  ...route,
+  ferries: Array.isArray(route.ferries) ? route.ferries : [],
+  ...(via && !route.vias ? { vias: [via] } : {}),
+});
 
 /** Whether this page holds routes found through `points`, so showing them asks the service
  * nothing. Not while a search is on its way: it may yet fail, and showing it would search again. */

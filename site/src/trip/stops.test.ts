@@ -403,7 +403,7 @@ describe("viaOnRoute", () => {
   const city = { id: "v", name: "Via", country: "", latitude: 45.9, longitude: 15.95 };
 
   it("takes where the router says the route reaches the stop, with its time", () => {
-    expect(viaOnRoute({ points, via: { km: 4.5, seconds: 200 } }, city)?.at).toMatchObject({
+    expect(viaOnRoute({ points, vias: [{ km: 4.5, seconds: 200 }] }, city)?.at).toMatchObject({
       km: 4.5,
       seconds: 200,
     });
@@ -418,12 +418,12 @@ describe("viaOnRoute", () => {
       km,
       seconds: km * 40,
     }));
-    const stop = viaOnRoute({ points: loop, via: { km: 20, seconds: 800 } }, city);
+    const stop = viaOnRoute({ points: loop, vias: [{ km: 20, seconds: 800 }] }, city);
     expect(stop?.turnsBack).toBe(true);
     const straight = Array.from({ length: 42 }, (_, km) => sample(km));
-    expect(viaOnRoute({ points: straight, via: { km: 20, seconds: 800 } }, city)?.turnsBack).toBe(
-      false,
-    );
+    expect(
+      viaOnRoute({ points: straight, vias: [{ km: 20, seconds: 800 }] }, city)?.turnsBack,
+    ).toBe(false);
   });
 
   it("falls back to the route's point nearest the stop", () => {

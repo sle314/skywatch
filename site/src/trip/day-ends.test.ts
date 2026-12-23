@@ -31,7 +31,7 @@ function plan(
   const samples = tripSamples(points, spacingKm);
   const route = {
     points,
-    ...(viaKm === undefined ? {} : { via: { km: viaKm, seconds: viaKm * 36 } }),
+    ...(viaKm === undefined ? {} : { vias: [{ km: viaKm, seconds: viaKm * 36 }] }),
   };
   const planned = planStops(points, samples, lookup(samples, towns, spacingKm), {
     from: city("Start", 0),

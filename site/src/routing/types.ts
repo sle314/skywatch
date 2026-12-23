@@ -39,8 +39,8 @@ export interface Route {
   durationSeconds: number;
   /** Roughly one point per km, start and end included. */
   points: RoutePoint[];
-  /** Where the route reaches its stop on the way, when there is one and the provider says. */
-  via?: { km: number; seconds: number };
+  /** Where the route reaches each of its stops on the way, in order, when the provider says. */
+  vias?: { km: number; seconds: number }[];
   /** In the order the route first takes them. */
   roads: RouteRoad[];
   /** In the order the route crosses them. */

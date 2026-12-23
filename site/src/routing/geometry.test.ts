@@ -5,6 +5,7 @@ import {
   ferrySpans,
   haversineKm,
   highestBetween,
+  nearestInOrder,
   nearestPoint,
   pointAtKm,
   pointAtSeconds,
@@ -38,6 +39,39 @@ describe("nearestPoint", () => {
     const back = [10, 0].map((km) => ({ ...point(km), km: 40 - km }));
     expect(nearestPoint([...there, ...back], { latitude: 45.01, longitude: 15.11 })?.km).toBe(10);
     expect(nearestPoint([], { latitude: 45, longitude: 15 })).toBeNull();
+  });
+});
+
+describe("nearestInOrder", () => {
+  const spot = (east: number) => ({ latitude: 45, longitude: 15 + east / 100 });
+  // A path east to 30, back west to 0, then east to 20: it passes most spots three times.
+  const line = [0, 10, 20, 30, 20, 10, 0, 10, 20].map(spot);
+
+  it("never goes back along the route", () => {
+    const indices = nearestInOrder(line, [spot(30), spot(0), spot(20)]);
+    expect(indices).toEqual([3, 6, 8]);
+  });
+
+  it("gives each pass of a spot met twice to its own stop, A → B → A", () => {
+    expect(nearestInOrder(line, [spot(10), spot(30), spot(10)])).toEqual([1, 3, 7]);
+  });
+
+  it("lets the total decide, not each spot's own nearest point", () => {
+    // The second spot alone is nearest point 1, which comes before the first spot's only pass.
+    const path = [0, 10, 20, 30].map(spot);
+    const nearSecond = { latitude: 45.001, longitude: 15.1 };
+    expect(nearestInOrder(path, [spot(30), nearSecond])).toEqual([3, 3]);
+  });
+
+  it("takes the later of two passes for one spot, and the first then the last for a repeat", () => {
+    const twice = [0, 10, 20, 10, 0].map(spot);
+    expect(nearestInOrder(twice, [spot(10)])).toEqual([3]);
+    expect(nearestInOrder(twice, [spot(10), spot(10)])).toEqual([1, 3]);
+  });
+
+  it("places nothing on an empty route", () => {
+    expect(nearestInOrder([], [spot(0)])).toEqual([]);
+    expect(nearestInOrder(line, [])).toEqual([]);
   });
 });
 

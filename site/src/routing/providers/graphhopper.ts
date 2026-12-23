@@ -39,7 +39,7 @@ export function graphHopper(env: Env): RoutingProvider {
           });
           return { ok: false, error: ERRORS[response.status] ?? "unavailable" };
         }
-        const routes = parseRoutes(await response.json());
+        const routes = parseRoutes(await response.json(), points.length - 2);
         if (routes) return { ok: true, routes };
         console.warn("routing_parse_failed", { provider: "graphhopper" });
         return { ok: false, error: "unavailable" };

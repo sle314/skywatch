@@ -42,6 +42,29 @@ describe("loadRoutes", () => {
     });
   });
 
+  it("reads an answer's one stop on the way, from a server before several, as a list", async () => {
+    const route = {
+      id: "0",
+      distanceKm: 1,
+      durationSeconds: 60,
+      points: [],
+      roads: [],
+      countries: [],
+      ferries: [],
+      via: { km: 0.5, seconds: 30 },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true, routes: [route] })),
+    );
+    const { via, ...rest } = route;
+    const oslo = { latitude: 59.91, longitude: 10.75 };
+    expect(await loadRoutes([oslo, zagreb, lisbon])).toEqual({
+      ok: true,
+      routes: [{ ...rest, vias: [via] }],
+    });
+  });
+
   it("forgets failures, so a retry asks again", async () => {
     const fetch = vi.fn(async () =>
       Response.json({ ok: false, error: "quotaExceeded" }, { status: 429 }),

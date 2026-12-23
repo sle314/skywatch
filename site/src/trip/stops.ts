@@ -1,7 +1,7 @@
 import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
 import {
   haversineKm,
-  nearestPoint,
+  nearestInOrder,
   type Projection,
   pointAtKm,
   projectOnRoute,
@@ -78,14 +78,18 @@ export interface ViaOnRoute {
   turnsBack: boolean;
 }
 
+function reachedAt(route: Pick<Route, "points" | "vias">, city: City): RoutePoint | null {
+  const said = route.vias?.[0];
+  const reached = said ? pointAtKm(route.points, said.km) : null;
+  if (reached && said) return { ...reached, seconds: said.seconds };
+  const [nearest] = nearestInOrder(route.points, [city]);
+  return nearest === undefined ? null : (route.points[nearest] ?? null);
+}
+
 /** The stop on the way on `route`: where the provider says the route reaches it, else the
  * route's point nearest it. */
-export function viaOnRoute(route: Pick<Route, "points" | "via">, city: City): ViaOnRoute | null {
-  const reached = route.via ? pointAtKm(route.points, route.via.km) : null;
-  const at =
-    reached && route.via
-      ? { ...reached, seconds: route.via.seconds }
-      : nearestPoint(route.points, city);
+export function viaOnRoute(route: Pick<Route, "points" | "vias">, city: City): ViaOnRoute | null {
+  const at = reachedAt(route, city);
   if (!at) return null;
   // Clamped to the route's ends.
   const before = pointAtKm(route.points, at.km - TURN_WINDOW_KM);

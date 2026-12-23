@@ -28,6 +28,45 @@ export function nearestPoint(points: RoutePoint[], place: LatLon): RoutePoint | 
   return nearest;
 }
 
+/** Equally good within this (km), and the same spot within this as the crow flies. */
+const TIE_KM = 0.001;
+
+/** For spots the route passes in order, one index into `line` each, never going back, that
+ * together lie nearest their spots (the least total distance), so a route passing a spot twice
+ * gives each pass to the spot it belongs to. Of equally good points, a spot takes the first when
+ * a later spot is the same place, else the last, as a route can pass a spot before reaching it. */
+export function nearestInOrder(line: LatLon[], spots: LatLon[]): number[] {
+  if (line.length === 0) return [];
+  // totals[i][k]: the least total for spots 0 to i with spot i at point k.
+  const totals: number[][] = [];
+  for (const spot of spots) {
+    const previous = totals.at(-1);
+    let leastBefore = Number.POSITIVE_INFINITY;
+    totals.push(
+      line.map((point, k) => {
+        if (previous) leastBefore = Math.min(leastBefore, previous[k] ?? leastBefore);
+        return haversineKm(point, spot) + (previous ? leastBefore : 0);
+      }),
+    );
+  }
+  const indices: number[] = [];
+  let limit = line.length - 1;
+  for (let i = spots.length - 1; i >= 0; i -= 1) {
+    const row = totals[i] ?? [];
+    const spot = spots[i];
+    let least = Number.POSITIVE_INFINITY;
+    for (let k = 0; k <= limit; k += 1) least = Math.min(least, row[k] ?? least);
+    const repeated =
+      spot !== undefined && spots.slice(i + 1).some((later) => haversineKm(later, spot) < TIE_KM);
+    const good = (k: number) => (row[k] ?? Number.POSITIVE_INFINITY) <= least + TIE_KM;
+    let chosen = repeated ? 0 : limit;
+    while (!good(chosen)) chosen += repeated ? 1 : -1;
+    indices[i] = chosen;
+    limit = chosen;
+  }
+  return indices;
+}
+
 /** Every point at least `stepKm` past the last one kept, plus the first and the last. */
 export function thinPoints(points: RoutePoint[], stepKm: number): RoutePoint[] {
   const last = points.at(-1);

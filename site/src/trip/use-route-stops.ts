@@ -53,7 +53,7 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
   const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
   // From the road rather than the route, so a stop on the way gets its height too.
   const viaPlace = useMemo(
-    () => (route && road && via ? viaOnRoute({ points: road, via: route.via }, via) : null),
+    () => (route && road && via ? viaOnRoute({ points: road, vias: route.vias }, via) : null),
     [route, road, via],
   );
   const placed = useMemo(() => {

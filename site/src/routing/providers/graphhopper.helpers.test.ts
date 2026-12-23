@@ -20,10 +20,13 @@ describe("routeRequestBody", () => {
     expect(body.instructions).toBe(true);
   });
 
-  it("asks for one path through a stop between", () => {
+  it("asks for one path through the stops between", () => {
     const body = routeRequestBody([zagreb, graz, ljubljana], 3);
     expect(body.algorithm).toBeUndefined();
     expect(body.points).toHaveLength(3);
+    const through = routeRequestBody([zagreb, graz, zagreb, graz, ljubljana], 3);
+    expect(through.algorithm).toBeUndefined();
+    expect(Object.keys(through).some((key) => key.startsWith("alternative_route"))).toBe(false);
   });
 });
 
@@ -94,7 +97,7 @@ describe("parseRoutes", () => {
     };
 
     it("is reached where the instruction saying so starts", () => {
-      expect(routes?.[0]?.via).toBeUndefined();
+      expect(routes?.[0]?.vias).toBeUndefined();
       const path = throughVia();
       path.instructions = [
         { sign: 0, interval: [0, 2], distance: 30_000, time: 1_200_000 },
@@ -111,14 +114,14 @@ describe("parseRoutes", () => {
           [14.5058, 46.0569],
         ],
       };
-      const [route] = parseRoutes({ paths: [path] }) ?? [];
+      const [route] = parseRoutes({ paths: [path] }, 1) ?? [];
       // The fourth point, where the first time interval ends.
-      expect(route?.via).toEqual({ km: 40.1, seconds: 1800 });
+      expect(route?.vias).toEqual([{ km: 40.1, seconds: 1800 }]);
     });
 
     it("falls back to the path's point it was snapped to", () => {
-      const [route] = parseRoutes({ paths: [throughVia()] }) ?? [];
-      expect(route?.via).toEqual({ km: 40.1, seconds: 1800 });
+      const [route] = parseRoutes({ paths: [throughVia()] }, 1) ?? [];
+      expect(route?.vias).toEqual([{ km: 40.1, seconds: 1800 }]);
     });
 
     it("takes the later of two passes by the spot it was snapped to", () => {
@@ -142,8 +145,60 @@ describe("parseRoutes", () => {
           ],
         },
       };
-      const [route] = parseRoutes({ paths: [path] }) ?? [];
-      expect(route?.via?.km).toBe(route?.points[3]?.km);
+      const [route] = parseRoutes({ paths: [path] }, 1) ?? [];
+      expect(route?.vias?.[0]?.km).toBe(route?.points[3]?.km);
+    });
+  });
+
+  describe("several stops on the way", () => {
+    const instruction = (sign: number, at: number) => ({ sign, interval: [at, at] });
+
+    it("are reached where each instruction saying so starts, in order", () => {
+      const path = structuredClone(fixture.paths[0]) as Record<string, unknown>;
+      path.instructions = [
+        instruction(0, 0),
+        instruction(5, 3),
+        instruction(5, 5),
+        instruction(4, 7),
+      ];
+      const [route] = parseRoutes({ paths: [path] }, 2) ?? [];
+      expect(route?.vias?.map((via) => via.km)).toEqual([40.1, route?.points[5]?.km]);
+    });
+
+    // East to 15.2, back west to 15, then east again to 15.2: spots A (15.1), B (15.2), A.
+    const coordinates = [15, 15.1, 15.2, 15.1, 15, 15.1, 15.2].map((lon) => [lon, 45]);
+    const aba = (instructions: unknown[]) => ({
+      distance: 60_000,
+      time: 2_400_000,
+      points: { type: "LineString", coordinates },
+      instructions,
+      snapped_waypoints: {
+        type: "LineString",
+        coordinates: [
+          [15, 45],
+          [15.1, 45],
+          [15.2, 45],
+          [15.1, 45],
+          [15.2, 45],
+        ],
+      },
+    });
+
+    it("fall back to the snapped spots when the instructions don't name each, A → B → A", () => {
+      // One "reached" instruction for three stops: too few to trust.
+      const [route] = parseRoutes({ paths: [aba([instruction(5, 1)])] }, 3) ?? [];
+      const km = (index: number) => route?.points[index]?.km;
+      expect(route?.vias?.map((via) => via.km)).toEqual([km(1), km(2), km(5)]);
+    });
+
+    it("are left out when neither instructions nor snapped spots fit", () => {
+      const [route] = parseRoutes({ paths: [aba([])] }, 2) ?? [];
+      expect(route?.vias).toBeUndefined();
+    });
+
+    it("are left out for a route without any", () => {
+      const [route] = parseRoutes({ paths: [aba([instruction(5, 1)])] }) ?? [];
+      expect(route?.vias).toBeUndefined();
     });
   });
 
