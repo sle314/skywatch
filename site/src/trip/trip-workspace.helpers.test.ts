@@ -18,6 +18,7 @@ import {
   durationText,
   highlightOptions,
   leaveAtWith,
+  legAt,
   nightsOnFind,
   nightsWith,
   nightsWithout,
@@ -73,7 +74,7 @@ describe("nightsOnFind", () => {
   const lisbon = { ...zagreb, id: "l", name: "Lisbon", latitude: 38.72, longitude: -9.13 };
   const lyon = { ...zagreb, id: "y", name: "Lyon", latitude: 45.76, longitude: 4.83 };
   const oslo = { ...zagreb, id: "o", name: "Oslo", latitude: 59.91, longitude: 10.75 };
-  const nights = [{ place: lyon, back: false }];
+  const nights = [{ place: lyon, leg: 0 }];
   const trip = { from: zagreb, via: null, to: lisbon, nights };
 
   it("keeps the nights for the same start and destination, either way round", () => {
@@ -83,51 +84,49 @@ describe("nightsOnFind", () => {
 
   it("swaps each night's pass when the start and destination swap round a stop on the way", () => {
     const passes = [
-      { place: lyon, back: false },
-      { place: oslo, back: true },
+      { place: lyon, leg: 0 },
+      { place: oslo, leg: 1 },
     ];
     const turning = { from: zagreb, via: oslo, to: lisbon, nights: passes };
     expect(nightsOnFind({ from: lisbon, via: oslo, to: zagreb }, null, turning)).toEqual([
-      { place: lyon, back: true },
-      { place: oslo, back: false },
+      { place: lyon, leg: 1 },
+      { place: oslo, leg: 0 },
     ]);
     expect(nightsOnFind({ from: zagreb, via: oslo, to: lisbon }, null, turning)).toBe(passes);
     // Without a stop on the way the route passes each place once.
     expect(nightsOnFind({ from: lisbon, via: null, to: zagreb }, null, turning)).toEqual([
-      { place: lyon, back: false },
-      { place: oslo, back: false },
+      { place: lyon, leg: 0 },
+      { place: oslo, leg: 0 },
     ]);
   });
 
-  it("keeps them for a new stop on the way, every one on the way out", () => {
+  it("keeps them for a new stop on the way, placing those past the old one by nearest pass", () => {
     const passes = [
-      { place: lyon, back: false },
-      { place: oslo, back: true },
+      { place: lyon, leg: 0 },
+      { place: oslo, leg: 1 },
     ];
     const turning = { from: zagreb, via: oslo, to: lisbon, nights: passes };
-    const onTheWayOut = [
-      { place: lyon, back: false },
-      { place: oslo, back: false },
-    ];
-    expect(nightsOnFind({ from: zagreb, via: lyon, to: lisbon }, null, turning)).toEqual(
-      onTheWayOut,
-    );
+    // Leg 2 is past the new trip's last, so the way back isn't taken for the way out.
+    expect(nightsOnFind({ from: zagreb, via: lyon, to: lisbon }, null, turning)).toEqual([
+      { place: lyon, leg: 0 },
+      { place: oslo, leg: 2 },
+    ]);
     expect(nightsOnFind({ from: zagreb, via: oslo, to: lisbon }, null, trip)).toEqual(nights);
   });
 
-  it("puts every night on the way out when swapped round another stop on the way", () => {
-    const chosen = { from: zagreb, via: null, to: lisbon, nights: [{ place: lyon, back: false }] };
+  it("counts from the other end when swapped round another stop on the way", () => {
+    const chosen = { from: zagreb, via: null, to: lisbon, nights: [{ place: lyon, leg: 0 }] };
     expect(nightsOnFind({ from: lisbon, via: oslo, to: zagreb }, null, chosen)).toEqual([
-      { place: lyon, back: false },
+      { place: lyon, leg: 0 },
     ]);
-    const passes = { from: zagreb, via: oslo, to: lisbon, nights: [{ place: lyon, back: true }] };
+    const passes = { from: zagreb, via: oslo, to: lisbon, nights: [{ place: lyon, leg: 1 }] };
     expect(nightsOnFind({ from: lisbon, via: lyon, to: zagreb }, null, passes)).toEqual([
-      { place: lyon, back: false },
+      { place: lyon, leg: 0 },
     ]);
   });
 
   it("takes a kept trip's nights while it waits, else the nights shown", () => {
-    const shown = { ...trip, nights: [...nights, { place: oslo, back: false }] };
+    const shown = { ...trip, nights: [...nights, { place: oslo, leg: 0 }] };
     const waiting = { ...trip, via: null, route: 0 };
     const draft = { from: zagreb, via: null, to: lisbon };
     expect(nightsOnFind(draft, null, shown)).toBe(shown.nights);
@@ -156,8 +155,20 @@ describe("choosing a stop's night", () => {
   const top = { id: "t", name: "Top", country: "", latitude: 0, longitude: 0 };
   const via = (turnsBack: boolean) => ({ city: top, at: at(500), turnsBack });
 
+  it("counts the stops on the way before a km as its leg, whether or not the route turns back", () => {
+    const vias = [
+      { city: top, at: at(200), turnsBack: false },
+      { city: top, at: at(500), turnsBack: true },
+    ];
+    expect([100, 300, 600].map((km) => legAt(vias, km))).toEqual([0, 1, 2]);
+    const passing = vias.map((via) => ({ ...via, turnsBack: false }));
+    expect([100, 300, 600].map((km) => legAt(passing, km))).toEqual([0, 1, 2]);
+    expect(legAt([], 600)).toBe(0);
+    expect(stopNight(stop, vias).leg).toBe(2);
+  });
+
   it("keeps the stop's name, country and spot", () => {
-    expect(stopNight(stop, null)).toEqual({
+    expect(stopNight(stop, [])).toEqual({
       place: {
         id: "45.76-4.83",
         name: "Lyon",
@@ -165,14 +176,15 @@ describe("choosing a stop's night", () => {
         latitude: 45.76,
         longitude: 4.83,
       },
-      back: false,
+      leg: 0,
     });
   });
 
-  it("marks a stop past where the route turns back as on the way back", () => {
-    expect(stopNight(stop, via(true)).back).toBe(true);
-    expect(stopNight({ ...stop, km: 400 }, via(true)).back).toBe(false);
-    expect(stopNight(stop, via(false)).back).toBe(false);
+  it("puts a stop past the stop on the way on leg 1, whether or not the route turns back there", () => {
+    expect(stopNight(stop, [via(true)]).leg).toBe(1);
+    expect(stopNight({ ...stop, km: 400 }, [via(true)]).leg).toBe(0);
+    expect(stopNight(stop, [via(false)]).leg).toBe(1);
+    expect(stopNight({ ...stop, km: 400 }, [via(false)]).leg).toBe(0);
   });
 
   describe("by search, on a route that turns back at its stop on the way", () => {
@@ -187,22 +199,31 @@ describe("choosing a stop's night", () => {
     const spot = (longitude: number) => ({ ...top, latitude: 0.5, longitude });
 
     it("takes the pass nearer the place, the way out when both are about as near", () => {
-      expect(searchedNight({ points }, turning, spot(0.19)).back).toBe(true);
-      expect(searchedNight({ points }, turning, spot(0.01)).back).toBe(false);
-      expect(searchedNight({ points }, turning, spot(0.1)).back).toBe(false);
+      expect(searchedNight({ points }, [turning], spot(0.19)).leg).toBe(1);
+      expect(searchedNight({ points }, [turning], spot(0.01)).leg).toBe(0);
+      expect(searchedNight({ points }, [turning], spot(0.1)).leg).toBe(0);
     });
 
-    it("takes the way out on a route that doesn't turn back", () => {
-      expect(searchedNight({ points }, { ...turning, turnsBack: false }, spot(0.19))).toEqual({
+    it("counts the legs between every stop on the way", () => {
+      const passed = { city: top, at: points[50] ?? at(50), turnsBack: false };
+      expect(searchedNight({ points }, [passed, turning], spot(0.19)).leg).toBe(2);
+      expect(searchedNight({ points }, [passed, turning], spot(0.01)).leg).toBe(0);
+    });
+
+    it("counts the stops on the way before the nearest pass on a route that doesn't turn back", () => {
+      const passing = { ...turning, turnsBack: false };
+      expect(searchedNight({ points }, [passing], spot(0.19))).toEqual({
         place: spot(0.19),
-        back: false,
+        leg: 1,
       });
-      expect(searchedNight(null, null, spot(0.19)).back).toBe(false);
+      expect(searchedNight({ points }, [passing], spot(0.01)).leg).toBe(0);
+      expect(searchedNight({ points }, [], spot(0.19)).leg).toBe(0);
+      expect(searchedNight(null, [passing], spot(0.19)).leg).toBe(0);
     });
   });
 
   const place = (name: string) => ({ id: name, name, country: "", latitude: 0, longitude: 0 });
-  const night = (name: string) => ({ place: place(name), back: false });
+  const night = (name: string) => ({ place: place(name), leg: 0 });
   const [a, b, c, off] = [night("A"), night("B"), night("C"), night("Off")];
 
   it("adds a night in route order, the nights set aside after", () => {

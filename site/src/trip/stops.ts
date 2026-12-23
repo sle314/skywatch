@@ -78,41 +78,57 @@ export interface ViaOnRoute {
   turnsBack: boolean;
 }
 
-function reachedAt(route: Pick<Route, "points" | "vias">, city: City): RoutePoint | null {
-  const said = route.vias?.[0];
-  const reached = said ? pointAtKm(route.points, said.km) : null;
-  if (reached && said) return { ...reached, seconds: said.seconds };
-  const [nearest] = nearestInOrder(route.points, [city]);
-  return nearest === undefined ? null : (route.points[nearest] ?? null);
+/** Where the route reaches each stop on the way: where the provider says, when it says for each,
+ * else the route's points that together lie nearest them in order. */
+function reachedAt(route: Pick<Route, "points" | "vias">, cities: City[]): (RoutePoint | null)[] {
+  const said = route.vias?.length === cities.length ? route.vias : null;
+  if (said) {
+    return said.map(({ km, seconds }) => {
+      const reached = pointAtKm(route.points, km);
+      return reached && { ...reached, seconds };
+    });
+  }
+  return nearestInOrder(route.points, cities).map((index) => route.points[index] ?? null);
 }
 
-/** The stop on the way on `route`: where the provider says the route reaches it, else the
- * route's point nearest it. */
-export function viaOnRoute(route: Pick<Route, "points" | "vias">, city: City): ViaOnRoute | null {
-  const at = reachedAt(route, city);
-  if (!at) return null;
-  // Clamped to the route's ends.
-  const before = pointAtKm(route.points, at.km - TURN_WINDOW_KM);
-  const after = pointAtKm(route.points, at.km + TURN_WINDOW_KM);
-  const turnsBack =
-    before !== null && after !== null && haversineKm(before, after) < TURNED_BACK_KM;
-  return { city, at, turnsBack };
+/** The stops on the way on `route`, in order, each where the route reaches it and whether it
+ * turns back there; empty when the route has no points. */
+export function viasOnRoute(route: Pick<Route, "points" | "vias">, cities: City[]): ViaOnRoute[] {
+  return reachedAt(route, cities).flatMap((at, index) => {
+    const city = cities[index];
+    if (!at || !city) return [];
+    // Clamped to the route's ends.
+    const before = pointAtKm(route.points, at.km - TURN_WINDOW_KM);
+    const after = pointAtKm(route.points, at.km + TURN_WINDOW_KM);
+    const turnsBack =
+      before !== null && after !== null && haversineKm(before, after) < TURNED_BACK_KM;
+    return [{ city, at, turnsBack }];
+  });
 }
 
-/** The point of `route` nearest a chosen night: on a route that turns back at its stop on the
- * way, on the way the night was chosen on (`back`), as such a route passes some places twice. */
+/** The stretch of the route a night's `leg` names: between the stops on the way either side of
+ * it, or from the start or to the end. */
+export function legOfRoute(points: RoutePoint[], vias: ViaOnRoute[], leg: number): RoutePoint[] {
+  const fromKm = vias[leg - 1]?.at.km ?? points[0]?.km ?? 0;
+  const toKm = vias[leg]?.at.km ?? points.at(-1)?.km ?? 0;
+  return routeBetween(points, fromKm, toKm);
+}
+
+/** The point of `route` nearest a chosen night, on the stretch it was chosen on (`leg`), as a
+ * route that turns back or crosses itself passes some places twice. A leg the trip doesn't have,
+ * or one passing the night farther than the whole route does (left from before the stops
+ * changed), is no guide: then the whole route. */
 export function nightOnRoute(
   route: Pick<Route, "points">,
-  via: ViaOnRoute | null,
+  vias: ViaOnRoute[],
   night: TripNight,
 ): Projection | null {
-  if (!via?.turnsBack) return projectOnRoute(route.points, night.place);
-  const first = route.points[0]?.km ?? 0;
-  const last = route.points.at(-1)?.km ?? 0;
-  const leg = night.back
-    ? routeBetween(route.points, via.at.km, last)
-    : routeBetween(route.points, first, via.at.km);
-  return projectOnRoute(leg, night.place);
+  const whole = projectOnRoute(route.points, night.place);
+  if (vias.length === 0 || night.leg > vias.length) return whole;
+  const onLeg = projectOnRoute(legOfRoute(route.points, vias, night.leg), night.place);
+  if (!onLeg || onLeg.offRoadKm > NIGHT_OFF_ROUTE_KM) return whole;
+  if (!whole) return onLeg;
+  return onLeg.offRoadKm <= whole.offRoadKm + NIGHT_SAME_TOWN_KM ? onLeg : whole;
 }
 
 /** Farther than this off the route, a chosen night is set aside, as it lies on another road. */
@@ -260,19 +276,21 @@ export function markAt(at: RoutePoint | null, countries: RouteCountry[]): Stop |
 export interface StopsTrip {
   from: City;
   to: City;
-  via?: ViaOnRoute | null;
+  vias: ViaOnRoute[];
   countries: RouteCountry[];
   spacingKm: number;
 }
 
-/** One of the trip's own places (its start, stop on the way or end) where the route reaches it. */
+/** One of the trip's own places (its start, a stop on the way or end) where the route reaches
+ * it; a stop on the way's id is `via-<its place among them>`, so each is told apart. */
 export const ownStop = (
   city: City,
   point: RoutePoint,
   kind: "start" | "via" | "end",
   countries: RouteCountry[],
+  viaIndex = 0,
 ): Stop => ({
-  id: kind,
+  id: kind === "via" ? `via-${viaIndex}` : kind,
   kind,
   name: city.name,
   countryCode: countryAt(countries, point.km),
@@ -291,10 +309,10 @@ const standsForOwn = (town: Town, city: City, spacingKm: number) =>
 /**
  * The towns found along the trip, in route order, each placed where it lies on the route.
  * `candidates[i]` are the towns found near `samples[i + 1]`. A town is placed once, except when
- * the route turns back at the stop on the way, the one turnaround the trip knows of: then each
- * way finds its own towns, placed on its own part of the route, and the way back may place one
- * again. A town named like one of the trip's own places within a spacing of it as the crow
- * flies is left out, as that place stands for it.
+ * the route turns back at stops on the way, the turnarounds the trip knows of: then each stretch
+ * between them finds its own towns, placed on its own part of the route, and a later one may
+ * place one again. A town named like one of the trip's own places within a spacing of it as the
+ * crow flies is left out, as that place stands for it.
  */
 export function placedTowns(
   points: RoutePoint[],
@@ -305,8 +323,8 @@ export function placedTowns(
   const first = samples[0];
   const last = samples.at(-1);
   if (!first || !last) return [];
-  const { via, spacingKm } = trip;
-  const own = [trip.from, trip.to, ...(via ? [via.city] : [])];
+  const { vias, spacingKm } = trip;
+  const own = [trip.from, trip.to, ...vias.map((via) => via.city)];
   const standsFor = (town: Town) => own.some((city) => standsForOwn(town, city, spacingKm));
   const found = samples.slice(1, -1).map((sample, index) => ({
     sample,
@@ -340,12 +358,14 @@ export function placedTowns(
     });
   };
 
-  // Without a turnaround a town belongs to the leg where the route passes it closest; with one,
-  // each leg's towns lie in its own km range.
-  const viaKm = via ? Math.min(Math.max(via.at.km, first.km), last.km) : last.km;
-  const legs = via?.turnsBack
-    ? [placed(first.km, viaKm), placed(viaKm, last.km)]
-    : [placed(first.km, last.km)];
+  // Without a turnaround a town belongs to the leg where the route passes it closest; with them,
+  // each stretch between turnarounds finds its towns in its own km range.
+  const turns = vias
+    .filter((via) => via.turnsBack)
+    .map((via) => Math.min(Math.max(via.at.km, first.km), last.km))
+    .sort((a, b) => a - b);
+  const bounds = [first.km, ...turns, last.km];
+  const legs = bounds.slice(1).map((toKm, index) => placed(bounds[index] ?? first.km, toKm));
   return legs.flat().sort((a, b) => a.at.km - b.at.km);
 }
 

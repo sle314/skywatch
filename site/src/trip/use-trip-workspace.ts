@@ -153,7 +153,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   };
 
   // The hours as shown, so a day's hours edit moves the stops at once, as a night does.
-  const { routes, found, selected, route, towns, heights, road, viaPlace, placed } = useRouteStops(
+  const { routes, found, selected, route, towns, heights, road, viaPlaces, placed } = useRouteStops(
     settings,
     shownDrive,
     nights,
@@ -272,7 +272,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     changeNights(
       placed.nights.includes(index)
         ? nightsWithout(nights, placed.ends, index)
-        : nightsWith(placed.ends, placed.setAside, stopNight(stop, viaPlace), index),
+        : nightsWith(placed.ends, placed.setAside, stopNight(stop, viaPlaces), index),
     );
   };
   // The stop list's controls that drop a night go with it, so focus moves on once it lands.
@@ -501,7 +501,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       canAddNight,
       addNight: (city: City) => {
         if (placed && isChosenNight(placed, city)) return;
-        changeNights([...nights, searchedNight(route, viaPlace, city)]);
+        changeNights([...nights, searchedNight(route, viaPlaces, city)]);
       },
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",

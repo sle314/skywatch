@@ -141,7 +141,7 @@ describe("routeListCities", () => {
       stop("night", "night-45-14", "Lyon", "FR", 1),
       stop("end", "end", "Lisbon", "PT", 2),
     ];
-    const withNight = { ...places, nights: [{ place: lyon, back: false }] };
+    const withNight = { ...places, nights: [{ place: lyon, leg: 0 }] };
     expect(routeListCities(stops, withNight, [0, 0, 1])).toEqual([
       zagreb,
       lyon,
@@ -289,7 +289,7 @@ describe("opening a list as a route", () => {
     expect(trip.to?.name).toBe("Lisbon");
     expect(trip.via).toBeNull();
     expect(names(trip.nights)).toEqual(["Lyon", "Madrid"]);
-    expect(trip.nights.every((night) => !night.back)).toBe(true);
+    expect(trip.nights.every((night) => night.leg === 0)).toBe(true);
   });
 
   it("chooses no night for a list of one day, and opens no route for one place", () => {
@@ -331,8 +331,8 @@ describe("opening a list as a route", () => {
       longitude: 14.51,
     };
     const again = (city: typeof zagreb, day: number) => ({ ...city, id: `${city.id}~2`, day });
-    const nightsOf = (nights: { place: { name: string }; back: boolean }[]) =>
-      nights.map((night) => [night.place.name, night.back]);
+    const nightsOf = (nights: { place: { name: string }; leg: number }[]) =>
+      nights.map((night) => [night.place.name, night.leg]);
 
     it("turns back at the place farthest from the start, its later nights on the way back", () => {
       // Out by Ljubljana and Milan to Lyon, back by Milan and Ljubljana: each pass a night.
@@ -351,17 +351,17 @@ describe("opening a list as a route", () => {
       expect(trip.via?.name).toBe("Lyon");
       expect(trip.to?.name).toBe("Zagreb");
       expect(nightsOf(trip.nights)).toEqual([
-        ["Milan", false],
-        ["Milan", true],
-        ["Ljubljana", true],
+        ["Milan", 0],
+        ["Milan", 1],
+        ["Ljubljana", 1],
       ]);
     });
 
     it("keeps a night at the place it turns back at, on the way out", () => {
       const cities = [zagreb, milan, lyon, again(milan, 1), again(zagreb, 2)];
       expect(nightsOf(listNights(cities, lyon))).toEqual([
-        ["Lyon", false],
-        ["Milan", true],
+        ["Lyon", 0],
+        ["Milan", 1],
       ]);
     });
 

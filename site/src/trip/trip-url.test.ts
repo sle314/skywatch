@@ -107,7 +107,7 @@ describe("parseTrip and tripQuery", () => {
   });
 
   it("writes exactly the keys TRIP_PARAMS names", () => {
-    const night = { place: lisbon, back: false };
+    const night = { place: lisbon, leg: 0 };
     const everything = {
       from: zagreb,
       via: lisbon,
@@ -117,7 +117,7 @@ describe("parseTrip and tripQuery", () => {
       spacing: 75,
       route: 1,
       drive: [4, 8],
-      nights: [night, { ...night, back: true }],
+      nights: [night, { ...night, leg: 1 }],
       leaveAt: ["06:00"],
     };
     const keys = new Set(new URLSearchParams(tripQuery(everything)).keys());
@@ -211,9 +211,9 @@ describe("parseTrip and tripQuery", () => {
       longitude: 4.83,
     };
     const nights = [
-      { place: lyon, back: false },
-      { place: lisbon, back: true },
-      { place: zagreb, back: false },
+      { place: lyon, leg: 0 },
+      { place: lisbon, leg: 1 },
+      { place: zagreb, leg: 0 },
     ];
     const query = tripQuery({ ...parseTrip(new URLSearchParams()), nights });
     expect(query).toBe(
@@ -223,15 +223,29 @@ describe("parseTrip and tripQuery", () => {
     expect(parseTrip(new URLSearchParams(query)).nights).toEqual(nights);
   });
 
-  it("drops a night that isn't a place, and any field after a place but the way back's", () => {
+  it("reads a night's field as its leg plus one, and writes it only past the first leg", () => {
+    const read = (query: string) => parseTrip(new URLSearchParams(query)).nights[0]?.leg;
+    // An address from before many stops on the way: ",2" was the way back from the one.
+    expect(read("night=Lyon,France,45.76,4.83,2")).toBe(1);
+    expect(read("night=Lyon,France,45.76,4.83,4")).toBe(3);
+    const lyon = { ...zagreb, name: "Lyon", country: "France", latitude: 45.76, longitude: 4.83 };
+    const written = (leg: number) =>
+      tripQuery({ ...parseTrip(new URLSearchParams()), nights: [{ place: lyon, leg }] });
+    expect(written(3)).toBe("night=Lyon%2CFrance%2C45.76%2C4.83%2C4");
+    expect(written(0)).toBe("night=Lyon%2CFrance%2C45.76%2C4.83");
+  });
+
+  it("drops a night that isn't a place, and reads any field but a whole number from 2 as leg 0", () => {
     const read = (query: string) => parseTrip(new URLSearchParams(query)).nights;
     expect(read("night=Lyon&night=Lyon,France,95,4.83&night=")).toEqual([]);
-    expect(read("night=Lyon,France,45.76,4.83,3")).toEqual([
-      { place: expect.objectContaining({ name: "Lyon", latitude: 45.76 }), back: false },
-    ]);
+    for (const field of ["0", "1", "2.5", "-3", "back", ""]) {
+      expect(read(`night=Lyon,France,45.76,4.83,${field}`)).toEqual([
+        { place: expect.objectContaining({ name: "Lyon", latitude: 45.76 }), leg: 0 },
+      ]);
+    }
     // A name with a comma is still read as one, not as a place with a field after it.
     expect(read("night=Saint,Lyon,France,45.76,4.83")).toEqual([
-      { place: expect.objectContaining({ name: "Saint,Lyon", country: "France" }), back: false },
+      { place: expect.objectContaining({ name: "Saint,Lyon", country: "France" }), leg: 0 },
     ]);
   });
 
@@ -429,7 +443,7 @@ describe("a kept trip", () => {
   it("keeps the nights chosen", () => {
     const restored = restoredQuery(`${kept}&night=Lyon%2CFrance%2C45.76%2C4.83%2C2`, now);
     expect(parseTrip(new URLSearchParams(restored)).nights).toEqual([
-      { place: expect.objectContaining({ name: "Lyon" }), back: true },
+      { place: expect.objectContaining({ name: "Lyon" }), leg: 1 },
     ]);
   });
 

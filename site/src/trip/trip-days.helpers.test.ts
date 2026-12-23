@@ -528,10 +528,10 @@ describe("setAsideNotes", () => {
   it("says why each night set aside ends no day", () => {
     const notes = setAsideNotes(
       [
-        { night: { place: lyon, back: false }, reason: "offRoute", offRoadKm: 40.4 },
-        { night: { place: lyon, back: true }, reason: "atEnd", offRoadKm: 1 },
+        { night: { place: lyon, leg: 0 }, reason: "offRoute", offRoadKm: 40.4 },
+        { night: { place: lyon, leg: 1 }, reason: "atEnd", offRoadKm: 1 },
         {
-          night: { place: { ...lyon, name: "Zagreb" }, back: false },
+          night: { place: { ...lyon, name: "Zagreb" }, leg: 0 },
           reason: "atStart",
           offRoadKm: 0,
         },

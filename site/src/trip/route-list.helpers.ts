@@ -129,7 +129,7 @@ export function listRoutePlaces(cities: ListCity[]): Places | null {
 
 /** The nights a list's days stand for, the inverse of `routeListCities`: the last place (in the
  * list's order) of each day but its final one, in the list's order, those after the stop on the
- * way (`via`, one of `cities`) on the way back. A place at the start or the destination, or met
+ * way (`via`, one of `cities`) on leg 1, the way back. A place at the start or the destination, or met
  * again on the same way, ends no day of its own, so it is left out. */
 export function listNights(cities: ListCity[], via: City | null = null): TripNight[] {
   const start = cities[0];
@@ -146,9 +146,9 @@ export function listNights(cities: ListCity[], via: City | null = null): TripNig
     const day = city.day ?? 0;
     if (day === final || lastOfDay.get(day) !== index) continue;
     if (sameTown(city, start) || sameTown(city, end)) continue;
-    const back = turn >= 0 && index > turn;
-    if (nights.some((night) => night.back === back && sameTown(night.place, city))) continue;
-    nights.push({ place: city, back });
+    const leg = turn >= 0 && index > turn ? 1 : 0;
+    if (nights.some((night) => night.leg === leg && sameTown(night.place, city))) continue;
+    nights.push({ place: city, leg });
   }
   return nights.slice(0, DRIVE_HOURS.days);
 }

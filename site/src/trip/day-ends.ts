@@ -126,9 +126,9 @@ function setAsideReason(
 }
 
 /**
- * The trip's stops: its start, its stop on the way, the stop each day ends at (`dayEnds`), its
+ * The trip's stops: its start, its stops on the way, the stop each day ends at (`dayEnds`), its
  * end, and towns spread evenly between each two of those (`spacedStops`). Each chosen night ends
- * its day at the stop on the way when that stands for it, else at the town standing for it
+ * its day at a stop on the way when that stands for it, else at the town standing for it
  * nearest where it lies on the route (a town the route comes back past is placed twice), else at
  * a stop of its own, of kind "night"; a night off the route or at its ends is set aside instead,
  * so it can say why.
@@ -142,10 +142,13 @@ export function planStops(
   const first = samples[0];
   const last = samples.at(-1);
   if (!first || !last) return { stops: [], nights: [], ends: [], setAside: [], overnights: [] };
-  const { via, spacingKm, countries } = trip;
+  const { vias, spacingKm, countries } = trip;
   const start = ownStop(trip.from, first, "start", countries);
   const end = ownStop(trip.to, last, "end", countries);
-  const viaStop = via ? ownStop(via.city, via.at, "via", countries) : null;
+  const viaStops = vias.map((via, index) => ({
+    via,
+    stop: ownStop(via.city, via.at, "via", countries, index),
+  }));
   const towns = placedTowns(points, samples, candidates, trip);
   // One stop per placed town, so a town chosen for a night is the same stop the hours may pick.
   const townStops = towns.map((placed) => townStop(placed, countries));
@@ -154,7 +157,7 @@ export function planStops(
   const chosen: { night: TripNight; stop: Stop }[] = [];
   const nightStops: Stop[] = [];
   for (const night of trip.nights) {
-    const projection = nightOnRoute({ points }, via ?? null, night);
+    const projection = nightOnRoute({ points }, vias, night);
     if (!projection) continue;
     const { at, offRoadKm } = projection;
     const reason = setAsideReason(offRoadKm, at.km - start.km, end.km - at.km);
@@ -166,23 +169,26 @@ export function planStops(
     const near = (stop: Stop) =>
       standsForNight(stop, night.place) &&
       Math.abs(stop.km - at.km) <= NIGHT_SAME_TOWN_KM + offRoadKm;
-    const standing = [...townStops, ...nightStops].filter(near);
-    const nearest = standing.reduce<Stop | null>(
-      (best, stop) =>
-        !best || Math.abs(stop.km - at.km) < Math.abs(best.km - at.km) ? stop : best,
-      null,
-    );
-    const own = (viaStop && near(viaStop) ? viaStop : nearest) ?? {
-      id: `night-${night.place.latitude}-${night.place.longitude}`,
-      kind: "night" as const,
-      name: night.place.name,
-      countryCode: countryAt(countries, at.km),
-      latitude: night.place.latitude,
-      longitude: night.place.longitude,
-      km: at.km,
-      seconds: at.seconds,
-      altitude: altitudeOf(at),
-    };
+    const nearestOf = (stops: Stop[]) =>
+      stops
+        .filter(near)
+        .reduce<Stop | null>(
+          (best, stop) =>
+            !best || Math.abs(stop.km - at.km) < Math.abs(best.km - at.km) ? stop : best,
+          null,
+        );
+    const own = nearestOf(viaStops.map(({ stop }) => stop)) ??
+      nearestOf([...townStops, ...nightStops]) ?? {
+        id: `night-${night.place.latitude}-${night.place.longitude}`,
+        kind: "night" as const,
+        name: night.place.name,
+        countryCode: countryAt(countries, at.km),
+        latitude: night.place.latitude,
+        longitude: night.place.longitude,
+        km: at.km,
+        seconds: at.seconds,
+        altitude: altitudeOf(at),
+      };
     // Nights meeting the route at one point share a stop, as a day ends only past the last's km.
     const stop = chosen.find(({ stop: other }) => other.km === own.km)?.stop ?? own;
     if (stop.kind === "night" && !nightStops.includes(stop)) nightStops.push(stop);
@@ -196,7 +202,7 @@ export function planStops(
   const ashore = (stop: Stop) =>
     !trip.ferries.some(({ fromKm, toKm }) => fromKm < stop.km && stop.km < toKm);
   const nightCandidates = [
-    ...[...townStops, ...(viaStop ? [viaStop] : []), ...nightStops].filter(
+    ...[...townStops, ...viaStops.map(({ stop }) => stop), ...nightStops].filter(
       (stop) => awayFromEnds(stop) && ashore(stop),
     ),
     end,
@@ -220,7 +226,7 @@ export function planStops(
     },
   });
 
-  const fixed = [...new Set([start, ...(viaStop ? [viaStop] : []), ...nightsEnd, end])].sort(
+  const fixed = [...new Set([start, ...viaStops.map(({ stop }) => stop), ...nightsEnd, end])].sort(
     (a, b) => a.km - b.km,
   );
   const stops: Stop[] = [];

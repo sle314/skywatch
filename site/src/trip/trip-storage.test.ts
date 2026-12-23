@@ -107,7 +107,7 @@ describe("an address with no place", () => {
     expect(namesPlace(address(night))).toBe(false);
     const restored = queryToRestore(address(night), kept, now);
     expect(parseTrip(new URLSearchParams(restored ?? "")).nights).toEqual([
-      { place: expect.objectContaining({ name: "Bordeaux" }), back: false },
+      { place: expect.objectContaining({ name: "Bordeaux" }), leg: 0 },
     ]);
   });
 
@@ -231,9 +231,7 @@ describe("holdUnsearched", () => {
     const withNight = `${trip}&${night}`;
     const { query: rest, waiting } = holdUnsearched(withNight, () => false);
     expect(rest).toBe("depart=2026-12-22T12%3A00&spacing=100");
-    expect(waiting?.nights).toEqual([
-      { place: expect.objectContaining({ name: "Lyon" }), back: false },
-    ]);
+    expect(waiting?.nights).toEqual([{ place: expect.objectContaining({ name: "Lyon" }), leg: 0 }]);
     expect(holdUnsearched(withNight, () => true)).toEqual({ query: withNight, waiting: null });
   });
 

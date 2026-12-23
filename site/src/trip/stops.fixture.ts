@@ -25,6 +25,28 @@ export const road = (km: number, at = km): RoutePoint => ({ ...onMap(at), km, se
 export const straight = (lengthKm: number) =>
   Array.from({ length: lengthKm + 1 }, (_, km) => road(km));
 
+/** A road through `corners` (each `[km north, km east]`), a point every km along its sides. */
+export function polyline(corners: [number, number][]): RoutePoint[] {
+  const points: RoutePoint[] = [];
+  let km = 0;
+  corners.slice(1).forEach(([north, east], side) => {
+    const [fromNorth, fromEast] = corners[side] ?? [north, east];
+    const sideKm = Math.hypot(north - fromNorth, east - fromEast);
+    for (let step = 0; step < sideKm; step++) {
+      const share = step / sideKm;
+      points.push({
+        ...onMap(fromNorth + (north - fromNorth) * share, fromEast + (east - fromEast) * share),
+        km: km + step,
+        seconds: (km + step) * 36,
+      });
+    }
+    km += sideKm;
+  });
+  const [north, east] = corners.at(-1) ?? [0, 0];
+  points.push({ ...onMap(north, east), km, seconds: km * 36 });
+  return points;
+}
+
 export const city = (name: string, km: number): City => ({
   id: name,
   name,

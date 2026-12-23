@@ -7,6 +7,7 @@ import { planStops } from "@/trip/day-ends";
 import {
   countryAt,
   hoursByStop,
+  nightOnRoute,
   placedTowns,
   type Stop,
   sampleStepKm,
@@ -16,10 +17,20 @@ import {
   townStop,
   tripSamples,
   tripSpan,
-  viaOnRoute,
+  viasOnRoute,
   weatherAt,
 } from "@/trip/stops";
-import { city, countries, lookup, onMap, placeAt, road, straight } from "@/trip/stops.fixture";
+import {
+  city,
+  countries,
+  lookup,
+  onMap,
+  placeAt,
+  polyline,
+  road,
+  straight,
+} from "@/trip/stops.fixture";
+import { parseTrip, placeParam } from "@/trip/trip-url";
 import type { City, TimedWeather } from "@/weather/types";
 
 const from = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
@@ -63,13 +74,13 @@ describe("townStop", () => {
 function stopsAlong(
   points: RoutePoint[],
   towns: Town[],
-  { spacingKm = 100, via = null as City | null, to = city("End", points.at(-1)?.km ?? 0) } = {},
+  { spacingKm = 100, vias = [] as City[], to = city("End", points.at(-1)?.km ?? 0) } = {},
 ) {
   const samples = tripSamples(points, spacingKm);
   return planStops(points, samples, lookup(samples, towns, spacingKm), {
     from: city("Start", 0),
     to,
-    via: via ? viaOnRoute({ points }, via) : null,
+    vias: viasOnRoute({ points }, vias),
     countries,
     ferries: [],
     spacingKm,
@@ -161,7 +172,7 @@ describe("planStops without hours or nights", () => {
     const towns = Array.from({ length: 58 }, (_, index) => index * 17 + 5)
       .filter((km) => km < 600 || km > 800)
       .map((km, index) => placeAt(`Town ${km}`, km, sizes[index % 4] ?? 5_000, (index % 3) - 1));
-    const stops = stopsAlong(straight(1000), towns, { via: city("Via", 430) });
+    const stops = stopsAlong(straight(1000), towns, { vias: [city("Via", 430)] });
     const viaAt = stops.findIndex((stop) => stop.kind === "via");
     expect(stops[viaAt]?.km).toBe(430);
     for (const leg of [stops.slice(0, viaAt + 1), stops.slice(viaAt)]) {
@@ -245,7 +256,7 @@ describe("planStops without hours or nights", () => {
     // North to km 200, then back on the same road.
     const points = Array.from({ length: 401 }, (_, km) => road(km, Math.min(km, 400 - km)));
     const stops = stopsAlong(points, [placeAt("Halfway", 100, 5_000, 1)], {
-      via: city("Turn", 200),
+      vias: [city("Turn", 200)],
       to: city("Start", 0),
     });
     expect(stops.map((stop) => [stop.name || stop.kind, Math.round(stop.km)])).toEqual([
@@ -257,9 +268,31 @@ describe("planStops without hours or nights", () => {
     ]);
   });
 
+  it("places towns per stretch between turnarounds, with a stop passed before one", () => {
+    // North to km 300, passing Mid at 100, then back on the same road past Mid again.
+    const points = Array.from({ length: 601 }, (_, km) => road(km, Math.min(km, 600 - km)));
+    const stops = stopsAlong(points, [placeAt("Halfway", 200, 5_000, 1)], {
+      vias: [city("Mid", 100), city("Turn", 300)],
+      to: city("Start", 0),
+    });
+    expect(stops.map((stop) => [stop.name || stop.kind, Math.round(stop.km)])).toEqual([
+      ["Start", 0],
+      ["Mid", 100],
+      ["Halfway", 200],
+      ["Turn", 300],
+      ["Halfway", 400],
+      ["mark", 500],
+      ["Start", 600],
+    ]);
+    expect(stops.filter((stop) => stop.kind === "via").map((stop) => stop.id)).toEqual([
+      "via-0",
+      "via-1",
+    ]);
+  });
+
   it("lists a town once on a route passing the stop on the way", () => {
     const stops = stopsAlong(straight(400), [placeAt("Beside", 210, 5_000, 1)], {
-      via: city("Via", 110),
+      vias: [city("Via", 110)],
     });
     expect(
       stops.filter((stop) => stop.name === "Beside").map((stop) => Math.round(stop.km)),
@@ -287,7 +320,7 @@ describe("planStops without hours or nights", () => {
     const stops = planStops(points, samples, lookup(samples, towns, 50), {
       from: city("Start", 0),
       to: city("End", 117),
-      via,
+      vias: [via],
       countries,
       ferries: [],
       spacingKm: 50,
@@ -300,7 +333,7 @@ describe("planStops without hours or nights", () => {
       ["via", "Novo Mesto", 80],
       ["end", "End", 117],
     ]);
-    expect(stops[2]).toMatchObject({ id: "via", countryCode: "SI", seconds: 2880 });
+    expect(stops[2]).toMatchObject({ id: "via-0", countryCode: "SI", seconds: 2880 });
   });
 
   it("places each town where the whole route passes it closest, though it looks only nearby", () => {
@@ -329,7 +362,7 @@ describe("planStops without hours or nights", () => {
         const stops = planStops(points, samples, lookup(samples, towns, 25), {
           from: city("Start", 0),
           to: city("End", 0),
-          via: via && { ...via, city: { ...via.city, ...viaPoint } },
+          vias: via ? [{ ...via, city: { ...via.city, ...viaPoint } }] : [],
           countries,
           ferries: [],
           spacingKm: 25,
@@ -385,6 +418,7 @@ describe("planStops without hours or nights", () => {
     const placed = placedTowns(points, samples, lookup(samples, [town], 25), {
       from: city("Start", 0),
       to: city("End", 60),
+      vias: [],
       countries,
       spacingKm: 25,
     });
@@ -393,20 +427,129 @@ describe("planStops without hours or nights", () => {
   });
 
   it("is empty without samples", () => {
-    const none = { from, to, countries, ferries: [], spacingKm: 50, drive: [], nights: [] };
+    const none = {
+      from,
+      to,
+      vias: [],
+      countries,
+      ferries: [],
+      spacingKm: 50,
+      drive: [],
+      nights: [],
+    };
     expect(planStops([], [], [], none).stops).toEqual([]);
   });
 });
 
-describe("viaOnRoute", () => {
+describe("nightOnRoute", () => {
+  // North to km 300, passing Mid at 100, then back south on a road 2 km east of the way out.
+  const points = Array.from({ length: 601 }, (_, km) => ({
+    ...onMap(Math.min(km, 600 - km), km > 300 ? 2 : 0),
+    km,
+    seconds: km * 36,
+  }));
+  const vias = viasOnRoute({ points }, [city("Mid", 100), city("Turn", 300)]);
+  // Half a km east of the way out, so 1.5 km off the way back.
+  const place = { id: "x", name: "X", country: "", ...onMap(200, 0.5) };
+  const kmFor = (leg: number) => nightOnRoute({ points }, vias, { place, leg })?.at.km;
+
+  it("projects a night on the stretch it was chosen on", () => {
+    expect(vias.map((via) => via.turnsBack)).toEqual([false, true]);
+    expect(kmFor(1)).toBeCloseTo(200, 0);
+    expect(kmFor(2)).toBeCloseTo(400, 0);
+  });
+
+  it("falls back to the whole route for a stale leg, far off or past the stops", () => {
+    // Leg 0 ends at Mid, 100 km short of the place.
+    expect(kmFor(0)).toBeCloseTo(200, 0);
+    expect(kmFor(9)).toBeCloseTo(200, 0);
+  });
+
+  it("reads an old link's night marked 2 as on the way back from its one stop on the way", () => {
+    const query = new URLSearchParams({
+      from: placeParam(city("Start", 0)),
+      via: placeParam(city("Turn", 300)),
+      to: placeParam(city("Start", 0)),
+    });
+    query.append("night", `${placeParam(place)},2`);
+    const trip = parseTrip(query);
+    const [night] = trip.nights;
+    expect(night?.leg).toBe(1);
+    const turn = viasOnRoute({ points }, trip.via ? [trip.via] : []);
+    expect(night && nightOnRoute({ points }, turn, night)?.at.km).toBeCloseTo(400, 0);
+  });
+});
+
+describe("nightOnRoute after a place to pass is added before the turnaround", () => {
+  // North to X at km 200, back south to km 300, then east to B: Y at km 60 was added later.
+  const points = polyline([
+    [0, 0],
+    [200, 0],
+    [100, 0],
+    [100, 100],
+  ]);
+  const vias = viasOnRoute(
+    {
+      points,
+      vias: [
+        { km: 60, seconds: 2160 },
+        { km: 200, seconds: 7200 },
+      ],
+    },
+    [city("Y", 60), city("X", 200)],
+  );
+  // On the way east, 20 km from the way out: chosen as leg 1 when that meant X to B.
+  const place = { id: "x", name: "N", country: "", ...onMap(100, 20) };
+  const kmFor = (leg: number) => nightOnRoute({ points }, vias, { place, leg })?.at.km;
+
+  it("takes a leg passing the night much farther than another as stale", () => {
+    expect(vias.map((via) => via.turnsBack)).toEqual([false, true]);
+    // Leg 1 now runs Y to X, 20 km west of the night: within reach, but no pass of it.
+    expect(kmFor(1)).toBeCloseTo(320, 0);
+    expect(kmFor(2)).toBeCloseTo(320, 0);
+  });
+});
+
+describe("nightOnRoute on a route crossing itself", () => {
+  // North 100 km, east 50, south 50, then west through the way out at km 250 and on 50 km more.
+  const points = polyline([
+    [0, 0],
+    [100, 0],
+    [100, 50],
+    [50, 50],
+    [50, -50],
+  ]);
+  const vias = viasOnRoute({ points }, [
+    { ...city("North", 0), ...onMap(100, 25) },
+    { ...city("West", 0), ...onMap(50, -25) },
+  ]);
+  // Nearer the way out than the way across, so the whole route meets it on the way out.
+  const place = { id: "x", name: "X", country: "", ...onMap(50.4, 0.3) };
+  const kmFor = (leg: number) => nightOnRoute({ points }, vias, { place, leg })?.at.km;
+
+  it("projects a night on the pass it was chosen on, though the route never turns back", () => {
+    expect(vias.map((via) => via.turnsBack)).toEqual([false, false]);
+    expect(kmFor(0)).toBeCloseTo(50.4, 0);
+    expect(kmFor(1)).toBeCloseTo(249.7, 0);
+  });
+
+  it("falls back to the whole route for a leg passing the night farther than it", () => {
+    // The last leg runs 25 km west of the night: within reach, but no pass of it.
+    expect(kmFor(2)).toBeCloseTo(50.4, 0);
+  });
+});
+
+describe("viasOnRoute", () => {
   const points = [0, 1, 2, 3, 4, 5, 6].map(sample);
   const city = { id: "v", name: "Via", country: "", latitude: 45.9, longitude: 15.95 };
 
   it("takes where the router says the route reaches the stop, with its time", () => {
-    expect(viaOnRoute({ points, vias: [{ km: 4.5, seconds: 200 }] }, city)?.at).toMatchObject({
-      km: 4.5,
-      seconds: 200,
-    });
+    expect(viasOnRoute({ points, vias: [{ km: 4.5, seconds: 200 }] }, [city])[0]?.at).toMatchObject(
+      {
+        km: 4.5,
+        seconds: 200,
+      },
+    );
   });
 
   it("sees a turn back by the route's shape, even round a loop that leaves at a right angle", () => {
@@ -418,17 +561,17 @@ describe("viaOnRoute", () => {
       km,
       seconds: km * 40,
     }));
-    const stop = viaOnRoute({ points: loop, vias: [{ km: 20, seconds: 800 }] }, city);
+    const stop = viasOnRoute({ points: loop, vias: [{ km: 20, seconds: 800 }] }, [city])[0];
     expect(stop?.turnsBack).toBe(true);
     const straight = Array.from({ length: 42 }, (_, km) => sample(km));
     expect(
-      viaOnRoute({ points: straight, vias: [{ km: 20, seconds: 800 }] }, city)?.turnsBack,
+      viasOnRoute({ points: straight, vias: [{ km: 20, seconds: 800 }] }, [city])[0]?.turnsBack,
     ).toBe(false);
   });
 
   it("falls back to the route's point nearest the stop", () => {
-    expect(viaOnRoute({ points }, city)?.at.km).toBe(3);
-    expect(viaOnRoute({ points: [] }, city)).toBeNull();
+    expect(viasOnRoute({ points }, [city])[0]?.at.km).toBe(3);
+    expect(viasOnRoute({ points: [] }, [city])).toEqual([]);
   });
 });
 
@@ -476,6 +619,7 @@ describe("stopsWithin and hoursByStop", () => {
   const stops = planStops(points, points, [], {
     from,
     to,
+    vias: [],
     countries,
     ferries: [],
     spacingKm: 150,

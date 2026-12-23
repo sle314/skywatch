@@ -11,7 +11,7 @@ import type {
 import { useLoaded } from "@/shared/use-loaded";
 import { planStops } from "@/trip/day-ends";
 import { loadRouteHeights } from "@/trip/route-heights";
-import { townRadiusKm, tripSamples, viaOnRoute } from "@/trip/stops";
+import { townRadiusKm, tripSamples, viasOnRoute } from "@/trip/stops";
 import { routePoints, type TripNight, type TripSettings } from "@/trip/trip-url";
 
 /** The routes found for the address's trip (`settings`), the one chosen, the towns along it, its
@@ -52,8 +52,8 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
   const unnamed = towns.status === "failed";
   const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
   // From the road rather than the route, so a stop on the way gets its height too.
-  const viaPlace = useMemo(
-    () => (route && road && via ? viaOnRoute({ points: road, vias: route.vias }, via) : null),
+  const viaPlaces = useMemo(
+    () => (route && road && via ? viasOnRoute({ points: road, vias: route.vias }, [via]) : []),
     [route, road, via],
   );
   const placed = useMemo(() => {
@@ -61,14 +61,14 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
     return planStops(road, samples, candidates, {
       from,
       to,
-      via: viaPlace,
+      vias: viaPlaces,
       countries: route.countries,
       ferries: route.ferries,
       spacingKm: spacing,
       drive,
       nights,
     });
-  }, [route, road, from, viaPlace, to, candidates, samples, spacing, drive, nights]);
+  }, [route, road, from, viaPlaces, to, candidates, samples, spacing, drive, nights]);
 
-  return { routes, found, selected, route, towns, heights, road, viaPlace, placed };
+  return { routes, found, selected, route, towns, heights, road, viaPlaces, placed };
 }

@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { RouteFerry, RoutePoint, Town } from "@/routing/types";
 import { isChosenNight, type PlannedStops, planStops } from "@/trip/day-ends";
-import { type Stop, tripSamples, viaOnRoute } from "@/trip/stops";
-import { city, countries, lookup, onMap, placeAt, road, straight } from "@/trip/stops.fixture";
+import { type Stop, tripSamples, viasOnRoute } from "@/trip/stops";
+import {
+  city,
+  countries,
+  lookup,
+  onMap,
+  placeAt,
+  polyline,
+  road,
+  straight,
+} from "@/trip/stops.fixture";
 import type { City } from "@/weather/types";
 
 // The fixture road runs at 100 km/h: a place `h` hours on is at `100 × h` km.
@@ -10,9 +19,9 @@ const KMH = 100;
 const km = (hours: number) => hours * KMH;
 const town = (name: string, hours: number, population = 5_000, eastKm = 0) =>
   placeAt(name, km(hours), population, eastKm);
-const night = (name: string, atKm: number, eastKm = 0, back = false) => ({
+const night = (name: string, atKm: number, eastKm = 0, leg = 0) => ({
   place: { id: name, name, country: "Croatia", ...onMap(atKm, eastKm) },
-  back,
+  leg,
 });
 
 function plan(
@@ -36,7 +45,7 @@ function plan(
   const planned = planStops(points, samples, lookup(samples, towns, spacingKm), {
     from: city("Start", 0),
     to,
-    via: via ? viaOnRoute(route, via) : null,
+    vias: via ? viasOnRoute(route, [via]) : [],
     countries,
     ferries,
     spacingKm,
@@ -306,6 +315,68 @@ describe("planStops by the hours driven each day", () => {
     for (const gap of gaps(planned.stops.slice(at))) expect(gap).toBeCloseTo(95, 6);
   });
 
+  it("makes every stop on the way a fixed point, a night at the second ending its day there", () => {
+    const points = straight(1000);
+    const samples = tripSamples(points, 100);
+    const planned = planStops(points, samples, lookup(samples, [], 100), {
+      from: city("Start", 0),
+      to: city("End", 1000),
+      vias: viasOnRoute({ points }, [city("First", 330), city("Second", 640)]),
+      countries,
+      ferries: [],
+      spacingKm: 100,
+      drive: [],
+      nights: [night("Second", 640)],
+    });
+    const vias = planned.stops.filter((stop) => stop.kind === "via");
+    expect(vias.map((stop) => [stop.id, stop.name, stop.km])).toEqual([
+      ["via-0", "First", 330],
+      ["via-1", "Second", 640],
+    ]);
+    expect(planned.stops[planned.nights[0] ?? 0]?.id).toBe("via-1");
+    const kms = planned.stops.map((stop) => stop.km);
+    expect(kms).toEqual(kms.toSorted((a, b) => a - b));
+    // Spaced evenly between each two fixed points: 330 km in 3 steps, then 310 in 3, 360 in 4.
+    expect(gaps(planned.stops).map(Math.round)).toEqual([
+      110, 110, 110, 103, 103, 103, 90, 90, 90, 90,
+    ]);
+  });
+
+  it("ends a day at the pass of a stop on the way passed twice that the night was chosen on", () => {
+    // A loop crossing its way out at Twice (km 50 and 250), without turning back.
+    const points = polyline([
+      [0, 0],
+      [100, 0],
+      [100, 50],
+      [50, 50],
+      [50, -50],
+    ]);
+    const samples = tripSamples(points, 100);
+    const twice = { ...city("Twice", 0), ...onMap(50) };
+    const across = { ...city("Across", 0), ...onMap(75, 50) };
+    const vias = viasOnRoute({ points }, [twice, across, twice]);
+    expect(vias.map((via) => [Math.round(via.at.km), via.turnsBack])).toEqual([
+      [50, false],
+      [175, false],
+      [250, false],
+    ]);
+    const nightAt = (leg: number) => {
+      const planned = planStops(points, samples, lookup(samples, [], 100), {
+        from: city("Start", 0),
+        to: { ...city("End", 0), ...onMap(50, -50) },
+        vias,
+        countries,
+        ferries: [],
+        spacingKm: 100,
+        drive: [],
+        nights: [night("Twice", 50, 0, leg)],
+      });
+      return planned.stops[planned.nights[0] ?? 0]?.id;
+    };
+    expect(nightAt(0)).toBe("via-0");
+    expect(nightAt(2)).toBe("via-2");
+  });
+
   it("never lists a day's night town again beside it", () => {
     // Towns every 10 km: the night's town is in reach of both stretches' windows.
     const towns = Array.from({ length: 199 }, (_, index) =>
@@ -332,7 +403,7 @@ describe("planStops by the hours driven each day", () => {
       const towns = [placeAt("Aville", 200, 5_000, 1)];
       const out = plan(points, towns, { ...turning, nights: [night("Aville", 200, 1)] });
       expect(out.stops[out.nights[0] ?? 0]?.km).toBeCloseTo(200, 0);
-      const back = plan(points, towns, { ...turning, nights: [night("Aville", 200, 1, true)] });
+      const back = plan(points, towns, { ...turning, nights: [night("Aville", 200, 1, 1)] });
       expect(back.stops[back.nights[0] ?? 0]?.km).toBeCloseTo(600, 0);
       expect(back.stops[back.nights[0] ?? 0]?.kind).toBe("town");
     });

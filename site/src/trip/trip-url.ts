@@ -8,8 +8,9 @@ import type { City } from "@/weather/types";
 // (depart=none for a trip without a departure; no depart at all means the next full hour),
 // and &drive=4,8,3 for the hours driven each day (none: without overnight stops), &leave=,06:00
 // for the time of day each day from day 2 leaves at (blank: the departure's), and a
-// &night=Lyon,France,45.76,4.83 per place a night is chosen at (",2" after it: on the way back
-// from the stop on the way, for a route that turns back there).
+// &night=Lyon,France,45.76,4.83 per place a night is chosen at (",N" after it, N from 2: chosen
+// on the N-th stretch between places to pass, for a route that turns back at one and passes
+// some places twice; ",2" is the way back from a single place to pass).
 
 export const SPACING_KM = { min: 25, max: 200, step: 25, default: 50 } as const;
 
@@ -41,11 +42,12 @@ export interface TripSettings {
   leaveAt: (string | null)[];
 }
 
-/** A place chosen to spend a night at; `back` when it is the pass on the way back from the stop
- * on the way, for a route that turns back there and passes it twice. */
+/** A place chosen to spend a night at, and the stretch of the route it was chosen on: 0 from the
+ * start to the first stop on the way, `i` from stop `i - 1` to stop `i`, the last to the end. It
+ * tells two passes apart on a route that turns back at a stop and passes some places twice. */
 export interface TripNight {
   place: City;
-  back: boolean;
+  leg: number;
 }
 
 interface Params {
@@ -80,22 +82,27 @@ export function parsePlace(value: string | null): City | null {
   return { id: `${latitude}-${longitude}`, name, country: country.trim(), latitude, longitude };
 }
 
-/** The night's field after its place for the pass on the way back. */
-const BACK = "2";
-
+/** The night's field after its place is its leg plus one, written only past the first leg; so
+ * an address from before many stops on the way, whose ",2" meant the way back from the one, reads
+ * as leg 1, the same stretch. */
 const nightParam = (night: TripNight) =>
-  night.back ? `${placeParam(night.place)},${BACK}` : placeParam(night.place);
+  night.leg > 0 ? `${placeParam(night.place)},${night.leg + 1}` : placeParam(night.place);
 
-/** A night's place, read with its pass when a field follows the place's coordinates; any field
- * there other than the way back's is dropped. */
+/** The leg a night's field names: a whole number from 2 (leg 1); anything else is the first leg. */
+function legOf(field: string): number {
+  const written = /^\d+$/.test(field) ? Number(field) : 0;
+  return Number.isSafeInteger(written) && written >= 2 ? written - 1 : 0;
+}
+
+/** A night's place, read with its leg when a field follows the place's coordinates. */
 function parseNight(value: string): TripNight | null {
   const cut = value.lastIndexOf(",");
   const before = cut < 0 ? null : parsePlace(value.slice(0, cut));
   if (before && value.split(",").length > 4) {
-    return { place: before, back: value.slice(cut + 1) === BACK };
+    return { place: before, leg: legOf(value.slice(cut + 1)) };
   }
   const place = parsePlace(value);
-  return place ? { place, back: false } : null;
+  return place ? { place, leg: 0 } : null;
 }
 
 const UNTIMED = "none";
