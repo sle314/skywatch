@@ -28,6 +28,9 @@ const SEARCHES: [prefix: string, fixture: string][] = [
   ["vie", "search-vienna"],
   ["mun", "search-munich"],
   ["ber", "search-bern"],
+  // Off the fake route's middle by about 25 km, and on one of its points.
+  ["cun", "search-cuneo"],
+  ["nar", "search-narbonne"],
 ];
 
 const FORECASTS: Record<string, string> = {

@@ -2209,6 +2209,247 @@ async function cityNight(page: Page, number: number): Promise<string> {
   return `night=${encodeURIComponent(place)}`;
 }
 
+test.describe("sleeping elsewhere", () => {
+  const sleepNear = (page: Page) =>
+    page.getByRole("button", { name: /^Sleep somewhere off the route near / });
+  const sleepInstead = (page: Page) =>
+    page.getByRole("button", { name: /^Sleep somewhere off the route instead of / });
+  const dialog = (page: Page) => page.getByRole("dialog", { name: trip.sleepElsewhereTitle });
+  // The dialog's status repeats the question a frame later, so match the shown one alone.
+  const question = (page: Page, text: string | RegExp) =>
+    dialog(page).locator("p:not([role=status])", { hasText: text });
+
+  async function pickTown(page: Page, query: string, label: string) {
+    await dialog(page).getByRole("searchbox", { name: trip.sleepElsewhereSearch }).fill(query);
+    await dialog(page).getByRole("button", { name: label }).click();
+  }
+
+  /** Chooses the night at the fourth stop that can hold one, answering its name. */
+  async function chooseANight(page: Page): Promise<string> {
+    const moon = page.getByRole("button", { name: /^Spend a night at / }).nth(3);
+    const name = ((await moon.getAttribute("aria-label")) ?? "").replace("Spend a night at ", "");
+    await moon.click();
+    await expect(page).toHaveURL(/night=/);
+    return name;
+  }
+
+  /** The `night=` params for "Town n" along the fake route, on the samples the page asked about. */
+  async function townNights(page: Page, numbers: number[]): Promise<string> {
+    const asked = page.waitForRequest("**/api/towns");
+    await page.goto(sharedTrip);
+    const { samples } = (await asked).postDataJSON() as {
+      samples: { latitude: number; longitude: number }[];
+    };
+    return numbers
+      .map((number) => {
+        const sample = samples[number - 1];
+        if (!sample) throw new Error("no such town on the fake route");
+        return `night=${encodeURIComponent(`Town ${number},Spain,${sample.latitude},${sample.longitude}`)}`;
+      })
+      .join("&");
+  }
+
+  test("never searches on Back or Escape", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    const calls = await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    const address = page.url();
+    await sleepNear(page).first().click();
+    const search = dialog(page).getByRole("searchbox", { name: trip.sleepElsewhereSearch });
+    await expect(search).toBeFocused();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await expect(question(page, /^Pass through Cuneo and spend the night there\?/)).toBeVisible();
+    await expect(dialog(page).getByRole("status")).toHaveText(
+      /^Pass through Cuneo and spend the night there\?/,
+    );
+    await expect(dialog(page).getByRole("button", { name: trip.sleepElsewhereFind })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await expect(search).toBeFocused();
+    await expect(dialog(page).getByRole("status")).toHaveText("");
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await expect(dialog(page).getByRole("status")).not.toHaveText("");
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(sleepNear(page).first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(search).toBeFocused();
+    await expect(dialog(page).getByRole("status")).toHaveText("");
+    await page.keyboard.press("Escape");
+    expect(calls.routes).toBe(1);
+    expect(page.url()).toBe(address);
+  });
+
+  test("passes a town off the route and ends a day there, after one new search", async ({
+    page,
+  }) => {
+    await fakeOpenMeteo(page);
+    const calls = await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    await sleepNear(page).nth(5).click();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereFind }).click();
+
+    await expect(page).toHaveURL(/via=Cuneo/);
+    await expect(routeCards(page)).toHaveCount(1);
+    expect(calls.routes).toBe(2);
+    expect(pointNames(calls.bodies.at(-1) ?? [])).toEqual(["Zagreb", "?", "Lisbon"]);
+    expect(calls.bodies.at(-1)?.[1]).toMatchObject({ latitude: 44.39, longitude: 7.55 });
+    const address = new URL(page.url()).searchParams;
+    expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(["Cuneo"]);
+    await expect(stopsRegion(page).getByText(/^Night in Cuneo/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Spend a night at Cuneo" })).toBeFocused();
+
+    // A new page, so Back brings the trip before it back.
+    await page.goBack();
+    await expect(page).not.toHaveURL(/via=/);
+    await expect(page).not.toHaveURL(/night=/);
+    await expect(routeCards(page)).toHaveCount(2);
+  });
+
+  test("moves focus to the routes when the new search fails", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    await page.route("**/api/routes", (route) =>
+      route.fulfill({ status: 503, json: { ok: false, error: "unavailable" } }),
+    );
+    await sleepNear(page).nth(5).click();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereFind }).click();
+
+    await expect(page).toHaveURL(/via=Cuneo/);
+    await expect(page.getByText(trip.unavailable)).toBeVisible();
+    await expect(page.getByRole("region", { name: trip.routes })).toBeFocused();
+  });
+
+  test("moves focus to the night search when Back returns before the new route", async ({
+    page,
+  }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    // The new search never answers, so Back lands while it is on its way.
+    await page.route("**/api/routes", () => undefined);
+    const searching = page.waitForRequest("**/api/routes");
+    await sleepNear(page).nth(5).click();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereFind }).click();
+    await searching;
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/via=/);
+    await expect(stops(page)).toHaveCount(55);
+    await expect(page.getByRole("searchbox", { name: trip.nightSearch })).toBeFocused();
+  });
+
+  test("says a new search drops place changes not searched yet", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    await openSettings(page);
+    await choose(page, trip.viaSearch, "Lyon", "Choose Lyon, France");
+    await sleepNear(page).nth(5).click();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await expect(
+      question(
+        page,
+        "Pass through Cuneo and spend the night there? This searches the route shown again, dropping the changes to its places not searched yet.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("refuses a town where the trip starts, keeping the night", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    const calls = await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    const chosen = await chooseANight(page);
+    const address = page.url();
+    await page
+      .getByRole("button", { name: `Sleep somewhere off the route instead of ${chosen}` })
+      .click();
+    await pickTown(page, "Zag", "Choose Zagreb, Croatia");
+    await expect(question(page, /^Zagreb is where the trip starts or ends/)).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: trip.sleepElsewhereChoose })).toHaveCount(
+      0,
+    );
+    await expect(dialog(page).getByRole("button", { name: trip.sleepElsewhereFind })).toHaveCount(
+      0,
+    );
+    await expect(dialog(page).getByRole("button", { name: trip.sleepElsewhereBack })).toBeFocused();
+    await page.keyboard.press("Escape");
+    expect(page.url()).toBe(address);
+    expect(calls.routes).toBe(1);
+  });
+
+  test("replaces the night chosen at the stop pressed", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    const chosen = await chooseANight(page);
+    await page
+      .getByRole("button", { name: `Sleep somewhere off the route instead of ${chosen}` })
+      .click();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereFind }).click();
+    await expect(page).toHaveURL(/via=Cuneo/);
+    const address = new URL(page.url()).searchParams;
+    expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(["Cuneo"]);
+  });
+
+  test("offers it only on the chosen stops once every night is chosen, keeping the count", async ({
+    page,
+  }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    const numbers = [3, 17, 31, 44, 58, 72, 86, 99, 113, 127, 141, 154, 168, 182];
+    await page.goto(`${sharedTrip}&${await townNights(page, numbers)}`);
+    await expect(sleepInstead(page)).toHaveCount(14);
+    await expect(sleepNear(page)).toHaveCount(0);
+    await sleepInstead(page).nth(6).click();
+    await pickTown(page, "Cun", "Choose Cuneo, Italy");
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereFind }).click();
+    await expect(page).toHaveURL(/via=Cuneo/);
+    expect(new URL(page.url()).searchParams.getAll("night")).toHaveLength(14);
+  });
+
+  test("chooses a town on the route without searching", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    const calls = await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await expect(stops(page)).toHaveCount(55);
+    const chosen = await chooseANight(page);
+    await page
+      .getByRole("button", { name: `Sleep somewhere off the route instead of ${chosen}` })
+      .click();
+    await pickTown(page, "Nar", "Choose Narbonne, France");
+    await expect(question(page, /^Narbonne is on this route/)).toBeVisible();
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereChoose }).click();
+    await expect(page).toHaveURL(/night=Narbonne/);
+    const address = new URL(page.url()).searchParams;
+    expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(["Narbonne"]);
+    expect(address.getAll("via")).toEqual([]);
+    expect(calls.routes).toBe(1);
+    await expect(page.getByRole("button", { name: "Spend a night at Narbonne" })).toBeFocused();
+
+    // Chosen again from another stop, the town keeps its one night.
+    await sleepNear(page).first().click();
+    await pickTown(page, "Nar", "Choose Narbonne, France");
+    await dialog(page).getByRole("button", { name: trip.sleepElsewhereChoose }).click();
+    await expect(page.getByRole("button", { name: "Spend a night at Narbonne" })).toBeFocused();
+    expect(
+      new URL(page.url()).searchParams.getAll("night").map((night) => night.split(",")[0]),
+    ).toEqual(["Narbonne"]);
+  });
+});
+
 test("ends a day at a chosen night within its reach, from a shared link", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   const calls = await fakeRouteApi(page);

@@ -101,6 +101,8 @@ export type TripText = ConditionText &
     | "trip.nightsNonStop"
     | "trip.nightOffRoute"
     | "trip.nightChoose"
+    | "trip.sleepElsewhereInstead"
+    | "trip.sleepElsewhereNear"
     | "trip.nightChosen"
     | "trip.removeNight"
     | "trip.longDay"

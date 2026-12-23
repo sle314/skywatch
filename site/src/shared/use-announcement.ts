@@ -11,5 +11,9 @@ export function useAnnouncement() {
     setText("");
     frame.current = requestAnimationFrame(() => setText(next));
   };
-  return { text, announce };
+  const clear = () => {
+    cancelAnimationFrame(frame.current);
+    setText("");
+  };
+  return { text, announce, clear };
 }

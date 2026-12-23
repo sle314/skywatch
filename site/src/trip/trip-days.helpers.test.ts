@@ -589,6 +589,23 @@ describe("choosing nights", () => {
     });
   });
 
+  it("offers to sleep off the route where a night can still be chosen, or replaces one", () => {
+    const sleep = (days: ReturnType<typeof daysWith>) =>
+      days.flatMap((day) =>
+        day.rows.flatMap((row) =>
+          row.night ? [[row.name, row.night.canSleepElsewhere, row.night.sleepElsewhereLabel]] : [],
+        ),
+      );
+    expect(sleep(daysWith([3]))).toEqual([
+      ["Ljubljana", true, "Sleep somewhere off the route near Ljubljana"],
+      ["Celje", true, "Sleep somewhere off the route instead of Celje"],
+    ]);
+    expect(sleep(daysWith([3], false))).toEqual([
+      ["Ljubljana", false, "Sleep somewhere off the route near Ljubljana"],
+      ["Celje", true, "Sleep somewhere off the route instead of Celje"],
+    ]);
+  });
+
   it("warns of a day ending at a chosen night past its hours and the tenth they may run over", () => {
     expect(daysWith([3])[0]?.header.longDay).toBe("Long day: 2 h 30 min driving");
     expect(daysWith([3], true, [2.5])[0]?.header.longDay).toBeNull();

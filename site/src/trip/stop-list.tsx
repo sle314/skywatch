@@ -8,6 +8,7 @@ import { DayLeave } from "@/trip/day-leave";
 import { DayStrip } from "@/trip/day-strip";
 import type { DayStripView } from "@/trip/day-strip.helpers";
 import { HighlightPicker } from "@/trip/highlight-picker";
+import { SleepElsewhere } from "@/trip/sleep-elsewhere";
 import {
   DayFact,
   DayFacts,
@@ -59,6 +60,7 @@ import type { setAsideNotes, TripDay } from "@/trip/trip-days.helpers";
 import type { TripNight } from "@/trip/trip-url";
 import type { highlightOptions, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
 import type { DayLeaveChange } from "@/trip/use-day-leave";
+import type { SleepElsewhereActions } from "@/trip/use-sleep-elsewhere";
 import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
@@ -98,6 +100,7 @@ export function StopList({
   searchRef,
   canAddNight,
   addNight,
+  sleepElsewhere,
   credit,
   forecastLoading,
   forecastFailed,
@@ -139,6 +142,8 @@ export function StopList({
   searchRef: RefObject<HTMLInputElement | null>;
   canAddNight: boolean;
   addNight: (city: City) => void;
+  /** Spends a stop's night in a town off the route instead; null without a route. */
+  sleepElsewhere: SleepElsewhereActions | null;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
   forecastLoading: boolean;
   forecastFailed: boolean;
@@ -250,6 +255,13 @@ export function StopList({
                       >
                         {row.night.text}
                       </NightButton>
+                    )}
+                    {row.night?.canSleepElsewhere && sleepElsewhere && (
+                      <SleepElsewhere
+                        index={row.index}
+                        label={row.night.sleepElsewhereLabel}
+                        actions={sleepElsewhere}
+                      />
                     )}
                   </StopPlace>
                   {row.weather && (

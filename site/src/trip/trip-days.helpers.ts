@@ -158,8 +158,9 @@ function dayReach(drive: number[], day: number) {
   return hours === undefined ? DRIVE_HOURS.max : hours * OVERRUN;
 }
 
-/** A row's button to spend the night at its stop, or drop that night; none where no night can
- * be spent. */
+/** A row's button to spend the night at its stop, or drop that night, and whether a town off
+ * the route may be slept in instead (replacing a chosen night adds none, so that row always may);
+ * none where no night can be spent. */
 function nightChoice(stop: Stop, pressed: boolean, canChoose: boolean, t: TripText) {
   if (!holdsNight(stop)) return null;
   return {
@@ -167,6 +168,10 @@ function nightChoice(stop: Stop, pressed: boolean, canChoose: boolean, t: TripTe
     disabled: !pressed && !canChoose,
     label: t("trip.nightChoose", { place: stop.name }),
     text: pressed ? t("trip.nightChosen") : null,
+    canSleepElsewhere: pressed || canChoose,
+    sleepElsewhereLabel: pressed
+      ? t("trip.sleepElsewhereInstead", { place: stop.name })
+      : t("trip.sleepElsewhereNear", { place: stop.name }),
   };
 }
 

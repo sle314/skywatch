@@ -21,6 +21,12 @@ import { isChosenNight } from "@/trip/day-ends";
 import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
+import {
+  chosenOnSamePass,
+  nightsOnRoute,
+  sleepElsewhereKind,
+  sleepElsewhereTrip,
+} from "@/trip/sleep-elsewhere.helpers";
 import { hoursByStop, stopsWithin, tripSpan } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
@@ -73,6 +79,7 @@ import { useKeptTrip } from "@/trip/use-kept-trip";
 import { useNightFocus } from "@/trip/use-night-focus";
 import { useRouteStops } from "@/trip/use-route-stops";
 import { useSettingsFold } from "@/trip/use-settings-fold";
+import type { SleepElsewhereActions } from "@/trip/use-sleep-elsewhere";
 import { useTripPlaces } from "@/trip/use-trip-places";
 import { loadRouteForecast } from "@/weather/forecast-store";
 import { highlightsStore } from "@/weather/highlights-store";
@@ -109,6 +116,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   const addressPlaces = placesOf(settings);
   const places = useTripPlaces(waiting ?? settings, t);
   const { draft } = places;
+  const changed = !samePlaces(draft, addressPlaces);
 
   // The slider shows the value being dragged; the address, and so the towns, change on release.
   const [spacing, setSpacing] = useState(settings.spacing);
@@ -147,9 +155,11 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     depart: departureToKeep(departField, settings.depart, departWindow),
   };
 
-  const go = (next: TripSettings) => {
+  /** Writes `next` to the address, in place, or as a new page (`push`) where Back should bring
+   * the trip before it back. */
+  const go = (next: TripSettings, how: "replace" | "push" = "replace") => {
     const query = tripQuery(next);
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    router[how](query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
   // The hours as shown, so a day's hours edit moves the stops at once, as a night does.
@@ -275,8 +285,36 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
         : nightsWith(placed.ends, placed.setAside, stopNight(stop, viaPlaces), index),
     );
   };
+  const sleepElsewhereActions: SleepElsewhereActions | null =
+    route && placed
+      ? {
+          kind: (place) => sleepElsewhereKind(route, viaPlaces, place, current.vias.length),
+          dropsDraft: changed,
+          confirm: (index, place) => {
+            const next = sleepElsewhereTrip(current, route, viaPlaces, place, placed.ends, index);
+            if (!next) return;
+            nightFocus.focusChosen(place, true);
+            // A new page, so Back brings the trip before it back if the new search fails.
+            startTransition(() => {
+              showNights(next.nights);
+              go(next, "push");
+            });
+          },
+          chooseOnRoute: (index, place) => {
+            const chosenElsewhere = chosenOnSamePass(placed, route, viaPlaces, place, index);
+            nightFocus.focusChosen(place, false);
+            changeNights(
+              nightsOnRoute(nights, route, viaPlaces, place, placed.ends, index, chosenElsewhere),
+            );
+          },
+        }
+      : null;
   // The stop list's controls that drop a night go with it, so focus moves on once it lands.
-  const nightFocus = useNightFocus(nights.length);
+  const routesRef = useRef<HTMLElement>(null);
+  const nightFocus = useNightFocus(nights, placed, route, {
+    failed: routes.status === "failed",
+    section: routesRef,
+  });
   const town = useTownOpener();
   const toggleListedNight = (index: number) => {
     const stop = stops?.[index];
@@ -311,7 +349,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     row ? { ...row, remove: () => toggleNight(row.index) } : null,
   );
   const ready = Boolean(draft.from && draft.to);
-  const changed = !samePlaces(draft, addressPlaces);
   const routesFound = found.length > 0;
   const fold = useSettingsFold({
     found: routesFound,
@@ -327,7 +364,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   }
   // The summary and the tools beside the routes go when the routes do (searching again), the
   // form opening in the summary's place: focus goes to the routes, or the Start field.
-  const routesRef = useRef<HTMLElement>(null);
   const routesGoneRef = useFocusHandoff(() => routesRef.current ?? fold.start());
 
   return {
@@ -503,6 +539,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
         if (placed && isChosenNight(placed, city)) return;
         changeNights([...nights, searchedNight(route, viaPlaces, city)]);
       },
+      sleepElsewhere: sleepElsewhereActions,
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",

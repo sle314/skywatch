@@ -148,7 +148,16 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   than 25 km off the route, or within 10 km of its start or end, ends no day and says why.
   The driving note names them ("Nights at Lyon; otherwise drives 8 h a day…"), and a saved
   list puts each place on the day it is reached with them. No route search is made for any of
-  this.
+  this, except Sleep elsewhere: beside the moon (where another night can still be chosen, or
+  the stop's own is), a bed button opens a dialog to search a town. A town off the route (more
+  than 5 km) asks "Pass through it and spend the night there?", and only its Find the new route
+  button searches again, the town becoming a place to pass, put where it meets the route, with a
+  night there instead of the stop's, as a new page, so Back brings the trip before it back; the
+  question says so when it drops place changes in the form not searched yet. A town on the route
+  has its night chosen with no search (none added when another stop's night is already there). A
+  town meeting the route within 10 km of the trip's start or end, on it or off it, is refused, and
+  so is one off the route when the trip already passes 48 places. Back, Close and Escape never
+  search.
 - **Compare cities** (`/compare`; the start page before the route view, so an old link with a
   day opens it): every city's forecast for the same day, stepping a day at a time. The day is
   in the address (`?date=2026-12-20`) so it can be shared; a date further out than the chosen number of days raises it to reach the date. Each place can
