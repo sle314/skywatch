@@ -146,6 +146,24 @@ export function parseCitySearch(json: unknown): City[] {
   });
 }
 
+/** Open-Meteo's Elevation API takes at most this many points a request. */
+export const ELEVATION_POINTS_PER_REQUEST = 100;
+
+/** One request for the ground's height at up to `ELEVATION_POINTS_PER_REQUEST` points. */
+export function elevationUrl(points: Pick<City, "latitude" | "longitude">[]): string {
+  return `https://api.open-meteo.com/v1/elevation?${new URLSearchParams(coordinateParams(points))}`;
+}
+
+/** Each point's height in metres, in the order asked, null for one that isn't a finite number;
+ * null when the answer doesn't hold an entry for each of `count` points. */
+export function parseElevations(json: unknown, count: number): (number | null)[] | null {
+  const heights: unknown = isRecord(json) ? json.elevation : null;
+  if (!Array.isArray(heights) || heights.length !== count) return null;
+  return heights.map((height: unknown) =>
+    typeof height === "number" && Number.isFinite(height) ? height : null,
+  );
+}
+
 const ROUTE_HOURLY = [
   "temperature_2m",
   "weather_code",

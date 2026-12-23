@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FAILED, fetchForecasts, fetchRouteForecast, searchCities } from "@/weather/open-meteo";
+import {
+  FAILED,
+  fetchElevations,
+  fetchForecasts,
+  fetchRouteForecast,
+  searchCities,
+} from "@/weather/open-meteo";
 import {
   allForecastDays,
+  ELEVATION_POINTS_PER_REQUEST,
   FORECAST_PLACES_PER_REQUEST,
   ROUTE_PLACES_PER_REQUEST,
 } from "@/weather/open-meteo.helpers";
@@ -71,6 +78,82 @@ describe("fetchRouteForecast", () => {
     vi.stubGlobal("fetch", fetch);
     expect(await fetchRouteForecast([], days)).toEqual({ ok: true, value: [] });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchElevations", () => {
+  const points = Array.from({ length: ELEVATION_POINTS_PER_REQUEST + 5 }, (_, index) => ({
+    latitude: index % 90,
+    longitude: 15,
+  }));
+  /** Answers each point with its latitude times 10 as its height. */
+  const fakeElevation = () =>
+    vi.fn(async (url: string) => {
+      const latitudes = (new URL(url).searchParams.get("latitude") ?? "").split(",").map(Number);
+      return Response.json({ elevation: latitudes.map((latitude) => latitude * 10) });
+    });
+
+  it("asks up to 100 points a request and joins the heights in order", async () => {
+    const fetch = fakeElevation();
+    vi.stubGlobal("fetch", fetch);
+    const result = await fetchElevations(points);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(String(fetch.mock.calls[0]?.[0])).toContain("/v1/elevation?");
+    expect(result).toEqual({ ok: true, value: points.map((point) => point.latitude * 10) });
+  });
+
+  it("asks a failed request once more, keeping the requests answered", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = fakeElevation();
+    fetch.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await fetchElevations(points)).toEqual({
+      ok: true,
+      value: points.map((point) => point.latitude * 10),
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves a request's heights unknown when it fails twice, failing only when all do", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const answer = fakeElevation();
+    const fetch = vi.fn(async (url: string) =>
+      new URL(url).searchParams.get("latitude")?.startsWith("0.")
+        ? new Response("{}", { status: 500 })
+        : answer(url),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const result = await fetchElevations(points);
+    expect(result).toEqual({
+      ok: true,
+      value: points.map((point, index) =>
+        index < ELEVATION_POINTS_PER_REQUEST ? null : point.latitude * 10,
+      ),
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ elevation: [1] })),
+    );
+    expect(await fetchElevations(points.slice(0, 3))).toEqual(FAILED);
+    expect(console.warn).toHaveBeenCalledWith("elevation_parse_failed", { points: 3 });
+  });
+
+  it("answers aborted once its signal calls it off", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        init?.signal?.throwIfAborted();
+        return Response.json({ elevation: [1] });
+      }),
+    );
+    const called = new AbortController();
+    called.abort();
+    expect(await fetchElevations(points.slice(0, 1), called.signal)).toEqual({
+      ok: false,
+      aborted: true,
+    });
   });
 });
 

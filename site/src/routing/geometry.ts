@@ -43,6 +43,14 @@ export function thinPoints(points: RoutePoint[], stepKm: number): RoutePoint[] {
 
 const lerp = (from: number, to: number, share: number) => from + (to - from) * share;
 
+/** The altitude `share` of the way from one point to the next, as a property to spread into a
+ * point: none when either lacks one. */
+function lerpAltitude(before: RoutePoint, after: RoutePoint, share: number) {
+  return before.altitude === undefined || after.altitude === undefined
+    ? {}
+    : { altitude: lerp(before.altitude, after.altitude, share) };
+}
+
 /** Like `lerp` for longitudes, the short way round: across the antimeridian, not through 0°. */
 function lerpLongitude(from: number, to: number, share: number): number {
   // Both stay positive before `%`, as longitudes lie within ±180°.
@@ -93,6 +101,7 @@ export function projectOnRoute(points: RoutePoint[], place: LatLon): Projection 
     longitude: lerpLongitude(before.longitude, after.longitude, share),
     km: lerp(before.km, after.km, share),
     seconds: lerp(before.seconds, after.seconds, share),
+    ...lerpAltitude(before, after, share),
   };
   return { at, offRoadKm: haversineKm(at, place) };
 }
@@ -126,6 +135,7 @@ export function pointAtKm(points: RoutePoint[], km: number): RoutePoint | null {
     longitude: lerpLongitude(before.longitude, after.longitude, share),
     km,
     seconds: lerp(before.seconds, after.seconds, share),
+    ...lerpAltitude(before, after, share),
   };
 }
 
@@ -154,6 +164,7 @@ export function pointAtSeconds(points: RoutePoint[], seconds: number): RoutePoin
     longitude: lerpLongitude(before.longitude, after.longitude, share),
     km: lerp(before.km, after.km, share),
     seconds,
+    ...lerpAltitude(before, after, share),
   };
 }
 
@@ -209,4 +220,20 @@ export function sampleRoute(points: RoutePoint[], spacingKm: number): RoutePoint
   }
   samples.push(last);
   return samples;
+}
+
+/** The route's highest point from `fromKm` to `toKm`, its ends interpolated, with its km; null
+ * when the points there carry no altitude. */
+export function highestBetween(
+  points: RoutePoint[],
+  fromKm: number,
+  toKm: number,
+): { altitude: number; km: number } | null {
+  let top: { altitude: number; km: number } | null = null;
+  for (const point of routeBetween(points, fromKm, toKm)) {
+    if (point.altitude !== undefined && (!top || point.altitude > top.altitude)) {
+      top = { altitude: point.altitude, km: point.km };
+    }
+  }
+  return top;
 }

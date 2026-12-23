@@ -1,10 +1,13 @@
 import { concurrencyLimiter, type SlotOptions } from "@/shared/concurrency-limiter";
 import {
+  ELEVATION_POINTS_PER_REQUEST,
+  elevationUrl,
   FORECAST_PLACES_PER_REQUEST,
   forecastUrl,
   inRequests,
   MIN_SEARCH_LENGTH,
   parseCitySearch,
+  parseElevations,
   parseForecasts,
   parseRouteForecast,
   routeForecastUrl,
@@ -41,6 +44,19 @@ function askEach<T, R>(
       return failed(batch);
     }),
   }));
+}
+
+/** Every batch's answer joined in order, or the first that failed. */
+async function allAnswered<T>(
+  requests: { answer: Promise<Fetched<T[]>> }[],
+): Promise<Fetched<T[]>> {
+  const answers = await Promise.all(requests.map(({ answer }) => answer));
+  const value: T[] = [];
+  for (const answer of answers) {
+    if (!answer.ok) return answer;
+    value.push(...answer.value);
+  }
+  return { ok: true, value };
 }
 
 /** What `getJson` answers: `badRequest` when Open-Meteo answered 400, as it does for a whole
@@ -143,6 +159,47 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   return fetched.ok ? { ok: true, value: parseCitySearch(fetched.value) } : notFetched(fetched);
 }
 
+async function fetchElevationBatch(
+  points: Pick<City, "latitude" | "longitude">[],
+  signal?: AbortSignal,
+): Promise<Fetched<(number | null)[]>> {
+  const fetched = await getJson(elevationUrl(points), "elevation_fetch_failed", { signal });
+  if (!fetched.ok) return notFetched(fetched);
+  const heights = parseElevations(fetched.value, points.length);
+  if (heights) return { ok: true, value: heights };
+  console.warn("elevation_parse_failed", { points: points.length });
+  return FAILED;
+}
+
+/** The ground's height in metres at each point, in the order given, asked
+ * `ELEVATION_POINTS_PER_REQUEST` points a request; a failed request is asked once more, and its
+ * points' heights are null if it fails again, as is a height the answer gives no number for. It
+ * fails only when no request is answered, and `signal` calls off every request not yet answered. */
+export async function fetchElevations(
+  points: Pick<City, "latitude" | "longitude">[],
+  signal?: AbortSignal,
+): Promise<Fetched<(number | null)[]>> {
+  const ask = (batch: Pick<City, "latitude" | "longitude">[]) => fetchElevationBatch(batch, signal);
+  const requests = askEach(
+    inRequests(points, ELEVATION_POINTS_PER_REQUEST),
+    async (batch) => {
+      const first = await ask(batch);
+      return first.ok || first.aborted ? first : ask(batch);
+    },
+    { event: "elevation_fetch_threw", failed: () => FAILED },
+  );
+  const answers = await Promise.all(requests.map(({ answer }) => answer));
+  if (answers.some((answer) => !answer.ok && answer.aborted)) return { ok: false, aborted: true };
+  if (answers.length > 0 && !answers.some((answer) => answer.ok)) return FAILED;
+  return {
+    ok: true,
+    value: requests.flatMap(({ batch }, index) => {
+      const answer = answers[index];
+      return answer?.ok ? answer.value : batch.map(() => null);
+    }),
+  };
+}
+
 async function fetchRouteBatch(
   places: Pick<City, "latitude" | "longitude">[],
   days: Span,
@@ -170,11 +227,5 @@ export async function fetchRouteForecast(
     (batch) => fetchRouteBatch(batch, days, signal),
     { event: "route_forecast_fetch_threw", failed: () => FAILED },
   );
-  const answers = await Promise.all(requests.map(({ answer }) => answer));
-  const value: TimedWeather[][] = [];
-  for (const answer of answers) {
-    if (!answer.ok) return answer;
-    value.push(...answer.value);
-  }
-  return { ok: true, value };
+  return allAnswered(requests);
 }

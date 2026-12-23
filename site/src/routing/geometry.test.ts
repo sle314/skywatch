@@ -4,6 +4,7 @@ import {
   ferryAt,
   ferrySpans,
   haversineKm,
+  highestBetween,
   nearestPoint,
   pointAtKm,
   pointAtSeconds,
@@ -102,6 +103,46 @@ describe("thinPoints", () => {
   it("leaves short lines alone", () => {
     const points = [point(0), point(0.2)];
     expect(thinPoints(points, 1)).toBe(points);
+  });
+});
+
+describe("altitude between points", () => {
+  const high = (km: number, altitude?: number): RoutePoint => ({
+    ...point(km, km * 36),
+    ...(altitude === undefined ? {} : { altitude }),
+  });
+
+  it("is interpolated wherever a point between two is made", () => {
+    const points = [high(0, 200), high(10, 400)];
+    expect(pointAtKm(points, 5)?.altitude).toBe(300);
+    expect(pointAtSeconds(points, 180)?.altitude).toBe(300);
+    // A town beside the middle of the segment.
+    const town = { latitude: 45.01, longitude: 15.05 };
+    expect(projectOnRoute(points, town)?.at.altitude).toBeCloseTo(300, 0);
+  });
+
+  it("is left out when a neighbour has none", () => {
+    const points = [high(0, 200), high(10)];
+    expect(pointAtKm(points, 5)).not.toHaveProperty("altitude");
+    expect(pointAtSeconds(points, 180)).not.toHaveProperty("altitude");
+    expect(projectOnRoute(points, { latitude: 45.01, longitude: 15.05 })?.at).not.toHaveProperty(
+      "altitude",
+    );
+  });
+});
+
+describe("highestBetween", () => {
+  const high = (km: number, altitude: number): RoutePoint => ({ ...point(km), altitude });
+  const points = [high(0, 100), high(10, 1370), high(20, 300), high(30, 900)];
+
+  it("finds the highest point between two stops, with its km", () => {
+    expect(highestBetween(points, 0, 30)).toEqual({ altitude: 1370, km: 10 });
+    // From halfway down the pass: that end, interpolated, is the highest.
+    expect(highestBetween(points, 15, 25)).toEqual({ altitude: 835, km: 15 });
+  });
+
+  it("is null without altitudes", () => {
+    expect(highestBetween([point(0), point(10)], 0, 10)).toBeNull();
   });
 });
 

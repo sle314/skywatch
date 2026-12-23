@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allForecastDays,
+  elevationUrl,
   FORECAST_PLACES_PER_REQUEST,
   firstForecastHour,
   forecastDays,
@@ -10,6 +11,7 @@ import {
   MAX_FORECAST_DAYS,
   PERIOD_HOURS,
   parseCitySearch,
+  parseElevations,
   parseForecast,
   parseForecasts,
   parseRouteForecast,
@@ -22,6 +24,7 @@ import {
 } from "@/weather/open-meteo.helpers";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
 import search from "../../e2e/fixtures/search-lisbon.json" with { type: "json" };
+import elevation from "./fixtures/elevation.json" with { type: "json" };
 
 const hourly = (time: string[], temperature: (number | null)[]) => ({
   hourly: {
@@ -134,6 +137,35 @@ describe("parseCitySearch", () => {
   it("skips malformed results and copes with none", () => {
     expect(parseCitySearch({ results: [{ name: "No place" }] })).toEqual([]);
     expect(parseCitySearch({ generationtime_ms: 1 })).toEqual([]);
+  });
+});
+
+describe("elevationUrl", () => {
+  it("asks the Elevation API for every point at once", () => {
+    const url = new URL(
+      elevationUrl([
+        { latitude: 45.81444, longitude: 15.97798 },
+        { latitude: 47.00412, longitude: 11.50759 },
+      ]),
+    );
+    expect(url.origin + url.pathname).toBe("https://api.open-meteo.com/v1/elevation");
+    expect(url.searchParams.get("latitude")).toBe("45.8144,47.0041");
+    expect(url.searchParams.get("longitude")).toBe("15.9780,11.5076");
+  });
+});
+
+describe("parseElevations", () => {
+  it("reads each point's height in the order asked", () => {
+    expect(parseElevations(elevation, 3)).toEqual([123, 1370, 38]);
+  });
+
+  it("reads a height that isn't a finite number as unknown", () => {
+    expect(parseElevations({ elevation: [12, null, "NaN", 30] }, 4)).toEqual([12, null, null, 30]);
+  });
+
+  it("rejects an answer short of a point, or without heights", () => {
+    expect(parseElevations(elevation, 2)).toBeNull();
+    expect(parseElevations({ error: true, reason: "Latitude must be in range" }, 1)).toBeNull();
   });
 });
 

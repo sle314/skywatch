@@ -10,6 +10,9 @@ export interface LatLon {
 export interface RoutePoint extends LatLon {
   km: number;
   seconds: number;
+  /** Metres above sea level, once the route's heights are in (asked from Open-Meteo in the
+   * browser, never from the routing provider). */
+  altitude?: number;
 }
 
 /** A road the route follows, by its number (e.g. "A4"), with how many km of it. */

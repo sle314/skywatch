@@ -58,7 +58,7 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 - Outside services go through one small client module per service (timeouts, errors turned
   into typed results), never `fetch` scattered through components. Tests never call real
   services.
-- Open-Meteo (forecast and geocoding): free, no API key, called from the browser only
+- Open-Meteo (forecast, geocoding and elevation): free, no API key, called from the browser only
   through `site/src/weather/open-meteo.ts`, at most 3 requests at a time across the page, a
   city search going ahead of waiting forecast batches (URLs and parsing in `open-meteo.helpers.ts`;
   `forecast-store.ts` shares one request per place, asks for the places asked at the same time
@@ -70,7 +70,12 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   since each place counts against the viewer's free limit; a stop opened from the route asks
   that place's whole forecast, as a city does; a route's or a place's forecast is called off
   once no view still waits for it, through `useLoaded`'s signal, a request shared by several
-  places only once none of them is). Unit tests use fixtures or fakes;
+  places only once none of them is; the road's heights, for the stops' altitude and a day's
+  highest point, come from the Elevation API, 100 points a request, asked only for the chosen
+  route, once per route for the session (`trip/route-heights.ts`), at the route's points
+  `heightSamples` keeps, one every 3 km (spread so a route never asks more than 300 points,
+  3 requests), a failed request asked once more and its points' heights otherwise unknown, the
+  points between interpolated by `withHeights`). Unit tests use fixtures or fakes;
   e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`) and never reaches the
   network.
 - Routing and towns for the route forecast go through the server only, behind provider-neutral
@@ -86,7 +91,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   memory per server instance, not globally; GraphHopper's own daily limit (answered as
   `quotaExceeded`) holds beyond it, and a firewall rule at the host can limit on top; the IP
   comes from `x-real-ip` / `x-forwarded-for`, which Vercel sets and a client can fake on a host
-  without such a proxy) for routes; for towns, GeoNames by default: no service, a list of
+  without such a proxy) for routes, never asked for elevation (the heights come from
+  Open-Meteo); for towns, GeoNames by default: no service, a list of
   the world's places of 5,000 people or more bundled at `routing/data/towns.tsv` (CC BY 4.0,
   credited under the stop list, as Overpass's OpenStreetMap data is when chosen: each adapter
   names its `source`; `scripts/towns-data.py` rebuilds it, see README) and read once per server
