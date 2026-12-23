@@ -1,7 +1,7 @@
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 import { ArrowDownUp, ArrowLeft, GripVertical, LoaderCircle, Save, X } from "lucide-react";
 import Link from "next/link";
-import type { ChangeEvent, FormEvent, ReactNode, Ref } from "react";
+import type { ChangeEvent, FocusEvent, FormEvent, MouseEvent, ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/utils";
@@ -72,16 +72,28 @@ export function DateField({
   id,
   value,
   onChange,
+  onFocus,
+  onClick,
   ref,
 }: {
   id: string;
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onFocus: (event: FocusEvent<HTMLInputElement>) => void;
+  onClick: (event: MouseEvent<HTMLInputElement>) => void;
   ref: Ref<HTMLInputElement>;
 }) {
   return (
     <div className="w-44">
-      <Input ref={ref} id={id} type="date" value={value} onChange={onChange} />
+      <Input
+        ref={ref}
+        id={id}
+        type="date"
+        value={value}
+        onChange={onChange}
+        onFocus={onFocus}
+        onClick={onClick}
+      />
     </div>
   );
 }

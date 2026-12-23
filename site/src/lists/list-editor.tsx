@@ -82,6 +82,7 @@ export function ListEditor(props: { id: string; library: ListLibrary }) {
             id={START_ID}
             value={view.start}
             onChange={editor.changeStart}
+            {...editor.startPicker}
           />
           <ClearDateButton disabled={!view.hasStart} onClick={editor.clearStart}>
             {t("lists.clearStart")}

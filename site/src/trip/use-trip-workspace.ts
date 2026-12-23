@@ -10,6 +10,7 @@ import {
 } from "react";
 import { browser } from "react-dom";
 import { hourStart } from "@/shared/clock";
+import { type PickerOpener, pickerOpener } from "@/shared/open-picker";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
@@ -76,6 +77,7 @@ export interface DepartureFieldView {
   hint: string | null;
   change: (event: ChangeEvent<HTMLInputElement>) => void;
   leave: () => void;
+  picker: PickerOpener;
 }
 
 export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
@@ -325,6 +327,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
           if (departureInWindow(typed, departWindow)) go({ ...current, depart: typed });
         },
         leave: () => setDepartField((field) => departureOnLeave(field, departWindow)),
+        picker: pickerOpener,
       } satisfies DepartureFieldView,
       drive: {
         drive: shownDrive,

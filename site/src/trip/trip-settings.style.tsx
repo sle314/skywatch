@@ -6,7 +6,7 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
-import type { ChangeEvent, ReactNode, Ref, RefCallback } from "react";
+import type { ChangeEvent, FocusEvent, MouseEvent, ReactNode, Ref, RefCallback } from "react";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Slider } from "@/shared/ui/slider";
@@ -190,6 +190,8 @@ export function DepartureInput({
   hintId,
   onChange,
   onBlur,
+  onFocus,
+  onClick,
 }: {
   id: string;
   value: string;
@@ -198,6 +200,8 @@ export function DepartureInput({
   hintId: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onBlur: () => void;
+  onFocus: (event: FocusEvent<HTMLInputElement>) => void;
+  onClick: (event: MouseEvent<HTMLInputElement>) => void;
 }) {
   return (
     <input
@@ -210,6 +214,8 @@ export function DepartureInput({
       aria-describedby={hintId}
       onChange={onChange}
       onBlur={onBlur}
+      onFocus={onFocus}
+      onClick={onClick}
       className="h-9 w-full rounded-lg bg-secondary px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     />
   );

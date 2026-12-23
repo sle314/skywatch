@@ -141,6 +141,7 @@ export function TripSettingsForm({
                   hintId={DEPARTURE_HINT_ID}
                   onChange={depart.change}
                   onBlur={depart.leave}
+                  {...depart.picker}
                 />
                 <DepartureHint id={DEPARTURE_HINT_ID}>{depart.hint}</DepartureHint>
               </>

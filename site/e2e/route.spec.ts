@@ -1,7 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import { SHUT_GRACE_MS } from "../src/shared/open-picker";
 import { allForecastDays, routePlacesPerRequest } from "../src/weather/open-meteo.helpers";
 import { fakeOpenMeteo } from "./open-meteo";
+import { type PickerSupport, stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
 
 const trip = messages.trip;
@@ -734,6 +736,25 @@ test("moves every arrival when another departure is typed", async ({ page }) => 
 const outsideHint = (page: Page) =>
   page.getByText(new RegExp(`^${trip.departureOutside.split(",")[0]},`));
 
+/** Moves the departure on an hour from the keyboard alone, entering the field at its first part. */
+async function hourUpByKeyboard(page: Page, field: Locator) {
+  await field.blur();
+  await field.focus();
+  for (let part = 1; part < 4; part++) await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowUp");
+}
+
+/** Whether the field's calendar is open, read once the last click's handling has run and long
+ * enough after it that the next click is not taken as one to shut it. */
+const calendarShown = (field: Locator) =>
+  field.evaluate(
+    (input, wait) =>
+      new Promise<boolean>((answer) =>
+        setTimeout(() => requestAnimationFrame(() => answer(input.matches(":open"))), wait),
+      ),
+    SHUT_GRACE_MS,
+  );
+
 type Recorded = { addresses: string[]; kept: string[] };
 
 /** Records every address the page writes in place, and every trip it keeps, from the start. */
@@ -756,8 +777,10 @@ async function recordWrites(page: Page) {
 }
 
 test.describe("typing a departure into the field's parts", () => {
-  // Parts are reached by their place: the year is third whether the browser puts the month or
-  // the day first, which follows the machine's language, not the page's.
+  // Parts are reached by their place: the year is third and the hour fourth whether the browser
+  // puts the month or the day first. Their order follows the machine's region, which neither the
+  // page's locale nor Chromium's --lang changes on macOS; a region writing the year first
+  // (Japanese, Swedish, Hungarian) would type these into the wrong parts.
 
   test("writes no year on the way to the one typed", async ({ page }) => {
     const writes = await recordWrites(page);
@@ -850,6 +873,67 @@ test.describe("typing a departure into the field's parts", () => {
     await expect(field).toHaveValue("2026-12-20T12:00");
     await expect(outsideHint(page)).toHaveCount(0);
   });
+
+  test("opens the calendar on a click anywhere in the field, not on keyboard focus", async ({
+    page,
+  }) => {
+    const pickersAsked = await stubPicker(page);
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    await hourUpByKeyboard(page, field);
+    await expect(page).toHaveURL(/depart=2026-12-20T13%3A00(&|$)/);
+    expect(await pickersAsked()).toBe(0);
+
+    // The middle of the field, away from the calendar icon at its end.
+    await field.click();
+    await expect.poll(pickersAsked).toBe(1);
+  });
+
+  test("shuts the open calendar on another click in the field", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    await field.click();
+    expect(await calendarShown(field)).toBe(true);
+    await field.click();
+    expect(await calendarShown(field)).toBe(false);
+    await field.click();
+    expect(await calendarShown(field)).toBe(true);
+  });
+
+  test("shuts a calendar opened from the keyboard on a click in the field", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    await field.focus();
+    // Space, as Chromium leaves Alt+Down unanswered on this page under test.
+    await page.keyboard.press("Space");
+    expect(await calendarShown(field)).toBe(true);
+    await field.click();
+    expect(await calendarShown(field)).toBe(false);
+  });
+
+  for (const support of ["refuses", "missing"] satisfies PickerSupport[]) {
+    test(`keeps the field working when the browser ${support === "refuses" ? "refuses" : "lacks"} the calendar`, async ({
+      page,
+    }) => {
+      const errors: Error[] = [];
+      page.on("pageerror", (error) => errors.push(error));
+      await stubPicker(page, support);
+      await fakeOpenMeteo(page);
+      await fakeRouteApi(page);
+      await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+      const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+      await field.click();
+      await hourUpByKeyboard(page, field);
+      await expect(page).toHaveURL(/depart=2026-12-20T13%3A00(&|$)/);
+      expect(errors).toEqual([]);
+    });
+  }
 });
 
 test("lists only the towns without a departure, and keeps it so", async ({ page }) => {

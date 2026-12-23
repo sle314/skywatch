@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { fakeOpenMeteo, lisbon, oslo } from "./open-meteo";
+import { stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
 
 const lists = messages.lists;
@@ -220,6 +221,15 @@ for (const [width, beside] of [
 
 const editor = (page: Page) => page.getByRole("form", { name: /^Edit / });
 const nameField = (page: Page) => editor(page).getByLabel(lists.name);
+
+test("opens the first day's calendar on a click anywhere in its field", async ({ page }) => {
+  const pickersAsked = await stubPicker(page);
+  await fakeOpenMeteo(page);
+  await withLists(page, [trip, home]);
+  await page.goto("/lists?edit=trip");
+  await editor(page).getByLabel(lists.startField).click();
+  await expect.poll(pickersAsked).toBe(1);
+});
 
 test("renames a list and sets its first day", async ({ page }) => {
   await fakeOpenMeteo(page);

@@ -40,6 +40,7 @@ import {
   mayWrite,
   placeAfterRemoving,
 } from "@/lists/list-editor.helpers";
+import { pickerOpener } from "@/shared/open-picker";
 import { tabStorage } from "@/shared/page-storage";
 import type { City } from "@/weather/types";
 
@@ -112,6 +113,7 @@ export function useListEditor(
       edit((draft) => ({ ...draft, name: event.target.value })),
     changeStart: (event: ChangeEvent<HTMLInputElement>) =>
       edit((draft) => draftOf({ ...draft, start: event.target.value || undefined })),
+    startPicker: pickerOpener,
     startField,
     clearStart: () => {
       // The button disables itself, which would drop focus to the page.
