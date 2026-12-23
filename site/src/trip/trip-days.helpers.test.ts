@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Stop } from "@/trip/stops";
 import { everyStopBetween } from "@/trip/stops.fixture";
-import { dayTimeline, type StopTimes, stopTimes, type TimelineStop } from "@/trip/timeline";
+import {
+  dayTimeline,
+  type FerrySpan,
+  type StopTimes,
+  stopTimes,
+  type TimelineStop,
+} from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { stopRows } from "@/trip/trip-workspace.helpers";
 
@@ -30,8 +36,9 @@ function daysOf(
   overnights: number[],
   times: (timeline: TimelineStop[]) => StopTimes | null,
   choices = { nights: [] as number[], canChoose: true },
+  ferries: FerrySpan[] = [],
 ) {
-  const timeline = dayTimeline(stops, overnights);
+  const timeline = dayTimeline(stops, overnights, ferries);
   const at = times(timeline);
   const arrivals = at?.arrivals ?? stops.map(() => 0);
   const hours = arrivals.map((arrival) => [
@@ -160,19 +167,21 @@ describe("tripDays", () => {
     );
   });
 
-  it("names no night where the car leaves as soon as it gets in, after a long stretch", () => {
-    // 30 h to Ljubljana on a 2 h day: in Mon 04:00, past Sunday's 22:00, so it drives straight on.
+  it("names no night where the car leaves as soon as it gets in, after a ferry", () => {
+    // 30 h to Ljubljana, 28 h on board: in Mon 04:00, past Sunday's 22:00, so it drives straight
+    // on.
     const ferry = [
       stop("start", "Zagreb", 0, 0),
       stop("town", "Ljubljana", 140, 30),
       stop("end", "Maribor", 260, 31),
     ];
-    const days = daysOf(ferry, [2], [1], leaving);
+    const crossing = [{ fromSeconds: 3600, toSeconds: 29 * 3600 }];
+    const days = daysOf(ferry, [2], [1], leaving, undefined, crossing);
     expect(days).toHaveLength(2);
     expect(days.map((day) => day.night)).toEqual([null, null]);
     expect(days[1]?.header?.times).toBe("Leaves 04:00, arrives 05:00");
     // Chosen, that night is named all the same.
-    const chosen = daysOf(ferry, [], [1], leaving, { nights: [1], canChoose: true });
+    const chosen = daysOf(ferry, [], [1], leaving, { nights: [1], canChoose: true }, crossing);
     expect(chosen[0]?.night).toBe("Night in Ljubljana · leaves Mon 04:00");
   });
 

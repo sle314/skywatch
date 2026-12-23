@@ -1,6 +1,6 @@
 import type { TownMark, TownOpening } from "@/forecast/town-dialog.helpers";
 import type { Translate } from "@/i18n";
-import { clockTime, countryName, instantDay, listText } from "@/i18n/format";
+import { clockTime, countryName, instantDay, instantTime, listText } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import {
@@ -412,21 +412,28 @@ export function townOpening(
 }
 
 /** "Drives 4 h, 8 h, 3 h a day, each day leaving at 08:00", led by the places of the chosen
- * nights that end a day (`nights`) when there are any; null when driving without stops. */
+ * nights that end a day (`nights`) when there are any, and "leaving at 08:00 unless a day says
+ * otherwise" when a later day leaves at its own time (`leaveAt`); null when driving without
+ * stops. */
 export function driveNote(
   drive: number[],
   nights: string[],
   departure: number,
   t: TripText,
   timeZone?: string,
+  leaveAt: readonly (string | null)[] = [],
 ): string | null {
   const time = clockTime(departure, timeZone);
+  const departs = instantTime(departure, timeZone);
+  const own = String(leaveAt.some((entry) => entry !== null && entry !== departs));
   const hours = drive.map((hours) => t("trip.driveHours", { hours })).join(", ");
-  if (nights.length === 0) return drive.length === 0 ? null : t("trip.driveNote", { hours, time });
+  if (nights.length === 0) {
+    return drive.length === 0 ? null : t("trip.driveNote", { hours, time, own });
+  }
   const places = listText(nights);
   return drive.length === 0
-    ? t("trip.nightsNonStop", { places, time })
-    : t("trip.nightsDriveNote", { places, hours, time });
+    ? t("trip.nightsNonStop", { places, time, own })
+    : t("trip.nightsDriveNote", { places, hours, time, own });
 }
 
 /** The credit each town source's licence asks for wherever its names are shown: GeoNames' CC BY

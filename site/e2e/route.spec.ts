@@ -1337,6 +1337,17 @@ test("ends each day near its driving hours", async ({ page }) => {
   await expect(second.getByText(/^Leaves 10:00, arrives /)).toBeVisible();
 });
 
+test("leaves a later day at its own time from the address", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8&leave=07%3A00`);
+  await expect(nightLine(page, 0)).toHaveText(/ · leaves Mon 07:00$/);
+  await expect(nightLine(page, 1)).toHaveText(/ · leaves Tue 10:00$/);
+  await expect(
+    page.getByText("Drives 8 h a day, leaving at 10:00 unless a day says otherwise."),
+  ).toBeVisible();
+});
+
 test("stacks the days one above the other on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });

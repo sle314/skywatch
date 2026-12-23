@@ -6,7 +6,8 @@ import type { City } from "@/weather/types";
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
 // ?from=Zagreb,Croatia,45.81444,15.97798&to=…&via=…&depart=2026-12-20T08:00&spacing=50&route=1
 // (depart=none for a trip without a departure; no depart at all means the next full hour),
-// and &drive=4,8,3 for the hours driven each day (none: without overnight stops), and a
+// and &drive=4,8,3 for the hours driven each day (none: without overnight stops), &leave=,06:00
+// for the time of day each day from day 2 leaves at (blank: the departure's), and a
 // &night=Lyon,France,45.76,4.83 per place a night is chosen at (",2" after it: on the way back
 // from the stop on the way, for a route that turns back there).
 
@@ -14,6 +15,11 @@ export const SPACING_KM = { min: 25, max: 200, step: 25, default: 50 } as const;
 
 /** Hours driven in a day, and how many days can be listed (the last repeats after them). */
 export const DRIVE_HOURS = { min: 0.5, max: 16, step: 0.5, default: 8, days: 14 } as const;
+
+/** How many days after the first can have a leaving time of their own: days 2 to 14. Later days
+ * leave at the departure's time, as a trailing default is never written, so the last entry
+ * can't repeat as the hours' does. */
+export const LEAVE_DAYS = DRIVE_HOURS.days - 1;
 
 export interface TripSettings {
   from: City | null;
@@ -31,6 +37,8 @@ export interface TripSettings {
   drive: number[];
   /** Places chosen to spend a night at, at most `DRIVE_HOURS.days`. */
   nights: TripNight[];
+  /** The time of day ("06:00") each day from day 2 leaves at, null for the departure's time. */
+  leaveAt: (string | null)[];
 }
 
 /** A place chosen to spend a night at; `back` when it is the pass on the way back from the stop
@@ -102,6 +110,7 @@ export const TRIP_PARAMS = [
   "route",
   "drive",
   "night",
+  "leave",
 ] as const;
 
 const DEPART = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
@@ -149,6 +158,28 @@ function driveOf(value: string | null): number[] {
     .slice(0, DRIVE_HOURS.days);
 }
 
+const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Whether `text` is a time of day as "HH:MM". */
+export const isClockTime = (text: string) => CLOCK_TIME.test(text);
+
+// An entry that isn't a time of day reads as the departure's, keeping the later days' places.
+function leaveOf(value: string | null): (string | null)[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((entry) => (isClockTime(entry) ? entry : null))
+    .slice(0, LEAVE_DAYS);
+}
+
+/** The leaving times as written, trailing blanks dropped. One equal to the departure's time
+ * stays: it was set apart from the departure, so it keeps its time when the departure moves. */
+function leaveParam(settings: Pick<TripSettings, "leaveAt">): string {
+  const entries = [...settings.leaveAt];
+  while (entries.length > 0 && entries.at(-1) === null) entries.pop();
+  return entries.map((entry) => entry ?? "").join(",");
+}
+
 export function parseTrip(params: Params): TripSettings {
   const depart = params.get("depart");
   return {
@@ -165,6 +196,7 @@ export function parseTrip(params: Params): TripSettings {
       .map(parseNight)
       .filter((night) => night !== null)
       .slice(0, DRIVE_HOURS.days),
+    leaveAt: leaveOf(params.get("leave")),
   };
 }
 
@@ -180,6 +212,8 @@ export function tripQuery(settings: TripSettings): string {
   if (settings.route > 0) params.set("route", String(settings.route));
   if (settings.drive.length > 0) params.set("drive", settings.drive.join(","));
   for (const night of settings.nights) params.append("night", nightParam(night));
+  const leave = leaveParam(settings);
+  if (leave) params.set("leave", leave);
   return params.toString();
 }
 

@@ -10,21 +10,43 @@ export interface TimelineStop {
   day: number;
   /** Whether that day ends here, the night spent before driving on. */
   overnight: boolean;
+  /** Whether the day ending here crossed by ferry, so its night may have been spent on board. */
+  ferry: boolean;
 }
+
+/** A ferry crossing, in seconds of driving from the start. */
+export interface FerrySpan {
+  fromSeconds: number;
+  toSeconds: number;
+}
+
+const HOUR_MS = 3_600_000;
 
 /** How far past a day's hours it may run: to the destination rather than a night short of it,
  * and before it counts as a long day. */
 export const OVERRUN = 1.1;
 
+/** How much of a day's hours it may run past them to spend the night at the town nearest them. */
+export const LATE_TOWN = 1.5;
+
 /** Each stop's day of driving, a day ending at each of the `overnights` (stop indexes, in route
- * order) but the last stop. */
-export function dayTimeline(stops: Pick<Stop, "seconds">[], overnights: number[]): TimelineStop[] {
+ * order) but the last stop, and whether that day crossed any of the `ferries`. */
+export function dayTimeline(
+  stops: Pick<Stop, "seconds">[],
+  overnights: number[],
+  ferries: readonly FerrySpan[] = [],
+): TimelineStop[] {
   let day = 0;
+  let dayFrom = stops[0]?.seconds ?? 0;
   return stops.map((stop, index) => {
-    const entry = { seconds: stop.seconds, day, overnight: false };
+    const entry = { seconds: stop.seconds, day, overnight: false, ferry: false };
     if (overnights.includes(index) && index < stops.length - 1) {
       entry.overnight = true;
+      entry.ferry = ferries.some(
+        ({ fromSeconds, toSeconds }) => fromSeconds < stop.seconds && toSeconds > dayFrom,
+      );
       day += 1;
+      dayFrom = stop.seconds;
     }
     return entry;
   });
@@ -36,15 +58,28 @@ export interface StopTimes {
   leaves: (number | null)[];
 }
 
-/** The trip's instants, leaving at `departure` and driving by `timeline`. Each day of driving
- * starts the first time after the previous day's start that the viewer's clock shows the
- * departure's time of day (so a day the clocks change on keeps it), or when the car reached the
- * night's stop, if that is later. */
-export function stopTimes(timeline: TimelineStop[], departure: number): StopTimes {
-  const wall = wallTime(new Date(departure));
-  const date = wall.slice(0, 10);
-  const time = wall.slice(11);
+/** The shortest night before a day leaves at its own time: a day arriving later than this before
+ * that time leaves this long after arriving instead. */
+const MIN_REST_MS = 6 * HOUR_MS;
+
+/**
+ * The trip's instants, leaving at `departure` and driving by `timeline`. Each later day of driving
+ * leaves at its own time of day (`leaveAt`, from day 2; null or past it the departure's), on
+ * the viewer's clock (so a day the clocks change on keeps it), on the first date after the
+ * previous day's own date that puts it after the previous start: or `MIN_REST_MS` after the car
+ * reached the night's stop, if that is later. After a day that crossed by ferry (the rest had
+ * on board) the next leaves on arrival instead, if that is later, and its own date is then the
+ * arrival's.
+ */
+export function stopTimes(
+  timeline: TimelineStop[],
+  departure: number,
+  leaveAt: readonly (string | null)[] = [],
+): StopTimes {
+  const time = wallTime(new Date(departure)).slice(11);
   let dayStart = departure;
+  // The date a day was planned for: a start the rest pushed past midnight keeps its date.
+  let dayDate = wallTime(new Date(departure)).slice(0, 10);
   let dayFrom = 0;
   let day = 0;
   const arrivals: number[] = [];
@@ -56,14 +91,20 @@ export function stopTimes(timeline: TimelineStop[], departure: number): StopTime
       leaves.push(null);
       continue;
     }
-    // A day an overrun (a ferry) started past its morning: the next starts the morning after,
-    // not straight on arriving that night.
-    let planned: number;
-    do {
-      day += 1;
-      planned = departureInstant(`${laterDate(date, day)}T${time}`) ?? arrival;
-    } while (planned <= dayStart);
-    dayStart = Math.max(planned, arrival);
+    day += 1;
+    const own = leaveAt[day - 1] ?? null;
+    const plannedOn = (date: string) => departureInstant(`${date}T${own ?? time}`);
+    let date = laterDate(dayDate, 1);
+    let planned = plannedOn(date);
+    while (planned !== null && planned <= dayStart) {
+      date = laterDate(date, 1);
+      planned = plannedOn(date);
+    }
+    planned ??= arrival;
+    const { ferry } = stop;
+    const onArrival = ferry && arrival > planned;
+    dayStart = Math.max(planned, arrival + (ferry ? 0 : MIN_REST_MS));
+    dayDate = onArrival ? wallTime(new Date(arrival)).slice(0, 10) : date;
     dayFrom = stop.seconds;
     leaves.push(dayStart);
   }

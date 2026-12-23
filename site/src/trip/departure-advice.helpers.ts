@@ -90,7 +90,11 @@ export type Unscorable = "beyond" | "weatherUnknown";
 
 /** Scores a departure by the hazard at each stop when the car gets there, averaged over the
  * driving time each stop stands for, so a score is per hour of driving; or why it can't be. */
-function departureScorer(timeline: TimelineStop[], hours: TimedWeather[][]) {
+function departureScorer(
+  timeline: TimelineStop[],
+  hours: TimedWeather[][],
+  leaveAt: readonly (string | null)[],
+) {
   const byTime = hours.map((stop) => new Map(stop.map((hour) => [hour.time, hour])));
   const lastHours = hours.map(lastHour);
   const weights = stopWeights(timeline.map((stop) => stop.seconds));
@@ -99,7 +103,7 @@ function departureScorer(timeline: TimelineStop[], hours: TimedWeather[][]) {
   const weightOf = (index: number) => (total > 0 ? (weights[index] ?? 0) : 1);
   const totalWeight = total > 0 ? total : timeline.length;
   return (departure: number): number | Unscorable => {
-    const { arrivals } = stopTimes(timeline, departure);
+    const { arrivals } = stopTimes(timeline, departure, leaveAt);
     let sum = 0;
     let weatherUnknown = false;
     for (const [index, arrival] of arrivals.entries()) {
@@ -168,8 +172,9 @@ const byScore = (a: Scored, b: Scored) =>
 const dayOf = (instant: number) => localDay(new Date(instant));
 
 /**
- * When to leave for a trip driven by `timeline`, from each stop's hours of the forecast (in
- * stop order): the departures `candidateDepartures` offers whose whole trip the forecast holds
+ * When to leave for a trip driven by `timeline`, each later day leaving at its own time of day
+ * (`leaveAt`, as `stopTimes` takes it), from each stop's hours of the forecast (in stop order):
+ * the departures `candidateDepartures` offers whose whole trip the forecast holds
  * and scores, and the viewer's own (`departure`, null without one), ranked by the weather on the
  * way, ties going to the earlier.
  */
@@ -178,11 +183,13 @@ export function departureAdvice({
   hours,
   departure,
   now,
+  leaveAt = [],
 }: {
   timeline: TimelineStop[];
   hours: TimedWeather[][];
   departure: number | null;
   now: number;
+  leaveAt?: readonly (string | null)[];
 }): Advice {
   if (hours.some((stop) => stop.length === 0)) {
     return {
@@ -195,7 +202,7 @@ export function departureAdvice({
     };
   }
   const end = forecastEnd(hours);
-  const score = departureScorer(timeline, hours);
+  const score = departureScorer(timeline, hours, leaveAt);
   const candidates = end === null ? [] : candidateDepartures(now, end);
   const results = candidates.map((at) => ({ at, score: score(at) }));
   const weatherUnknown = results.some((entry) => entry.score === "weatherUnknown");

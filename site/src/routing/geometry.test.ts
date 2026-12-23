@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EARTH_RADIUS_KM,
   ferryAt,
+  ferrySpans,
   haversineKm,
   nearestPoint,
   pointAtKm,
@@ -158,6 +159,13 @@ describe("ferryAt", () => {
     // As slow as a ferry, but a road: only a marked crossing counts.
     expect(ferryAt(points, [], 9000)).toBeNull();
     expect(ferryAt([], ferries, 1000)).toBeNull();
+  });
+
+  it("gives each crossing's seconds from boarding to landing", () => {
+    expect(ferrySpans(points, [{ fromKm: 110, toKm: 160 }])).toEqual([
+      { fromSeconds: 5400, toSeconds: 14_400 },
+    ]);
+    expect(ferrySpans([], ferries)).toEqual([]);
   });
 });
 

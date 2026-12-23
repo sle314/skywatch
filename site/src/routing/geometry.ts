@@ -172,6 +172,18 @@ export function ferryAt(
   return from && to ? { from, to } : null;
 }
 
+/** Each ferry's crossing in seconds of driving from the start, from boarding to landing. */
+export function ferrySpans(
+  points: RoutePoint[],
+  ferries: RouteFerry[],
+): { fromSeconds: number; toSeconds: number }[] {
+  return ferries.flatMap(({ fromKm, toKm }) => {
+    const from = pointAtKm(points, fromKm);
+    const to = pointAtKm(points, toKm);
+    return from && to ? [{ fromSeconds: from.seconds, toSeconds: to.seconds }] : [];
+  });
+}
+
 /** The route from `fromKm` to `toKm`, its ends interpolated and clamped to the route's. */
 export function routeBetween(points: RoutePoint[], fromKm: number, toKm: number): RoutePoint[] {
   const start = pointAtKm(points, fromKm);

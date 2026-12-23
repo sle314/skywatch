@@ -13,6 +13,7 @@ import {
   routePoints,
   SPACING_KM,
   TRIP_PARAMS,
+  type TripSettings,
   tripQuery,
 } from "@/trip/trip-url";
 
@@ -84,6 +85,7 @@ describe("parseTrip and tripQuery", () => {
       route: 1,
       drive: [4, 8.5, 3],
       nights: [],
+      leaveAt: [],
     };
     const query = tripQuery(settings);
     expect(query).toBe(
@@ -116,6 +118,7 @@ describe("parseTrip and tripQuery", () => {
       route: 1,
       drive: [4, 8],
       nights: [night, { ...night, back: true }],
+      leaveAt: ["06:00"],
     };
     const keys = new Set(new URLSearchParams(tripQuery(everything)).keys());
     expect([...keys].sort()).toEqual([...TRIP_PARAMS].sort());
@@ -132,6 +135,7 @@ describe("parseTrip and tripQuery", () => {
       route: 0,
       drive: [],
       nights: [],
+      leaveAt: [],
     });
     const odd = parseTrip(new URLSearchParams("spacing=1000&route=-1&depart=tomorrow"));
     expect(odd).toMatchObject({ spacing: SPACING_KM.max, route: 0, depart: null });
@@ -146,6 +150,31 @@ describe("parseTrip and tripQuery", () => {
     expect(tripQuery(untimed)).toBe("depart=none&spacing=100");
     // A departure still held, as Find pins one, is left out.
     expect(tripQuery({ ...untimed, depart: "2026-12-20T08:00" })).toBe("depart=none&spacing=100");
+  });
+
+  it("reads each later day's leaving time by day number, blank or odd entries as the departure's", () => {
+    expect(parseTrip(new URLSearchParams("leave=,06:00")).leaveAt).toEqual([null, "06:00"]);
+    expect(parseTrip(new URLSearchParams("leave=24:00,7:00,x,23:59")).leaveAt).toEqual([
+      null,
+      null,
+      null,
+      "23:59",
+    ]);
+    expect(parseTrip(new URLSearchParams("leave=")).leaveAt).toEqual([]);
+    // Days 2 to 14: a 14th entry, day 15's, is dropped.
+    const fourteen = Array.from({ length: 14 }, () => "06:00").join(",");
+    expect(parseTrip(new URLSearchParams(`leave=${fourteen}`)).leaveAt).toHaveLength(13);
+  });
+
+  it("writes the leaving times as they are, without trailing blanks", () => {
+    const base = parseTrip(new URLSearchParams("depart=2026-12-20T08:00"));
+    const leave = (settings: Partial<TripSettings>) =>
+      new URLSearchParams(tripQuery({ ...base, ...settings })).get("leave");
+    expect(leave({ leaveAt: [null, "06:00", null, null] })).toBe(",06:00");
+    expect(leave({ leaveAt: [null, null] })).toBeNull();
+    // A day's own time the departure has moved onto stays its own, to stay when it moves off.
+    expect(leave({ leaveAt: ["08:00", "06:00", "08:00"] })).toBe("08:00,06:00,08:00");
+    expect(leave({ timed: false, leaveAt: ["08:00"] })).toBe("08:00");
   });
 
   it("reads the hours driven each day, dropping entries that aren't a day's driving", () => {
@@ -384,6 +413,17 @@ describe("a kept trip", () => {
     const restored = restoredQuery(`${kept}&depart=none`, now);
     expect(restored).toContain("depart=none");
     expect(parseTrip(new URLSearchParams(restored))).toMatchObject({ timed: false, depart: null });
+  });
+
+  it("keeps each later day's leaving time, with or without its departure", () => {
+    const leave = "&leave=%2C06%3A00";
+    const ahead = restoredQuery(`${kept}&depart=2026-12-19T10%3A00${leave}`, now);
+    expect(parseTrip(new URLSearchParams(ahead)).leaveAt).toEqual([null, "06:00"]);
+    const dropped = restoredQuery(`${kept}&depart=2026-12-18T08%3A00${leave}`, now);
+    expect(parseTrip(new URLSearchParams(dropped))).toMatchObject({
+      depart: null,
+      leaveAt: [null, "06:00"],
+    });
   });
 
   it("keeps the nights chosen", () => {

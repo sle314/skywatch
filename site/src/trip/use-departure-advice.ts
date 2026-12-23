@@ -11,6 +11,8 @@ import type { TimedWeather } from "@/weather/types";
 export interface DepartureAdviceTrip {
   stops: Stop[];
   timeline: TimelineStop[];
+  /** The time of day each day from day 2 leaves at, null for the departure's. */
+  leaveAt: (string | null)[];
   /** The departure set, or null for a trip without one. */
   departure: number | null;
   /** The clock, ticking each hour: it picks the forecast's days. */
@@ -20,6 +22,10 @@ export interface DepartureAdviceTrip {
   /** Sets the departure to the instant chosen. */
   leave: (at: number) => void;
 }
+
+// One empty list for every trip without leaving times, so the advice isn't worked out again on
+// each render.
+const NO_LEAVE: (string | null)[] = [];
 
 /** Compares departures over the whole forecast once asked: every stop's 16 days are a large load
  * (cached like the trip's own), so nothing is fetched until then. */
@@ -41,13 +47,14 @@ export function useDepartureAdvice(trip: DepartureAdviceTrip | null, t: AdviceTe
   const hours = forecast.status === "done" ? forecast.value : null;
   const timeline = trip?.timeline ?? null;
   const departure = trip?.departure ?? null;
+  const leaveAt = trip?.leaveAt ?? NO_LEAVE;
   const now = trip && asked ? Math.max(trip.now, asked.at) : null;
   const advice = useMemo(
     () =>
       hours && timeline && now !== null
-        ? departureAdvice({ timeline, hours, departure, now })
+        ? departureAdvice({ timeline, hours, departure, now, leaveAt })
         : null,
-    [hours, timeline, departure, now],
+    [hours, timeline, departure, leaveAt, now],
   );
 
   const ask = () => setAsked(key === null ? null : { key, at: Date.now() });

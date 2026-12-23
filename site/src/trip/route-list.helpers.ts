@@ -81,8 +81,9 @@ export const defaultListName = (places: Places) =>
 
 /**
  * The list a route is saved as: its named stops, each on the calendar day it is reached when the
- * trip has a `departure` (from which the list then starts), or on its day of driving
- * (`timeline`) without one, as there is no clock to tell midnight by.
+ * trip has a `departure` (from which the list then starts, each later day leaving at its own
+ * time, `leaveAt`), or on its day of driving (`timeline`) without one, as there is no clock to
+ * tell midnight by.
  */
 export function routeListDraft(
   stops: Stop[],
@@ -90,11 +91,12 @@ export function routeListDraft(
   timeline: TimelineStop[],
   departure: number | null,
   timeZone?: string,
+  leaveAt: readonly (string | null)[] = [],
 ): CityListDraft {
   const days =
     departure === null
       ? timeline.map((stop) => stop.day)
-      : calendarDays(stopTimes(timeline, departure).arrivals, departure, timeZone);
+      : calendarDays(stopTimes(timeline, departure, leaveAt).arrivals, departure, timeZone);
   const draft = { name: defaultListName(places), cities: routeListCities(stops, places, days) };
   return departure === null ? draft : { ...draft, start: instantDate(departure, timeZone) };
 }

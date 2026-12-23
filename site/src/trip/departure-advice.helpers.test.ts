@@ -166,6 +166,25 @@ describe("departureAdvice", () => {
     expect(daily.best).toBeNull();
   });
 
+  it("drives each later day at its own time of day, whichever departure is scored", () => {
+    // 16 h, then the rest the next day: leaving Sat 10:00, day 2 leaves Sun 10:00 and stays
+    // dry, but at 23:00 it runs into Monday's rain.
+    const twoDays = dayTimeline(timeline, [16]);
+    const saturday = Date.UTC(2026, 11, 19, 9);
+    const scoreOf = (leaveAt: (string | null)[]) => {
+      const advice = departureAdvice({
+        timeline: twoDays,
+        hours,
+        departure: saturday,
+        now: NOW,
+        leaveAt,
+      });
+      return advice.current?.kind === "ranked" ? advice.current.score : null;
+    };
+    expect(scoreOf([])).toBe(0);
+    expect(scoreOf(["23:00"])).toBeGreaterThan(0);
+  });
+
   it("calls the departure set as good when the best is under 0.5 or 20% better", () => {
     const even = forecast(timeline.length, FIRST_HOUR, LAST_HOUR, () => ({
       precipitation: 0.3,

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { browser } from "react-dom";
 import { useTownOpener } from "@/forecast/use-town-dialog";
+import { ferrySpans } from "@/routing/geometry";
 import { hourStart } from "@/shared/clock";
 import { type PickerOpener, pickerOpener } from "@/shared/open-picker";
 import { sliderValue } from "@/shared/slider-value";
@@ -150,13 +151,16 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   const stops = placed?.stops ?? null;
   const departure = departureInstant(depart) ?? now.getTime();
   const timeline = useMemo(
-    () => (placed ? dayTimeline(placed.stops, placed.overnights) : []),
-    [placed],
+    () =>
+      placed && route
+        ? dayTimeline(placed.stops, placed.overnights, ferrySpans(route.points, route.ferries))
+        : [],
+    [placed, route],
   );
   // Without a departure there are no arrival hours: the graph shows every stop's weather now.
   const times = useMemo(
-    () => (timed ? stopTimes(timeline, departure) : null),
-    [timed, timeline, departure],
+    () => (timed ? stopTimes(timeline, departure, settings.leaveAt) : null),
+    [timed, timeline, departure, settings.leaveAt],
   );
   const thisHour = hourStart(now);
   const arrivals = times?.arrivals ?? stops?.map(() => thisHour) ?? [];
@@ -403,6 +407,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
         ? {
             stops,
             timeline,
+            leaveAt: settings.leaveAt,
             departure: timed ? departure : null,
             now: now.getTime(),
             timeZone,
@@ -416,6 +421,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
             timeline,
             timed ? departure : null,
             timeZone,
+            settings.leaveAt,
           )
         : null,
     },
@@ -436,7 +442,8 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       changeDrive,
       timesIn: t("trip.timesIn", { zone: timeZone }),
       drivingNote:
-        driveNote(settings.drive, nightNames, departure, t, timeZone) ?? t("trip.nonStop"),
+        driveNote(settings.drive, nightNames, departure, t, timeZone, settings.leaveAt) ??
+        t("trip.nonStop"),
       setAside: placed ? setAsideNotes(placed.setAside, t) : [],
       toggleNight: toggleListedNight,
       removeNight: removeSetAsideNight,

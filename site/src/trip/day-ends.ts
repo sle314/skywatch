@@ -19,15 +19,11 @@ import {
   townStop,
   townsBetween,
 } from "@/trip/stops";
-import { OVERRUN } from "@/trip/timeline";
+import { LATE_TOWN, OVERRUN } from "@/trip/timeline";
 import { DRIVE_HOURS, type TripNight } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 const HOUR_SECONDS = 3600;
-
-/** How much of a day's hours it may run past them to spend the night at a town, when none is
- * near them. */
-const LATE_TOWN = 1.5;
 
 /** The km mark a day leaving `from` ends at when its hours run out at `seconds`. */
 export type MarkAt = (seconds: number, from: Stop) => Stop | null;

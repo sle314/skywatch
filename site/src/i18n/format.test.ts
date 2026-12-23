@@ -6,6 +6,7 @@ import {
   hourOfDay,
   instantDate,
   instantDay,
+  instantTime,
   laterDate,
   localDay,
   longDay,
@@ -51,6 +52,12 @@ describe("instants", () => {
     expect(instantDay(instant, "UTC")).toBe("Sat, Dec 19");
     expect(instantDay(instant, "Europe/Zagreb")).toBe("Sun, Dec 20");
     expect(instantDate(instant, "Europe/Zagreb")).toBe("2026-12-20");
+  });
+
+  it("gives an instant's time of day as HH:MM data", () => {
+    expect(instantTime(instant, "UTC")).toBe("23:30");
+    expect(instantTime(instant, "Europe/Zagreb")).toBe("00:30");
+    expect(instantTime(Date.parse("2026-12-20T09:05:00Z"), "UTC")).toBe("09:05");
   });
 });
 

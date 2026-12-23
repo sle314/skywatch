@@ -223,8 +223,7 @@ describe("routeListDraft", () => {
 
   describe("driving 8 h a day", () => {
     afterEach(() => vi.unstubAllEnvs());
-    // A night at Bled, 7 h on (Sun 01:00 leaving Sat 18:00), as Graz at 9 h is past 8 h + 10%;
-    // the next day leaves Bled Sun 18:00.
+    // A night at Bled, 7 h on (Sun 01:00 leaving Sat 18:00); the next day leaves Bled Sun 18:00.
     const driven = [
       stop("start", "start", "Zagreb", "HR", 0),
       stop("town", "town-1", "Ljubljana", "SI", 3),
@@ -246,6 +245,16 @@ describe("routeListDraft", () => {
         timeZone,
       );
       expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 1, 1, 2]);
+      // Day 2 leaving at 08:00 instead reaches Graz Sun 10:00 and Lisbon Sun 15:00.
+      const early = routeListDraft(
+        driven,
+        places,
+        dayTimeline(driven, [2]),
+        Date.UTC(2026, 11, 19, 17),
+        timeZone,
+        ["08:00"],
+      );
+      expect(early.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 1, 1, 1]);
     });
 
     it("puts an untimed trip's places on their days of driving", () => {

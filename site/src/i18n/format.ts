@@ -70,6 +70,7 @@ const clockFormat = perZone({ hour: "2-digit", minute: "2-digit", hourCycle: "h2
 const dayFormat = perZone({ weekday: "short", month: "short", day: "numeric" });
 const weekdayFormat = perZone({ weekday: "short" });
 const isoDayFormat = perZone({ year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
+const isoTimeFormat = perZone({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-CA");
 
 /** "14:30" */
 export const clockTime = (instant: number, timeZone?: string) =>
@@ -85,6 +86,9 @@ export const weekdayTime = (instant: number, timeZone?: string) => ({
   day: instantWeekday(instant, timeZone),
   time: clockTime(instant, timeZone),
 });
+/** The time of day an instant falls on as data, "HH:MM" in any locale, e.g. "14:30". */
+export const instantTime = (instant: number, timeZone?: string) =>
+  isoTimeFormat(timeZone).format(instant);
 /** The calendar day an instant falls on, e.g. "2026-12-20". */
 export const instantDate = (instant: number, timeZone?: string) =>
   isoDayFormat(timeZone).format(instant);

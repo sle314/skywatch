@@ -575,6 +575,25 @@ describe("driveNote", () => {
       "Nights at Lyon; otherwise driving without stops, each day leaving at 08:00.",
     );
   });
+
+  it("says a later day may leave at its own time only when one does", () => {
+    const departure = Date.parse("2026-12-19T08:00:00Z");
+    for (const leaveAt of [[], [null, null], ["08:00", null]]) {
+      expect(driveNote([8], [], departure, t, "UTC", leaveAt)).toBe(
+        "Drives 8 h a day, each day leaving at 08:00.",
+      );
+    }
+    const own = [null, "06:00"];
+    expect(driveNote([8], [], departure, t, "UTC", own)).toBe(
+      "Drives 8 h a day, leaving at 08:00 unless a day says otherwise.",
+    );
+    expect(driveNote([8], ["Lyon"], departure, t, "UTC", own)).toBe(
+      "Nights at Lyon; otherwise drives 8 h a day, leaving at 08:00 unless a day says otherwise.",
+    );
+    expect(driveNote([], ["Lyon"], departure, t, "UTC", own)).toBe(
+      "Nights at Lyon; otherwise driving without stops, leaving at 08:00 unless a day says otherwise.",
+    );
+  });
 });
 
 describe("townOpening", () => {
