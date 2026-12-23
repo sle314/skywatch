@@ -70,7 +70,8 @@ export function useDriveDays(
   }
 
   const typed = days.map((day) => day.text).join("\n");
-  const shown = usePauseCommit(pausedDrive(days, drive), typed, (next) => {
+  const paused = pausedDrive(days, drive);
+  const shown = usePauseCommit(paused && { value: paused }, typed, (next) => {
     setWritten(next);
     change(next);
   });

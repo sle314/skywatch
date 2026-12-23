@@ -1,8 +1,8 @@
-import { clockTime, instantDate, instantDay, weekdayTime } from "@/i18n/format";
+import { clockTime, instantDate, instantDay, instantTime, weekdayTime } from "@/i18n/format";
 import { uniformHours } from "@/trip/drive-days.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops";
-import { OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
-import { DRIVE_HOURS } from "@/trip/trip-url";
+import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
+import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
 import { durationText, type StopRow, stopName, type TripText } from "@/trip/trip-workspace.helpers";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its
@@ -108,6 +108,25 @@ function dayHoursField(drive: number[], day: number, days: number, t: TripText) 
 
 export type DayHoursField = ReturnType<typeof dayHoursField>;
 
+/** A day's "Leaves at" input: its day (from 1), the time it shows ("06:00", the departure's for a
+ * day without its own) and its label. Only days the address keeps a time for have one: day 1 and
+ * `LEAVE_DAYS` after it. */
+function dayLeaveField(
+  day: number,
+  departure: string,
+  leaveAt: readonly (string | null)[],
+  t: TripText,
+) {
+  if (day > LEAVE_DAYS + 1) return null;
+  return {
+    day,
+    value: day === 1 ? departure : (leaveAt[day - 2] ?? departure),
+    label: t("trip.dayLeavesAt", { day }),
+  };
+}
+
+export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
+
 /**
  * The stops split into the days of driving `timeline` gives them, each with its heading, from →
  * to, distance and driving time, the times it leaves and arrives (with `times`), the night that
@@ -128,6 +147,7 @@ export function tripDays(
   { nights, canChoose }: { nights: number[]; canChoose: boolean },
   t: TripText,
   timeZone?: string,
+  leaveAt: readonly (string | null)[] = [],
 ) {
   const bounds = dayBounds(timeline);
   const choice = (stop: Stop | undefined, index: number) =>
@@ -160,6 +180,18 @@ export function tripDays(
     const endsAtNight = last < stops.length - 1 && end !== undefined;
     const seconds = (end?.seconds ?? 0) - (start?.seconds ?? 0);
     const chosenEnd = endsAtNight && nights.includes(last);
+    const departure = times ? instantTime(times.arrivals[0] ?? 0, timeZone) : null;
+    const leave =
+      single || leaves == null || departure === null
+        ? null
+        : dayLeaveField(day + 1, departure, leaveAt, t);
+    const arrives =
+      leaves == null || !times ? null : clockTime(times.arrivals[last] ?? leaves, timeZone);
+    // Leaving the shortest rest after the night's arrival: the rest set when, not the day's time.
+    const rested =
+      day > 0 &&
+      leaves != null &&
+      leaves - (times?.arrivals[first] ?? 0) === MIN_REST_HOURS * HOUR_SECONDS * 1000;
 
     const header = {
       slim: single,
@@ -173,13 +205,19 @@ export function tripDays(
         km: (end?.km ?? 0) - (start?.km ?? 0),
         duration: durationText(seconds, t),
       }),
+      // The input shows when the day leaves, unless it leaves later than that (after a late
+      // arrival or a ferry), which the text then says.
       times:
-        single || leaves == null || !times
+        single || leaves == null || arrives === null
           ? null
-          : t("trip.dayTimes", {
-              leaves: clockTime(leaves, timeZone),
-              arrives: clockTime(times.arrivals[last] ?? leaves, timeZone),
-            }),
+          : leave?.value === instantTime(leaves, timeZone)
+            ? t("trip.dayArrives", { arrives })
+            : t("trip.dayTimes", {
+                leaves: clockTime(leaves, timeZone),
+                arrives,
+                rest: rested ? MIN_REST_HOURS : 0,
+              }),
+      leave,
       hours: dayHoursField(drive, day + 1, bounds.length, t),
       longDay:
         chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS

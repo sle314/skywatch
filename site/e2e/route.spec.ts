@@ -1294,7 +1294,8 @@ test("spreads the drive over days, with a night on the way at the end of each", 
     await expect(day.getByText(/^Night in .+ · leaves /)).toHaveText(
       new RegExp(`^Night in .+ · leaves ${leaves}$`),
     );
-    await expect(day.getByText(/^Leaves 10:00, arrives \d\d:\d\d$/)).toBeVisible();
+    await expect(day.getByText(/^Arrives \d\d:\d\d$/)).toBeVisible();
+    await expect(day.getByLabel(`Day ${index + 1} leaves at`)).toHaveValue("10:00");
     // The next day starts where this one ended, leaving in the morning.
     const line = (await day.getByText(/^Night in /).textContent()) ?? "";
     const night = line.replace(/^Night in (.+) · leaves .*$/, "$1");
@@ -1329,12 +1330,89 @@ test("ends each day near its driving hours", async ({ page }) => {
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
   const [first, second] = [daySections(page).first(), daySections(page).nth(1)];
-  const times = (await first.getByText(/^Leaves 10:00, arrives \d\d:\d\d$/).textContent()) ?? "";
+  await expect(first.getByLabel("Day 1 leaves at")).toHaveValue("10:00");
+  const times = (await first.getByText(/^Arrives \d\d:\d\d$/).textContent()) ?? "";
   const [hours = 0, minutes = 0] = times.slice(-5).split(":").map(Number);
   // 8 h from 10:00, within half an hour either way.
   expect(hours * 60 + minutes).toBeGreaterThanOrEqual(17 * 60 + 30);
   expect(hours * 60 + minutes).toBeLessThanOrEqual(18 * 60 + 30);
-  await expect(second.getByText(/^Leaves 10:00, arrives /)).toBeVisible();
+  await expect(second.getByLabel("Day 2 leaves at")).toHaveValue("10:00");
+  await expect(second.getByText(/^Arrives /)).toBeVisible();
+});
+
+test("ends an 11 h day near 11 h, the stops before it evenly spread", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=11&spacing=150`);
+  const first = daySections(page).first();
+  const times = (await first.getByText(/^Arrives \d\d:\d\d$/).textContent()) ?? "";
+  const minutesOf = (time: string) => {
+    const [hours = 0, minutes = 0] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+  // 11 h from 10:00, within half an hour either way.
+  expect(Math.abs(minutesOf(times.slice(-5)) - 21 * 60)).toBeLessThanOrEqual(30);
+  const rows = await first.getByRole("list", { name: "Day 1 stops" }).getByRole("listitem").all();
+  const arrivals = await Promise.all(
+    rows.map(async (row) =>
+      minutesOf(((await row.textContent()) ?? "").match(/\d\d:\d\d/)?.[0] ?? ""),
+    ),
+  );
+  const gaps = arrivals.slice(1).map((arrival, index) => arrival - (arrivals[index] ?? 0));
+  expect(gaps.length).toBeGreaterThanOrEqual(3);
+  // Even by km, so roughly even in time on the fixture's steady roads.
+  const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+  for (const gap of gaps) expect(Math.abs(gap - mean)).toBeLessThanOrEqual(mean * 0.35);
+});
+
+test("sets when each day leaves", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  const dayTwo = page.getByLabel("Day 2 leaves at");
+  await dayTwo.fill("07:00");
+  await expect(page).toHaveURL(/leave=07%3A00/);
+  await expect(nightLine(page, 0)).toHaveText(/ · leaves Mon 07:00$/);
+  await expect(daySections(page).nth(1).getByRole("listitem").first()).toContainText("07:00");
+  await expect(page.getByLabel("Day 3 leaves at")).toHaveValue("10:00");
+  await expect(nightLine(page, 1)).toHaveText(/ · leaves Tue 10:00$/);
+  await expect(
+    page.getByText("Drives 8 h a day, leaving at 10:00 unless a day says otherwise."),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel("Day 2 leaves at")).toHaveValue("07:00");
+  await expect(nightLine(page, 0)).toHaveText(/ · leaves Mon 07:00$/);
+
+  // The advice still runs with the days' own times.
+  await page.getByRole("button", { name: trip.adviseButton }).click();
+  const advice = page.getByRole("region", { name: trip.advice });
+  await expect(advice.getByRole("button", { name: /^Leave / }).first()).toBeVisible();
+
+  await page.getByLabel("Day 1 leaves at").fill("09:00");
+  await expect(page).toHaveURL(/depart=2026-12-20T09%3A00/);
+  await page.getByLabel("Day 2 leaves at").fill("");
+  await page.getByLabel("Day 2 leaves at").blur();
+  await expect(page).not.toHaveURL(/leave=/);
+  await expect(page.getByLabel("Day 2 leaves at")).toHaveValue("09:00");
+});
+
+test("puts a day 1 leaving time outside the forecast back, saying why", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-19T10%3A00&drive=8`);
+  const dayOne = page.getByLabel("Day 1 leaves at");
+  // Before the forecast's first hour on its first day.
+  await dayOne.fill("00:00");
+  await dayOne.blur();
+  await expect(
+    page.getByRole("status").filter({ hasText: /^That time is outside the forecast/ }),
+  ).toBeVisible();
+  await expect(dayOne).toHaveAccessibleDescription(/^That time is outside the forecast/);
+  // The time shown is the one kept, so the input isn't marked invalid.
+  await expect(dayOne).not.toHaveAttribute("aria-invalid");
+  await expect(dayOne).toHaveValue("10:00");
+  await expect(page).toHaveURL(/depart=2026-12-19T10%3A00/);
 });
 
 test("leaves a later day at its own time from the address", async ({ page }) => {
@@ -1508,8 +1586,10 @@ test("splits a trip without stops from its results on a phone, keeping the input
   await expect(stops(page)).toHaveCount(55);
   await expect(daySections(page)).toHaveCount(0);
   await expect(stopsRegion(page).getByRole("textbox")).toHaveAccessibleName(trip.dayHoursEvery);
-  // Day 1's input, named for its day once the trip is split.
-  const hours = stopsRegion(page).getByRole("textbox").first();
+  // Day 1's input, named for its day once the trip is split, when a leaving time comes first.
+  const hours = stopsRegion(page)
+    .getByRole("textbox", { name: /^Hours/ })
+    .first();
   await expect(hours).toHaveValue("");
   await expect(hours).toHaveAttribute("placeholder", trip.dayHoursNonStop);
 

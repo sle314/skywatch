@@ -90,6 +90,7 @@ describe("tripDays", () => {
       route: null,
       drive: "260 km · 3 h 0 min driving",
       times: null,
+      leave: null,
       hours: {
         day: 1,
         days: 1,
@@ -119,7 +120,8 @@ describe("tripDays", () => {
           title: "Day 1 · Sat, Dec 19",
           route: "Zagreb → Ljubljana",
           drive: "140 km · 1 h 0 min driving",
-          times: "Leaves 22:00, arrives 23:00",
+          times: "Arrives 23:00",
+          leave: { day: 1, value: "22:00", label: "Day 1 leaves at" },
           hours: { day: 1, value: "2", label: "Hours driven on day 1, in its section", unit: "h" },
         },
         "Night in Ljubljana · leaves Sun 22:00",
@@ -131,7 +133,8 @@ describe("tripDays", () => {
           title: "Day 2 · Sun, Dec 20",
           route: "Ljubljana → Maribor",
           drive: "120 km · 2 h 0 min driving",
-          times: "Leaves 22:00, arrives 00:00",
+          times: "Arrives 00:00",
+          leave: { day: 2, value: "22:00", label: "Day 2 leaves at" },
           hours: { day: 2, value: "2", label: "Hours driven on day 2, in its section" },
         },
         null,
@@ -179,10 +182,83 @@ describe("tripDays", () => {
     const days = daysOf(ferry, [2], [1], leaving, undefined, crossing);
     expect(days).toHaveLength(2);
     expect(days.map((day) => day.night)).toEqual([null, null]);
+    // Its input shows the departure's time, so the header says when it really leaves.
     expect(days[1]?.header?.times).toBe("Leaves 04:00, arrives 05:00");
+    expect(days[1]?.header?.leave?.value).toBe("22:00");
     // Chosen, that night is named all the same.
     const chosen = daysOf(ferry, [], [1], leaving, { nights: [1], canChoose: true }, crossing);
     expect(chosen[0]?.night).toBe("Night in Ljubljana · leaves Mon 04:00");
+  });
+
+  describe("each day's leaving time", () => {
+    const hourly = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        stop(
+          index === 0 ? "start" : index === count - 1 ? "end" : "town",
+          `T${index}`,
+          index * 90,
+          index,
+        ),
+      );
+
+    it("shows a later day's own time, or the departure's, on days 1 to 14 of a timed trip", () => {
+      const stops = hourly(17);
+      const leaveAt = ["06:00", null];
+      const days = tripDays(
+        stops,
+        dayTimeline(stops, everyStopBetween(stops)),
+        stopTimes(dayTimeline(stops, everyStopBetween(stops)), departure, leaveAt),
+        stopRows(stops, null, null, t),
+        [1],
+        { nights: [], canChoose: true },
+        t,
+        "UTC",
+        leaveAt,
+      );
+      expect(days.map((day) => day.header.leave?.value ?? null)).toEqual([
+        "22:00",
+        "06:00",
+        ...Array(12).fill("22:00"),
+        null,
+        null,
+      ]);
+      expect(days[13]?.header.leave?.label).toBe("Day 14 leaves at");
+      // Day 15 has no input, so its header keeps when it leaves.
+      expect(days[14]?.header.times).toMatch(/^Leaves 22:00, arrives /);
+    });
+
+    it("has none on an untimed or one-day trip", () => {
+      expect(daysOf(driven, [2], [1], () => null).map((day) => day.header.leave)).toEqual([
+        null,
+        null,
+      ]);
+      expect(daysOf(driven, [], [], leaving)[0]?.header.leave).toBeNull();
+    });
+
+    it("keeps when a day really leaves in its header when that is later than its time", () => {
+      // Leaving Sat 22:00, 16 h on arrives Sun 14:00: day 2's 13:00 is too soon, so it leaves
+      // 6 h after arriving, which it says.
+      const long = [
+        stop("start", "A", 0, 0),
+        stop("town", "B", 1000, 16),
+        stop("end", "C", 1100, 17),
+      ];
+      const leaveAt = ["13:00"];
+      const timeline = dayTimeline(long, [1]);
+      const [, second] = tripDays(
+        long,
+        timeline,
+        stopTimes(timeline, departure, leaveAt),
+        stopRows(long, null, null, t),
+        [16],
+        { nights: [], canChoose: true },
+        t,
+        "UTC",
+        leaveAt,
+      );
+      expect(second?.header.leave?.value).toBe("13:00");
+      expect(second?.header.times).toBe("Leaves 20:00, after a 6 h rest, arrives 21:00");
+    });
   });
 
   describe("each day's hours", () => {

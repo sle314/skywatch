@@ -4,6 +4,7 @@ import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
 import { DayHours } from "@/trip/day-hours";
+import { DayLeave } from "@/trip/day-leave";
 import { DayStrip } from "@/trip/day-strip";
 import type { DayStripView } from "@/trip/day-strip.helpers";
 import {
@@ -48,6 +49,7 @@ import {
 import type { setAsideNotes, TripDay } from "@/trip/trip-days.helpers";
 import type { TripNight } from "@/trip/trip-url";
 import type { TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
+import type { DayLeaveChange } from "@/trip/use-day-leave";
 import type { City } from "@/weather/types";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
@@ -75,6 +77,7 @@ export function StopList({
   timed,
   drive,
   changeDrive,
+  changeLeave,
   timesIn,
   drivingNote,
   setAside,
@@ -102,6 +105,8 @@ export function StopList({
   /** The hours driven each day, which each day's header sets. */
   drive: number[];
   changeDrive: (drive: number[]) => void;
+  /** Sets when a day leaves, answering why a time was refused, if it was. */
+  changeLeave: DayLeaveChange;
   timesIn: string;
   /** How the arrival times were worked out: without stops, or the hours driven each day. */
   drivingNote: string;
@@ -170,6 +175,7 @@ export function StopList({
               {day.header.route && <DayRoute>{day.header.route}</DayRoute>}
               <DayFacts>
                 <DayFact>{day.header.drive}</DayFact>
+                {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
                 {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
                 <DayHours field={day.header.hours} drive={drive} change={changeDrive} />

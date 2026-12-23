@@ -17,6 +17,7 @@ import {
   type DepartureWindow,
   departureInstant,
   departureInWindow,
+  isClockTime,
   type TripNight,
   type TripSettings,
 } from "@/trip/trip-url";
@@ -63,6 +64,8 @@ export type TripText = ConditionText &
     | "trip.dayRoute"
     | "trip.dayDrive"
     | "trip.dayTimes"
+    | "trip.dayArrives"
+    | "trip.dayLeavesAt"
     | "trip.dayStops"
     | "trip.dayHoursOn"
     | "trip.dayHoursOnAndAfter"
@@ -409,6 +412,43 @@ export function townOpening(
     reach: null,
     opener,
   };
+}
+
+/** Day 1's leaving time `time` as a departure, on the date of the one being edited (`editing`,
+ * null when none is) or else of the one shown (`shown`); null when that departure is it already,
+ * or for a `time` that isn't "HH:MM". */
+export function dayOneDeparture(
+  time: string,
+  editing: string | null,
+  shown: string,
+): string | null {
+  if (!isClockTime(time)) return null;
+  const departure = editing ?? shown;
+  const next = `${departure.slice(0, 10)}T${time}`;
+  return next === departure ? null : next;
+}
+
+/** The leaving times with day `day`'s (from 2) set to `time`, null for the departure's: the
+ * stored departure's time of day (`depart`, null when none is stored) is kept as null, as the
+ * address writes it, so moving the departure moves that day too; trailing nulls are dropped, and
+ * so are the times of days past the trip's `days`, which would apply to another stretch once the
+ * days are counted again. A `time` that isn't "HH:MM" changes nothing. */
+export function leaveAtWith(
+  leaveAt: readonly (string | null)[],
+  day: number,
+  time: string | null,
+  depart: string | null,
+  days: number,
+): (string | null)[] {
+  if (time !== null && !isClockTime(time)) return [...leaveAt];
+  const next = Array.from(
+    { length: Math.max(leaveAt.length, day - 1) },
+    (_, index) => leaveAt[index] ?? null,
+  );
+  next[day - 2] = time === depart?.slice(11) ? null : time;
+  const kept = next.slice(0, Math.max(0, days - 1));
+  while (kept.length > 0 && kept.at(-1) === null) kept.pop();
+  return kept;
 }
 
 /** "Drives 4 h, 8 h, 3 h a day, each day leaving at 08:00", led by the places of the chosen

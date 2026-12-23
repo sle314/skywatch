@@ -39,13 +39,16 @@ import {
 } from "@/trip/trip-url";
 import {
   type DepartureField,
+  dayOneDeparture,
   departureHint,
   departureOnAddress,
   departureOnLeave,
   departureReasonDropped,
   departureToKeep,
   departureTyped,
+  departureWindowText,
   driveNote,
+  leaveAtWith,
   nightsOnFind,
   nightsWith,
   nightsWithout,
@@ -119,6 +122,8 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   // The nights too, the stops ending their days at them at once, so a second click builds on the
   // first.
   const [nights, showNights] = useOptimistic(settings.nights);
+  // And each day's leaving time.
+  const [leaveAt, showLeave] = useOptimistic(settings.leaveAt);
 
   // The departure field shows the address's, or what is typed until the address has it.
   const [departField, setDepartField] = useState<DepartureField>(UNTOUCHED);
@@ -134,6 +139,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     timed: shownTimed,
     drive: shownDrive,
     nights,
+    leaveAt,
     depart: departureToKeep(departField, settings.depart, departWindow),
   };
 
@@ -159,8 +165,8 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   );
   // Without a departure there are no arrival hours: the graph shows every stop's weather now.
   const times = useMemo(
-    () => (timed ? stopTimes(timeline, departure, settings.leaveAt) : null),
-    [timed, timeline, departure, settings.leaveAt],
+    () => (timed ? stopTimes(timeline, departure, leaveAt) : null),
+    [timed, timeline, departure, leaveAt],
   );
   const thisHour = hourStart(now);
   const arrivals = times?.arrivals ?? stops?.map(() => thisHour) ?? [];
@@ -210,6 +216,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
         { nights: placed?.nights ?? [], canChoose: canAddNight },
         t,
         timeZone,
+        leaveAt,
       )
     : [];
   const changeDrive = (drive: number[]) =>
@@ -217,6 +224,30 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       showDrive(drive);
       go({ ...current, drive });
     });
+  // Day 1's time moves the departure within its date, as the departure field would take it.
+  const changeLeave = (day: number, time: string | null): string | null => {
+    if (day === 1) {
+      if (time === null) return null;
+      const next = dayOneDeparture(time, current.depart, depart);
+      if (next === null) return null;
+      if (!departureInWindow(next, departWindow)) {
+        return t("trip.departureOutside", departureWindowText(departWindow));
+      }
+      // Written as the field writes a time, so a change made before the address has it (a later
+      // day's time) keeps this departure rather than the address's.
+      setDepartField(departureTyped(UNTOUCHED, next, departWindow));
+      go({ ...current, depart: next });
+      return null;
+    }
+    const stored = current.timed ? current.depart : null;
+    const next = leaveAtWith(leaveAt, day, time, stored, drivingDays.length);
+    if (JSON.stringify(next) === JSON.stringify(leaveAt)) return null;
+    startTransition(() => {
+      showLeave(next);
+      go({ ...current, leaveAt: next });
+    });
+    return null;
+  };
   const changeNights = (next: TripNight[]) =>
     startTransition(() => {
       showNights(next);
@@ -407,7 +438,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
         ? {
             stops,
             timeline,
-            leaveAt: settings.leaveAt,
+            leaveAt,
             departure: timed ? departure : null,
             now: now.getTime(),
             timeZone,
@@ -421,7 +452,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
             timeline,
             timed ? departure : null,
             timeZone,
-            settings.leaveAt,
+            leaveAt,
           )
         : null,
     },
@@ -440,10 +471,10 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       timed,
       drive: shownDrive,
       changeDrive,
+      changeLeave,
       timesIn: t("trip.timesIn", { zone: timeZone }),
       drivingNote:
-        driveNote(settings.drive, nightNames, departure, t, timeZone, settings.leaveAt) ??
-        t("trip.nonStop"),
+        driveNote(settings.drive, nightNames, departure, t, timeZone, leaveAt) ?? t("trip.nonStop"),
       setAside: placed ? setAsideNotes(placed.setAside, t) : [],
       toggleNight: toggleListedNight,
       removeNight: removeSetAsideNight,

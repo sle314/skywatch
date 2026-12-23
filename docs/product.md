@@ -89,9 +89,16 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   stops for the night short of it, so the last day is split rather than stretched. A night is never past
   a chosen one. The other stops are spread evenly between each day's start and its night, the
   spacing starting again from each night, so changing the hours moves them too (one new
-  forecast request, no new route or town search). The night is spent there, and the next day
-  leaves at the departure's time of day, or on arrival if a long stretch such as a ferry gets
-  in later. The stops are split into a section per day
+  forecast request, no new route or town search). The night is spent there. Each day of a
+  timed trip of several days has "Leaves at" in its header: day 1's is the departure's time
+  (changing it moves the departure within its date, as the departure field would take it), and
+  each later day up to day 14 leaves at the departure's time of day unless set to its own (kept
+  in the address as `leave=`, by day number, a time for a day past the trip's last dropped when
+  one is set; cleared, it follows the departure again). A day leaves at its time on the date
+  after the day before's (the date that day was planned for, or a ferry's arrival), never before
+  the day before left, or 6 h after arriving if that is later (the header then says when it
+  really leaves, "after a 6 h rest"), or, after a day that crossed by ferry, its rest had on
+  board, on arrival if that is later. The stops are split into a section per day
   ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
   wide enough and stacked on phones, each with its from → to, km and driving time, the times it
   leaves and arrives, its hours, and "Night in Lyon" with the next morning's departure at its

@@ -5,6 +5,7 @@ import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import {
+  dayOneDeparture,
   departureHint,
   departureOnAddress,
   departureOnLeave,
@@ -14,6 +15,7 @@ import {
   departureWindowText,
   driveNote,
   durationText,
+  leaveAtWith,
   nightsOnFind,
   nightsWith,
   nightsWithout,
@@ -268,6 +270,13 @@ describe("the departure field", () => {
     // A route card picked now writes 09:30, not the 09:00 the address shows.
     expect(departureToKeep(late, at("09:00"), WINDOW)).toBe(at("09:30"));
     expect(departureOnAddress(late, at("09:30"))).toEqual(UNTOUCHED);
+  });
+
+  it("keeps a departure set from day 1's time for other changes until the address has it", () => {
+    const set = departureTyped(UNTOUCHED, at("06:00"), WINDOW);
+    // A later day's time changed meanwhile writes 06:00, not the 08:00 the address still shows.
+    expect(departureToKeep(set, at("08:00"), WINDOW)).toBe(at("06:00"));
+    expect(departureOnAddress(set, at("06:00"))).toEqual(UNTOUCHED);
   });
 
   it("keeps a time typed back to the address's while another is on its way", () => {
@@ -593,6 +602,48 @@ describe("driveNote", () => {
     expect(driveNote([], ["Lyon"], departure, t, "UTC", own)).toBe(
       "Nights at Lyon; otherwise driving without stops, leaving at 08:00 unless a day says otherwise.",
     );
+  });
+});
+
+describe("dayOneDeparture", () => {
+  it("moves the departure being edited within its date, not the one shown", () => {
+    // The field holds the 21st, the address still the 20th.
+    expect(dayOneDeparture("07:30", "2026-12-21T09:00", "2026-12-20T09:00")).toBe(
+      "2026-12-21T07:30",
+    );
+    expect(dayOneDeparture("07:30", null, "2026-12-20T09:00")).toBe("2026-12-20T07:30");
+  });
+
+  it("is null when the departure being edited is already at that time", () => {
+    expect(dayOneDeparture("09:00", "2026-12-21T09:00", "2026-12-20T07:30")).toBeNull();
+    expect(dayOneDeparture("09:00", null, "2026-12-20T09:00")).toBeNull();
+  });
+
+  it("is null for a time that isn't HH:MM", () => {
+    expect(dayOneDeparture("9", null, "2026-12-20T09:00")).toBeNull();
+  });
+});
+
+describe("leaveAtWith", () => {
+  it("sets a later day's time by its number, dropping trailing blanks", () => {
+    expect(leaveAtWith([], 3, "06:00", null, 4)).toEqual([null, "06:00"]);
+    expect(leaveAtWith([null, "06:00"], 3, null, null, 4)).toEqual([]);
+    expect(leaveAtWith(["07:00"], 3, "06:00", null, 4)).toEqual(["07:00", "06:00"]);
+  });
+
+  it("keeps the stored departure's time of day as blank, so the day follows the departure", () => {
+    expect(leaveAtWith(["07:00"], 2, "10:00", "2026-12-20T10:00", 4)).toEqual([]);
+    expect(leaveAtWith([], 2, "10:00", null, 4)).toEqual(["10:00"]);
+  });
+
+  it("drops the times of days past the trip's, as they would move to another stretch", () => {
+    // Days 4 and 5 kept from when the trip was longer; it has 3 days now.
+    expect(leaveAtWith(["07:00", null, "05:00", "09:00"], 2, "06:00", null, 3)).toEqual(["06:00"]);
+  });
+
+  it("changes nothing for a time that isn't HH:MM", () => {
+    expect(leaveAtWith(["07:00"], 2, "7 am", null, 4)).toEqual(["07:00"]);
+    expect(leaveAtWith(["07:00"], 3, "24:00", null, 4)).toEqual(["07:00"]);
   });
 });
 

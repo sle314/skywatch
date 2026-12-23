@@ -60,7 +60,8 @@ export interface StopTimes {
 
 /** The shortest night before a day leaves at its own time: a day arriving later than this before
  * that time leaves this long after arriving instead. */
-const MIN_REST_MS = 6 * HOUR_MS;
+export const MIN_REST_HOURS = 6;
+const MIN_REST_MS = MIN_REST_HOURS * HOUR_MS;
 
 /**
  * The trip's instants, leaving at `departure` and driving by `timeline`. Each later day of driving

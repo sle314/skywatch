@@ -41,7 +41,8 @@ export function useDayHours(
       setBase(null);
     }
   }
-  const shown = usePauseCommit(pausedDayHours(base, field.day, typed, drive), typed ?? "", change);
+  const paused = pausedDayHours(base, field.day, typed, drive);
+  const shown = usePauseCommit(paused && { value: paused }, typed ?? "", change);
 
   const commit = () => {
     if (!shown.current || base === null || typed === null) return;
