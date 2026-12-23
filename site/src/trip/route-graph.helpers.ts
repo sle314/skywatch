@@ -6,6 +6,7 @@ import { departureInstant } from "@/trip/trip-url";
 import { stopName, type TripText } from "@/trip/trip-workspace.helpers";
 import { conditionKind } from "@/weather/conditions";
 import { chanceMark, conditionText, rainAmount, rainText } from "@/weather/describe";
+import { type Highlight, highlightsOf } from "@/weather/highlights";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -44,6 +45,8 @@ export interface GraphPoint {
   temperature: number;
   snow: boolean;
   code: number;
+  /** Every kind of weather to watch for the hour brings, ticked or not. */
+  highlights: Highlight[];
 }
 
 type RainyPoint = GraphPoint & { rain: number };
@@ -142,6 +145,7 @@ export function graphPoints(
         temperature: weather.temperature,
         snow: conditionKind(weather.code) === "snow",
         code: weather.code,
+        highlights: highlightsOf(weather),
       },
     ];
   });

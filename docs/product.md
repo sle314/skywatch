@@ -42,7 +42,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
   its left edge and says which ("Rain and strong wind (gusts 65 km/h)"); a later day's first
   row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Each day's header
-  counts them ("3 stops with rain and 1 stop in fog"; nothing when none; "…; forecast until Lyon" when the forecast ends within the day). Nothing is ticked at
+  counts them ("3 stops with rain and 1 stop in fog"; nothing when none; "…; forecast until Lyon" when the forecast ends within the day), and its strip marks
+  each with a faint column topped by a red tick, its bar red when the bar's own rain or snow is ticked (a fog, wind or heat stop
+  without rain gets the column alone; a day whose own stops are past the forecast but whose
+  morning is marked shows that mark alone, still saying there is no forecast yet). Nothing is ticked at
   first; the ticks are kept in this browser, across trips. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure the forecast no longer

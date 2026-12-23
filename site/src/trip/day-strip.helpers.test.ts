@@ -5,6 +5,7 @@ import { dayStrips, missingStrips, STRIP, stripSummary } from "@/trip/day-strip.
 import type { GraphPoint } from "@/trip/route-graph.helpers";
 import type { Stop } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
+import type { Highlight } from "@/weather/highlights";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -34,30 +35,37 @@ function hourlyStops(count: number): Stop[] {
 }
 
 /** Seven stops, 3 h a day: day 1 is stops 0–3, day 2 opens at the night's stop 3 and ends at 6.
- * `at(index)` gives a stop's weather on arrival, null for none. */
-function strips(at: (index: number) => Partial<TimedWeather> | null = () => ({})) {
+ * `at(index)` gives a stop's weather on arrival, null for none; `leaving(index)` the night's
+ * stop's when it is left the next morning, null for none. */
+function strips(
+  at: (index: number) => Partial<TimedWeather> | null = () => ({}),
+  ticked: readonly Highlight[] = [],
+  leaving: (index: number) => Partial<TimedWeather> | null = () => null,
+) {
   const stops = hourlyStops(7);
   const timeline = dayTimeline(stops, [3]);
   const times = stopTimes(timeline, DEPARTURE);
   const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
-  const hours = times.arrivals.map((arrival, index) => {
-    const overrides = at(index);
-    return overrides
-      ? [
-          {
-            time: nearestHour(arrival),
-            temperature: 10,
-            code: 0,
-            precipitation: 0,
-            precipitationProbability: 5,
-            windSpeed: 10,
-            windGusts: null,
-            ...overrides,
-          },
-        ]
-      : [];
+  const hour = (instant: number, overrides: Partial<TimedWeather>): TimedWeather => ({
+    time: nearestHour(instant),
+    temperature: 10,
+    code: 0,
+    precipitation: 0,
+    precipitationProbability: 5,
+    windSpeed: 10,
+    windGusts: null,
+    ...overrides,
   });
-  return dayStrips(stops, timeline, times, { days, hours }, t);
+  const hours = times.arrivals.map((arrival, index) => {
+    const onArrival = at(index);
+    const leaves = times.leaves[index];
+    const onLeaving = leaves == null ? null : leaving(index);
+    return [
+      ...(onArrival ? [hour(arrival, onArrival)] : []),
+      ...(leaves != null && onLeaving ? [hour(leaves, onLeaving)] : []),
+    ];
+  });
+  return dayStrips(stops, timeline, times, { days, hours }, t, ticked);
 }
 
 const point = (overrides: Partial<GraphPoint>): GraphPoint => ({
@@ -69,6 +77,7 @@ const point = (overrides: Partial<GraphPoint>): GraphPoint => ({
   temperature: 10,
   snow: false,
   code: 0,
+  highlights: [],
   ...overrides,
 });
 
@@ -185,6 +194,73 @@ describe("dayStrips", () => {
         expect(y).toBeLessThanOrEqual(STRIP.height);
       }
     }
+  });
+});
+
+describe("dayStrips' highlights", () => {
+  const ids = (marks: { id: string }[] | undefined) => marks?.map((mark) => mark.id);
+
+  it("marks a stop in weather ticked though it has no rain to draw", () => {
+    const [first] = strips((index) => (index === 2 ? { code: 45 } : {}), ["fog"]);
+    expect(ids(first?.marks)).toEqual(["2"]);
+    expect(first?.bars).toEqual([]);
+  });
+
+  it("colours a ticked wet stop's bar and marks it at the bar's place", () => {
+    const wet = (index: number) => (index === 2 ? { code: 61, precipitation: 2 } : {});
+    const [first] = strips(wet, ["rain"]);
+    const [bar] = first?.bars ?? [];
+    expect(bar).toMatchObject({ id: "2", highlighted: true });
+    expect(first?.marks).toEqual([{ id: "2", left: bar?.left, width: bar?.width }]);
+
+    const [unticked] = strips(wet, ["snow"]);
+    expect(unticked?.bars).toEqual([expect.objectContaining({ id: "2", highlighted: false })]);
+    expect(unticked?.marks).toEqual([]);
+    expect(strips(wet)[0]?.marks).toEqual([]);
+  });
+
+  it("colours a bar only for its own kind ticked, rain or the hatched snow", () => {
+    const showery = (index: number) =>
+      index === 2 ? { code: 80, precipitation: 2, windGusts: 70 } : {};
+    const snowy = (index: number) => (index === 2 ? { code: 73, precipitation: 2 } : {});
+    const barOf = (all: ReturnType<typeof strips>) => all[0]?.bars[0];
+    expect(barOf(strips(showery, ["wind"]))).toMatchObject({ snow: false, highlighted: false });
+    expect(strips(showery, ["wind"])[0]?.marks).toHaveLength(1);
+    expect(barOf(strips(showery, ["rain"]))).toMatchObject({ snow: false, highlighted: true });
+    expect(barOf(strips(snowy, ["snow"]))).toMatchObject({ snow: true, highlighted: true });
+    expect(barOf(strips(snowy, ["rain"]))).toMatchObject({ snow: true, highlighted: false });
+  });
+
+  it("marks a later day's opening stop at its start by the hour it is left", () => {
+    const foggyMorning = strips(
+      () => ({}),
+      ["fog"],
+      (index) => (index === 3 ? { code: 45 } : {}),
+    );
+    expect(ids(foggyMorning[0]?.marks)).toEqual([]);
+    expect(foggyMorning[1]?.marks).toEqual([{ id: "3", left: 0, width: expect.any(Number) }]);
+
+    const foggyEvening = strips(
+      (index) => (index === 3 ? { code: 45 } : {}),
+      ["fog"],
+      () => ({}),
+    );
+    expect(ids(foggyEvening[0]?.marks)).toEqual(["3"]);
+    expect(ids(foggyEvening[1]?.marks)).toEqual([]);
+  });
+
+  it("draws only the opening stop's mark, saying no forecast yet, on a day past the forecast", () => {
+    const foggyMorning = (index: number) => (index === 3 ? { code: 45 } : {});
+    const leavingOnly = {
+      summary: "No forecast yet",
+      path: "",
+      bars: [],
+      marks: [{ id: "3", left: 0, width: expect.any(Number) }],
+    };
+    const firstDayOnly = (index: number) => (index <= 3 ? {} : null);
+    expect(strips(firstDayOnly, ["fog"], foggyMorning)[1]).toEqual(leavingOnly);
+    expect(strips(() => null, ["fog"], foggyMorning)).toEqual([null, leavingOnly]);
+    expect(strips(firstDayOnly, ["rain"], foggyMorning)[1]).toBeNull();
   });
 });
 

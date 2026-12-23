@@ -6,6 +6,7 @@ import {
   StripCaption,
   StripDrawing,
   StripLine,
+  StripMark,
   StripPlaceholder,
 } from "@/trip/day-strip.style";
 
@@ -25,6 +26,9 @@ export function DayStrip({
     return (
       <StripBlock>
         <StripDrawing>
+          {strip.marks.map((mark) => (
+            <StripMark key={mark.id} left={mark.left} width={mark.width} />
+          ))}
           {strip.bars.map((bar) => (
             <StripBar
               key={bar.id}
@@ -33,6 +37,7 @@ export function DayStrip({
               top={bar.top}
               height={bar.height}
               snow={bar.snow}
+              highlighted={bar.highlighted}
             />
           ))}
           <StripLine width={STRIP.width} height={STRIP.height} path={strip.path} />

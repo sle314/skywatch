@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { SHUT_GRACE_MS } from "../src/shared/open-picker";
 import { allForecastDays, routePlacesPerRequest } from "../src/weather/open-meteo.helpers";
-import { fakeOpenMeteo, lisbon, withCities } from "./open-meteo";
+import { clearThenRain, fakeOpenMeteo, lisbon, withCities } from "./open-meteo";
 import { type PickerSupport, stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -707,6 +707,111 @@ test.describe("highlights", () => {
     await page.goto(highlighted);
     await expect(stopsRegion(page).getByText(trip.forecastFailed)).toBeVisible();
     await expect(highlightGroup(page)).toHaveCount(0);
+  });
+
+  test("marks the highlighted stops on each day's strip", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(highlighted);
+    await expect(daySections(page)).toHaveCount(4);
+    const stripMarks = stopsRegion(page).locator("[data-mark], [data-highlighted-bar]");
+    await expect(stripMarks).toHaveCount(0);
+
+    await highlightGroup(page)
+      .getByRole("checkbox", { name: trip.highlight.rain, exact: true })
+      .check();
+    // A mark for each highlighted row, the opening one's (left that morning) included.
+    for (const date of ["Mon, Dec 21", "Tue, Dec 22"]) {
+      const day = dayOn(page, date);
+      const rows = await dayRows(day).count();
+      await expect(day.locator("[data-highlighted]")).toHaveCount(rows);
+      await expect(day.locator("[data-mark]")).toHaveCount(rows);
+      await expect(day.locator("[data-highlighted-bar]")).not.toHaveCount(0);
+    }
+    await expect(dayOn(page, "Sun, Dec 20").locator("[data-mark]")).toHaveCount(0);
+  });
+
+  test("marks a stop on the strip though it has no rain to draw", async ({ page }) => {
+    // Fog through Sunday (UTC), the usual rain after.
+    await fakeOpenMeteo(page, {
+      routeWeather: (hour) =>
+        hour < 48 ? { temperature: 6, code: 45, precipitation: 0, chance: 5 } : clearThenRain(hour),
+    });
+    await fakeRouteApi(page);
+    await page.goto(highlighted);
+    await expect(daySections(page)).toHaveCount(4);
+    await highlightGroup(page)
+      .getByRole("checkbox", { name: trip.highlight.fog, exact: true })
+      .check();
+    const sunday = dayOn(page, "Sun, Dec 20");
+    const rows = await dayRows(sunday).count();
+    await expect(sunday.locator("[data-highlighted]")).toHaveCount(rows);
+    await expect(dayRows(sunday).first().locator("[data-highlight]")).toHaveText(
+      `${trip.highlightLead}${trip.highlight.fog}`,
+    );
+    await expect(sunday.locator("[data-mark]")).toHaveCount(rows);
+    await expect(sunday.getByText(/, dry$/)).toBeVisible();
+  });
+
+  test("highlights only the stops reached in the rain, and counts them", async ({ page }) => {
+    // Rain only at 13:00 and 14:00 UTC on Sunday: arrivals from 13:30 to 15:29 in Zagreb.
+    await fakeOpenMeteo(page, {
+      routeWeather: (hour) =>
+        hour === 37 || hour === 38
+          ? { temperature: 9, code: 61, precipitation: 1.2, chance: 80 }
+          : { temperature: 9, code: 3, precipitation: 0, chance: 10 },
+    });
+    await fakeRouteApi(page);
+    await page.goto(highlighted);
+    await expect(daySections(page)).toHaveCount(4);
+    await highlightGroup(page)
+      .getByRole("checkbox", { name: trip.highlight.rain, exact: true })
+      .check();
+    const sunday = dayOn(page, "Sun, Dec 20");
+    const rows = await dayRows(sunday).all();
+    const expected: boolean[] = [];
+    for (const row of rows) {
+      const [, hours = "0", minutes = "0"] =
+        ((await row.textContent()) ?? "").match(/(\d\d):(\d\d)/) ?? [];
+      const minute = Number(hours) * 60 + Number(minutes);
+      expected.push(minute >= 13 * 60 + 30 && minute < 15 * 60 + 30);
+    }
+    const wet = expected.filter(Boolean).length;
+    expect(wet).toBeGreaterThan(0);
+    expect(wet).toBeLessThan(rows.length);
+    for (const [index, row] of rows.entries()) {
+      if (expected[index]) await expect(row).toHaveAttribute("data-highlighted");
+      else await expect(row).not.toHaveAttribute("data-highlighted");
+    }
+    await expect(sunday.locator("[data-highlighted]")).toHaveCount(wet);
+    const count = wet === 1 ? "1 stop with rain" : `${wet} stops with rain`;
+    await expect(sunday.getByText(count, { exact: true })).toBeVisible();
+    await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(wet);
+  });
+
+  test("names strong gusts on the stops they reach", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.searchParams.get("timeformat") === "unixtime") {
+        asked.push(url.searchParams.get("hourly") ?? "");
+      }
+    });
+    await fakeOpenMeteo(page, {
+      routeWeather: (hour) => ({ ...clearThenRain(hour), gusts: 70 }),
+    });
+    await fakeRouteApi(page);
+    await page.goto(highlighted);
+    await expect(daySections(page)).toHaveCount(4);
+    await highlightGroup(page)
+      .getByRole("checkbox", { name: trip.highlight.wind, exact: true })
+      .check();
+    const sunday = dayOn(page, "Sun, Dec 20");
+    await expect(dayRows(sunday).first().locator("[data-highlight]")).toHaveText(
+      `${trip.highlightLead}Strong wind (gusts 70 km/h)`,
+    );
+    expect(asked.every((hourly) => hourly.split(",").includes("wind_gusts_10m"))).toBe(true);
+    expect(asked.length).toBeGreaterThan(0);
   });
 });
 

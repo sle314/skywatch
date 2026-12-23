@@ -70,6 +70,7 @@ const point = (overrides: Partial<GraphPoint>): GraphPoint => ({
   temperature: 10,
   snow: false,
   code: 0,
+  highlights: [],
   ...overrides,
 });
 
@@ -207,6 +208,14 @@ describe("graphPoints", () => {
     const { times, forecast } = trip(stops, [], (index) => ({ code: index === 1 ? 73 : 63 }));
     const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
     expect(points.map((each) => each.snow)).toEqual([false, true, false]);
+  });
+
+  it("carries every kind of weather to watch for each hour brings, ticked or not", () => {
+    const stops = hourlyStops(3);
+    const weather = [{}, { code: 45 }, { code: 66, temperature: -1, windGusts: 70 }];
+    const { times, forecast } = trip(stops, [], (index) => weather[index] ?? {});
+    const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
+    expect(points.map((each) => each.highlights)).toEqual([[], ["fog"], ["rain", "ice", "wind"]]);
   });
 });
 

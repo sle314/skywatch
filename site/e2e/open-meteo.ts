@@ -31,22 +31,37 @@ const HOURS = 4 * 24;
  * day: here the last six. */
 const NO_CHANCE_FROM = HOURS - 6;
 
-/** One place's hours for the route forecast, like the fixtures four days from 2026-12-19 (UTC):
- * clear for two days, then rain. The same four days whatever range is asked. */
-function routeForecast() {
-  const hours = Array.from({ length: HOURS }, (_, hour) => hour);
-  const wet = (hour: number) => hour >= 48;
+/** The weather at one hour of the route forecast. */
+export interface RouteHour {
+  temperature: number;
+  code: number;
+  precipitation: number;
+  chance: number;
+  /** 30 km/h when not given. */
+  gusts?: number;
+}
+
+/** Clear for two days from 2026-12-19 (UTC), then rain; `hour` counts from its first hour. */
+export const clearThenRain = (hour: number): RouteHour =>
+  hour >= 48
+    ? { temperature: 8.2, code: 63, precipitation: 2.4, chance: 85 }
+    : { temperature: 12.6, code: 0, precipitation: 0, chance: 5 };
+
+/** One place's hours for the route forecast, four days from 2026-12-19 (UTC) as the fixtures,
+ * each hour's weather from `weather`. The same four days whatever range is asked. */
+function routeForecast(weather: (hour: number) => RouteHour) {
+  const hours = Array.from({ length: HOURS }, (_, hour) => weather(hour));
   return {
     hourly: {
-      time: hours.map((hour) => FIRST_HOUR + hour * 3600),
-      temperature_2m: hours.map((hour) => (wet(hour) ? 8.2 : 12.6)),
-      weather_code: hours.map((hour) => (wet(hour) ? 63 : 0)),
-      precipitation: hours.map((hour) => (wet(hour) ? 2.4 : 0)),
-      precipitation_probability: hours.map((hour) =>
-        hour >= NO_CHANCE_FROM ? null : wet(hour) ? 85 : 5,
+      time: hours.map((_, hour) => FIRST_HOUR + hour * 3600),
+      temperature_2m: hours.map((hour) => hour.temperature),
+      weather_code: hours.map((hour) => hour.code),
+      precipitation: hours.map((hour) => hour.precipitation),
+      precipitation_probability: hours.map((hour, index) =>
+        index >= NO_CHANCE_FROM ? null : hour.chance,
       ),
       wind_speed_10m: hours.map(() => 14),
-      wind_gusts_10m: hours.map(() => 30),
+      wind_gusts_10m: hours.map((hour) => hour.gusts ?? 30),
     },
   };
 }
@@ -69,11 +84,17 @@ function elevations(url: URL) {
  * that morning in Zagreb. An instant, not a local time: the runner's time zone differs (UTC
  * in CI). Tests never reach the real service. A place with no fixture of its own gets the
  * `anyForecast` fixture when one is named, else its whole request fails, as the app asks for
- * places shown together in one request. Heights come from `route-heights`, or fail with
- * `failElevation`. Answers how many forecast and elevation requests it has served. */
+ * places shown together in one request; `routeWeather` gives the route forecast's hours, the
+ * same at every place. Heights come from `route-heights`, or fail with `failElevation`. Answers
+ * how many forecast and elevation requests it has served. */
 export async function fakeOpenMeteo(
   page: Page,
-  { failForecasts = false, failElevation = false, anyForecast = null as string | null } = {},
+  {
+    failForecasts = false,
+    failElevation = false,
+    anyForecast = null as string | null,
+    routeWeather = clearThenRain as (hour: number) => RouteHour,
+  } = {},
 ) {
   const calls = { forecasts: 0, elevations: 0 };
   await page.clock.setFixedTime(new Date("2026-12-19T08:00:00Z"));
@@ -82,7 +103,7 @@ export async function fakeOpenMeteo(
     if (url.pathname === "/v1/forecast") calls.forecasts++;
     if (url.pathname === "/v1/forecast" && url.searchParams.get("timeformat") === "unixtime") {
       const count = (url.searchParams.get("latitude") ?? "").split(",").length;
-      const places = Array.from({ length: count }, routeForecast);
+      const places = Array.from({ length: count }, () => routeForecast(routeWeather));
       return route.fulfill({ json: count === 1 ? places[0] : places });
     }
     if (url.pathname === "/v1/forecast") {

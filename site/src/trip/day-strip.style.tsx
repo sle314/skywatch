@@ -49,26 +49,46 @@ const BAR_FILL = {
   // Diagonal stripes, as in the whole route's chart; a CSS fill, so they never stretch with
   // the card as an svg pattern under `preserveAspectRatio="none"` would.
   snow: "bg-[repeating-linear-gradient(45deg,var(--chart-1)_0_1.5px,transparent_1.5px_3px)]",
+  rainHighlighted: "bg-highlight",
+  snowHighlighted:
+    "bg-[repeating-linear-gradient(45deg,var(--color-highlight)_0_1.5px,transparent_1.5px_3px)]",
 } as const;
 
-/** A stop's rain, placed in percent of the drawing. */
+/** A stop's rain, placed in percent of the drawing; `highlighted` in the warning colour. */
 export function StripBar({
   left,
   width,
   top,
   height,
   snow,
+  highlighted,
 }: {
   left: number;
   width: number;
   top: number;
   height: number;
   snow: boolean;
+  highlighted: boolean;
 }) {
+  const fill = `${snow ? "snow" : "rain"}${highlighted ? "Highlighted" : ""}` as const;
   return (
     <div
-      className={`absolute ${BAR_FILL[snow ? "snow" : "rain"]}`}
+      // Not the rows' `data-highlighted`: the strip sits in the same day card as its rows.
+      data-highlighted-bar={highlighted || undefined}
+      className={`absolute ${BAR_FILL[fill]}`}
       style={{ left: `${left}%`, width: `${width}%`, top: `${top}%`, height: `${height}%` }}
+    />
+  );
+}
+
+/** A stop bringing weather ticked to watch for: a faint column the drawing's height, topped by
+ * a solid tick above the line, the shape that tells it without the colour. */
+export function StripMark({ left, width }: { left: number; width: number }) {
+  return (
+    <div
+      data-mark
+      className="absolute inset-y-0 border-t-[3px] border-highlight bg-highlight/15"
+      style={{ left: `${left}%`, width: `${width}%` }}
     />
   );
 }
