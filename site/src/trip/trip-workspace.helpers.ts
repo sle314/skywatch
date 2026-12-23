@@ -213,29 +213,28 @@ export function departureHint(
   return null;
 }
 
-export type Places = Pick<TripSettings, "from" | "via" | "to">;
+export type Places = Pick<TripSettings, "from" | "vias" | "to">;
 
 /** Just a trip's places, so nothing else it carries rides along with them. */
-export const placesOf = ({ from, via, to }: Places): Places => ({ from, via, to });
+export const placesOf = ({ from, vias, to }: Places): Places => ({ from, vias, to });
 
 /** Whether two places are at the same spot, or both unset. */
 export const sameSpot = (a: City | null, b: City | null) =>
   a?.latitude === b?.latitude && a?.longitude === b?.longitude;
 
-/** Whether a trip's start, stop on the way and end are each at the same spot. */
+/** Whether two lists of places to pass hold the same spots in the same order. */
+const sameVias = (a: City[], b: City[]) =>
+  a.length === b.length && a.every((city, index) => sameSpot(city, b[index] ?? null));
+
+/** Whether a trip's start, places to pass (in order) and end are each at the same spot. */
 export const samePlaces = (a: Places, b: Places) =>
-  sameSpot(a.from, b.from) && sameSpot(a.via, b.via) && sameSpot(a.to, b.to);
+  sameSpot(a.from, b.from) && sameVias(a.vias, b.vias) && sameSpot(a.to, b.to);
 
 /** The route Find routes asks for: a kept trip's own while its places wait unchanged, else the
  * first; the view clamps it to the routes found, as a shared link's. */
 export function routeOnFind(draft: Places, waiting: Waiting | null): number {
   return waiting && samePlaces(draft, waiting) ? waiting.route : 0;
 }
-
-const viasOf = (places: Places): City[] => (places.via ? [places.via] : []);
-
-const sameVias = (a: City[], b: City[]) =>
-  a.length === b.length && a.every((city, index) => sameSpot(city, b[index] ?? null));
 
 /** Where a night on leg `leg` of a trip passing `before` is among `after`'s legs: after the same
  * place to pass, when each list has it once; else a leg past the last (the night is then placed by
@@ -251,6 +250,12 @@ function legAmong(before: City[], after: City[], leg: number): number {
   return once ? now + 1 : after.length + 1;
 }
 
+/** Leg `leg` of a trip passing `legs` places, counted from its other end; one past the last stays
+ * past the last, as its stretch can't be told either way round. */
+function legSwapped(leg: number, legs: number): number {
+  return leg > legs ? legs + 1 : legs - leg;
+}
+
 /** The nights Find routes searches with: those of the trip they were chosen on (a kept trip
  * `waiting` for Find, else the one `shown`, whose nights may be ahead of the address's) while its
  * start and destination stay, either way round, as a new stop on the way, route or spacing keeps
@@ -260,23 +265,22 @@ function legAmong(before: City[], after: City[], leg: number): number {
 export function nightsOnFind(
   draft: Places,
   waiting: Waiting | null,
-  shown: Pick<TripSettings, "from" | "via" | "to" | "nights">,
+  shown: Pick<TripSettings, "from" | "vias" | "to" | "nights">,
 ): TripSettings["nights"] {
   const trip = waiting ?? shown;
   const kept = sameSpot(draft.from, trip.from) && sameSpot(draft.to, trip.to);
   const swapped = sameSpot(draft.from, trip.to) && sameSpot(draft.to, trip.from);
   if (!kept && !swapped) return [];
-  const vias = viasOf(draft);
-  const tripVias = viasOf(trip);
-  if (kept && sameVias(vias, tripVias)) return trip.nights;
-  if (swapped && sameVias(vias, tripVias.toReversed())) {
-    return trip.nights.map((night) => ({ ...night, leg: Math.max(0, vias.length - night.leg) }));
+  if (kept && sameVias(draft.vias, trip.vias)) return trip.nights;
+  if (swapped && sameVias(draft.vias, trip.vias.toReversed())) {
+    const legs = draft.vias.length;
+    return trip.nights.map((night) => ({ ...night, leg: legSwapped(night.leg, legs) }));
   }
-  const before = kept ? tripVias : tripVias.toReversed();
-  const legBefore = (leg: number) => (kept ? leg : Math.max(0, tripVias.length - leg));
+  const before = kept ? trip.vias : trip.vias.toReversed();
+  const legBefore = (leg: number) => (kept ? leg : legSwapped(leg, trip.vias.length));
   return trip.nights.map((night) => ({
     ...night,
-    leg: legAmong(before, vias, legBefore(night.leg)),
+    leg: legAmong(before, draft.vias, legBefore(night.leg)),
   }));
 }
 

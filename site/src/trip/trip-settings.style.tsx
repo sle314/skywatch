@@ -98,13 +98,19 @@ export function SettingsPanel({
   );
 }
 
-/** Start, swap, destination and the place to pass. */
+/** Start, swap, destination and the places to pass. On wide screens the places, which grow a
+ * row each, take two rows; the second is the flexible one, so they never push the others down,
+ * and has no gap above it, so with no places the search lines up with the others. */
 export function SettingsPlaces({ children }: { children: ReactNode }) {
   return (
-    <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)] @4xl:items-end">
+    <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr] @4xl:items-end @4xl:gap-y-0">
       {children}
     </div>
   );
+}
+
+export function SettingsVias({ children }: { children: ReactNode }) {
+  return <div className="@4xl:row-span-2">{children}</div>;
 }
 
 /** Departure, spacing, the hours driven each day and the buttons. On wide screens the hours,

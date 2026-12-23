@@ -1,10 +1,12 @@
 import { localDay } from "@/i18n/format";
+import { MAX_ROUTE_POINTS } from "@/routing/api.helpers";
 import { nextHourStart } from "@/shared/clock";
 import { firstForecastHour, lastForecastHour } from "@/weather/open-meteo.helpers";
 import type { City } from "@/weather/types";
 
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
-// ?from=Zagreb,Croatia,45.81444,15.97798&to=…&via=…&depart=2026-12-20T08:00&spacing=50&route=1
+// ?from=Zagreb,Croatia,45.81444,15.97798&to=…&via=…&via=…&depart=2026-12-20T08:00&spacing=50&route=1
+// (a via= per place to pass, in order)
 // (depart=none for a trip without a departure; no depart at all means the next full hour),
 // and &drive=4,8,3 for the hours driven each day (none: without overnight stops), &leave=,06:00
 // for the time of day each day from day 2 leaves at (blank: the departure's), and a
@@ -13,6 +15,10 @@ import type { City } from "@/weather/types";
 // some places twice; ",2" is the way back from a single place to pass).
 
 export const SPACING_KM = { min: 25, max: 200, step: 25, default: 50 } as const;
+
+/** The most places to pass the address keeps: what one route search takes besides its ends. It
+ * bounds the address's length and a search's cost, and no real trip comes near it. */
+export const MAX_VIAS = MAX_ROUTE_POINTS - 2;
 
 /** Hours driven in a day, and how many days can be listed (the last repeats after them). */
 export const DRIVE_HOURS = { min: 0.5, max: 16, step: 0.5, default: 8, days: 14 } as const;
@@ -24,7 +30,8 @@ export const LEAVE_DAYS = DRIVE_HOURS.days - 1;
 
 export interface TripSettings {
   from: City | null;
-  via: City | null;
+  /** The places to pass, in order. */
+  vias: City[];
   to: City | null;
   /** False for a trip without a departure: its towns alone, with no times or weather. */
   timed: boolean;
@@ -191,7 +198,11 @@ export function parseTrip(params: Params): TripSettings {
   const depart = params.get("depart");
   return {
     from: parsePlace(params.get("from")),
-    via: parsePlace(params.get("via")),
+    vias: params
+      .getAll("via")
+      .map(parsePlace)
+      .filter((via) => via !== null)
+      .slice(0, MAX_VIAS),
     to: parsePlace(params.get("to")),
     timed: depart !== UNTIMED,
     depart: depart !== null && departureInstant(depart) !== null ? depart : null,
@@ -211,7 +222,7 @@ export function parseTrip(params: Params): TripSettings {
 export function tripQuery(settings: TripSettings): string {
   const params = new URLSearchParams();
   if (settings.from) params.set("from", placeParam(settings.from));
-  if (settings.via) params.set("via", placeParam(settings.via));
+  for (const via of settings.vias) params.append("via", placeParam(via));
   if (settings.to) params.set("to", placeParam(settings.to));
   if (!settings.timed) params.set("depart", UNTIMED);
   else if (settings.depart) params.set("depart", settings.depart);
@@ -287,13 +298,13 @@ export function departureInWindow(
 }
 
 /** Whether any place is named, so there is a trip to show or keep. */
-export function holdsTrip(places: Pick<TripSettings, "from" | "via" | "to">): boolean {
-  return places.from !== null || places.via !== null || places.to !== null;
+export function holdsTrip(places: Pick<TripSettings, "from" | "vias" | "to">): boolean {
+  return places.from !== null || places.vias.length > 0 || places.to !== null;
 }
 
 /** The points a route is searched through, or null until both a start and a destination are set. */
-export function routePoints({ from, via, to }: Pick<TripSettings, "from" | "via" | "to">) {
-  return from && to ? [from, ...(via ? [via] : []), to] : null;
+export function routePoints({ from, vias, to }: Pick<TripSettings, "from" | "vias" | "to">) {
+  return from && to ? [from, ...vias, to] : null;
 }
 
 /** A kept trip's query as it should come back at `now`: a departure the departure field wouldn't

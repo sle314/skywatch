@@ -62,9 +62,12 @@ describe("sameSpot and samePlaces", () => {
   });
 
   it("needs the start, the stop on the way and the end all at the same spots", () => {
-    const trip = { from: zagreb, via: null, to: split };
-    expect(samePlaces(trip, { from: renamed, via: null, to: { ...split } })).toBe(true);
-    expect(samePlaces(trip, { ...trip, via: zagreb })).toBe(false);
+    const trip = { from: zagreb, vias: [], to: split };
+    expect(samePlaces(trip, { from: renamed, vias: [], to: { ...split } })).toBe(true);
+    expect(samePlaces(trip, { ...trip, vias: [zagreb] })).toBe(false);
+    const both = { ...trip, vias: [zagreb, split] };
+    expect(samePlaces(both, { ...both, vias: [renamed, split] })).toBe(true);
+    expect(samePlaces(both, { ...both, vias: [split, zagreb] })).toBe(false);
     expect(samePlaces(trip, { ...trip, to: zagreb })).toBe(false);
   });
 });
@@ -75,11 +78,11 @@ describe("nightsOnFind", () => {
   const lyon = { ...zagreb, id: "y", name: "Lyon", latitude: 45.76, longitude: 4.83 };
   const oslo = { ...zagreb, id: "o", name: "Oslo", latitude: 59.91, longitude: 10.75 };
   const nights = [{ place: lyon, leg: 0 }];
-  const trip = { from: zagreb, via: null, to: lisbon, nights };
+  const trip = { from: zagreb, vias: [], to: lisbon, nights };
 
   it("keeps the nights for the same start and destination, either way round", () => {
-    expect(nightsOnFind({ from: zagreb, via: null, to: lisbon }, null, trip)).toBe(nights);
-    expect(nightsOnFind({ from: lisbon, via: null, to: zagreb }, null, trip)).toEqual(nights);
+    expect(nightsOnFind({ from: zagreb, vias: [], to: lisbon }, null, trip)).toBe(nights);
+    expect(nightsOnFind({ from: lisbon, vias: [], to: zagreb }, null, trip)).toEqual(nights);
   });
 
   it("swaps each night's pass when the start and destination swap round a stop on the way", () => {
@@ -87,14 +90,14 @@ describe("nightsOnFind", () => {
       { place: lyon, leg: 0 },
       { place: oslo, leg: 1 },
     ];
-    const turning = { from: zagreb, via: oslo, to: lisbon, nights: passes };
-    expect(nightsOnFind({ from: lisbon, via: oslo, to: zagreb }, null, turning)).toEqual([
+    const turning = { from: zagreb, vias: [oslo], to: lisbon, nights: passes };
+    expect(nightsOnFind({ from: lisbon, vias: [oslo], to: zagreb }, null, turning)).toEqual([
       { place: lyon, leg: 1 },
       { place: oslo, leg: 0 },
     ]);
-    expect(nightsOnFind({ from: zagreb, via: oslo, to: lisbon }, null, turning)).toBe(passes);
+    expect(nightsOnFind({ from: zagreb, vias: [oslo], to: lisbon }, null, turning)).toBe(passes);
     // Without a stop on the way the route passes each place once.
-    expect(nightsOnFind({ from: lisbon, via: null, to: zagreb }, null, turning)).toEqual([
+    expect(nightsOnFind({ from: lisbon, vias: [], to: zagreb }, null, turning)).toEqual([
       { place: lyon, leg: 0 },
       { place: oslo, leg: 0 },
     ]);
@@ -105,37 +108,75 @@ describe("nightsOnFind", () => {
       { place: lyon, leg: 0 },
       { place: oslo, leg: 1 },
     ];
-    const turning = { from: zagreb, via: oslo, to: lisbon, nights: passes };
+    const turning = { from: zagreb, vias: [oslo], to: lisbon, nights: passes };
     // Leg 2 is past the new trip's last, so the way back isn't taken for the way out.
-    expect(nightsOnFind({ from: zagreb, via: lyon, to: lisbon }, null, turning)).toEqual([
+    expect(nightsOnFind({ from: zagreb, vias: [lyon], to: lisbon }, null, turning)).toEqual([
       { place: lyon, leg: 0 },
       { place: oslo, leg: 2 },
     ]);
-    expect(nightsOnFind({ from: zagreb, via: oslo, to: lisbon }, null, trip)).toEqual(nights);
+    expect(nightsOnFind({ from: zagreb, vias: [oslo], to: lisbon }, null, trip)).toEqual(nights);
+  });
+
+  it("keeps each night on the stretch after the same place to pass as others come and go", () => {
+    const madrid = { ...zagreb, id: "m", name: "Madrid", latitude: 40.42, longitude: -3.7 };
+    const passes = [
+      { place: lyon, leg: 0 },
+      { place: madrid, leg: 1 },
+      { place: lyon, leg: 2 },
+    ];
+    const turning = { from: zagreb, vias: [oslo, lisbon], to: zagreb, nights: passes };
+    // A place added before Oslo moves the nights past it one leg on, the way back included.
+    expect(
+      nightsOnFind({ from: zagreb, vias: [madrid, oslo, lisbon], to: zagreb }, null, turning),
+    ).toEqual([
+      { place: lyon, leg: 0 },
+      { place: madrid, leg: 2 },
+      { place: lyon, leg: 3 },
+    ]);
+    // Oslo dropped: the night after it can't be told, the one after Lisbon keeps its stretch.
+    expect(nightsOnFind({ from: zagreb, vias: [lisbon], to: zagreb }, null, turning)).toEqual([
+      { place: lyon, leg: 0 },
+      { place: madrid, leg: 2 },
+      { place: lyon, leg: 1 },
+    ]);
+    // The same place twice can't tell its passes apart.
+    expect(
+      nightsOnFind({ from: zagreb, vias: [oslo, oslo, lisbon], to: zagreb }, null, turning)[1],
+    ).toEqual({ place: madrid, leg: 4 });
   });
 
   it("counts from the other end when swapped round another stop on the way", () => {
-    const chosen = { from: zagreb, via: null, to: lisbon, nights: [{ place: lyon, leg: 0 }] };
-    expect(nightsOnFind({ from: lisbon, via: oslo, to: zagreb }, null, chosen)).toEqual([
+    const chosen = { from: zagreb, vias: [], to: lisbon, nights: [{ place: lyon, leg: 0 }] };
+    expect(nightsOnFind({ from: lisbon, vias: [oslo], to: zagreb }, null, chosen)).toEqual([
       { place: lyon, leg: 0 },
     ]);
-    const passes = { from: zagreb, via: oslo, to: lisbon, nights: [{ place: lyon, leg: 1 }] };
-    expect(nightsOnFind({ from: lisbon, via: lyon, to: zagreb }, null, passes)).toEqual([
+    const passes = { from: zagreb, vias: [oslo], to: lisbon, nights: [{ place: lyon, leg: 1 }] };
+    expect(nightsOnFind({ from: lisbon, vias: [lyon], to: zagreb }, null, passes)).toEqual([
       { place: lyon, leg: 0 },
+    ]);
+  });
+
+  it("keeps a night past the last place to pass past the last when swapped", () => {
+    const past = { from: zagreb, vias: [oslo], to: lisbon, nights: [{ place: lyon, leg: 2 }] };
+    expect(nightsOnFind({ from: lisbon, vias: [oslo], to: zagreb }, null, past)).toEqual([
+      { place: lyon, leg: 2 },
+    ]);
+    expect(nightsOnFind({ from: lisbon, vias: [oslo, lyon], to: zagreb }, null, past)).toEqual([
+      { place: lyon, leg: 3 },
     ]);
   });
 
   it("takes a kept trip's nights while it waits, else the nights shown", () => {
     const shown = { ...trip, nights: [...nights, { place: oslo, leg: 0 }] };
-    const waiting = { ...trip, via: null, route: 0 };
-    const draft = { from: zagreb, via: null, to: lisbon };
+    const waiting = { ...trip, vias: [], route: 0 };
+    const draft = { from: zagreb, vias: [], to: lisbon };
     expect(nightsOnFind(draft, null, shown)).toBe(shown.nights);
     expect(nightsOnFind(draft, waiting, shown)).toBe(nights);
   });
 
   it("drops them for a new start or destination", () => {
-    expect(nightsOnFind({ from: zagreb, via: null, to: oslo }, null, trip)).toEqual([]);
-    expect(nightsOnFind({ from: oslo, via: null, to: lisbon }, null, trip)).toEqual([]);
+    expect(nightsOnFind({ from: zagreb, vias: [], to: oslo }, null, trip)).toEqual([]);
+    expect(nightsOnFind({ from: oslo, vias: [], to: lisbon }, null, trip)).toEqual([]);
   });
 });
 
@@ -255,10 +296,10 @@ describe("placesOf and routeOnFind", () => {
     latitude: 38.72,
     longitude: -9.13,
   };
-  const waiting = { from: zagreb, via: null, to: lisbon, route: 2, nights: [] };
+  const waiting = { from: zagreb, vias: [], to: lisbon, route: 2, nights: [] };
 
   it("takes only the places", () => {
-    expect(placesOf(waiting)).toEqual({ from: zagreb, via: null, to: lisbon });
+    expect(placesOf(waiting)).toEqual({ from: zagreb, vias: [], to: lisbon });
   });
 
   it("keeps a kept trip's route while its places wait unchanged", () => {
@@ -266,7 +307,7 @@ describe("placesOf and routeOnFind", () => {
   });
 
   it("starts from the first route for other places, or with none waiting", () => {
-    expect(routeOnFind({ ...placesOf(waiting), via: zagreb }, waiting)).toBe(0);
+    expect(routeOnFind({ ...placesOf(waiting), vias: [zagreb] }, waiting)).toBe(0);
     expect(routeOnFind(placesOf(waiting), null)).toBe(0);
   });
 });

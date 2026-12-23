@@ -3,7 +3,7 @@ import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import { MAX_DAY } from "@/cities/list-validation";
 import { countryName, instantDate, laterDate } from "@/i18n/format";
 import { haversineKm } from "@/routing/geometry";
-import type { Stop } from "@/trip/stops";
+import { type Stop, sameStoredSpot } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";
 import {
   DRIVE_HOURS,
@@ -34,16 +34,13 @@ export function calendarDays(arrivals: number[], departure: number, timeZone?: s
 /** The trip's places and the nights chosen on it, which a list keeps as they were picked. */
 type RoutePlaces = Places & Partial<Pick<TripSettings, "nights">>;
 
-/** The trip's own place a start, via or end stop stands for, whose stop id is just its kind, or
- * the chosen night a night's own stop stands for, at the same spot. */
+/** The trip's own place a start or end stop stands for, or the place to pass or chosen night a
+ * via's or night's own stop stands for, at the same spot (such a stop copies its place's). */
 function ownPlace(stop: Stop, places: RoutePlaces) {
   if (stop.kind === "start") return places.from;
-  if (stop.kind === "via") return places.via;
+  if (stop.kind === "via") return places.vias.find((via) => sameStoredSpot(via, stop)) ?? null;
   if (stop.kind === "night") {
-    const night = places.nights?.find(
-      ({ place }) => place.latitude === stop.latitude && place.longitude === stop.longitude,
-    );
-    return night?.place ?? null;
+    return places.nights?.find(({ place }) => sameStoredSpot(place, stop))?.place ?? null;
   }
   return stop.kind === "end" ? places.to : null;
 }
@@ -118,13 +115,13 @@ export function listRoutePlaces(cities: ListCity[]): Places | null {
   const from = cities[0];
   const to = cities.at(-1);
   if (!from || !to || cities.length < 2) return null;
-  if (!sameTown(from, to)) return { from, via: null, to };
+  if (!sameTown(from, to)) return { from, vias: [], to };
   let via: ListCity | null = null;
   for (const city of cities) {
     if (sameTown(city, from)) continue;
     if (via === null || haversineKm(from, city) > haversineKm(from, via)) via = city;
   }
-  return via ? { from, via, to } : null;
+  return via ? { from, vias: [via], to } : null;
 }
 
 /** The nights a list's days stand for, the inverse of `routeListCities`: the last place (in the
@@ -176,7 +173,7 @@ export function listRouteHref(list: SavedCityList, now: Date): string | null {
     ...parseTrip(new URLSearchParams()),
     ...places,
     depart: listDeparture(list.start, now),
-    nights: listNights(list.cities, places.via),
+    nights: listNights(list.cities, places.vias[0] ?? null),
   });
   return `/?${query}`;
 }

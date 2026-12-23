@@ -17,13 +17,14 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 ## What it does
 
 - **Route forecast** (the start page, `/`): the weather along a drive. Choose a start, a
-  destination and optionally a place to pass, the departure (the next full hour by default;
+  destination and optionally places to pass (up to 48, each added by search, removed with
+  its button and passed in the order listed; Swap reverses them with the ends), the departure (the next full hour by default;
   optional: without one the route is its list of towns, with no times, and its graph the weather now) and how far apart
   the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
-  (one when passing a via place) show as routes to choose from, in a row (distance, driving time, the roads that set each
+  (one when passing places) show as routes to choose from, in a row (distance, driving time, the roads that set each
   apart, the countries crossed);
-  for the chosen one, towns about every N km are listed, spread evenly between the start, the
-  via place, each night and the end (each within 25% of N from its even spot, a bigger town a
+  for the chosen one, towns about every N km are listed, spread evenly between the start, each
+  place passed, each night and the end (each within 25% of N from its even spot, a bigger town a
   little further preferred over a small one on it, a km mark where none is near; never closer
   than a third of N to the next of those) with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
@@ -90,7 +91,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 - **Driving per day** (in the route view): without it, arrivals assume driving without stops. List
   the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
   later days, say 4 h, then 8 h a day): each night is at the town nearest the day's hours,
-  whatever its size (the stop on the way and the destination counting as towns), from half (or
+  whatever its size (the places passed and the destination counting as towns), from half (or
   the last hour) to one and a half times them; only with no town that near, at a km mark at the hours
   (where a ferry boards rather than on board, or where it lands for a day that boards it
   within 10 km of its start; GraphHopper marks the ferries). No night is on a crossing (at a
@@ -131,7 +132,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   in typing, on leaving the hours or pressing Enter (a day left blank is dropped on leaving
   the settings' editor, and puts its hours back in a day's header), and the settings say how many days the trip takes past those listed
   ("then 8 h a day, 2 more days").
-- **Chosen nights** (in the route view): each town, stop on the way or chosen place in the stops has a
+- **Chosen nights** (in the route view): each town, place passed or chosen place in the stops has a
   moon button to spend the night there, and "Add a night at…" searches a place not listed. A
   day ends at the next chosen night when it is within 16 h of driving, even past the day's
   hours; a night further off leaves the day as the hours make it, and the hours split the rest
@@ -139,9 +140,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   settings ("Ends at Lyon: 7 h 40 min"), offer to remove it, and a day that drives to it more
   than a tenth past its hours (past 16 h without hours) says so ("Long day: 9 h 10 min
   driving"). Nights are kept by place in the address (a `night=`
-  each, up to 14), so they hold across spacings, route alternatives, a stop on the way added
+  each, up to 14), so they hold across spacings, route alternatives, places to pass added or removed
   and a swap, and are dropped for a new start or destination; a place found by search beside a
-  town of its name within 5 km (or the stop on the way, when it is that place) is that
+  town of its name within 5 km (or a place passed, when it is that place) is that
   stop, one nothing stands for gets a stop of its own, and one more
   than 25 km off the route, or within 10 km of its start or end, ends no day and says why.
   The driving note names them ("Nights at Lyon; otherwise drives 8 h a day…"), and a saved

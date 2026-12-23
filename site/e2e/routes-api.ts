@@ -7,6 +7,26 @@ import type { Page } from "@playwright/test";
 const routes = readFileSync(new URL("./fixtures/api-routes.json", import.meta.url), "utf8");
 
 type Sample = { latitude: number; longitude: number };
+type FakePoint = Sample & { km: number; seconds: number };
+type FakeRoute = { points: FakePoint[]; vias?: { km: number; seconds: number }[] };
+
+/** The answer through places to pass: the first route alone, as a router gives no alternatives
+ * through them, with place `i` of `n` on the point `(i + 1) / (n + 1)` of the way along, moved
+ * onto it, so the places sit on the route in order wherever they really are. */
+function throughVias(vias: Sample[]) {
+  const [first] = (JSON.parse(routes) as { routes: FakeRoute[] }).routes;
+  if (!first) return { ok: false, error: "unavailable" };
+  const last = first.points.length - 1;
+  const points = [...first.points];
+  const reached = vias.map((via, index) => {
+    const at = Math.round(((index + 1) / (vias.length + 1)) * last);
+    const point = points[at] ?? points[0];
+    if (!point) return { km: 0, seconds: 0 };
+    points[at] = { ...point, latitude: via.latitude, longitude: via.longitude };
+    return { km: point.km, seconds: point.seconds };
+  });
+  return { ok: true, routes: [{ ...first, points, vias: reached }] };
+}
 
 /** The stretch of samples with no town near at all, so the stops show a km mark there. */
 const EMPTY = new Set([18, 19, 20]);
@@ -45,13 +65,16 @@ export async function fakeRouteApi(
   page: Page,
   { routesError = null as string | null, failTownsOnce = false } = {},
 ) {
-  const calls = { routes: 0, towns: 0 };
+  const calls = { routes: 0, towns: 0, bodies: [] as Sample[][] };
   let townsFailed = false;
   await page.route("**/api/routes", (route) => {
     calls.routes++;
+    const { points } = route.request().postDataJSON() as { points: Sample[] };
+    calls.bodies.push(points);
     if (routesError) {
       return route.fulfill({ status: 503, json: { ok: false, error: routesError } });
     }
+    if (points.length > 2) return route.fulfill({ json: throughVias(points.slice(1, -1)) });
     return route.fulfill({ contentType: "application/json", body: routes });
   });
   await page.route("**/api/towns", (route) => {

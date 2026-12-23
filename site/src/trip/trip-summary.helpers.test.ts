@@ -10,7 +10,7 @@ const place = (name: string): City => ({ id: name, name, country: "", latitude: 
 
 const trip = {
   from: place("Zagreb"),
-  via: null,
+  vias: [],
   to: place("Lisbon"),
   timed: true,
   drive: [] as number[],
@@ -26,9 +26,13 @@ describe("tripSummary", () => {
     );
   });
 
-  it("names the place to pass between the ends", () => {
-    expect(tripSummary({ ...trip, via: place("Milan") }, departure, 0, t, "Europe/Zagreb")).toMatch(
-      /^Zagreb → Milan → Lisbon · /,
+  it("names the places to pass between the ends, in order", () => {
+    expect(
+      tripSummary({ ...trip, vias: [place("Milan")] }, departure, 0, t, "Europe/Zagreb"),
+    ).toMatch(/^Zagreb → Milan → Lisbon · /);
+    const two = { ...trip, vias: [place("Lyon"), place("Milan")] };
+    expect(tripSummary(two, departure, 0, t, "Europe/Zagreb")).toMatch(
+      /^Zagreb → Lyon → Milan → Lisbon · /,
     );
   });
 

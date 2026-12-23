@@ -31,13 +31,13 @@ function driveText(drive: number[], t: SummaryText): string | null {
  * instant it leaves (the next full hour when none is pinned), `nights` how many chosen nights end
  * one of its days. */
 export function tripSummary(
-  settings: Pick<TripSettings, "from" | "via" | "to" | "timed" | "drive" | "spacing">,
+  settings: Pick<TripSettings, "from" | "vias" | "to" | "timed" | "drive" | "spacing">,
   departure: number,
   nights: number,
   t: SummaryText,
   timeZone?: string,
 ): string {
-  const places = [settings.from, settings.via, settings.to]
+  const places = [settings.from, ...settings.vias, settings.to]
     .flatMap((place) => (place ? [place.name] : []))
     .join(" → ");
   const leaves = settings.timed

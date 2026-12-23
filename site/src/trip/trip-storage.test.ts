@@ -220,7 +220,7 @@ describe("holdUnsearched", () => {
     expect(rest).toBe("depart=2026-12-22T12%3A00&spacing=100");
     expect(waiting).toMatchObject({
       from: { name: "Zagreb" },
-      via: null,
+      vias: [],
       to: { name: "Lisbon" },
       route: 1,
       nights: [],
@@ -233,6 +233,15 @@ describe("holdUnsearched", () => {
     expect(rest).toBe("depart=2026-12-22T12%3A00&spacing=100");
     expect(waiting?.nights).toEqual([{ place: expect.objectContaining({ name: "Lyon" }), leg: 0 }]);
     expect(holdUnsearched(withNight, () => true)).toEqual({ query: withNight, waiting: null });
+  });
+
+  it("holds every place to pass back, in order, as an old one-via query does", () => {
+    const vias = "via=Oslo%2CNorway%2C59.91%2C10.75&via=Lyon%2CFrance%2C45.76%2C4.83";
+    const { query: rest, waiting } = holdUnsearched(`${query}&${vias}`, () => false);
+    expect(rest).toBe("");
+    expect(waiting?.vias.map((via) => via.name)).toEqual(["Oslo", "Lyon"]);
+    const old = holdUnsearched(`${query}&via=Oslo%2CNorway%2C59.91%2C10.75`, () => false);
+    expect(old.waiting?.vias.map((via) => via.name)).toEqual(["Oslo"]);
   });
 
   it("brings back a trip with no route to search whole", () => {
@@ -258,9 +267,17 @@ describe("the places picked but not searched", () => {
     expect(loadPicked(storage)).toBeNull();
   });
 
+  it("keep the places to pass picked, in order", () => {
+    const oslo = parseTrip(new URLSearchParams("to=Oslo%2CNorway%2C59.91%2C10.75")).to;
+    const lyon = parseTrip(new URLSearchParams("to=Lyon%2CFrance%2C45.76%2C4.83")).to;
+    const vias = [oslo, lyon].filter((city) => city !== null);
+    const stored = { shown: placesQuery(shown), draft: placesQuery({ ...shown, vias }) };
+    expect(keptPlaces(stored, shown)?.vias.map((via) => via.name)).toEqual(["Oslo", "Lyon"]);
+  });
+
   it("are ignored over another trip shown", () => {
     const stored = { shown: placesQuery(shown), draft: placesQuery(picked) };
-    expect(keptPlaces(stored, { from: null, via: null, to: null })).toBeNull();
+    expect(keptPlaces(stored, { from: null, vias: [], to: null })).toBeNull();
     expect(keptPlaces(null, shown)).toBeNull();
   });
 

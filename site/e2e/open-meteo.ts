@@ -19,6 +19,13 @@ export const oslo = {
   longitude: 10.74609,
 };
 
+/** The geocoding answer by what a search starts with; Oslo for anything else. */
+const SEARCHES: [prefix: string, fixture: string][] = [
+  ["lis", "search-lisbon"],
+  ["zag", "search-zagreb"],
+  ["lyo", "search-lyon"],
+];
+
 const FORECASTS: Record<string, string> = {
   [lisbon.latitude.toFixed(4)]: "forecast-lisbon",
   [oslo.latitude.toFixed(4)]: "forecast-oslo",
@@ -124,11 +131,7 @@ export async function fakeOpenMeteo(
     }
     if (url.pathname === "/v1/search") {
       const query = (url.searchParams.get("name") ?? "").toLowerCase();
-      const name = query.startsWith("lis")
-        ? "search-lisbon"
-        : query.startsWith("zag")
-          ? "search-zagreb"
-          : "search-oslo";
+      const name = SEARCHES.find(([prefix]) => query.startsWith(prefix))?.[1] ?? "search-oslo";
       return route.fulfill({ contentType: "application/json", body: fixture(name) });
     }
     return route.abort();

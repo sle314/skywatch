@@ -475,7 +475,7 @@ describe("nightOnRoute", () => {
     const trip = parseTrip(query);
     const [night] = trip.nights;
     expect(night?.leg).toBe(1);
-    const turn = viasOnRoute({ points }, trip.via ? [trip.via] : []);
+    const turn = viasOnRoute({ points }, trip.vias);
     expect(night && nightOnRoute({ points }, turn, night)?.at.km).toBeCloseTo(400, 0);
   });
 });

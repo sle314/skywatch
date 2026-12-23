@@ -357,7 +357,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       startRef: fold.startRef,
       startClearRef: fold.startClearRef,
       from: places.field("from"),
-      via: places.field("via"),
+      vias: places.vias,
       to: places.field("to"),
       swap: places.swap,
       timed: shownTimed,

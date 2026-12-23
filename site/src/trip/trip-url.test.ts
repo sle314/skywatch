@@ -5,6 +5,7 @@ import {
   departureWindow,
   driveHoursOf,
   holdsTrip,
+  MAX_VIAS,
   nextFullHour,
   parsePlace,
   parseTrip,
@@ -57,10 +58,44 @@ describe("places in the address", () => {
   });
 });
 
+describe("places to pass in the address", () => {
+  const oslo = {
+    ...zagreb,
+    id: "59.91-10.75",
+    name: "Oslo",
+    country: "Norway",
+    latitude: 59.91,
+    longitude: 10.75,
+  };
+  const vias = (query: string) => parseTrip(new URLSearchParams(query)).vias;
+
+  it("reads an old link's one via as a list of one", () => {
+    expect(vias(`via=${encodeURIComponent(placeParam(oslo))}`)).toEqual([oslo]);
+  });
+
+  it("writes one via per place to pass, in order, and reads them back so", () => {
+    const settings = { ...parseTrip(new URLSearchParams()), vias: [oslo, lisbon, oslo] };
+    const query = tripQuery(settings);
+    expect(query.match(/via=/g)).toHaveLength(3);
+    expect(vias(query)).toEqual([oslo, lisbon, oslo]);
+  });
+
+  it("skips one that isn't a place, and keeps only the first MAX_VIAS", () => {
+    expect(vias(`via=Nowhere&via=${encodeURIComponent(placeParam(oslo))}`)).toEqual([oslo]);
+    const many = Array.from(
+      { length: MAX_VIAS + 2 },
+      (_, index) => `via=Town ${index},FR,45,${index}`,
+    );
+    const kept = vias(many.join("&"));
+    expect(kept).toHaveLength(48);
+    expect(kept.at(-1)?.name).toBe("Town 47");
+  });
+});
+
 describe("routePoints", () => {
   it("runs from the start through the via place to the destination", () => {
-    expect(routePoints({ from: zagreb, via: null, to: lisbon })).toEqual([zagreb, lisbon]);
-    expect(routePoints({ from: zagreb, via: lisbon, to: zagreb })).toEqual([
+    expect(routePoints({ from: zagreb, vias: [], to: lisbon })).toEqual([zagreb, lisbon]);
+    expect(routePoints({ from: zagreb, vias: [lisbon], to: zagreb })).toEqual([
       zagreb,
       lisbon,
       zagreb,
@@ -68,8 +103,8 @@ describe("routePoints", () => {
   });
 
   it("is null until both a start and a destination are set", () => {
-    expect(routePoints({ from: zagreb, via: lisbon, to: null })).toBeNull();
-    expect(routePoints({ from: null, via: null, to: lisbon })).toBeNull();
+    expect(routePoints({ from: zagreb, vias: [lisbon], to: null })).toBeNull();
+    expect(routePoints({ from: null, vias: [], to: lisbon })).toBeNull();
   });
 });
 
@@ -77,7 +112,7 @@ describe("parseTrip and tripQuery", () => {
   it("round-trips the settings, leaving defaults out", () => {
     const settings = {
       from: zagreb,
-      via: null,
+      vias: [],
       to: lisbon,
       timed: true,
       depart: "2026-12-20T08:00",
@@ -110,7 +145,7 @@ describe("parseTrip and tripQuery", () => {
     const night = { place: lisbon, leg: 0 };
     const everything = {
       from: zagreb,
-      via: lisbon,
+      vias: [lisbon],
       to: zagreb,
       timed: true,
       depart: "2026-12-20T08:00",
@@ -127,7 +162,7 @@ describe("parseTrip and tripQuery", () => {
   it("falls back to defaults for missing or odd values", () => {
     expect(parseTrip(new URLSearchParams())).toEqual({
       from: null,
-      via: null,
+      vias: [],
       to: null,
       timed: true,
       depart: null,

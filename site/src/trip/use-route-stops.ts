@@ -18,7 +18,7 @@ import { routePoints, type TripNight, type TripSettings } from "@/trip/trip-url"
  * road (its points, with their heights once those are in), and its stops, planned by the hours driven each
  * day (`drive`), each of the `nights` ending a day. */
 export function useRouteStops(settings: TripSettings, drive: number[], nights: TripNight[]) {
-  const { from, via, to, spacing } = settings;
+  const { from, vias, to, spacing } = settings;
   const points = routePoints(settings);
   const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
   const routes = useLoaded<Route[], RoutingError>(routesKey, async () => {
@@ -53,8 +53,8 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
   const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
   // From the road rather than the route, so a stop on the way gets its height too.
   const viaPlaces = useMemo(
-    () => (route && road && via ? viasOnRoute({ points: road, vias: route.vias }, [via]) : []),
-    [route, road, via],
+    () => (route && road ? viasOnRoute({ points: road, vias: route.vias }, vias) : []),
+    [route, road, vias],
   );
   const placed = useMemo(() => {
     if (!route || !road || !from || !to || !candidates) return null;

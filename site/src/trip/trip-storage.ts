@@ -99,7 +99,7 @@ export function restoredAddress(pathname: string, keptQuery: string, current: UR
 
 /** A kept trip's places held out of its address for Find routes, with the route picked among
  * the ones found for them and the nights chosen on it. */
-export type Waiting = Pick<TripSettings, "from" | "via" | "to" | "route" | "nights">;
+export type Waiting = Pick<TripSettings, "from" | "vias" | "to" | "route" | "nights">;
 
 /** A kept trip as the route view brings it back: its address query, and what is held out of it
  * for Find routes (null when nothing is). */
@@ -115,9 +115,9 @@ export function holdUnsearched(query: string, holdsRoutes: (points: LatLon[]) =>
   const settings = parseTrip(new URLSearchParams(query));
   const points = routePoints(settings);
   if (points === null || holdsRoutes(points)) return { query, waiting: null };
-  const { from, via, to, route, nights } = settings;
-  const rest = { ...settings, from: null, via: null, to: null, route: 0, nights: [] };
-  return { query: tripQuery(rest), waiting: { from, via, to, route, nights } };
+  const { from, vias, to, route, nights } = settings;
+  const rest = { ...settings, from: null, vias: [], to: null, route: 0, nights: [] };
+  return { query: tripQuery(rest), waiting: { from, vias, to, route, nights } };
 }
 
 /** The kept trip still coming back, or null once the address shows it or names a place, even one
@@ -136,7 +136,7 @@ export function shownTrip(restored: string | null, address: TripSettings): strin
   return restored ?? (holdsTrip(address) ? tripQuery(address) : null);
 }
 
-type Places = Pick<TripSettings, "from" | "via" | "to">;
+type Places = Pick<TripSettings, "from" | "vias" | "to">;
 
 /** Places picked in the route's fields but not searched yet, and the places shown when they were
  * picked, each as an address query. Kept per tab, as Next may drop a page left a while. */
@@ -146,8 +146,8 @@ export interface PickedPlaces {
 }
 
 /** Just the places, as an address query. */
-export const placesQuery = ({ from, via, to }: Places): string =>
-  tripQuery({ ...parseTrip(new URLSearchParams()), from, via, to });
+export const placesQuery = ({ from, vias, to }: Places): string =>
+  tripQuery({ ...parseTrip(new URLSearchParams()), from, vias, to });
 
 const isPicked = (value: unknown): value is PickedPlaces =>
   isRecord(value) && typeof value.shown === "string" && typeof value.draft === "string";
@@ -182,6 +182,6 @@ export function savePicked(storage: TripStorage | null, picked: PickedPlaces | n
  * now; null for another trip's. */
 export function keptPlaces(picked: PickedPlaces | null, shown: Places): Places | null {
   if (picked === null || picked.shown !== placesQuery(shown)) return null;
-  const { from, via, to } = parseTrip(new URLSearchParams(picked.draft));
-  return { from, via, to };
+  const { from, vias, to } = parseTrip(new URLSearchParams(picked.draft));
+  return { from, vias, to };
 }

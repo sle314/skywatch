@@ -92,14 +92,18 @@ describe("calendarDays", () => {
 });
 
 describe("routeListCities", () => {
-  const places = { from: zagreb, via: milan, to: lisbon };
+  const places = { from: zagreb, vias: [milan], to: lisbon };
 
   it("lists the named stops in order, the trip's own places as themselves", () => {
     const stops = [
       stop("start", "start", "Zagreb", "HR", 0),
       stop("town", "town-1", "Ljubljana", "SI", 1),
       stop("mark", "km-200", "", "IT", 2),
-      stop("via", "via", "Milan", "IT", 3),
+      {
+        ...stop("via", "via-0", "Milan", "IT", 3),
+        latitude: milan.latitude,
+        longitude: milan.longitude,
+      },
       stop("end", "end", "Lisbon", "PT", 4),
     ];
     const cities = routeListCities(stops, places, [0, 0, 0, 1, 1]);
@@ -116,11 +120,15 @@ describe("routeListCities", () => {
     const stops = [
       stop("start", "start", "Zagreb", "HR", 0),
       stop("town", "town-1", "Ljubljana", "SI", 1),
-      stop("via", "via", "Milan", "IT", 3),
+      {
+        ...stop("via", "via-0", "Milan", "IT", 3),
+        latitude: milan.latitude,
+        longitude: milan.longitude,
+      },
       stop("town", "town-1", "Ljubljana", "SI", 5),
       stop("end", "end", "Zagreb", "HR", 6),
     ];
-    const roundTrip = { from: zagreb, via: milan, to: zagreb };
+    const roundTrip = { from: zagreb, vias: [milan], to: zagreb };
     const ids = routeListCities(stops, roundTrip, [0, 0, 0, 1, 1]).map((city) => [
       city.id,
       city.day,
@@ -166,7 +174,7 @@ describe("routeListDraft", () => {
     stop("town", "town-1", "Ljubljana", "SI", 2),
     stop("end", "end", "Lisbon", "PT", 26),
   ];
-  const places = { from: zagreb, via: null, to: lisbon };
+  const places = { from: zagreb, vias: [], to: lisbon };
 
   it("starts a timed trip's list on the departure's date, each place on its day", () => {
     // Leaving Sat 19 Dec 2026 10:00 in Zagreb.
@@ -267,7 +275,7 @@ describe("routeListDraft", () => {
 
 describe("defaultListName", () => {
   it("names the list from the start to the destination", () => {
-    expect(defaultListName({ from: zagreb, via: milan, to: lisbon })).toBe("Zagreb → Lisbon");
+    expect(defaultListName({ from: zagreb, vias: [milan], to: lisbon })).toBe("Zagreb → Lisbon");
   });
 });
 
@@ -287,7 +295,7 @@ describe("opening a list as a route", () => {
     const trip = routeOf(listRouteHref({ id: "l", name: "Trip", cities }, now));
     expect(trip.from?.name).toBe("Zagreb");
     expect(trip.to?.name).toBe("Lisbon");
-    expect(trip.via).toBeNull();
+    expect(trip.vias).toEqual([]);
     expect(names(trip.nights)).toEqual(["Lyon", "Madrid"]);
     expect(trip.nights.every((night) => night.leg === 0)).toBe(true);
   });
@@ -345,10 +353,10 @@ describe("opening a list as a route", () => {
         again(ljubljana, 2),
         again(zagreb, 3),
       ];
-      expect(listRoutePlaces(cities)).toEqual({ from: zagreb, via: cities[3], to: cities[6] });
+      expect(listRoutePlaces(cities)).toEqual({ from: zagreb, vias: [cities[3]], to: cities[6] });
       const trip = routeOf(listRouteHref({ id: "l", name: "Loop", cities }, now));
       expect(trip.from?.name).toBe("Zagreb");
-      expect(trip.via?.name).toBe("Lyon");
+      expect(trip.vias.map((via) => via.name)).toEqual(["Lyon"]);
       expect(trip.to?.name).toBe("Zagreb");
       expect(nightsOf(trip.nights)).toEqual([
         ["Milan", 0],
@@ -369,7 +377,7 @@ describe("opening a list as a route", () => {
       const namesake = { ...zagreb, id: "z", latitude: 45.83, longitude: 15.99, day: 1 };
       expect(listRoutePlaces([zagreb, milan, namesake])).toEqual({
         from: zagreb,
-        via: milan,
+        vias: [milan],
         to: namesake,
       });
     });

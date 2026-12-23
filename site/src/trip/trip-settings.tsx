@@ -17,6 +17,7 @@ import {
   SettingsPanel,
   SettingsPlaces,
   SettingsSummary,
+  SettingsVias,
   SpacingSlider,
   SpacingValue,
   StartOverButton,
@@ -25,6 +26,7 @@ import {
 } from "@/trip/trip-settings.style";
 import { SPACING_KM } from "@/trip/trip-url";
 import type { DepartureFieldView } from "@/trip/use-trip-workspace";
+import { ViaList } from "@/trip/via-list";
 import type { City } from "@/weather/types";
 
 const FORM_ID = "trip-settings";
@@ -53,7 +55,7 @@ export function TripSettingsForm({
   startRef,
   startClearRef,
   from,
-  via,
+  vias,
   to,
   swap,
   timed,
@@ -79,7 +81,7 @@ export function TripSettingsForm({
   startRef: RefObject<HTMLInputElement | null>;
   startClearRef: RefObject<HTMLButtonElement | null>;
   from: Field;
-  via: Field;
+  vias: ComponentProps<typeof ViaList>;
   to: Field;
   swap: () => void;
   timed: boolean;
@@ -123,7 +125,9 @@ export function TripSettingsForm({
           />
           <SwapButton label={t("swap")} onClick={swap} />
           <PlaceField label={t("end")} searchLabel={t("endSearch")} {...to} />
-          <PlaceField label={t("via")} searchLabel={t("viaSearch")} {...via} />
+          <SettingsVias>
+            <ViaList {...vias} />
+          </SettingsVias>
         </SettingsPlaces>
         <SettingsOptions>
           <SettingRow>
