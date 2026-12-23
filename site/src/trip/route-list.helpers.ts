@@ -1,12 +1,13 @@
 import { type CityListDraft, lastDay } from "@/cities/city-lists";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import { MAX_DAY } from "@/cities/list-validation";
-import { countryName, instantDate } from "@/i18n/format";
+import { countryName, instantDate, laterDate } from "@/i18n/format";
 import { haversineKm } from "@/routing/geometry";
 import type { Stop } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";
 import {
   DRIVE_HOURS,
+  departureWindow,
   nextFullHour,
   parseTrip,
   type TripNight,
@@ -151,10 +152,17 @@ export function listNights(cities: ListCity[], via: City | null = null): TripNig
 }
 
 /** The departure a list's first day opens the route on: that date at the hour the route would
- * leave by default, or null (the default itself) when it has none or it isn't after that. */
+ * leave by default, moved back to the last day the forecast reaches at that hour, as the
+ * departure field takes no other; null (the default itself) when it has none or it isn't after
+ * the default's day. */
 export function listDeparture(start: string | undefined, now: Date): string | null {
   const [date, time] = nextFullHour(now).split("T");
-  return start && date && start > date ? `${start}T${time}` : null;
+  if (!start || !date || start <= date) return null;
+  const { max } = departureWindow(now);
+  const maxDay = max.slice(0, 10);
+  const lastReached = `${maxDay}T${time}` <= max ? maxDay : laterDate(maxDay, -1);
+  const day = start < lastReached ? start : lastReached;
+  return day > date ? `${day}T${time}` : null;
 }
 
 /** The route view's address for a saved list (`listRoutePlaces`), its days ending at chosen

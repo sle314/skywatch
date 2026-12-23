@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   departureInstant,
+  departureInWindow,
+  departureWindow,
   driveHoursOf,
   holdsTrip,
   nextFullHour,
@@ -299,22 +301,75 @@ describe("departure", () => {
   });
 });
 
+describe("the departures a typed time is taken from", () => {
+  const WINDOW = { min: "2026-12-19T00:00", max: "2027-01-04T00:00" };
+
+  it("runs over the hours the forecast holds, in local wall time", () => {
+    // The forecast runs from 00:00 UTC on now's UTC day to 23:00 UTC on its sixteenth.
+    vi.stubEnv("TZ", "Europe/Zagreb");
+    try {
+      expect(departureWindow(new Date("2026-12-19T08:00:00Z"))).toEqual({
+        min: "2026-12-19T01:00",
+        max: "2027-01-04T00:00",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("starts with the forecast's day, not the viewer's, where the two differ", () => {
+    // 20:00 on the 19th in New York is already the 20th in UTC, whose forecast starts at 19:00
+    // local: that morning has none.
+    vi.stubEnv("TZ", "America/New_York");
+    try {
+      const window = departureWindow(new Date("2026-12-20T01:00:00Z"));
+      expect(window).toEqual({ min: "2026-12-19T19:00", max: "2027-01-04T18:00" });
+      expect(departureInWindow("2026-12-19T08:00", window)).toBe(false);
+      expect(departureInWindow("2026-12-19T19:00", window)).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("takes a time within it, both edges included", () => {
+    expect(departureInWindow(WINDOW.min, WINDOW)).toBe(true);
+    expect(departureInWindow(WINDOW.max, WINDOW)).toBe(true);
+    expect(departureInWindow("2026-12-25T10:15", WINDOW)).toBe(true);
+  });
+
+  it("refuses a time a minute outside it, or none at all", () => {
+    expect(departureInWindow("2026-12-18T23:59", WINDOW)).toBe(false);
+    expect(departureInWindow("2027-01-04T00:01", WINDOW)).toBe(false);
+    expect(departureInWindow("", WINDOW)).toBe(false);
+    expect(departureInWindow(null, WINDOW)).toBe(false);
+    expect(departureInWindow("0002-12-20T10:00", WINDOW)).toBe(false);
+    expect(departureInWindow("2026-02-31T10:00", WINDOW)).toBe(false);
+    expect(departureInWindow("2026-12-32T10:00", WINDOW)).toBe(false);
+  });
+});
+
 describe("a kept trip", () => {
   const kept = `from=${encodeURIComponent(placeParam(zagreb))}&to=${encodeURIComponent(placeParam(lisbon))}`;
   const now = new Date(2026, 11, 19, 9, 0).getTime();
 
-  it("drops a departure already past, so the trip leaves at the next hour", () => {
-    const restored = restoredQuery(`${kept}&depart=2026-12-19T08%3A00&spacing=100`, now);
+  it("drops a departure before the forecast's first hour, so the trip leaves at the next hour", () => {
+    const restored = restoredQuery(`${kept}&depart=2026-12-18T08%3A00&spacing=100`, now);
     expect(parseTrip(new URLSearchParams(restored))).toMatchObject({
       from: zagreb,
       to: lisbon,
       depart: null,
       spacing: 100,
     });
-    expect(
-      parseTrip(new URLSearchParams(restoredQuery(`${kept}&depart=2026-12-19T09%3A00`, now)))
-        .depart,
-    ).toBeNull();
+  });
+
+  it("keeps a trip under way since the forecast's first hour, as the departure field does", () => {
+    const restored = restoredQuery(`${kept}&depart=2026-12-19T08%3A00`, now);
+    expect(parseTrip(new URLSearchParams(restored)).depart).toBe("2026-12-19T08:00");
+  });
+
+  it("drops a departure past the forecast's last hour", () => {
+    const restored = restoredQuery(`${kept}&depart=2027-02-01T10%3A00`, now);
+    expect(parseTrip(new URLSearchParams(restored)).depart).toBeNull();
   });
 
   it("keeps a departure still ahead", () => {

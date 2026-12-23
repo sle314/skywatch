@@ -1,5 +1,6 @@
 import { localDay } from "@/i18n/format";
 import { nextHourStart } from "@/shared/clock";
+import { firstForecastHour, lastForecastHour } from "@/weather/open-meteo.helpers";
 import type { City } from "@/weather/types";
 
 // A trip's settings live in the address, so a trip can be bookmarked and shared:
@@ -216,6 +217,34 @@ export function departureInstant(depart: string): number | null {
   return new Date(year, month - 1, day, hour, minute).getTime();
 }
 
+/** The departures a typed time is taken from, as local wall times: the hours the forecast holds,
+ * from the start of its first UTC day, so a trip already under way can be entered, to its last. */
+export interface DepartureWindow {
+  min: string;
+  max: string;
+}
+
+export function departureWindow(now: Date): DepartureWindow {
+  return {
+    min: wallTime(new Date(firstForecastHour(now.getTime()))),
+    max: wallTime(new Date(lastForecastHour(now.getTime()))),
+  };
+}
+
+/** Whether `depart` is a time within `window`. Wall times are fixed width, so their text order
+ * is their time order. */
+export function departureInWindow(
+  depart: string | null,
+  window: DepartureWindow,
+): depart is string {
+  return (
+    depart !== null &&
+    departureInstant(depart) !== null &&
+    depart >= window.min &&
+    depart <= window.max
+  );
+}
+
 /** Whether any place is named, so there is a trip to show or keep. */
 export function holdsTrip(places: Pick<TripSettings, "from" | "via" | "to">): boolean {
   return places.from !== null || places.via !== null || places.to !== null;
@@ -226,10 +255,12 @@ export function routePoints({ from, via, to }: Pick<TripSettings, "from" | "via"
   return from && to ? [from, ...(via ? [via] : []), to] : null;
 }
 
-/** A kept trip's query as it should come back at `now`: a departure already past is dropped,
- * so the trip leaves at the next full hour instead of showing no forecast anywhere. */
+/** A kept trip's query as it should come back at `now`: a departure the departure field wouldn't
+ * take (before the forecast's first hour, past its last) is dropped, so the trip leaves at the
+ * next full hour instead of showing no forecast anywhere; one under way since that first hour
+ * stays. */
 export function restoredQuery(query: string, now: number): string {
   const settings = parseTrip(new URLSearchParams(query));
-  const instant = settings.depart === null ? null : departureInstant(settings.depart);
-  return tripQuery(instant !== null && instant <= now ? { ...settings, depart: null } : settings);
+  const kept = departureInWindow(settings.depart, departureWindow(new Date(now)));
+  return tripQuery(settings.depart === null || kept ? settings : { ...settings, depart: null });
 }

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   allForecastDays,
   FORECAST_PLACES_PER_REQUEST,
+  firstForecastHour,
   forecastDays,
   forecastUrl,
   inRequests,
+  lastForecastHour,
   MAX_FORECAST_DAYS,
   PERIOD_HOURS,
   parseCitySearch,
@@ -150,6 +152,22 @@ describe("forecastDays", () => {
     expect(
       forecastDays({ from: at("2027-02-01T00:00Z"), to: at("2027-02-02T00:00Z") }, now),
     ).toEqual({ from: last, to: last });
+  });
+});
+
+describe("firstForecastHour", () => {
+  it("is the start of now's UTC day", () => {
+    const first = Date.parse("2026-12-19T00:00Z");
+    expect(firstForecastHour(first)).toBe(first);
+    expect(firstForecastHour(Date.parse("2026-12-19T23:59Z"))).toBe(first);
+  });
+});
+
+describe("lastForecastHour", () => {
+  it("is the last hour of the sixteenth UTC day from now's", () => {
+    const last = Date.parse("2027-01-03T23:00Z");
+    expect(lastForecastHour(Date.parse("2026-12-19T00:00Z"))).toBe(last);
+    expect(lastForecastHour(Date.parse("2026-12-19T23:59Z"))).toBe(last);
   });
 });
 

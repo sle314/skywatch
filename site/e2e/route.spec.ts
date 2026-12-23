@@ -730,6 +730,10 @@ test("moves every arrival when another departure is typed", async ({ page }) => 
   await expect(stops(page).last()).toContainText("09:40");
 });
 
+/** The note under the departure field once a time outside the forecast was left in it. */
+const outsideHint = (page: Page) =>
+  page.getByText(new RegExp(`^${trip.departureOutside.split(",")[0]},`));
+
 type Recorded = { addresses: string[]; kept: string[] };
 
 /** Records every address the page writes in place, and every trip it keeps, from the start. */
@@ -770,6 +774,81 @@ test.describe("typing a departure into the field's parts", () => {
     const { addresses, kept } = await writes();
     expect(addresses.filter((address) => address.includes("depart=0"))).toEqual([]);
     expect(kept.filter((query) => query.includes("depart=0"))).toEqual([]);
+  });
+
+  test("takes no year the forecast doesn't cover, and says why", async ({ page }) => {
+    const writes = await recordWrites(page);
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await field.pressSequentially("1999", { delay: 400 });
+    // Nothing is said while typing, as the year passes through others on the way.
+    await expect(outsideHint(page)).toHaveCount(0);
+    // Tab would only move to the next part.
+    await field.blur();
+    await expect(outsideHint(page)).toBeVisible();
+    await expect(field).toHaveValue("2026-12-20T12:00");
+    await expect(page).toHaveURL(/depart=2026-12-20T12%3A00(&|$)/);
+    const { addresses, kept } = await writes();
+    expect(addresses.filter((address) => address.includes("depart=1999"))).toEqual([]);
+    expect(kept.filter((query) => query.includes("depart=1999"))).toEqual([]);
+  });
+
+  test("puts the time back when left with a part cleared, says why, and clears that on the next one", async ({
+    page,
+  }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    // A live region already there when the hint comes, so a screen reader announces it.
+    const hintRegion = page.locator(`#${await field.getAttribute("aria-describedby")}`);
+    await expect(hintRegion).toHaveAttribute("role", "status");
+    await expect(hintRegion).toBeEmpty();
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Backspace");
+    await expect(hintRegion).toBeEmpty();
+    await expect(page).toHaveURL(/depart=2026-12-20T12%3A00(&|$)/);
+
+    // Tab would only move to the next part.
+    await field.blur();
+    await expect(field).toHaveValue("2026-12-20T12:00");
+    await expect(hintRegion).toHaveText(trip.departureIncomplete);
+    // The field holds a good time again: only the hint, tied to it, says what happened.
+    await expect(field).not.toHaveAttribute("aria-invalid");
+
+    await field.fill("2026-12-21T12:00");
+    await expect(page).toHaveURL(/depart=2026-12-21T12%3A00(&|$)/);
+    await expect(hintRegion).toBeEmpty();
+  });
+
+  test("refuses a day past the forecast, offering only the days it covers", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+    const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
+    // The forecast's hours, 00:00 UTC on the pinned clock's day to 23:00 UTC on its sixteenth,
+    // as Zagreb reads them.
+    await expect(field).toHaveAttribute("min", "2026-12-19T01:00");
+    await expect(field).toHaveAttribute("max", "2027-01-04T00:00");
+    await field.fill("2027-02-01T10:00");
+    await field.blur();
+    await expect(outsideHint(page)).toBeVisible();
+    await expect(field).toHaveValue("2026-12-20T12:00");
+    await expect(page).toHaveURL(/depart=2026-12-20T12%3A00(&|$)/);
+
+    // Said once: folding the settings and opening them again drops it.
+    const edit = page.getByRole("button", { name: trip.editTrip });
+    await edit.click();
+    await expect(field).toBeHidden();
+    await edit.click();
+    await expect(field).toHaveValue("2026-12-20T12:00");
+    await expect(outsideHint(page)).toHaveCount(0);
   });
 });
 

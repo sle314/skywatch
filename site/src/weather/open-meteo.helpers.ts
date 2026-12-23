@@ -151,6 +151,13 @@ export const nearestHour = (instant: number) => Math.round(instant / HOUR_MS) * 
 
 const dayStart = (instant: number) => Math.floor(instant / DAY_MS) * DAY_MS;
 
+/** The first hour Open-Meteo forecasts from `now`: the start of its UTC day. */
+export const firstForecastHour = dayStart;
+
+/** The last hour Open-Meteo forecasts from `now`: the end of its sixteenth UTC day. */
+export const lastForecastHour = (now: number) =>
+  dayStart(now) + MAX_FORECAST_DAYS * DAY_MS - HOUR_MS;
+
 /**
  * The whole UTC days a trip's forecast is asked for, as their first and last hour: from the
  * departure's day to the last arrival's, within the forecast's range, which Open-Meteo refuses
@@ -158,8 +165,8 @@ const dayStart = (instant: number) => Math.floor(instant / DAY_MS) * DAY_MS;
  * days, as each place's weight counts against the viewer's free limit.
  */
 export function forecastDays(trip: Span, now: number): Span {
-  const first = dayStart(now);
-  const last = first + MAX_FORECAST_DAYS * DAY_MS - HOUR_MS;
+  const first = firstForecastHour(now);
+  const last = lastForecastHour(now);
   const clamp = (instant: number) => Math.min(last, Math.max(first, instant));
   return {
     from: clamp(dayStart(trip.from)),

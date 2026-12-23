@@ -5,10 +5,13 @@ import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import { driveDays, stopTimes } from "@/trip/timeline";
 import {
+  departureHint,
   departureOnAddress,
   departureOnLeave,
+  departureReasonDropped,
   departureToKeep,
   departureTyped,
+  departureWindowText,
   driveNote,
   durationText,
   nightsOnFind,
@@ -247,16 +250,20 @@ describe("placeText", () => {
   });
 });
 
+// The departure window every test below types within, unless it means to type outside it.
+const WINDOW = { min: "2026-12-19T00:00", max: "2027-01-04T00:00" };
+
 describe("the departure field", () => {
   const at = (time: string) => `2026-12-20T${time}`;
-  const typed = (...times: string[]) => times.reduce(departureTyped, UNTOUCHED);
+  const typed = (...times: string[]) =>
+    times.reduce((field, time) => departureTyped(field, time, WINDOW), UNTOUCHED);
 
   it("waits for the last time typed while earlier ones reach the address", () => {
     // 09:00 then 09:30 typed; the address reaches 09:00 first.
     const late = departureOnAddress(typed(at("09:00"), at("09:30")), at("09:00"));
     expect(late.draft).toBe(at("09:30"));
     // A route card picked now writes 09:30, not the 09:00 the address shows.
-    expect(departureToKeep(late, at("09:00"))).toBe(at("09:30"));
+    expect(departureToKeep(late, at("09:00"), WINDOW)).toBe(at("09:30"));
     expect(departureOnAddress(late, at("09:30"))).toEqual(UNTOUCHED);
   });
 
@@ -273,7 +280,7 @@ describe("the departure field", () => {
     const link = departureOnAddress(typed(at("09:00"), at("08:00")), at("07:00"));
     expect(link).toEqual(UNTOUCHED);
     // A card picked afterwards keeps the link's time.
-    expect(departureToKeep(link, at("07:00"))).toBe(at("07:00"));
+    expect(departureToKeep(link, at("07:00"), WINDOW)).toBe(at("07:00"));
     // Half-typed when the link comes.
     expect(departureOnAddress(typed(at("09:00"), ""), at("07:00"))).toEqual(UNTOUCHED);
   });
@@ -281,27 +288,109 @@ describe("the departure field", () => {
   it("follows the address when nothing is typed, focused or not", () => {
     // The default departure moves on with the clock, or a link brings another.
     expect(departureOnAddress(UNTOUCHED, at("11:00"))).toEqual(UNTOUCHED);
-    expect(departureToKeep(UNTOUCHED, null)).toBeNull();
-    expect(departureToKeep(UNTOUCHED, at("07:00"))).toBe(at("07:00"));
+    expect(departureToKeep(UNTOUCHED, null, WINDOW)).toBeNull();
+    expect(departureToKeep(UNTOUCHED, at("07:00"), WINDOW)).toBe(at("07:00"));
   });
 
   it("keeps a half-typed time while the last one written lands", () => {
     const settled = departureOnAddress(typed(at("09:00"), ""), at("09:00"));
-    expect(settled).toEqual({ draft: "", written: [] });
-    expect(departureToKeep(settled, at("09:00"))).toBe(at("09:00"));
+    expect(settled).toEqual({ draft: "", written: [], refused: null });
+    expect(departureToKeep(settled, at("09:00"), WINDOW)).toBe(at("09:00"));
   });
 
   it("puts back the last time written, or the address's, when left half-typed", () => {
-    expect(departureOnLeave(typed("")).draft).toBeNull();
-    expect(departureOnLeave(typed(at("9"))).draft).toBeNull();
-    expect(departureOnLeave(typed("2026-02-31T10:00")).draft).toBeNull();
-    expect(departureOnLeave(typed("2026-02-28T25:00")).draft).toBeNull();
-    expect(departureOnLeave(typed(at("09:00"), "")).draft).toBe(at("09:00"));
-    expect(departureOnLeave(typed(at("09:30"))).draft).toBe(at("09:30"));
+    expect(departureOnLeave(typed(""), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed(at("9")), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed("2026-02-31T10:00"), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed("2026-02-28T25:00"), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed(at("09:00"), ""), WINDOW).draft).toBe(at("09:00"));
+    expect(departureOnLeave(typed(at("09:30")), WINDOW).draft).toBe(at("09:30"));
   });
 
   it("writes only times", () => {
     expect(typed(at("09:00"), "", at("9")).written).toEqual([at("09:00")]);
+  });
+
+  it("writes no time outside the window", () => {
+    expect(departureTyped(UNTOUCHED, "1999-12-20T10:00", WINDOW).written).toEqual([]);
+    expect(departureTyped(UNTOUCHED, "2027-02-01T10:00", WINDOW).written).toEqual([]);
+    expect(departureTyped(UNTOUCHED, WINDOW.max, WINDOW).written).toEqual([WINDOW.max]);
+  });
+
+  it("puts back the last time written when left on one outside the window", () => {
+    expect(departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW).draft).toBe(
+      at("09:00"),
+    );
+    expect(departureOnLeave(typed(at("09:00"), ""), WINDOW).draft).toBe(at("09:00"));
+  });
+
+  it("keeps the address's departure over one typed outside the window", () => {
+    expect(departureToKeep(typed("2027-02-01T10:00"), at("07:00"), WINDOW)).toBe(at("07:00"));
+  });
+
+  it("says why only once the field is left, not on the dates passed while typing", () => {
+    // Chromium reports year 0002, 0020, 0202 on the way to 2026.
+    const typing = typed(at("09:00"), "0002-12-20T09:00", "0020-12-20T09:00", "");
+    expect(typing.refused).toBeNull();
+    expect(departureOnLeave(typing, WINDOW).refused).toBe("incomplete");
+    expect(departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW).refused).toBe(
+      "outside",
+    );
+    expect(departureOnLeave(typed("2026-02-31T10:00"), WINDOW).refused).toBe("incomplete");
+  });
+
+  it("keeps the reason after putting the time back, until a time is taken", () => {
+    const left = departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW);
+    // Its own write landing, typing on, or leaving again keep it.
+    const landed = departureOnAddress(left, at("09:00"));
+    expect(landed.refused).toBe("outside");
+    expect(departureTyped(landed, "", WINDOW).refused).toBe("outside");
+    expect(departureOnLeave(landed, WINDOW).refused).toBe("outside");
+    expect(departureTyped(landed, at("10:00"), WINDOW).refused).toBeNull();
+    // A change from outside clears it with everything else.
+    expect(departureOnAddress(left, at("07:00"))).toEqual(UNTOUCHED);
+  });
+
+  it("leaves a field with nothing typed as it was", () => {
+    expect(departureOnLeave(UNTOUCHED, WINDOW)).toEqual(UNTOUCHED);
+  });
+
+  it("drops the reason, and only it, once the settings fold or open again", () => {
+    const left = departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW);
+    expect(departureReasonDropped(left)).toEqual({ ...left, refused: null });
+    const field = typed(at("09:00"));
+    expect(departureReasonDropped(field)).toBe(field);
+  });
+});
+
+describe("departureWindowText", () => {
+  // Read and written in the same zone, so the bounds come back as they are wherever this runs.
+
+  it("names each bound's day and time", () => {
+    expect(departureWindowText(WINDOW)).toEqual({
+      firstDay: "Sat, Dec 19",
+      firstTime: "00:00",
+      lastDay: "Mon, Jan 4",
+      lastTime: "00:00",
+    });
+  });
+});
+
+describe("departureHint", () => {
+  it("names the window for a time outside it", () => {
+    expect(departureHint({ ...UNTOUCHED, refused: "outside" }, WINDOW, t)).toBe(
+      "That time is outside the forecast, so the departure stays as it was. Choose one from Sat, Dec 19, 00:00 to Mon, Jan 4, 00:00.",
+    );
+  });
+
+  it("says a date that isn't whole was put back", () => {
+    expect(departureHint({ ...UNTOUCHED, refused: "incomplete" }, WINDOW, t)).toBe(
+      "That isn't a whole date and time, so the departure stays as it was.",
+    );
+  });
+
+  it("says nothing until something is put back", () => {
+    expect(departureHint(UNTOUCHED, WINDOW, t)).toBeNull();
   });
 });
 

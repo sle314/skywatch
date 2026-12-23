@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ListTooLongError, saveCityList } from "@/cities/city-lists";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
+import { laterDate } from "@/i18n/format";
 import {
   calendarDays,
   defaultListName,
@@ -13,7 +14,7 @@ import {
 } from "@/trip/route-list.helpers";
 import type { Stop } from "@/trip/stops";
 import { driveDays } from "@/trip/timeline";
-import { parseTrip } from "@/trip/trip-url";
+import { departureInWindow, departureWindow, parseTrip } from "@/trip/trip-url";
 
 const zagreb = {
   id: "45.81444-15.97798",
@@ -381,5 +382,18 @@ describe("opening a list as a route", () => {
     const past = routeOf(listRouteHref({ id: "l", name: "T", cities, start: "2026-12-01" }, now));
     expect(past.depart).toBeNull();
     expect(past.timed).toBe(true);
+  });
+
+  it("moves a first day past the forecast back to the last day it reaches at that hour", () => {
+    const { max } = departureWindow(now);
+    const depart = listDeparture("2027-02-01", now);
+    expect(depart).not.toBeNull();
+    expect(departureInWindow(depart, departureWindow(now))).toBe(true);
+    expect(depart?.slice(11)).toBe("10:00");
+    // A day later would be past the forecast's last hour.
+    expect(`${laterDate(depart?.slice(0, 10) ?? "", 1)}T10:00` > max).toBe(true);
+    const cities = [zagreb, { ...lisbon, day: 1 }];
+    const far = routeOf(listRouteHref({ id: "l", name: "T", cities, start: "2027-02-01" }, now));
+    expect(far.depart).toBe(depart);
   });
 });

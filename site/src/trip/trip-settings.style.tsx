@@ -10,6 +10,7 @@ import type { ChangeEvent, ReactNode, Ref, RefCallback } from "react";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Slider } from "@/shared/ui/slider";
+import { cn } from "@/shared/utils";
 
 export function SettingsArea({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-3">{children}</div>;
@@ -184,11 +185,17 @@ export function DepartureToggle({
 export function DepartureInput({
   id,
   value,
+  min,
+  max,
+  hintId,
   onChange,
   onBlur,
 }: {
   id: string;
   value: string;
+  min: string;
+  max: string;
+  hintId: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onBlur: () => void;
 }) {
@@ -198,10 +205,27 @@ export function DepartureInput({
       type="datetime-local"
       step={900}
       value={value}
+      min={min}
+      max={max}
+      aria-describedby={hintId}
       onChange={onChange}
       onBlur={onBlur}
       className="h-9 w-full rounded-lg bg-secondary px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     />
+  );
+}
+
+/** A live region: render it, empty, with the field, so a screen reader announces a hint as it
+ * appears. */
+export function DepartureHint({ id, children }: { id: string; children: string | null }) {
+  return (
+    <span
+      id={id}
+      role="status"
+      className={cn("text-xs text-destructive", children ? "basis-full" : "sr-only")}
+    >
+      {children}
+    </span>
   );
 }
 

@@ -1,8 +1,9 @@
 import { useTranslations } from "next-intl";
-import type { ChangeEvent, ComponentProps, RefCallback, RefObject } from "react";
+import type { ComponentProps, RefCallback, RefObject } from "react";
 import { DriveDays } from "@/trip/drive-days";
 import { PlaceField } from "@/trip/place-field";
 import {
+  DepartureHint,
   DepartureInput,
   DepartureToggle,
   EditButton,
@@ -23,10 +24,12 @@ import {
   TripSummaryLine,
 } from "@/trip/trip-settings.style";
 import { SPACING_KM } from "@/trip/trip-url";
+import type { DepartureFieldView } from "@/trip/use-trip-workspace";
 import type { City } from "@/weather/types";
 
 const FORM_ID = "trip-settings";
 const DEPARTURE_ID = "trip-departure";
+const DEPARTURE_HINT_ID = "trip-departure-hint";
 const SPACING_LABEL = "trip-spacing-label";
 
 interface Field {
@@ -56,8 +59,6 @@ export function TripSettingsForm({
   timed,
   changeTimed,
   depart,
-  changeDepart,
-  endDepart,
   drive,
   spacing,
   spacingText,
@@ -83,9 +84,7 @@ export function TripSettingsForm({
   swap: () => void;
   timed: boolean;
   changeTimed: (checked: boolean) => void;
-  depart: string;
-  changeDepart: (event: ChangeEvent<HTMLInputElement>) => void;
-  endDepart: () => void;
+  depart: DepartureFieldView;
   drive: ComponentProps<typeof DriveDays>;
   spacing: number;
   spacingText: string;
@@ -133,12 +132,18 @@ export function TripSettingsForm({
               {t("timed")}
             </DepartureToggle>
             {timed && (
-              <DepartureInput
-                id={DEPARTURE_ID}
-                value={depart}
-                onChange={changeDepart}
-                onBlur={endDepart}
-              />
+              <>
+                <DepartureInput
+                  id={DEPARTURE_ID}
+                  value={depart.value}
+                  min={depart.min}
+                  max={depart.max}
+                  hintId={DEPARTURE_HINT_ID}
+                  onChange={depart.change}
+                  onBlur={depart.leave}
+                />
+                <DepartureHint id={DEPARTURE_HINT_ID}>{depart.hint}</DepartureHint>
+              </>
             )}
           </SettingRow>
           <SettingRow>

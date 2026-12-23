@@ -33,8 +33,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   out, summed up beneath in a line or two ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
-  trip is kept between views and visits, like the cities (a departure already past moves to
-  the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
+  trip is kept between views and visits, like the cities (a departure the forecast no longer
+  covers moves to the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
   comes back in the form, "Not searched yet", until Find routes, as only that or a link with
   the places searches routes. New trip starts over. The settings span the top of the page and
   the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold
@@ -153,8 +153,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   at that day's last place (the inverse of the route's Save as city list; one at the start or the
   destination is left out; a list's days are calendar days, so a route saved with a late
   departure reopens with its days split at midnights), leaving on
-  its first day at the hour the route would leave by default when that day is ahead, else at the
-  route's default; it replaces the route's trip and any places picked there, and searches as a
+  its first day at the hour the route would leave by default when that day is ahead (moved back
+  to the forecast's last day when past it), else at the route's default; it replaces the route's trip and any places picked there, and searches as a
   shared link does. Edit opens the list's editor
   (`/lists?edit=<id>`): its name, first day (or none) and places (each place's day, from the
   forecast's 16 days on to one past the list's last, dated from the first day when there is

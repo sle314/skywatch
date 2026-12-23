@@ -1,5 +1,5 @@
 import type { Translate } from "@/i18n";
-import { clockTime, countryName, listText } from "@/i18n/format";
+import { clockTime, countryName, instantDay, listText } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
 import { distinctRoads } from "@/trip/route-labels";
 import {
@@ -12,7 +12,13 @@ import {
 } from "@/trip/stops";
 import type { StopTimes } from "@/trip/timeline";
 import type { Waiting } from "@/trip/trip-storage";
-import { departureInstant, type TripNight, type TripSettings } from "@/trip/trip-url";
+import {
+  type DepartureWindow,
+  departureInstant,
+  departureInWindow,
+  type TripNight,
+  type TripSettings,
+} from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import {
   type ConditionText,
@@ -27,6 +33,8 @@ import type { City, TimedWeather } from "@/weather/types";
 export type TripText = ConditionText &
   Translate<
     | "trip.title"
+    | "trip.departureOutside"
+    | "trip.departureIncomplete"
     | "trip.subtitle"
     | "trip.clear"
     | "trip.spacingValue"
@@ -83,21 +91,30 @@ export type TripText = ConditionText &
     | "day.millimetres"
   >;
 
-/** The departure field's own state: what is typed (null while it shows the address's) and the
- * times written to the address from it since, in order. */
+/** Why the field last put back what was left in it: a time outside the forecast, or no whole
+ * real date (a cleared part, 31 February). */
+export type DepartureRefusal = "outside" | "incomplete";
+
+/** The departure field's own state: what is typed (null while it shows the address's), the
+ * times written to the address from it since, in order, and why it last put a time back, until
+ * one is taken. */
 export interface DepartureField {
   draft: string | null;
   written: string[];
+  refused: DepartureRefusal | null;
 }
 
-export const UNTOUCHED: DepartureField = { draft: null, written: [] };
+export const UNTOUCHED: DepartureField = { draft: null, written: [], refused: null };
 
-const isTime = (draft: string | null): draft is string =>
-  draft !== null && departureInstant(draft) !== null;
-
-/** The field after typing `typed`, which goes to the address when it is a time. */
-export function departureTyped(field: DepartureField, typed: string): DepartureField {
-  return { draft: typed, written: isTime(typed) ? [...field.written, typed] : field.written };
+/** The field after typing `typed`, which goes to the address when it is a time in `window`. */
+export function departureTyped(
+  field: DepartureField,
+  typed: string,
+  window: DepartureWindow,
+): DepartureField {
+  return departureInWindow(typed, window)
+    ? { draft: typed, written: [...field.written, typed], refused: null }
+    : { ...field, draft: typed };
 }
 
 /**
@@ -108,21 +125,63 @@ export function departureTyped(field: DepartureField, typed: string): DepartureF
 export function departureOnAddress(field: DepartureField, address: string): DepartureField {
   if (field.written.at(-1) === address) {
     // A half-typed time stays while the user is still at it.
-    return { draft: field.draft === address ? null : field.draft, written: [] };
+    return { ...field, draft: field.draft === address ? null : field.draft, written: [] };
   }
   return field.written.includes(address) ? field : UNTOUCHED;
 }
 
-/** The field once left: a half-typed time gives way to the last one written, still on its way,
- * or to the address's. */
-export function departureOnLeave(field: DepartureField): DepartureField {
-  return isTime(field.draft) ? field : { ...field, draft: field.written.at(-1) ?? null };
+/** The field once left: a half-typed time, or one outside `window`, gives way to the last one
+ * written, still on its way, or to the address's, and the field keeps why. Judged on leaving, not
+ * while typing, as the browser passes through other dates on the way to one (year 0002, 0020). */
+export function departureOnLeave(field: DepartureField, window: DepartureWindow): DepartureField {
+  if (field.draft === null || departureInWindow(field.draft, window)) return field;
+  return {
+    ...field,
+    draft: field.written.at(-1) ?? null,
+    refused: departureInstant(field.draft) === null ? "incomplete" : "outside",
+  };
+}
+
+/** The field once the settings fold or open again: the note on why it put a time back has been
+ * read by then, and would otherwise stay under the form long after. */
+export function departureReasonDropped(field: DepartureField): DepartureField {
+  return field.refused === null ? field : { ...field, refused: null };
 }
 
 /** The departure every other change writes to the address, so none puts back the one the field
  * replaces: the typed time, else the address's (null for the default). */
-export function departureToKeep(field: DepartureField, address: string | null): string | null {
-  return isTime(field.draft) ? field.draft : address;
+export function departureToKeep(
+  field: DepartureField,
+  address: string | null,
+  window: DepartureWindow,
+): string | null {
+  return departureInWindow(field.draft, window) ? field.draft : address;
+}
+
+/** A window bound as its day and time where the viewer is ("Sat, Dec 19", "00:00"). */
+function boundText(bound: string) {
+  const instant = departureInstant(bound);
+  // Every bound is a wall time the window built, so this is only a guard.
+  if (instant === null) return { day: bound.slice(0, 10), time: bound.slice(11) };
+  return { day: instantDay(instant), time: clockTime(instant) };
+}
+
+/** The window's bounds as the departure hint names them. */
+export function departureWindowText(window: DepartureWindow) {
+  const first = boundText(window.min);
+  const last = boundText(window.max);
+  return { firstDay: first.day, firstTime: first.time, lastDay: last.day, lastTime: last.time };
+}
+
+/** The note under the departure field saying why it put back what was left in it, if it did. */
+export function departureHint(
+  field: DepartureField,
+  window: DepartureWindow,
+  t: TripText,
+): string | null {
+  if (field.refused === "outside") return t("trip.departureOutside", departureWindowText(window));
+  if (field.refused === "incomplete") return t("trip.departureIncomplete");
+  return null;
 }
 
 export type Places = Pick<TripSettings, "from" | "via" | "to">;

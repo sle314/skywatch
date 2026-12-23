@@ -280,6 +280,8 @@
     "swap": "Swap start and destination",
     "departure": "Departure",
     "timed": "Set a departure time",
+    "departureOutside": "That time is outside the forecast, so the departure stays as it was. Choose one from {firstDay}, {firstTime} to {lastDay}, {lastTime}.",
+    "departureIncomplete": "That isn't a whole date and time, so the departure stays as it was.",
     "spacing": "Town every",
     "spacingValue": "{km} km",
     "find": "Find routes",

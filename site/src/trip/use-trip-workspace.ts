@@ -24,6 +24,8 @@ import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summar
 import {
   DRIVE_HOURS,
   departureInstant,
+  departureInWindow,
+  departureWindow,
   holdsTrip,
   nextFullHour,
   type TripNight,
@@ -33,8 +35,10 @@ import {
 } from "@/trip/trip-url";
 import {
   type DepartureField,
+  departureHint,
   departureOnAddress,
   departureOnLeave,
+  departureReasonDropped,
   departureToKeep,
   departureTyped,
   driveNote,
@@ -63,6 +67,17 @@ import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
+/** The departure field: what it shows, the times it takes, why what was left in it was put back
+ * (null once a time is taken), and its handlers. */
+export interface DepartureFieldView {
+  value: string;
+  min: string;
+  max: string;
+  hint: string | null;
+  change: (event: ChangeEvent<HTMLInputElement>) => void;
+  leave: () => void;
+}
+
 export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
@@ -74,6 +89,8 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   // the places keep their identity for the memos below.
   const { settings, waiting, forget } = useKeptTrip();
   const depart = settings.depart ?? nextFullHour(now);
+  // Built from the hourly clock, so it moves on with the default departure.
+  const departWindow = useMemo(() => departureWindow(now), [now]);
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
   const addressPlaces = placesOf(settings);
@@ -111,7 +128,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     timed: shownTimed,
     drive: shownDrive,
     nights,
-    depart: departureToKeep(departField, settings.depart),
+    depart: departureToKeep(departField, settings.depart, departWindow),
   };
 
   const go = (next: TripSettings) => {
@@ -245,6 +262,13 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     places: placesQuery(addressPlaces),
     changed,
   });
+  // A departure put back says why until the settings fold or open again (a search, Edit), as the
+  // departure itself may not change and so wouldn't clear it.
+  const [followedOpen, setFollowedOpen] = useState(fold.open);
+  if (followedOpen !== fold.open) {
+    setFollowedOpen(fold.open);
+    setDepartField(departureReasonDropped);
+  }
   // The summary and the tools beside the routes go when the routes do (searching again), the
   // form opening in the summary's place: focus goes to the routes, or the Start field.
   const routesRef = useRef<HTMLElement>(null);
@@ -290,13 +314,18 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
           go({ ...current, timed: checked, depart: null });
         });
       },
-      depart: departField.draft ?? depart,
-      changeDepart: (event: ChangeEvent<HTMLInputElement>) => {
-        const typed = event.target.value;
-        setDepartField((field) => departureTyped(field, typed));
-        if (departureInstant(typed) !== null) go({ ...current, depart: typed });
-      },
-      endDepart: () => setDepartField(departureOnLeave),
+      depart: {
+        value: departField.draft ?? depart,
+        min: departWindow.min,
+        max: departWindow.max,
+        hint: departureHint(departField, departWindow, t),
+        change: (event: ChangeEvent<HTMLInputElement>) => {
+          const typed = event.target.value;
+          setDepartField((field) => departureTyped(field, typed, departWindow));
+          if (departureInWindow(typed, departWindow)) go({ ...current, depart: typed });
+        },
+        leave: () => setDepartField((field) => departureOnLeave(field, departWindow)),
+      } satisfies DepartureFieldView,
       drive: {
         drive: shownDrive,
         daysNeeded: (timeline.at(-1)?.day ?? 0) + 1,

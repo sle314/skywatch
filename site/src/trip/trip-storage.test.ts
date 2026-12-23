@@ -89,9 +89,9 @@ describe("an address with no place", () => {
   const now = new Date(2026, 11, 19, 9, 0).getTime();
   const address = (text: string) => new URLSearchParams(text);
 
-  it("gets the kept trip back, its past departure dropped", () => {
+  it("gets the kept trip back, a departure before the forecast's first hour dropped", () => {
     const kept = stores();
-    saveTrip(kept, `${query}&depart=2026-12-19T08%3A00`);
+    saveTrip(kept, `${query}&depart=2026-12-18T08%3A00`);
     const restored = queryToRestore(address("spacing=100"), kept, now);
     expect(restored).not.toBeNull();
     expect(parseTrip(new URLSearchParams(restored ?? ""))).toMatchObject({
