@@ -168,5 +168,5 @@ export function listRouteHref(list: SavedCityList, now: Date): string | null {
     depart: listDeparture(list.start, now),
     nights: listNights(list.cities, places.via),
   });
-  return `/route?${query}`;
+  return `/?${query}`;
 }

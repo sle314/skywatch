@@ -1,15 +1,21 @@
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { ForecastPage, WorkspaceFallback } from "@/forecast/forecast-page.style";
-import { ForecastWorkspace } from "@/forecast/forecast-workspace";
+import { RoutePage, TripFallback } from "@/trip/route-page.style";
+import { TripWorkspace } from "@/trip/trip-workspace";
 
-export default async function ComparePage() {
-  const t = await getTranslations("forecast");
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pages");
+  return { title: t("route") };
+}
+
+export default async function RouteForecastPage() {
+  const t = await getTranslations("trip");
   return (
-    <ForecastPage>
-      <Suspense fallback={<WorkspaceFallback label={t("loading")} />}>
-        <ForecastWorkspace view="compare" />
+    <RoutePage>
+      <Suspense fallback={<TripFallback label={t("loading")} />}>
+        <TripWorkspace />
       </Suspense>
-    </ForecastPage>
+    </RoutePage>
   );
 }

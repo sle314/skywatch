@@ -91,27 +91,27 @@ describe("compareOpening", () => {
         start: "2026-12-19",
         list: { id: "l", stamp: listStamp(list), tiedStart: "2026-12-19" },
       },
-      href: "/?date=2026-12-19",
+      href: "/compare?date=2026-12-19",
     });
     // A copy: changing the trip never changes the list.
     expect(opened.trip.cities[1]).not.toBe(list.cities[1]);
   });
 
   it("opens a list without a first day on the comparison's own day", () => {
-    expect(compareOpening({ ...list, start: undefined }, today).href).toBe("/");
+    expect(compareOpening({ ...list, start: undefined }, today).href).toBe("/compare");
   });
 
   it("keeps a first day within the forecast as it is", () => {
     const opened = compareOpening({ ...list, start: "2026-12-25" }, today);
     expect(opened.trip.start).toBe("2026-12-25");
-    expect(opened.href).toBe("/?date=2026-12-25");
+    expect(opened.href).toBe("/compare?date=2026-12-25");
   });
 
   it("shows the first day of a list without days, which keeps none as its trip's", () => {
     // A route saved from a departure whose places are all reached on the day it leaves.
     const opened = compareOpening({ ...list, cities: [lisbon, oslo], start: "2026-12-25" }, today);
     expect(opened.trip.start).toBeUndefined();
-    expect(opened.href).toBe("/?date=2026-12-25");
+    expect(opened.href).toBe("/compare?date=2026-12-25");
   });
 });
 

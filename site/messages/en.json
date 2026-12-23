@@ -1,7 +1,7 @@
 {
   "site": {
     "name": "Skywatch",
-    "description": "Compare the coming days' weather, five times a day, for every place you care about, and along the drive between them.",
+    "description": "The weather along your drive, at the hour you reach each town, and the coming days for every place you care about, five times a day.",
     "privacy": "Privacy"
   },
   "theme": {
@@ -28,6 +28,7 @@
     "lists": "Lists"
   },
   "pages": {
+    "compare": "Compare cities",
     "city": "Single city",
     "route": "Route forecast",
     "privacy": "Privacy",
@@ -35,7 +36,7 @@
   },
   "forecast": {
     "loading": "Loading your cities",
-    "compareTitle": "All cities",
+    "compareTitle": "Compare cities",
     "compareSubtitle": "{count, plural, =0 {Add a city to compare forecasts} one {# location on the same day} other {# locations on the same day}}",
     "cityTitle": "{name}",
     "citySubtitle": "{coordinates} · {country}",

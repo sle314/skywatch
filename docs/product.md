@@ -16,9 +16,100 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 
 ## What it does
 
-- **Compare cities** (the start page, `/`): every city's forecast for the same day, stepping
-  a day at a time. The day is in the address (`?date=2026-12-20`) so it can be shared; a
-  date further out than the chosen number of days raises it to reach the date. Each place can
+- **Route forecast** (the start page, `/`): the weather along a drive. Choose a start, a
+  destination and optionally a place to pass, the departure (the next full hour by default;
+  optional: without one the route is its list of towns, with no times, and its graph the weather now) and how far apart
+  the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
+  (one when passing a via place) show as routes to choose from, in a row (distance, driving time, the roads that set each
+  apart, the countries crossed);
+  for the chosen one, a town about every N km is listed (within 25% of it, a bigger town a
+  little further preferred over a small one on the mark, a km mark where none is near; never
+  closer than a third of N to the via place or the end) with the time the car gets
+  there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
+  or the chance left out where the forecast gives none).
+  Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
+  a small strip under its heading: its stops' temperature as a line over their rain as bars
+  (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
+  out, summed up beneath in a line or two ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
+  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). The whole trip is in the
+  address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
+  trip is kept between views and visits, like the cities (a departure already past moves to
+  the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
+  comes back in the form, "Not searched yet", until Find routes, as only that or a link with
+  the places searches routes. New trip starts over. The settings span the top of the page and
+  the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold
+  into one line telling the trip searched ("Zagreb → Lisbon · Sat, Dec 19, 10:00 · 8 h a day · a
+  town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
+  which also keep it open as routes load, after a reload too), which Edit opens again and closes;
+  they stay open on an empty page, while searching
+  and after a failed search, and stay open once found when entered during the search. Save as city list, in the row beside the routes, keeps the named towns (not km
+  marks) as a city list, each place on the day it is reached in the viewer's calendar and the
+  departure date as its first day (without a departure, on its day of driving: all on day 1
+  when driven without stops); Open in Compare cities then loads it as the cities, on that
+  first day, as opening it from the Lists page would; a place reached past day 100 goes on day 100.
+  A route of more than 250 towns can't be saved (choose a wider spacing).
+- **Route graph** (in the route view, behind Whole route in the row beside the routes, closed until
+  opened; it says when the forecast is still loading or holds none of the trip's days): above the stops,
+  the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
+  where each night is a narrow band named for its town and, driving without stops, midnight
+  starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
+  ending "; forecast until Lyon" when the forecast stops short of the trip's end, and "; 2 stops
+  without a forecast" when stops before that are left off, speaking then only for the stops
+  shown; never saying dry while a stop's rain amount is unknown), and "Show as
+  table" lists the same figures per stop. Without a departure it shows each stop's weather for
+  the current hour along a km axis (each town named with its km from the start), from today's
+  forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
+  the wettest stop without an hour; the table gives each stop's km instead of its arrival.
+- **When to leave** (in the route view, in the row beside the routes, working once the stops are
+  listed; pressed again, it closes the advice): "When to leave?" asks for the
+  whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00
+  to 20:00 on each day whose whole trip (with its days of driving) the forecast holds, by the
+  weather on the way: rain weighed by its chance (by its amount alone where the forecast gives
+  no chance), snow and freezing rain counting double, storms, strong wind and fog added, each
+  stop for the driving time it stands for. It names the best departure (the earlier on a tie),
+  the best on each of the next two other days, and where the departure set ranks, or that it is
+  the best, or about as good (close to the best and the same word on its weather), or that its trip runs
+  past the forecast or reaches an hour the forecast leaves out or gives no rain amount for,
+  which no departure is compared on; "Leave then" sets that departure.
+  Without a departure, the same advice without a rank. Nothing is asked until pressed.
+- **Driving per day** (in the route view): without it, arrivals assume driving without stops. List
+  the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
+  later days, say 4 h, then 8 h a day): each night is at a town: the last one reached within
+  the day's hours and a tenth, when at least halfway through them (or within its last hour);
+  else the first one after, within half the day's hours more; only with no town that near, at
+  the last km mark within the hours (the next stop when there is none). The night is spent
+  there, and the next day leaves at the departure's time of day, or on arrival if a
+  long stretch such as a ferry gets in later. The stops are split into a section per day
+  ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
+  wide enough and stacked on phones, each with its from → to, km and driving time, the times it
+  leaves and arrives, its hours, and "Night in Lyon" with the next morning's departure at its
+  foot; the next day opens at that night's stop. Rows show the date where it changes within a
+  day (one day without nights is one list, as before, under a slim header with its driving
+  and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the
+  other days keep theirs, and day 14, the last the address keeps, sets every day after it
+  (later days show "8 h, as day 14"); on a one-day or non-stop trip the input sets every day,
+  and blank drives without stops. The hours are in the address, written after a short pause
+  in typing, on leaving the hours or pressing Enter (a day left blank is dropped on leaving
+  the settings' editor, and puts its hours back in a day's header), and the settings say how many days the trip takes past those listed
+  ("then 8 h a day, 2 more days").
+- **Chosen nights** (in the route view): each town, stop on the way or chosen place in the stops has a
+  moon button to spend the night there, and "Add a night at…" searches a place not listed. A
+  day ends at the next chosen night when it is within 16 h of driving, even past the day's
+  hours; a night further off leaves the day as the hours make it, and the hours split the rest
+  (without hours, the trip drives on between the nights). The day's footer, and its row in the
+  settings ("Ends at Lyon: 7 h 40 min"), offer to remove it, and a day that drives to it more
+  than a tenth past its hours (past 16 h without hours) says so ("Long day: 9 h 10 min
+  driving"). Nights are kept by place in the address (a `night=`
+  each, up to 14), so they hold across spacings, route alternatives, a stop on the way added
+  and a swap, and are dropped for a new start or destination; a place found by search beside a
+  town of its name is that town, one no stop stands for gets a stop of its own, and one more
+  than 25 km off the route, or within 10 km of its start or end, ends no day and says why.
+  The driving note names them ("Nights at Lyon; otherwise drives 8 h a day…"), and a saved
+  list puts each place on the day it is reached with them. No route search is made for any of
+  this.
+- **Compare cities** (`/compare`; the start page before the route view, so an old link with a
+  day opens it): every city's forecast for the same day, stepping a day at a time. The day is
+  in the address (`?date=2026-12-20`) so it can be shared; a date further out than the chosen number of days raises it to reach the date. Each place can
   be set to a day of the trip ("Choose days", then "Visit on" per row), counted from the
   stepper's day, so stepping moves the whole trip; a place whose day lies past its forecast
   says "No forecast yet" and keeps its day. "Same day for all" clears the days.
@@ -75,96 +166,5 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   change. Lists held for an account out of reach can't be edited. Signed in, Move to my account and
   the notes on lists held or moved for the account are here too. The page reads the lists again
   each time it shows, so a list saved elsewhere appears on coming back.
-- **Route forecast** (`/route`): the weather along a drive. Choose a start, a destination and
-  optionally a place to pass, the departure (the next full hour by default; optional: without
-  one the route is its list of towns, with no times, and its graph the weather now) and how far apart
-  the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
-  (one when passing a via place) show as routes to choose from, in a row (distance, driving time, the roads that set each
-  apart, the countries crossed);
-  for the chosen one, a town about every N km is listed (within 25% of it, a bigger town a
-  little further preferred over a small one on the mark, a km mark where none is near; never
-  closer than a third of N to the via place or the end) with the time the car gets
-  there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
-  or the chance left out where the forecast gives none).
-  Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
-  a small strip under its heading: its stops' temperature as a line over their rain as bars
-  (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
-  out, summed up beneath in a line or two ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
-  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). The whole trip is in the
-  address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
-  trip is kept between views and visits, like the cities (a departure already past moves to
-  the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
-  comes back in the form, "Not searched yet", until Find routes, as only that or a link with
-  the places searches routes. New trip starts over. The settings span the top of the page and
-  the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold
-  into one line telling the trip searched ("Zagreb → Lisbon · Sat, Dec 19, 10:00 · 8 h a day · a
-  town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
-  which also keep it open as routes load, after a reload too), which Edit opens again and closes;
-  they stay open on an empty page, while searching
-  and after a failed search, and stay open once found when entered during the search. Save as city list, in the row beside the routes, keeps the named towns (not km
-  marks) as a city list, each place on the day it is reached in the viewer's calendar and the
-  departure date as its first day (without a departure, on its day of driving: all on day 1
-  when driven without stops); Open in Compare cities then loads it as the cities, on that
-  first day, as opening it from the Lists page would; a place reached past day 100 goes on day 100.
-  A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Route graph** (on `/route`, behind Whole route in the row beside the routes, closed until
-  opened; it says when the forecast is still loading or holds none of the trip's days): above the stops,
-  the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
-  where each night is a narrow band named for its town and, driving without stops, midnight
-  starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
-  ending "; forecast until Lyon" when the forecast stops short of the trip's end, and "; 2 stops
-  without a forecast" when stops before that are left off, speaking then only for the stops
-  shown; never saying dry while a stop's rain amount is unknown), and "Show as
-  table" lists the same figures per stop. Without a departure it shows each stop's weather for
-  the current hour along a km axis (each town named with its km from the start), from today's
-  forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
-  the wettest stop without an hour; the table gives each stop's km instead of its arrival.
-- **When to leave** (on `/route`, in the row beside the routes, working once the stops are
-  listed; pressed again, it closes the advice): "When to leave?" asks for the
-  whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00
-  to 20:00 on each day whose whole trip (with its days of driving) the forecast holds, by the
-  weather on the way: rain weighed by its chance (by its amount alone where the forecast gives
-  no chance), snow and freezing rain counting double, storms, strong wind and fog added, each
-  stop for the driving time it stands for. It names the best departure (the earlier on a tie),
-  the best on each of the next two other days, and where the departure set ranks, or that it is
-  the best, or about as good (close to the best and the same word on its weather), or that its trip runs
-  past the forecast or reaches an hour the forecast leaves out or gives no rain amount for,
-  which no departure is compared on; "Leave then" sets that departure.
-  Without a departure, the same advice without a rank. Nothing is asked until pressed.
-- **Driving per day** (on `/route`): without it, arrivals assume driving without stops. List
-  the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
-  later days, say 4 h, then 8 h a day): each night is at a town: the last one reached within
-  the day's hours and a tenth, when at least halfway through them (or within its last hour);
-  else the first one after, within half the day's hours more; only with no town that near, at
-  the last km mark within the hours (the next stop when there is none). The night is spent
-  there, and the next day leaves at the departure's time of day, or on arrival if a
-  long stretch such as a ferry gets in later. The stops are split into a section per day
-  ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
-  wide enough and stacked on phones, each with its from → to, km and driving time, the times it
-  leaves and arrives, its hours, and "Night in Lyon" with the next morning's departure at its
-  foot; the next day opens at that night's stop. Rows show the date where it changes within a
-  day (one day without nights is one list, as before, under a slim header with its driving
-  and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the
-  other days keep theirs, and day 14, the last the address keeps, sets every day after it
-  (later days show "8 h, as day 14"); on a one-day or non-stop trip the input sets every day,
-  and blank drives without stops. The hours are in the address, written after a short pause
-  in typing, on leaving the hours or pressing Enter (a day left blank is dropped on leaving
-  the settings' editor, and puts its hours back in a day's header), and the settings say how many days the trip takes past those listed
-  ("then 8 h a day, 2 more days").
-- **Chosen nights** (on `/route`): each town, stop on the way or chosen place in the stops has a
-  moon button to spend the night there, and "Add a night at…" searches a place not listed. A
-  day ends at the next chosen night when it is within 16 h of driving, even past the day's
-  hours; a night further off leaves the day as the hours make it, and the hours split the rest
-  (without hours, the trip drives on between the nights). The day's footer, and its row in the
-  settings ("Ends at Lyon: 7 h 40 min"), offer to remove it, and a day that drives to it more
-  than a tenth past its hours (past 16 h without hours) says so ("Long day: 9 h 10 min
-  driving"). Nights are kept by place in the address (a `night=`
-  each, up to 14), so they hold across spacings, route alternatives, a stop on the way added
-  and a swap, and are dropped for a new start or destination; a place found by search beside a
-  town of its name is that town, one no stop stands for gets a stop of its own, and one more
-  than 25 km off the route, or within 10 km of its start or end, ends no day and says why.
-  The driving note names them ("Nights at Lyon; otherwise drives 8 h a day…"), and a saved
-  list puts each place on the day it is reached with them. No route search is made for any of
-  this.
 - **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
 - Works on phones (the city panel slides in from the side), in light and dark themes.

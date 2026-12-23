@@ -78,7 +78,7 @@ async function expectOneRow(page: Page) {
 
 test("the nav reaches the saved lists from every view", async ({ page }) => {
   await fakeOpenMeteo(page);
-  for (const path of ["/", "/city", "/route"]) {
+  for (const path of ["/compare", "/city", "/"]) {
     await page.goto(path);
     await nav(page).getByRole("link", { name: messages.views.lists }).click();
     await expect(page).toHaveURL(/\/lists$/);
@@ -107,7 +107,7 @@ test("shows each saved list, opens one in Compare cities and deletes one", async
   await expect(page.getByText("Deleted Home")).toBeVisible();
 
   await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
-  await expect(page).toHaveURL(/\/\?date=2026-12-21$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-21$/);
   const rows = page.getByRole("main").getByRole("listitem");
   await expect(
     rows.filter({ hasText: "Oslo" }).getByRole("heading", { name: /Day 3/ }),
@@ -126,7 +126,7 @@ test("opens a list without days on Compare's own day", async ({ page }) => {
   await withLists(page, [home]);
   await page.goto("/lists");
   await page.getByRole("button", { name: "Open Home in Compare cities" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/compare$/);
   await expect(page.getByText("1 location on the same day")).toBeVisible();
 });
 
@@ -141,7 +141,7 @@ test("opens a round trip as a route turning back at its farthest place", async (
   // Nowhere to go but back where it started: no route.
   await expect(page.getByRole("button", { name: "Open Stay as a route" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open Loop as a route" }).click();
-  await expect(page).toHaveURL(/\/route\?from=Oslo/);
+  await expect(page).toHaveURL(/\/\?from=Oslo/);
   const address = new URL(page.url()).searchParams;
   expect(address.get("via")).toMatch(/^Lisbon,/);
   expect(address.get("to")).toMatch(/^Oslo,/);
@@ -196,7 +196,7 @@ for (const width of [640, 768, 1024]) {
     await page.goto("/lists");
     await expectOneRow(page);
     // Compare cities puts the nav beside the cities from 768 px.
-    await page.goto("/");
+    await page.goto("/compare");
     await expectOneRow(page);
   });
 }
@@ -208,7 +208,7 @@ for (const [width, beside] of [
   test(`keeps Compare's Days slider whole at ${width} px`, async ({ page }) => {
     await fakeOpenMeteo(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/compare");
     const slider = page.getByRole("slider").filter({ visible: true });
     const bar = nav(page).locator("xpath=../..");
     await expectInside(slider, bar);
@@ -339,7 +339,7 @@ test("keeps an edited draft when leaving the editor by any way", async ({ page }
 
   // To Compare and back.
   await nav(page).getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.goBack();
   await expect(nameField(page)).toHaveValue("Holiday");
 
@@ -352,9 +352,9 @@ test("keeps an edited draft when leaving the editor by any way", async ({ page }
 
   // Through every other view, so Next drops the Lists page, and back.
   for (const [view, path] of [
-    [messages.views.compare, /\/(\?.*)?$/],
+    [messages.views.compare, /\/compare(\?.*)?$/],
     [messages.views.city, /\/city/],
-    [messages.views.route, /\/route/],
+    [messages.views.route, /\/(\?.*)?$/],
   ] as const) {
     await nav(page).getByRole("link", { name: view }).click();
     await expect(page).toHaveURL(path);
@@ -452,7 +452,7 @@ test("has nothing to update right after opening a list whose first day is past",
   await withLists(page, [{ ...trip, start: "2026-12-01" }]);
   await page.goto("/lists");
   await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
-  await expect(page).toHaveURL(/\/\?date=2026-12-19$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-19$/);
   await saveButton(page).click();
   await expect(save(page).getByRole("button", { name: "Update “Trip”" })).toBeDisabled();
 });
@@ -464,7 +464,7 @@ test("warns before an update replaces a change made to the list since it was ope
   await withLists(page, [trip]);
   await page.goto("/lists");
   await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
-  await expect(page).toHaveURL(/\?date=2026-12-21$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-21$/);
 
   // The list changes on the Lists page while it is open in Compare.
   await nav(page).getByRole("link", { name: messages.views.lists }).click();
@@ -499,7 +499,7 @@ test("reads the list again on Update, asking before replacing a change made sinc
   await withLists(page, [trip]);
   await page.goto("/lists");
   await page.getByRole("button", { name: "Open Trip in Compare cities" }).click();
-  await expect(page).toHaveURL(/\?date=2026-12-21$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-21$/);
   await page
     .locator("aside")
     .filter({ visible: true })

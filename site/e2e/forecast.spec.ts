@@ -12,7 +12,7 @@ async function addCity(page: Page, query: string, label: string) {
 
 test("compares added cities day by day", async ({ page }) => {
   await fakeOpenMeteo(page);
-  await page.goto("/");
+  await page.goto("/compare");
   await expect(page.getByRole("heading", { name: messages.forecast.compareTitle })).toBeVisible();
   await expect(page.getByText(messages.forecast.noCities)).toBeVisible();
 
@@ -27,14 +27,14 @@ test("compares added cities day by day", async ({ page }) => {
 
   await page.getByRole("button", { name: messages.forecast.nextDay }).click();
   await expect(page.getByRole("heading", { name: "Sunday" })).toBeVisible();
-  await expect(page).toHaveURL(/\?date=2026-12-20$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-20$/);
   await expect(rows.filter({ hasText: "Lisbon" }).getByText("Slight rain").first()).toBeVisible();
 
   // The fixtures hold four days, so the fifth has no forecast yet.
   // Each step counts on from the address's date, so wait for it before the next.
   for (const date of ["2026-12-21", "2026-12-22", "2026-12-23"]) {
     await page.getByRole("button", { name: messages.forecast.nextDay }).click();
-    await expect(page).toHaveURL(new RegExp(`\\?date=${date}$`));
+    await expect(page).toHaveURL(new RegExp(`\\/compare\\?date=${date}$`));
   }
   await expect(page.getByText("No forecast yet for Wed, Dec 23")).toHaveCount(2);
 
@@ -69,7 +69,7 @@ test("shows one city's days and a day's hours", async ({ page }) => {
 test("reorders, reverses and removes cities", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon, oslo]);
-  await page.goto("/");
+  await page.goto("/compare");
   const names = desktop(page).getByRole("listitem");
   await expect(names).toHaveText([/Lisbon/, /Oslo/]);
 
@@ -106,7 +106,7 @@ test("saves the cities as a list, updates it, and deletes it from the Lists page
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon, oslo]);
   page.on("dialog", (dialog) => dialog.accept());
-  await page.goto("/");
+  await page.goto("/compare");
 
   const dialog = await openSave(page);
   // Accounts are off in e2e: the header says no one is signed in, so the lists are this
@@ -154,7 +154,7 @@ test("visits each place on its own day of the trip", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon, oslo]);
   page.on("dialog", (dialog) => dialog.accept());
-  await page.goto("/");
+  await page.goto("/compare");
   const rows = page.getByRole("main").getByRole("listitem");
   const lisbonRow = rows.filter({ hasText: "Lisbon" });
   const osloRow = rows.filter({ hasText: "Oslo" });
@@ -172,7 +172,7 @@ test("visits each place on its own day of the trip", async ({ page }) => {
   // Two days on, Oslo's day is past the four the fixture holds.
   await page.getByRole("button", { name: messages.forecast.nextDay }).click();
   await page.getByRole("button", { name: messages.forecast.nextDay }).click();
-  await expect(page).toHaveURL(/\?date=2026-12-21$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-21$/);
   await expect(osloRow.getByText("No forecast yet for Wed, Dec 23")).toBeVisible();
   await expect(lisbonRow.getByText("Thunderstorm").first()).toBeVisible();
 
@@ -191,7 +191,7 @@ test("visits each place on its own day of the trip", async ({ page }) => {
   await page.goto("/lists");
   await expect(page.getByText("2 locations over 3 days · Lisbon → Oslo")).toBeVisible();
   await page.getByRole("button", { name: "Open Days in Compare cities" }).click();
-  await expect(page).toHaveURL(/\?date=2026-12-21$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-21$/);
   await expect(page.getByRole("heading", { name: "Monday" })).toBeVisible();
   await expect(osloRow.getByRole("heading", { name: /Day 3 · Wed, Dec 23/ })).toBeVisible();
 
@@ -215,7 +215,7 @@ test("visits each place on its own day of the trip", async ({ page }) => {
 test("raises the forecast days to reach a date in the address", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon]);
-  await page.goto("/?date=2026-12-31");
+  await page.goto("/compare?date=2026-12-31");
   await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
   await expect(page.getByText("13d", { exact: true })).toBeVisible();
 });
@@ -223,7 +223,7 @@ test("raises the forecast days to reach a date in the address", async ({ page })
 test("keeps a date in the address reached after Days is lowered", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon]);
-  await page.goto("/?date=2026-12-31");
+  await page.goto("/compare?date=2026-12-31");
   const daysShown = page.getByText("13d", { exact: true }).filter({ visible: true });
   await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
   await expect(daysShown).toBeVisible();
@@ -239,7 +239,7 @@ test("keeps a date in the address reached after Days is lowered", async ({ page 
   await page.getByRole("link", { name: messages.views.city }).click();
   await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/\?date=2026-12-31$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-31$/);
   await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
   await expect(daysShown).toBeVisible();
 });
@@ -253,7 +253,7 @@ test("shows the same cities in every view", async ({ page }) => {
   // A view's link changes the page only once the next one is ready, and until then the panel
   // and its links are the old page's, so each switch waits for the address.
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await addCity(page, "Oslo", "Add Oslo, Norway");
   await expect(page.getByText("2 locations on the same day")).toBeVisible();
 
@@ -263,7 +263,7 @@ test("shows the same cities in every view", async ({ page }) => {
   await expect(desktop(page).getByText("2 locations")).toBeVisible();
 
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   // The panel lists Oslo on every view; its forecast's row is the comparison's own.
   await expect(
     page
@@ -292,7 +292,7 @@ test.describe("on a phone", () => {
 
   test("manages cities from the side panel", async ({ page }) => {
     await fakeOpenMeteo(page);
-    await page.goto("/");
+    await page.goto("/compare");
     await expect(desktop(page)).toBeHidden();
     await page.getByRole("button", { name: messages.cities.open }).click();
     const panel = page.getByRole("dialog", { name: messages.cities.title });

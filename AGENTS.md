@@ -1,9 +1,9 @@
 # Working on skywatch
 
-Skywatch shows the coming days' weather for many cities side by side, five times a day,
-from Open-Meteo's free forecast, and the weather along a driving route. It runs in the browser:
-the cities live in its `localStorage`, and so do saved city lists, except for a visitor signed
-in with Google, whose lists are kept in a Postgres database (Neon). The only server code is two
+Skywatch shows the weather along a driving route (its start page) and the coming days' weather
+for many cities side by side, five times a day, from Open-Meteo's free forecast. It runs in the
+browser: the cities live in its `localStorage`, and so do saved city lists, except for a visitor
+signed in with Google, whose lists are kept in a Postgres database (Neon). The only server code is two
 route handlers that call the routing and place services for the route forecast, Google sign-in
 (Auth.js at `/api/auth`) and the saved-list Server Actions (`accounts/list-actions.ts`), both
 working only when the account keys are set (see Accounts below). What

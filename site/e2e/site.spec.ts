@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { fakeOpenMeteo } from "./open-meteo";
+import { fakeRouteApi } from "./routes-api";
+
+const zagrebToLisbon =
+  "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
 
 test("switches theme", async ({ page }) => {
   await fakeOpenMeteo(page);
@@ -13,11 +17,46 @@ test("switches theme", async ({ page }) => {
   await expect(html).toHaveClass(/dark/);
 });
 
-test("the old comparison address leads to the start page", async ({ page }) => {
+test("the start page is the route view", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: messages.views.route })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("the route's old address leads to the start page with its trip", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`/route?${zagrebToLisbon}&depart=2026-12-20T12%3A00`);
+  await expect(page).toHaveURL(new RegExp(`/\\?${zagrebToLisbon}&depart=2026-12-20T12%3A00$`));
+  await expect(
+    page.getByRole("list", { name: messages.trip.routes, exact: true }).getByRole("button"),
+  ).toHaveCount(2);
+});
+
+test("an old comparison address with a day leads to Compare cities", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/?date=2026-12-20");
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-20$/);
+  await expect(page.getByRole("heading", { name: "Sunday" })).toBeVisible();
+});
+
+test("the comparison's oldest address leads to Compare cities", async ({ page }) => {
   await fakeOpenMeteo(page);
   await page.goto("/all-cities?date=2026-12-20");
-  await expect(page).toHaveURL(/\/\?date=2026-12-20$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-20$/);
   await expect(page.getByRole("heading", { name: "Sunday" })).toBeVisible();
+});
+
+test("the site's name leads to the start page", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/compare");
+  await page.getByRole("link", { name: messages.site.name }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
 });
 
 test("an unknown address shows the not-found page", async ({ page }) => {
@@ -29,7 +68,7 @@ test("an unknown address shows the not-found page", async ({ page }) => {
 test("without the account variables there is no sign-in", async ({ page, request }) => {
   await fakeOpenMeteo(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: messages.forecast.compareTitle })).toBeVisible();
+  await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /Change theme/ })).toBeVisible();
   await expect(page.getByRole("button", { name: messages.account.signIn })).toHaveCount(0);
   for (const path of ["session", "providers", "signin", "error"]) {
@@ -42,7 +81,7 @@ test("without the account variables a sign-in error in the address shows nothing
 }) => {
   await fakeOpenMeteo(page);
   await page.goto("/?error=OAuthCallbackError");
-  await expect(page.getByRole("heading", { name: messages.forecast.compareTitle })).toBeVisible();
+  await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
   await expect(page.getByText(messages.account.signInFailed)).toHaveCount(0);
 });
 

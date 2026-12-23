@@ -6,7 +6,7 @@ import { fakeRouteApi } from "./routes-api";
 
 const trip = messages.trip;
 const sharedTrip =
-  "/route?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
+  "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
 
 async function choose(page: Page, field: string, query: string, label: string) {
   await page.getByRole("searchbox", { name: field }).fill(query);
@@ -41,7 +41,7 @@ const daySections = (page: Page) => stopsRegion(page).getByRole("region");
 test("finds routes and shows the weather at each town on the way", async ({ page }) => {
   const openMeteo = await fakeOpenMeteo(page);
   const calls = await fakeRouteApi(page);
-  await page.goto("/route");
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: trip.title, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: messages.views.route })).toHaveAttribute(
     "aria-current",
@@ -127,7 +127,7 @@ test("finds routes and shows the weather at each town on the way", async ({ page
 test("folds the settings into one line once routes are found", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
-  await page.goto("/route");
+  await page.goto("/");
   const settings = page.getByRole("region", { name: trip.settings });
   const edit = page.getByRole("button", { name: trip.editTrip });
   await expect(settings).toBeVisible();
@@ -187,13 +187,13 @@ test("leaves the focus be when the route view shows again", async ({ page }) => 
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   const edit = page.getByRole("button", { name: trip.editTrip });
   await edit.focus();
   // Hidden with the view while it holds the focus, Edit hasn't left the page.
   await page.goBack();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.goForward();
   await expect(edit).toBeVisible();
   await page.evaluate(
@@ -222,7 +222,7 @@ test("puts focus on the routes when Edit or a tool beside them goes with them", 
       window.history.pushState(
         null,
         "",
-        "/route?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
+        "/?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
       ),
     );
     await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
@@ -382,7 +382,7 @@ test("puts focus on the routes when the advice closes with When to leave?", asyn
     window.history.pushState(
       null,
       "",
-      "/route?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
+      "/?from=Lisbon%2CPortugal%2C38.71667%2C-9.13333&to=Zagreb%2CCroatia%2C45.81444%2C15.97798",
     ),
   );
   await expect(page.getByRole("status").filter({ hasText: trip.findingRoutes })).toBeVisible();
@@ -804,7 +804,7 @@ test("keeps the trip when switching views and between visits", async ({ page }) 
   const address = page.url();
 
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   await expect(page).toHaveURL(address);
   await expect(routeCards(page)).toHaveCount(2);
@@ -817,11 +817,11 @@ test("keeps the trip when switching views and between visits", async ({ page }) 
   await expect(stops(page)).toHaveCount(55);
   expect(calls.routes).toBe(2);
   // A kept trip coming back without them waits for Find routes, its places in the fields.
-  await page.goto("/route");
+  await page.goto("/");
   await expect(page.getByRole("main").getByText("Zagreb, Croatia")).toBeVisible();
   await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toBeVisible();
   await expect(page.getByText(trip.notSearched)).toBeVisible();
-  await expect(page).toHaveURL(/\/route$/);
+  await expect(page).toHaveURL(/\/$/);
   expect(calls.routes).toBe(2);
   await page.getByRole("button", { name: trip.find }).click();
   await expect(page).toHaveURL(address);
@@ -857,7 +857,7 @@ test("keeps each tab's own trip when switching views", async ({ page, context })
   await expect(summaryLine(other)).toContainText("a town every 200 km");
 
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   await expect(page).toHaveURL(/from=Zagreb/);
   await expect(page).not.toHaveURL(/spacing=200/);
@@ -873,7 +873,7 @@ test("keeps a shared link just opened over an older trip", async ({ page }) => {
   await expect(summaryLine(page)).toContainText("a town every 200 km");
 
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   await expect(page).toHaveURL(/spacing=200/);
   await expect(summaryLine(page)).toContainText("a town every 200 km");
@@ -888,7 +888,7 @@ test("starts over with New trip", async ({ page }) => {
 
   await openSettings(page);
   await page.getByRole("button", { name: trip.newTrip }).click();
-  await expect(page).toHaveURL(/\/route$/);
+  await expect(page).toHaveURL(/\/$/);
   // New trip goes away with the trip, so focus goes to the Start search.
   await expect(page.getByRole("searchbox", { name: trip.startSearch })).toBeFocused();
   await expect(summaryLine(page)).toHaveCount(0);
@@ -926,7 +926,7 @@ test("saves the route as a city list, each place on the day it is reached", asyn
   // Leaving Sat 10:00, the stops after midnight in Zagreb are reached on Sunday.
   await saveRoute(page);
   await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
-  await expect(page).toHaveURL(/\/\?date=2026-12-19$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-19$/);
   await expect(page.getByRole("heading", { name: "Saturday" })).toBeVisible();
   // The comparison's rows, each headed by its day; the side panel lists the places too.
   const rows = page
@@ -970,7 +970,7 @@ test("opens an untimed route's list in Compare with nothing to update", async ({
   await saveRoute(page);
   await page.goto("/lists");
   await page.getByRole("button", { name: "Open Zagreb → Lisbon in Compare cities" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/compare$/);
   const aside = page.locator("aside").filter({ visible: true });
   await aside.getByRole("button", { name: messages.savedLists.saveButton }).click();
   const save = page.getByRole("dialog", { name: messages.savedLists.title });
@@ -994,7 +994,7 @@ test("opens a route saved 12 days ahead on its departure date", async ({ page })
 
   // The list saved first still opens, on its first day rather than today.
   await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
-  await expect(page).toHaveURL(/\/\?date=2026-12-31$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-31$/);
   await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
   const lisbonRow = page.getByRole("main").getByRole("listitem").filter({ hasText: "Lisbon" });
   await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Fri, Jan 1/ })).toBeVisible();
@@ -1025,7 +1025,7 @@ test("opens a saved route's list as a route, its days ending where the list's da
 
   await page.getByRole("link", { name: messages.views.lists }).click();
   await page.getByRole("button", { name: "Open Zagreb → Lisbon as a route" }).click();
-  await expect(page).toHaveURL(/\/route\?from=Zagreb/);
+  await expect(page).toHaveURL(/\/\?from=Zagreb/);
   const address = new URL(page.url()).searchParams;
   expect(address.get("to")).toMatch(/^Lisbon,/);
   expect(address.get("via")).toBeNull();
@@ -1096,7 +1096,7 @@ test("spreads the drive over days, with a night on the way at the end of each", 
 
   await saveRoute(page);
   await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
-  await expect(page).toHaveURL(/\/\?date=2026-12-19$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-19$/);
   const lisbonRow = page.getByRole("main").getByRole("listitem").filter({ hasText: "Lisbon" });
   await expect(lisbonRow.getByRole("heading", { name: /Day 4 · Tue, Dec 22/ })).toBeVisible();
 });
@@ -1310,14 +1310,14 @@ test("lets hours typed in a day's section before going back give way to a later 
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(daySections(page)).toHaveCount(3);
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   const day2 = daySections(page)
     .nth(1)
     .getByRole("textbox", { name: "Hours driven on day 2, in its section" });
   await day2.fill("4");
   await page.goBack();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.goForward();
   await expect(page).toHaveURL(/drive=8%2C4%2C8(&|$)/);
 
@@ -1337,16 +1337,16 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(stops(page)).toHaveCount(57);
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
   const day1 = (await openSettings(page)).getByRole("textbox", { name: "Hours driven on day 1" });
   await expect(day1).toHaveValue("8");
   await day1.fill("4");
   await page.goBack();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   // Neither the pause nor a blur on hiding the route writes and brings it back.
   await page.waitForTimeout(1_000);
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
 
   await page.goForward();
   await expect(day1).toHaveValue("4");
@@ -1638,13 +1638,13 @@ test("keeps places picked but not searched when the route page is dropped from m
 }) => {
   await fakeOpenMeteo(page);
   const calls = await fakeRouteApi(page);
-  await page.goto("/route");
+  await page.goto("/");
   await choose(page, trip.endSearch, "Lisbon", "Choose Lisbon, Portugal");
   // Client navigations through three other pages, so Next drops the route page.
   await page.getByRole("link", { name: messages.views.city }).click();
   await expect(page).toHaveURL(/\/city/);
   await page.getByRole("link", { name: messages.views.compare }).click();
-  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.site.privacy }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(

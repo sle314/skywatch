@@ -265,8 +265,8 @@ describe("opening a list as a route", () => {
   // 09:20 in the tests' own time zone: the route would leave at 10:00 by default.
   const now = new Date(2026, 11, 19, 9, 20);
   const routeOf = (href: string | null) => {
-    expect(href?.startsWith("/route?")).toBe(true);
-    return parseTrip(new URLSearchParams(href?.slice("/route?".length)));
+    expect(href?.startsWith("/?")).toBe(true);
+    return parseTrip(new URLSearchParams(href?.slice("/?".length)));
   };
   const names = (nights: { place: { name: string } }[]) => nights.map(({ place }) => place.name);
 

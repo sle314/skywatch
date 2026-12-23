@@ -52,7 +52,7 @@ export function compareOpening(list: SavedCityList, today: Date) {
   return {
     trip: tripOf(opened.cities, opened.start, tieTo(list, opened.start)),
     // Kept for a list without days too, where it is only the day to show.
-    href: dateHref("/", loadedStart(list, reachable) ?? null),
+    href: dateHref("/compare", loadedStart(list, reachable) ?? null),
   };
 }
 

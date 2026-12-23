@@ -10,8 +10,19 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/api/towns": ["./src/routing/data/towns.tsv"] },
   // provider.ts imports every adapter, so tracing would bundle the list with /api/routes too.
   outputFileTracingExcludes: { "/api/routes": ["./src/routing/data/towns.tsv"] },
-  // The comparison used to live here before it became the start page.
-  redirects: async () => [{ source: "/all-cities", destination: "/", permanent: true }],
+  // Old addresses: the comparison was the start page, and lived at /all-cities before that; the
+  // route had its own page. Next passes each one's query on. A day in the start page's address
+  // was only ever the comparison's, and is sent on for now only (307), as / is a live page.
+  redirects: async () => [
+    { source: "/route", destination: "/", permanent: true },
+    { source: "/all-cities", destination: "/compare", permanent: true },
+    {
+      source: "/",
+      has: [{ type: "query", key: "date" }],
+      destination: "/compare",
+      permanent: false,
+    },
+  ],
   // HSTS and a content security policy depend on the host, so they are set where it's hosted.
   headers: async () => [
     {
