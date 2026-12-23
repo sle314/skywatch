@@ -26,8 +26,10 @@ import {
   searchedNight,
   stopNight,
   stopRows,
+  townOpening,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
+import { placeKey } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
@@ -516,6 +518,14 @@ describe("stopRows", () => {
     expect(row).toMatchObject({ weather: null, note: "No forecast for this hour" });
   });
 
+  it("names each stop's town button for its forecast", () => {
+    expect(stopRows(stops, null, null, t).map((row) => row.townLabel)).toEqual([
+      "Forecast for Zagreb",
+      "Forecast for Km 150",
+      "Forecast for Ljubljana",
+    ]);
+  });
+
   it("shows no weather while the forecast loads", () => {
     const rows = stopRows(stops, times, null, t, "UTC");
     expect(rows.every((row) => row.weather === null && row.note === null)).toBe(true);
@@ -553,6 +563,78 @@ describe("driveNote", () => {
     );
     expect(driveNote([], ["Lyon"], departure, t, "UTC")).toBe(
       "Nights at Lyon; otherwise driving without stops, each day leaving at 08:00.",
+    );
+  });
+});
+
+describe("townOpening", () => {
+  const stop = (kind: Stop["kind"], name: string, km: number, seconds: number): Stop => ({
+    id: kind === "mark" ? `km-${km}` : kind,
+    kind,
+    name,
+    countryCode: "SI",
+    latitude: 46.05,
+    longitude: 14.5 + km / 1000,
+    km,
+    seconds,
+  });
+  const stops = [
+    stop("start", "Zagreb", 0, 0),
+    stop("mark", "", 255, 9000),
+    stop("town", "Ljubljana", 300, 4 * 3600),
+    stop("end", "Trieste", 400, 6 * 3600),
+  ];
+  const departure = Date.parse("2026-12-19T08:00:00Z");
+  // A night at Ljubljana, the third stop.
+  const times = stopTimes(driveDays(stops, [8], [2]), departure);
+
+  it("leaves the start at the departure, with no km or arrival to tell", () => {
+    expect(townOpening(stops[0] as Stop, 0, times, t, null)).toMatchObject({
+      km: null,
+      kmMark: false,
+      timed: null,
+      marks: [{ kind: "leave", at: departure }],
+      date: null,
+      reach: null,
+    });
+    expect(townOpening(stops[0] as Stop, 0, null, t, null)).toMatchObject({
+      km: null,
+      timed: null,
+      marks: [],
+    });
+  });
+
+  it("arrives at a night's stop and leaves it the next morning", () => {
+    const opening = townOpening(stops[2] as Stop, 2, times, t, null);
+    expect(opening.marks).toEqual([
+      { kind: "arrive", at: departure + 4 * 3_600_000 },
+      { kind: "leave", at: Date.parse("2026-12-20T08:00:00Z") },
+    ]);
+  });
+
+  it("marks nothing without a departure", () => {
+    expect(townOpening(stops[2] as Stop, 2, null, t, null)).toMatchObject({
+      marks: [],
+      timed: false,
+    });
+  });
+
+  it("opens a km mark at its own spot, named by its km", () => {
+    const opening = townOpening(stops[1] as Stop, 1, times, t, null);
+    expect(opening).toMatchObject({ km: 255, kmMark: true });
+    expect(opening.place).toEqual({
+      id: placeKey(stops[1] as Stop),
+      name: "Km 255",
+      country: "Slovenia",
+      latitude: 46.05,
+      longitude: 14.755,
+    });
+  });
+
+  it("keeps two trips' starts apart", () => {
+    const other = { ...(stops[0] as Stop), latitude: 45.8 };
+    expect(townOpening(other, 0, null, t, null).place.id).not.toBe(
+      townOpening(stops[0] as Stop, 0, null, t, null).place.id,
     );
   });
 });

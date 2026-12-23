@@ -1,3 +1,4 @@
+import type { TownMark, TownOpening } from "@/forecast/town-dialog.helpers";
 import type { Translate } from "@/i18n";
 import { clockTime, countryName, instantDay, listText } from "@/i18n/format";
 import type { Route, RoutingError, TownsSource } from "@/routing/types";
@@ -27,7 +28,7 @@ import {
   rainText,
   temperatureMark,
 } from "@/weather/describe";
-import type { Span } from "@/weather/open-meteo.helpers";
+import { placeKey, type Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 export type TripText = ConditionText &
@@ -50,6 +51,7 @@ export type TripText = ConditionText &
     | "trip.stops"
     | "trip.stopsSummary"
     | "trip.kmMark"
+    | "town.forecastFor"
     | "trip.kmFromStart"
     | "trip.beyond"
     | "trip.past"
@@ -345,6 +347,7 @@ export function stopRows(
   timeZone?: string,
 ) {
   return stops.map((stop, index) => {
+    const name = stopName(stop, t);
     const place = {
       id: stopRowId(stop, index),
       index,
@@ -353,7 +356,8 @@ export function stopRows(
         stop.kind === "via" ||
         stop.kind === "end" ||
         stop.kind === "night",
-      name: stopName(stop, t),
+      name,
+      townLabel: t("town.forecastFor", { place: name }),
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
     };
@@ -370,6 +374,41 @@ export function stopRows(
 }
 
 export type StopRow = ReturnType<typeof stopRows>[number];
+
+/** A stop opened in the town dialog: its forecast at its own spot, with when the car gets there
+ * and, at a night's stop, leaves the next morning; the start is only left, and has no km or
+ * arrival to tell. */
+export function townOpening(
+  stop: Stop,
+  index: number,
+  times: StopTimes | null,
+  t: TripText,
+  opener: HTMLElement | null,
+): TownOpening {
+  const arrival = times?.arrivals[index];
+  const leaves = times?.leaves[index];
+  const start = stop.kind === "start";
+  const marks: TownMark[] = [];
+  if (arrival !== undefined) marks.push({ kind: start ? "leave" : "arrive", at: arrival });
+  if (leaves != null) marks.push({ kind: "leave", at: leaves });
+  return {
+    // Stop ids repeat across trips ("start", "km-255"), and the forecast is kept by id.
+    place: {
+      id: placeKey(stop),
+      name: stopName(stop, t),
+      country: countryName(stop.countryCode),
+      latitude: stop.latitude,
+      longitude: stop.longitude,
+    },
+    km: start ? null : stop.km,
+    kmMark: stop.kind === "mark",
+    timed: start ? null : times !== null,
+    marks,
+    date: null,
+    reach: null,
+    opener,
+  };
+}
 
 /** "Drives 4 h, 8 h, 3 h a day, each day leaving at 08:00", led by the places of the chosen
  * nights that end a day (`nights`) when there are any; null when driving without stops. */

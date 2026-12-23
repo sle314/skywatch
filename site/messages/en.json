@@ -66,7 +66,18 @@
   "town": {
     "close": "Close",
     "forecastFor": "Forecast for {place}",
-    "hoursIn": "Hours are the town's clock as of today, {offset}"
+    "hoursIn": "Hours are the town's clock as of today, {offset}",
+    "km": "{km, number, integer} km from the start",
+    "kmMark": "A point on the route {km, number, integer} km from the start, no town near",
+    "noDeparture": "No departure set, so no arrival time",
+    "arrive": "Arrive {time}",
+    "leave": "Leave {time}",
+    "arriveOn": "You get here {day} at {time}",
+    "leaveOn": "You leave {day} at {time}",
+    "withLocal": "{time} ({local} local)",
+    "localTime": "{time} local",
+    "pastForecast": "{when}: no forecast that far yet",
+    "beforeForecast": "{when}, before this forecast's first day"
   },
   "day": {
     "snow": "Snow",

@@ -9,8 +9,8 @@ export type ForecastState = Loaded<PlaceForecast, "unavailable">;
 export function useForecast(city: City | null): ForecastState & { retry: () => void } {
   return useLoaded<PlaceForecast, "unavailable">(
     city?.id ?? null,
-    async () => {
-      const result = city ? await loadForecast(city) : null;
+    async (signal) => {
+      const result = city ? await loadForecast(city, { signal }) : null;
       return result?.ok ? result : { ok: false, error: "unavailable" };
     },
     { refreshMs: FRESH_MS },

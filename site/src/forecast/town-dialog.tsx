@@ -52,7 +52,10 @@ function TownDialogBody({ town }: { town: HeldOpening }) {
         <TownDialogHeading>
           <TownDialogTitle>{view.title}</TownDialogTitle>
           <TownDialogDescription>
-            <TownDialogLine>{view.country}</TownDialogLine>
+            {view.country && <TownDialogLine>{view.country}</TownDialogLine>}
+            {view.lines.map((line) => (
+              <TownDialogLine key={line}>{line}</TownDialogLine>
+            ))}
             {view.hoursNote && <TownDialogNote>{view.hoursNote}</TownDialogNote>}
           </TownDialogDescription>
         </TownDialogHeading>

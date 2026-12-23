@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { TownDialog } from "@/forecast/town-dialog";
 import { ViewSwitcher } from "@/layout/view-switcher";
 import { RouteTools } from "@/trip/route-tools";
 import { StopList } from "@/trip/stop-list";
@@ -37,6 +38,7 @@ export function TripWorkspace() {
           <StopList {...trip.stops} />
         </TripResults>
       </TripBody>
+      <TownDialog {...trip.town} />
     </TripLayout>
   );
 }

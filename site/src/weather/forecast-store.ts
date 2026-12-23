@@ -114,27 +114,43 @@ const GATHER_MS = 50;
 
 let gathering: {
   place: Place;
+  calledOff: AbortSignal;
   answer: (forecast: Fetched<PlaceForecast> | Promise<Fetched<PlaceForecast>>) => void;
 }[] = [];
 
+const CALLED_OFF: Fetched<never> = { ok: false, aborted: true };
+
 function askGathered() {
-  const asked = gathering;
+  // A place called off while gathering is not asked at all.
+  const asked = gathering.filter(({ calledOff, answer }) => {
+    if (calledOff.aborted) answer(CALLED_OFF);
+    return !calledOff.aborted;
+  });
   gathering = [];
-  const forecasts = fetchForecasts(asked.map(({ place }) => place));
+  const forecasts = fetchForecasts(
+    asked.map(({ place, calledOff }) => ({ ...place, signal: calledOff })),
+  );
   asked.forEach(({ answer }, index) => {
     answer(forecasts[index] ?? FAILED);
   });
 }
 
-const gathered = (place: Place) =>
+const gathered = (place: Place, calledOff: AbortSignal) =>
   new Promise<Fetched<PlaceForecast>>((answer) => {
     if (gathering.length === 0) setTimeout(askGathered, GATHER_MS);
-    gathering.push({ place, answer });
+    gathering.push({ place, calledOff, answer });
   });
 
-/** A place's whole forecast, asked together with the other places asked for at the same time. */
-export function loadForecast(place: Place, now = Date.now()): Promise<Fetched<PlaceForecast>> {
-  return whileFresh(cache, placeKey(place), now, () => gathered(place));
+/** A place's whole forecast, asked together with the other places asked for at the same time;
+ * called off, while it waits, once every caller still waiting for it has aborted its `signal`
+ * (a request shared with other places goes on while one of them is still wanted). */
+export function loadForecast(
+  place: Place,
+  { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
+): Promise<Fetched<PlaceForecast>> {
+  return whileFresh(cache, placeKey(place), now, (calledOff) => gathered(place, calledOff), {
+    signal,
+  });
 }
 
 /** The hourly forecast at the places along a route, shared and refreshed like a city's; called

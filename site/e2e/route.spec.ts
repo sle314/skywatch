@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { SHUT_GRACE_MS } from "../src/shared/open-picker";
 import { allForecastDays, routePlacesPerRequest } from "../src/weather/open-meteo.helpers";
-import { fakeOpenMeteo } from "./open-meteo";
+import { fakeOpenMeteo, lisbon, withCities } from "./open-meteo";
 import { type PickerSupport, stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -36,6 +36,9 @@ const stopsRegion = (page: Page) => page.getByRole("region", { name: trip.stops 
 
 /** Every row of every day, a night's stop counted again as the next day's first. */
 const stops = (page: Page) => stopsRegion(page).getByRole("listitem");
+
+/** A stop row's moon, which chooses its night; every row also holds its town's button. */
+const moon = /^Spend a night at /;
 
 /** The sections of a trip of more than one day; one day has none. */
 const daySections = (page: Page) => stopsRegion(page).getByRole("region");
@@ -1681,10 +1684,16 @@ test("chooses a night's town from the stops, each day ending there, and drops it
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(daySections(page)).toHaveCount(3);
   const byHours = [await nightLine(page, 0).textContent(), await nightLine(page, 1).textContent()];
-  // Only towns and places chosen get the button: not the start, the end or a km mark.
-  await expect(stops(page).first().getByRole("button")).toHaveCount(0);
-  await expect(stops(page).last().getByRole("button")).toHaveCount(0);
-  await expect(stops(page).filter({ hasText: "Km 255" }).getByRole("button")).toHaveCount(0);
+  // Only towns and places chosen get the moon: not the start, the end or a km mark; every row's
+  // name opens its forecast.
+  for (const row of [
+    stops(page).first(),
+    stops(page).last(),
+    stops(page).filter({ hasText: "Km 255" }),
+  ]) {
+    await expect(row.getByRole("button", { name: moon })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: /^Forecast for / })).toHaveCount(1);
+  }
 
   const city36 = page.getByRole("button", { name: "Spend a night at City 36" });
   await expect(city36).toHaveAttribute("aria-pressed", "false");
@@ -1723,7 +1732,11 @@ test("chooses a night's town from the stops, each day ending there, and drops it
   await settings.getByRole("textbox", { name: "Hours driven on day 1" }).fill("8");
   await expect(page).toHaveURL(/drive=8(&|$)/);
   await expect(nightLine(page, 0)).toHaveText(byHours[0] ?? "");
-  const later = daySections(page).nth(2).getByRole("listitem").nth(5).getByRole("button");
+  const later = daySections(page)
+    .nth(2)
+    .getByRole("listitem")
+    .nth(5)
+    .getByRole("button", { name: moon });
   const name = (await later.getAttribute("aria-label"))?.replace("Spend a night at ", "") ?? "";
   await later.click();
   await expect(page).toHaveURL(/night=/);
@@ -1750,11 +1763,11 @@ test("runs day 1 on to day 2's first town chosen as its night, warning of the lo
   ).toHaveCount(0);
   // Day 2 opens at day 1's night; its first town after that, past day 1's 8 h.
   const town = daySections(page).nth(1).getByRole("listitem").nth(1);
-  const name = (await town.getByRole("button").getAttribute("aria-label"))?.replace(
+  const name = (await town.getByRole("button", { name: moon }).getAttribute("aria-label"))?.replace(
     "Spend a night at ",
     "",
   );
-  await town.getByRole("button").click();
+  await town.getByRole("button", { name: moon }).click();
   await expect(nightLine(page, 0)).toHaveText(new RegExp(`^Night in ${name} · leaves `));
   await expect(
     daySections(page)
@@ -1770,7 +1783,11 @@ test("keeps both nights chosen with two quick clicks", async ({ page }) => {
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(daySections(page)).toHaveCount(3);
-  const later = daySections(page).nth(2).getByRole("listitem").nth(5).getByRole("button");
+  const later = daySections(page)
+    .nth(2)
+    .getByRole("listitem")
+    .nth(5)
+    .getByRole("button", { name: moon });
   const name = (await later.getAttribute("aria-label"))?.replace("Spend a night at ", "") ?? "";
   // The address takes a moment to follow each click; the second lands before the first is in.
   await page.route(/_rsc=/, async (route) => {
@@ -1883,4 +1900,226 @@ test("keeps places picked but not searched when the route page is dropped from m
   await page.getByRole("button", { name: trip.newTrip }).click();
   await expect(page.getByRole("main").getByText("Lisbon, Portugal")).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem("weather-trip-places"))).toBeNull();
+});
+
+test.describe("a stop's forecast in a dialog", () => {
+  /** A stop's town button; "City 4" is also the start of "City 40". */
+  const townButton = (scope: Page | Locator, name: string) =>
+    scope.getByRole("button", { name: `Forecast for ${name}`, exact: true });
+  const markedCards = (dialog: Locator) =>
+    dialog.getByRole("button", { name: /^Details for .*, (Arrive|Leave) / });
+  const literal = (text: string) => text.replace(/[()]/g, "\\$&");
+  /** A stop's time (Zagreb's, UTC+1) in the fixture's town clock (UTC+0), and the hour row it
+   * rounds to. */
+  const townClock = (time: string) => {
+    const [hours = 0, minutes = 0] = time.split(":").map(Number);
+    expect(minutes === 29 || minutes === 30, "pick another stop").toBe(false);
+    return {
+      local: `${String(hours - 1).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
+      hour: String(hours - 1 + (minutes >= 30 ? 1 : 0)).padStart(2, "0"),
+    };
+  };
+  /** The shown hour (table row or list item) carrying a mark's tag. */
+  const markedHour = (dialog: Locator, tag: string) =>
+    dialog
+      .getByRole("row")
+      .or(dialog.getByRole("listitem"))
+      .filter({ hasText: tag, visible: true });
+  /** Closed in the page, the dialog takes its history entry back a moment later. */
+  const entryGone = (page: Page) =>
+    expect.poll(() => page.evaluate(() => window.history.state?.townDialog)).toBeUndefined();
+  /** Its time comes first, so a tag that holds the same text can't stand in for it. */
+  const startsWith = (text: string) => new RegExp(`^\\s*${text}`);
+
+  test("opens a town's forecast with the hour the car gets there marked", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    const opener = townButton(page, "City 4");
+    const row = stops(page).filter({ has: opener });
+    const time = (await row.getByText(/^\d\d:\d\d$/).textContent()) ?? "";
+    const { local, hour } = townClock(time);
+    // Below the dialog's first screen, under the day's summaries, so the scroll shows.
+    expect(Number(hour)).toBeGreaterThanOrEqual(10);
+    const arrive = `Arrive ${time} (${local} local)`;
+    // Big enough to tap, the row no taller for it.
+    expect((await opener.boundingBox())?.height).toBeGreaterThanOrEqual(32);
+
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "City 4" });
+    await expect(dialog).toHaveAccessibleDescription(
+      new RegExp(`You get here \\w{3}, Dec \\d+ at ${literal(`${time} (${local} local)`)}`),
+    );
+    const card = dialog.getByRole("button", {
+      name: new RegExp(`^Details for .*, ${literal(arrive)}$`),
+    });
+    await expect(card).toHaveCount(1);
+    // The card's tag is short, in the town's clock alone, as its day is the town's; both
+    // clocks are in the lines above and on the hour.
+    await expect(dialog.getByText(`Arrive ${local} local`, { exact: true })).toBeVisible();
+    await card.click();
+    const marked = markedHour(dialog, arrive);
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveText(startsWith(`${hour}:00`));
+    await expect(marked).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await entryGone(page);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await opener.click();
+    await card.click();
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveJSProperty("tagName", "LI");
+    await expect(marked).toBeInViewport();
+  });
+
+  test("retries a stop's forecast, then marks the arrival", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon", failForecasts: true });
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await townButton(page, "City 4").click();
+    const dialog = page.getByRole("dialog", { name: "City 4" });
+    await expect(dialog.getByText(messages.forecast.loadFailed)).toBeVisible();
+
+    await page.unrouteAll({ behavior: "wait" });
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await dialog.getByRole("button", { name: messages.forecast.retry }).click();
+    await expect(dialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+    await expect(markedCards(dialog)).toHaveCount(1);
+  });
+
+  test("scrolls a phone's dialog to a later day's marked card", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&drive=8`);
+    await expect(daySections(page)).toHaveCount(3);
+    // The end, reached on the third day: its card is two cards down.
+    await stops(page)
+      .last()
+      .getByRole("button", { name: /^Forecast for / })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const card = dialog.getByRole("button", { name: /^Details for Dec 21, 2026, Arrive / });
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: messages.town.close })).toBeFocused();
+  });
+
+  test("opens the start without a km or arrival to tell", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=none`);
+    await townButton(page, "Zagreb").click();
+    const dialog = page.getByRole("dialog", { name: "Zagreb" });
+    await expect(dialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+    // Only its country, and the fixture's clock (UTC) noted.
+    await expect(dialog).toHaveAccessibleDescription(
+      `Croatia ${messages.town.hoursIn.replace("{offset}", "UTC")}`,
+    );
+  });
+
+  test("opens a km mark like a town", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await townButton(page, "Km 255").click();
+    const dialog = page.getByRole("dialog", { name: "Km 255" });
+    await expect(
+      dialog.getByText("A point on the route 255 km from the start, no town near"),
+    ).toBeVisible();
+  });
+
+  test("marks a night's leaving hour on the next morning", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&drive=8`);
+    await expect(daySections(page)).toHaveCount(3);
+    // The night's stop opens day 2, at the time it is left.
+    const night = daySections(page).nth(1).getByRole("listitem").first();
+    const time = (await night.getByText(/^\d\d:\d\d$/).textContent()) ?? "";
+    const { local, hour } = townClock(time);
+    await night.getByRole("button", { name: /^Forecast for / }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+    await expect(markedCards(dialog)).toHaveCount(2);
+    await expect(
+      dialog.getByRole("button", { name: /^Details for Dec 19, 2026, Arrive / }),
+    ).toHaveCount(1);
+    const leave = `Leave ${time} (${local} local)`;
+    const card = dialog.getByRole("button", { name: `Details for Dec 20, 2026, ${leave}` });
+    await card.click();
+    const marked = markedHour(dialog, leave);
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveText(startsWith(`${hour}:00`));
+  });
+
+  test("marks no hour without a departure", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(`${sharedTrip}&depart=none`);
+    await townButton(page, "City 4").click();
+    const dialog = page.getByRole("dialog", { name: "City 4" });
+    await expect(dialog.getByRole("button", { name: /^Details for Dec/ })).toHaveCount(4);
+    await expect(markedCards(dialog)).toHaveCount(0);
+    await expect(dialog).toHaveAccessibleDescription(new RegExp(messages.town.noDeparture));
+  });
+
+  test("keeps the dialog while the route goes, and doesn't bring it back", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await page.goto(sharedTrip);
+    await townButton(page, "City 4").click();
+    const dialog = page.getByRole("dialog", { name: "City 4" });
+    await expect(dialog).toBeVisible();
+
+    // The address loses its destination under the open dialog, as Back to it would.
+    const start = sharedTrip.slice(0, sharedTrip.indexOf("&to="));
+    await page.evaluate((url) => window.history.pushState(null, "", url), start);
+    await expect(townButton(page, "City 4")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.evaluate(() => window.history.back());
+    await expect(townButton(page, "City 4")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("closes the dialog when the page is left and shown again", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await withCities(page, [lisbon]);
+    // Reached in the app, so the route page is kept, hidden, while Compare shows.
+    await page.goto(sharedTrip);
+    await page.getByRole("link", { name: messages.views.compare }).click();
+    await expect(page).toHaveURL(/\/compare(\?.*)?$/);
+    await page.getByRole("link", { name: messages.views.route }).click();
+    await townButton(page, "City 4").click();
+    await expect(page.getByRole("dialog", { name: "City 4" })).toBeVisible();
+
+    // Past the dialog's own entry, as Back would close the dialog first.
+    await page.evaluate(() => window.history.go(-2));
+    await expect(page).toHaveURL(/\/compare(\?.*)?$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+    await expect(page.getByRole("dialog", { name: "Lisbon" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await entryGone(page);
+
+    await page.getByRole("link", { name: messages.views.route }).click();
+    await expect(townButton(page, "City 4")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // No scroll lock or inert marking left by a modal that went away with its page hidden.
+    const locks = await page.evaluate(() => [
+      document.documentElement.style.overflowY,
+      document.body.style.overflowY,
+    ]);
+    expect(locks).not.toContain("hidden");
+    await expect(page.locator("[data-base-ui-inert]")).toHaveCount(0);
+  });
 });

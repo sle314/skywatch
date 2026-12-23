@@ -28,7 +28,6 @@ import {
   StopCountry,
   StopItem,
   StopKm,
-  StopName,
   StopNote,
   StopPlace,
   StopRowDate,
@@ -41,6 +40,7 @@ import {
   StopsTitle,
   StopTime,
   StopWeather,
+  TownButton,
   TownsCredit,
   TownsSourceLink,
   WeatherFigure,
@@ -88,6 +88,7 @@ export function StopList({
   forecastLoading,
   forecastFailed,
   retryForecast,
+  openTown,
 }: {
   shown: boolean;
   loading: boolean;
@@ -118,6 +119,8 @@ export function StopList({
   forecastLoading: boolean;
   forecastFailed: boolean;
   retryForecast: () => void;
+  /** Opens the forecast of the stop at an index, focus going back to `opener` on close. */
+  openTown: (index: number, opener: HTMLElement) => void;
 }) {
   const t = useTranslations("trip");
   if (!shown) return null;
@@ -179,7 +182,12 @@ export function StopList({
                   {row.heading && <StopRowDate>{row.heading}</StopRowDate>}
                   {row.time && <StopTime>{row.time}</StopTime>}
                   <StopPlace>
-                    <StopName>{row.name}</StopName>
+                    <TownButton
+                      label={row.townLabel}
+                      onOpen={(button) => openTown(row.index, button)}
+                    >
+                      {row.name}
+                    </TownButton>
                     <StopCountry>{row.country}</StopCountry>
                     <StopKm>{row.km}</StopKm>
                     {row.night && (

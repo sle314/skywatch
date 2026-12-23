@@ -26,7 +26,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   little further preferred over a small one on the mark, a km mark where none is near; never
   closer than a third of N to the via place or the end) with the time the car gets
   there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
-  or the chance left out where the forecast gives none).
+  or the chance left out where the forecast gives none). Each stop's name opens its forecast in
+  a dialog, the Single city view with the hour the car gets there marked (and the next
+  morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in
+  the viewer's with the town's beside it when they differ.
   Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
   a small strip under its heading: its stops' temperature as a line over their rain as bars
   (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands

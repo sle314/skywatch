@@ -173,8 +173,28 @@ export function StopPlace({ children }: { children: ReactNode }) {
   return <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">{children}</span>;
 }
 
-export function StopName({ children }: { children: string }) {
-  return <span className="truncate text-sm font-medium">{children}</span>;
+/** The stop's name, which opens its forecast in a dialog: padded to 32 px tall to be easier to
+ * tap, the padding taken back by as much margin so the row doesn't move. */
+export function TownButton({
+  label,
+  onOpen,
+  children,
+}: {
+  label: string;
+  onOpen: (button: HTMLButtonElement) => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-haspopup="dialog"
+      onClick={(event) => onOpen(event.currentTarget)}
+      className="-my-1.5 truncate rounded-sm py-1.5 text-left text-sm font-medium underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:decoration-solid"
+    >
+      {children}
+    </button>
+  );
 }
 
 export function StopCountry({ children }: { children: string }) {

@@ -208,6 +208,38 @@ describe("fetchForecasts", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("calls off a waiting request once none of its places is wanted, not before", async () => {
+    // Three slow requests hold every slot, so the ones asked next wait.
+    const held: (() => void)[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      if (fetch.mock.calls.length <= 3) await new Promise<void>((resolve) => held.push(resolve));
+      return answer(url);
+    });
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const busy = [2, 3, 4].flatMap((latitude) => fetchForecasts([{ latitude, longitude: 15 }]));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    const [alone, shared, still] = [
+      new AbortController(),
+      new AbortController(),
+      new AbortController(),
+    ];
+    const [dropped] = fetchForecasts([{ latitude: 5, longitude: 15, signal: alone.signal }]);
+    const kept = fetchForecasts([
+      { latitude: 6, longitude: 15, signal: shared.signal },
+      { latitude: 7, longitude: 15, signal: still.signal },
+    ]);
+    alone.abort();
+    shared.abort();
+    expect(await dropped).toEqual({ ok: false, aborted: true });
+    for (const answerHeld of held) answerHeld();
+    await Promise.all([...busy, ...kept]);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(new URL(String(fetch.mock.calls[3]?.[0])).searchParams.get("latitude")).toBe(
+      "6.0000,7.0000",
+    );
+  });
+
   it("fails every place of a request that fails, and only those", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetch = vi.fn(async (url: string) =>

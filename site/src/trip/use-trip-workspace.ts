@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { browser } from "react-dom";
+import { useTownOpener } from "@/forecast/use-town-dialog";
 import { hourStart } from "@/shared/clock";
 import { type PickerOpener, pickerOpener } from "@/shared/open-picker";
 import { sliderValue } from "@/shared/slider-value";
@@ -56,6 +57,7 @@ import {
   stopRowId,
   stopRows,
   TOWNS_CREDITS,
+  townOpening,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
@@ -225,6 +227,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   };
   // The stop list's controls that drop a night go with it, so focus moves on once it lands.
   const nightFocus = useNightFocus(nights.length);
+  const town = useTownOpener();
   const toggleListedNight = (index: number) => {
     const stop = stops?.[index];
     if (stop && placed?.nights.includes(index)) nightFocus.focusAfter(stopRowId(stop, index));
@@ -413,6 +416,9 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
           )
         : null,
     },
+    // Outside the stop list, so an opening outlives the route going (the address changed under
+    // it) and never comes back open with the route.
+    town: { town: town.town, open: town.open, onClose: town.close, onClosed: town.closed },
     stops: {
       shown: route !== null,
       loading: towns.status === "loading",
@@ -442,6 +448,10 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,
+      openTown: (index: number, opener: HTMLElement) => {
+        const stop = stops?.[index];
+        if (stop) town.show(townOpening(stop, index, times, t, opener));
+      },
     },
   };
 }

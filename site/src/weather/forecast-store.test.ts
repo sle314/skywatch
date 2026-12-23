@@ -15,10 +15,13 @@ describe("loadForecast", () => {
     const fetch = vi.fn(async () => Response.json(lisbon));
     vi.stubGlobal("fetch", fetch);
     const place = { latitude: 1, longitude: 1 };
-    const [first, second] = await Promise.all([loadForecast(place, 0), loadForecast(place, 1)]);
+    const [first, second] = await Promise.all([
+      loadForecast(place, { now: 0 }),
+      loadForecast(place, { now: 1 }),
+    ]);
     expect(first.ok && second.ok).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
-    await loadForecast(place, FRESH_MS);
+    await loadForecast(place, { now: FRESH_MS });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -29,7 +32,7 @@ describe("loadForecast", () => {
     });
     vi.stubGlobal("fetch", fetch);
     const places = [3, 4, 5].map((latitude) => ({ latitude, longitude: 1 }));
-    const forecasts = await Promise.all(places.map((place) => loadForecast(place, 0)));
+    const forecasts = await Promise.all(places.map((place) => loadForecast(place, { now: 0 })));
     expect(forecasts.every((forecast) => forecast.ok)).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(new URL(String(fetch.mock.calls[0]?.[0])).searchParams.get("latitude")).toBe(
@@ -41,7 +44,33 @@ describe("loadForecast", () => {
     const fetch = vi.fn(async () => Response.json(lisbon));
     vi.stubGlobal("fetch", fetch);
     const near = [6.00001, 6.00002].map((latitude) => ({ latitude, longitude: 1 }));
-    await Promise.all(near.map((place) => loadForecast(place, 0)));
+    await Promise.all(near.map((place) => loadForecast(place, { now: 0 })));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing for a place called off while it gathers, and afresh when asked again", async () => {
+    const fetch = vi.fn(async () => Response.json(lisbon));
+    vi.stubGlobal("fetch", fetch);
+    const place = { latitude: 8, longitude: 8 };
+    const leaving = new AbortController();
+    const forecast = loadForecast(place, { now: 0, signal: leaving.signal });
+    leaving.abort();
+    expect(await forecast).toEqual({ ok: false, aborted: true });
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await loadForecast(place, { now: 1 })).ok).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps asking for a place while another caller still wants it", async () => {
+    const fetch = vi.fn(async () => Response.json(lisbon));
+    vi.stubGlobal("fetch", fetch);
+    const place = { latitude: 9, longitude: 9 };
+    const leaving = new AbortController();
+    const first = loadForecast(place, { now: 0, signal: leaving.signal });
+    const second = loadForecast(place, { now: 1, signal: new AbortController().signal });
+    leaving.abort();
+    expect((await second).ok).toBe(true);
+    expect((await first).ok).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -50,8 +79,8 @@ describe("loadForecast", () => {
     const fetch = vi.fn(async () => new Response("", { status: 500 }));
     vi.stubGlobal("fetch", fetch);
     const place = { latitude: 2, longitude: 2 };
-    expect(await loadForecast(place, 0)).toEqual({ ok: false, aborted: false });
-    await loadForecast(place, 1);
+    expect(await loadForecast(place, { now: 0 })).toEqual({ ok: false, aborted: false });
+    await loadForecast(place, { now: 1 });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

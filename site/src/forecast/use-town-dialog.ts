@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { HourMark } from "@/forecast/city-view.helpers";
 import {
   dialogEntry,
   type HeldOpening,
@@ -55,8 +54,9 @@ export function useTownOpener() {
 /** The dialog around every opening; what one opening shows is `useTownDialogBody`'s. */
 export function useTownDialog(town: HeldOpening | null, onClose: () => void, onClosed: () => void) {
   return {
-    // Safari does not focus a clicked button, so the element focused before may be the page.
-    finalFocus: () => town?.opener ?? true,
+    // Safari does not focus a clicked button, so the element focused before may be the page. The
+    // opener may have gone meanwhile (a stop of a route no longer shown).
+    finalFocus: () => (town?.opener?.isConnected ? town.opener : true),
     changeOpen: (open: boolean) => {
       if (!open) onClose();
     },
@@ -71,12 +71,19 @@ export function useTownDialogBody(town: HeldOpening, t: TownDialogText) {
   const forecast = useForecast(town.place);
   const [date, setDate] = useState(town.date);
   const value = forecast.status === "done" ? forecast.value : null;
-  const marks: HourMark[] = [];
+  const view = townDialogView(
+    town,
+    value,
+    {
+      offsetSeconds: -new Date().getTimezoneOffset() * 60,
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
+    t,
+  );
   return {
-    ...townDialogView(town, value, -new Date().getTimezoneOffset() * 60, t),
+    ...view,
     forecast,
-    marks,
-    days: townDays(value?.days ?? [], marks, [town.date, town.reach, date]),
+    days: townDays(value?.days ?? [], view.marks, [town.date, town.reach, date]),
     date,
     selectDate: setDate,
   };

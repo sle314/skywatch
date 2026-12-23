@@ -67,8 +67,10 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   over all 16), for a route only the trip's whole UTC days and the
   stops reached within them (without a departure, today's UTC day for every stop, for the
   graph's weather now), and the whole 16 days only when advice on when to leave is asked,
-  since each place counts against the viewer's free limit; a route's forecast is called off once
-  no view still waits for it, through `useLoaded`'s signal). Unit tests use fixtures or fakes;
+  since each place counts against the viewer's free limit; a stop opened from the route asks
+  that place's whole forecast, as a city does; a route's or a place's forecast is called off
+  once no view still waits for it, through `useLoaded`'s signal, a request shared by several
+  places only once none of them is). Unit tests use fixtures or fakes;
   e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`) and never reaches the
   network.
 - Routing and towns for the route forecast go through the server only, behind provider-neutral

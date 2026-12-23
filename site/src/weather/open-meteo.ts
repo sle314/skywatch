@@ -74,12 +74,31 @@ async function getJson(url: string, event: string, slot: SlotOptions = {}): Prom
   }
 }
 
-async function fetchForecastBatch(
-  places: Pick<City, "latitude" | "longitude">[],
-): Promise<Fetched<PlaceForecast>[]> {
-  const fetched = await getJson(forecastUrl(places), "forecast_fetch_failed");
+/** A place asked for its whole forecast, its `signal` aborting once no one wants it. */
+export type AskedPlace = Pick<City, "latitude" | "longitude"> & { signal?: AbortSignal };
+
+/** A signal that aborts once every one of `signals` has, or never if one is missing: a request
+ * several places share is called off only when none of them is still wanted. */
+function onceAllAborted(signals: (AbortSignal | undefined)[]): AbortSignal | undefined {
+  if (signals.some((signal) => signal === undefined)) return undefined;
+  const all = new AbortController();
+  let left = signals.length;
+  const leave = () => {
+    left--;
+    if (left === 0) all.abort();
+  };
+  for (const signal of signals) {
+    if (signal?.aborted) leave();
+    else signal?.addEventListener("abort", leave, { once: true });
+  }
+  return all.signal;
+}
+
+async function fetchForecastBatch(places: AskedPlace[]): Promise<Fetched<PlaceForecast>[]> {
+  const signal = onceAllAborted(places.map((place) => place.signal));
+  const fetched = await getJson(forecastUrl(places), "forecast_fetch_failed", { signal });
   if (!fetched.ok && fetched.badRequest && places.length > 1) return askEachAlone(places);
-  if (!fetched.ok) return places.map(() => FAILED);
+  if (!fetched.ok) return places.map(() => notFetched(fetched));
   const forecasts = parseForecasts(fetched.value, places.length);
   if (!forecasts) {
     console.warn("forecast_parse_failed", { places: places.length });
@@ -94,9 +113,7 @@ async function fetchForecastBatch(
 }
 
 /** Each place asked on its own, one after another, so only the place out of range fails. */
-async function askEachAlone(
-  places: Pick<City, "latitude" | "longitude">[],
-): Promise<Fetched<PlaceForecast>[]> {
+async function askEachAlone(places: AskedPlace[]): Promise<Fetched<PlaceForecast>[]> {
   const forecasts: Fetched<PlaceForecast>[] = [];
   for (const place of places) forecasts.push(...(await fetchForecastBatch([place])));
   return forecasts;
@@ -104,10 +121,9 @@ async function askEachAlone(
 
 /** Each place's whole forecast, in the order given, asked `FORECAST_PLACES_PER_REQUEST` places
  * a request and answered as its request arrives; a place fails with its request, or alone when
- * its own answer can't be read or it is out of range. */
-export function fetchForecasts(
-  places: Pick<City, "latitude" | "longitude">[],
-): Promise<Fetched<PlaceForecast>>[] {
+ * its own answer can't be read or it is out of range. A request is called off once every one of
+ * its places' signals has aborted. */
+export function fetchForecasts(places: AskedPlace[]): Promise<Fetched<PlaceForecast>>[] {
   const requests = askEach(inRequests(places, FORECAST_PLACES_PER_REQUEST), fetchForecastBatch, {
     event: "forecast_fetch_threw",
     failed: (batch) => batch.map(() => FAILED),

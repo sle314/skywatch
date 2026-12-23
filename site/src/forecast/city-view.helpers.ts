@@ -13,7 +13,8 @@ export type HourMark = {
   /** Ready to show in full, e.g. "Arrive 10:40 (09:40 local)": on the hour, and in the day
    * card's name. */
   label: string;
-  /** Short enough for a day card's header, e.g. "Arrive 10:40". */
+  /** Short enough for a day card's header, in one clock, e.g. "Arrive 10:40", or "Arrive 09:40
+   * local" when the place's clock reads otherwise. */
   tag: string;
 };
 
