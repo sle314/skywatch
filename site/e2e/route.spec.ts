@@ -1365,6 +1365,67 @@ test("ends an 11 h day near 11 h, the stops before it evenly spread", async ({ p
   for (const gap of gaps) expect(Math.abs(gap - mean)).toBeLessThanOrEqual(mean * 0.35);
 });
 
+test("shows each stop's height and each day's highest point", async ({ page }) => {
+  const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  // Zagreb, at the road's start, 250 m up.
+  await expect(stops(page).first()).toContainText("0 km250 m alt.");
+  await expect(stops(page).first().getByText("Road altitude 250 m")).toBeAttached();
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Highest point about 1,370 m at km 390$/),
+  ).toBeVisible();
+  await expect(stopsRegion(page).getByText(trip.loadingHeights)).toHaveCount(0);
+  // The route's 91 points fit one request, asked once whatever the hours.
+  expect(calls.elevations).toBe(1);
+  await daySections(page)
+    .first()
+    .getByRole("textbox", { name: "Hours driven on day 1, in its section" })
+    .fill("6");
+  await expect(page).toHaveURL(/drive=6%2C8(&|$)/);
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Highest point /),
+  ).toBeVisible();
+  expect(calls.elevations).toBe(1);
+});
+
+test("gives a place to pass its road height too", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(
+    `${sharedTrip}&depart=2026-12-20T10%3A00&drive=8&via=Oslo%2CNorway%2C59.91273%2C10.74609`,
+  );
+  await expect(stops(page).filter({ hasText: "Oslo" }).first()).toContainText(/\d m alt\./);
+});
+
+test("says when the road's heights can't be loaded, and tries again", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  let failing = true;
+  await page.route("https://api.open-meteo.com/v1/elevation?*", (route) =>
+    failing ? route.fulfill({ status: 500, body: "{}" }) : route.fallback(),
+  );
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  const failed = stopsRegion(page).getByText(trip.heightsFailed);
+  await expect(failed).toBeVisible();
+  // The stops are still listed, without heights.
+  await expect(stops(page).first()).toBeVisible();
+  await expect(stopsRegion(page).getByText(/ m alt\.$/)).toHaveCount(0);
+  await expect(stopsRegion(page).getByText(/^Highest point /)).toHaveCount(0);
+  failing = false;
+  await failed.locator("..").getByRole("button", { name: trip.retry }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Highest point about 1,370 m at km 390$/),
+  ).toBeVisible();
+});
+
 test("sets when each day leaves", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);

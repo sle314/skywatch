@@ -30,7 +30,13 @@ export interface Stop {
   km: number;
   /** Driving time from the start. */
   seconds: number;
+  /** The road's height where the stop sits, in metres, null until the route's heights are in. */
+  altitude: number | null;
 }
+
+/** The altitude of a point a stop is made from, null when it has none. */
+export const altitudeOf = (point: RoutePoint): number | null =>
+  point.altitude === undefined ? null : Math.round(point.altitude);
 
 /** How far from a sample point a town may be. */
 export function townRadiusKm(spacingKm: number): number {
@@ -219,6 +225,7 @@ export const townStop = ({ town, at }: PlacedTown, countries: RouteCountry[]): S
   longitude: town.longitude,
   km: at.km,
   seconds: at.seconds,
+  altitude: altitudeOf(at),
 });
 
 function markStop(points: RoutePoint[], km: number, countries: RouteCountry[]): Stop | null {
@@ -238,6 +245,7 @@ export function markAt(at: RoutePoint | null, countries: RouteCountry[]): Stop |
     longitude: at.longitude,
     km,
     seconds: at.seconds,
+    altitude: altitudeOf(at),
   };
 }
 
@@ -266,6 +274,7 @@ export const ownStop = (
   longitude: city.longitude,
   km: point.km,
   seconds: point.seconds,
+  altitude: altitudeOf(point),
 });
 
 /** Whether `town` is one of the trip's own places `city`: named like it within a spacing of it

@@ -1,6 +1,7 @@
 import { ferryAt, pointAtSeconds } from "@/routing/geometry";
 import type { RouteFerry, RoutePoint, Town } from "@/routing/types";
 import {
+  altitudeOf,
   countryAt,
   markAt,
   NIGHT_END_KM,
@@ -180,6 +181,7 @@ export function planStops(
       longitude: night.place.longitude,
       km: at.km,
       seconds: at.seconds,
+      altitude: altitudeOf(at),
     };
     // Nights meeting the route at one point share a stop, as a day ends only past the last's km.
     const stop = chosen.find(({ stop: other }) => other.km === own.km)?.stop ?? own;

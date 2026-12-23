@@ -87,6 +87,14 @@ describe("planStops without hours or nights", () => {
     expect(stops[3]).toMatchObject({ km: 250, seconds: 9000 });
   });
 
+  it("gives each stop the road's height where it sits, or none without heights", () => {
+    // Climbing 2 m a km.
+    const points = straight(250).map((point) => ({ ...point, altitude: point.km * 2 }));
+    const stops = stopsAlong(points, [placeAt("Novo Mesto", 100, 23_000, 2)]);
+    expect(stops.map((stop) => stop.altitude)).toEqual([0, 200, 350, 500]);
+    expect(stopsAlong(straight(250), []).every((stop) => stop.altitude === null)).toBe(true);
+  });
+
   it("prefers a much bigger town a little past the mark to a small one on it", () => {
     const small = placeAt("Small", 100, 5_000);
     // Scores 1.25 − 2 × 9 / 100 = 1.07 against the small town's 1.

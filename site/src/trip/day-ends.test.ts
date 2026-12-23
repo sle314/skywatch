@@ -372,6 +372,10 @@ describe("planStops with chosen nights", () => {
     expect(stops[1]).toMatchObject({ kind: "night", countryCode: "SI", seconds: 50 * 36 });
     expect(stops[1]?.km).toBeCloseTo(50);
     expect(stops[1]?.id).toBe(`night-${onMap(50, 3).latitude}-${onMap(50, 3).longitude}`);
+    const climbing = straight(300).map((point) => ({ ...point, altitude: 100 + point.km }));
+    const [, early] = plan(climbing, towns, { nights: [night("Early", 50, 3)] }).stops;
+    // Where the night meets the road, as its weather is driven through there.
+    expect(early).toMatchObject({ kind: "night", altitude: 150 });
   });
 
   it("ends a day at a place chosen twice only once", () => {

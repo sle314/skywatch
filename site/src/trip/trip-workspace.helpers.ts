@@ -66,6 +66,9 @@ export type TripText = ConditionText &
     | "trip.dayTimes"
     | "trip.dayArrives"
     | "trip.dayLeavesAt"
+    | "trip.dayHighest"
+    | "trip.altitude"
+    | "trip.altitudeLabel"
     | "trip.dayStops"
     | "trip.dayHoursOn"
     | "trip.dayHoursOnAndAfter"
@@ -364,6 +367,13 @@ export function stopRows(
       townLabel: t("town.forecastFor", { place: name }),
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
+      altitude:
+        stop.altitude === null
+          ? null
+          : {
+              text: t("trip.altitude", { metres: stop.altitude }),
+              label: t("trip.altitudeLabel", { metres: stop.altitude }),
+            },
     };
     const arrival = times?.arrivals[index];
     if (arrival === undefined) return { ...place, time: null, weather: null, note: null };

@@ -25,8 +25,10 @@ import {
   NightNoteText,
   NightSearch,
   RemoveNightButton,
+  StopAltitude,
   StopCondition,
   StopCountry,
+  StopFigures,
   StopItem,
   StopKm,
   StopNote,
@@ -91,6 +93,9 @@ export function StopList({
   forecastLoading,
   forecastFailed,
   retryForecast,
+  heightsLoading,
+  heightsFailed,
+  retryHeights,
   openTown,
 }: {
   shown: boolean;
@@ -124,6 +129,10 @@ export function StopList({
   forecastLoading: boolean;
   forecastFailed: boolean;
   retryForecast: () => void;
+  /** The route's heights, for each stop's altitude and each day's highest point. */
+  heightsLoading: boolean;
+  heightsFailed: boolean;
+  retryHeights: () => void;
   /** Opens the forecast of the stop at an index, focus going back to `opener` on close. */
   openTown: (index: number, opener: HTMLElement) => void;
 }) {
@@ -153,6 +162,14 @@ export function StopList({
           </Button>
         </ListError>
       )}
+      {heightsLoading && <ListSpinner label={t("loadingHeights")} />}
+      {heightsFailed && (
+        <ListError message={t("heightsFailed")}>
+          <Button size="sm" variant="outline" onClick={retryHeights}>
+            {t("retry")}
+          </Button>
+        </ListError>
+      )}
       {setAside[0] && (
         <NightNotes>
           {setAside.map((note) => (
@@ -177,6 +194,7 @@ export function StopList({
                 <DayFact>{day.header.drive}</DayFact>
                 {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
+                {day.header.highest && <DayFact>{day.header.highest}</DayFact>}
                 {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
                 <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
               </DayFacts>
@@ -195,7 +213,12 @@ export function StopList({
                       {row.name}
                     </TownButton>
                     <StopCountry>{row.country}</StopCountry>
-                    <StopKm>{row.km}</StopKm>
+                    <StopFigures>
+                      <StopKm>{row.km}</StopKm>
+                      {row.altitude && (
+                        <StopAltitude label={row.altitude.label}>{row.altitude.text}</StopAltitude>
+                      )}
+                    </StopFigures>
                     {row.night && (
                       <NightButton
                         ref={moonRef(row.id)}

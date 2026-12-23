@@ -149,7 +149,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   };
 
   // The hours as shown, so a day's hours edit moves the stops at once, as a night does.
-  const { routes, found, selected, route, towns, viaPlace, placed } = useRouteStops(
+  const { routes, found, selected, route, towns, heights, road, viaPlace, placed } = useRouteStops(
     settings,
     shownDrive,
     nights,
@@ -217,6 +217,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
         t,
         timeZone,
         leaveAt,
+        road ?? [],
       )
     : [];
   const changeDrive = (drive: number[]) =>
@@ -489,6 +490,9 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       forecastLoading: forecast.status === "loading",
       forecastFailed: forecast.status === "failed",
       retryForecast: forecast.retry,
+      heightsLoading: heights.status === "loading",
+      heightsFailed: heights.status === "failed",
+      retryHeights: heights.retry,
       openTown: (index: number, opener: HTMLElement) => {
         const stop = stops?.[index];
         if (stop) town.show(townOpening(stop, index, times, t, opener));

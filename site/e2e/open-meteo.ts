@@ -50,16 +50,31 @@ function routeForecast() {
   };
 }
 
+/** The fake route's heights by spot ("45.8144,15.9780"), with a 1,370 m pass on route 0. */
+const ROUTE_HEIGHTS: Record<string, number> = JSON.parse(fixture("route-heights"));
+
+/** The Elevation API's answer for the spots a request names; 100 m where no height is known. */
+function elevations(url: URL) {
+  const latitudes = (url.searchParams.get("latitude") ?? "").split(",");
+  const longitudes = (url.searchParams.get("longitude") ?? "").split(",");
+  return {
+    elevation: latitudes.map(
+      (latitude, index) => ROUTE_HEIGHTS[`${latitude},${longitudes[index]}`] ?? 100,
+    ),
+  };
+}
+
 /** Serves Open-Meteo from fixtures, which start on 2026-12-19, and pins the clock to 09:00
  * that morning in Zagreb. An instant, not a local time: the runner's time zone differs (UTC
  * in CI). Tests never reach the real service. A place with no fixture of its own gets the
  * `anyForecast` fixture when one is named, else its whole request fails, as the app asks for
- * places shown together in one request. Answers how many forecast requests it has served. */
+ * places shown together in one request. Heights come from `route-heights`, or fail with
+ * `failElevation`. Answers how many forecast and elevation requests it has served. */
 export async function fakeOpenMeteo(
   page: Page,
-  { failForecasts = false, anyForecast = null as string | null } = {},
+  { failForecasts = false, failElevation = false, anyForecast = null as string | null } = {},
 ) {
-  const calls = { forecasts: 0 };
+  const calls = { forecasts: 0, elevations: 0 };
   await page.clock.setFixedTime(new Date("2026-12-19T08:00:00Z"));
   await page.route("https://*.open-meteo.com/**", async (route) => {
     const url = new URL(route.request().url());
@@ -78,6 +93,12 @@ export async function fakeOpenMeteo(
       const bodies = names.map(fixture);
       const body = bodies.length === 1 ? bodies[0] : `[${bodies.join(",")}]`;
       return route.fulfill({ contentType: "application/json", body });
+    }
+    if (url.pathname === "/v1/elevation") {
+      calls.elevations++;
+      return failElevation
+        ? route.fulfill({ status: 500, body: "{}" })
+        : route.fulfill({ json: elevations(url) });
     }
     if (url.pathname === "/v1/search") {
       const query = (url.searchParams.get("name") ?? "").toLowerCase();

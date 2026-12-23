@@ -46,6 +46,7 @@ function hourlyStops(count: number): Stop[] {
     longitude: 0,
     km: index * 100,
     seconds: index * HOUR,
+    altitude: null,
   }));
 }
 

@@ -1,4 +1,6 @@
 import { clockTime, instantDate, instantDay, instantTime, weekdayTime } from "@/i18n/format";
+import { highestBetween } from "@/routing/geometry";
+import type { RoutePoint } from "@/routing/types";
 import { uniformHours } from "@/trip/drive-days.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
@@ -148,6 +150,7 @@ export function tripDays(
   t: TripText,
   timeZone?: string,
   leaveAt: readonly (string | null)[] = [],
+  points: RoutePoint[] = [],
 ) {
   const bounds = dayBounds(timeline);
   const choice = (stop: Stop | undefined, index: number) =>
@@ -185,6 +188,7 @@ export function tripDays(
       single || leaves == null || departure === null
         ? null
         : dayLeaveField(day + 1, departure, leaveAt, t);
+    const top = start && end ? highestBetween(points, start.km, end.km) : null;
     const arrives =
       leaves == null || !times ? null : clockTime(times.arrivals[last] ?? leaves, timeZone);
     // Leaving the shortest rest after the night's arrival: the rest set when, not the day's time.
@@ -218,6 +222,7 @@ export function tripDays(
                 rest: rested ? MIN_REST_HOURS : 0,
               }),
       leave,
+      highest: top && t("trip.dayHighest", { metres: top.altitude, km: top.km }),
       hours: dayHoursField(drive, day + 1, bounds.length, t),
       longDay:
         chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS

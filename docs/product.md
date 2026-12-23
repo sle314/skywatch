@@ -101,7 +101,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   board, on arrival if that is later. The stops are split into a section per day
   ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
   wide enough and stacked on phones, each with its from → to, km and driving time, the times it
-  leaves and arrives, its hours, and "Night in Lyon" with the next morning's departure at its
+  leaves and arrives, its highest point on the road ("Highest point about 1,370 m at km 390",
+  from the road's heights, asked of Open-Meteo's free Elevation API every 3 km along the chosen
+  route (further apart past about 900 km, at most 300 points, 3 requests), once per route and only
+  for the route shown, so a pass between two towns counts; each stop's row also gives the road's
+  height there after its km, "540 m alt."; while they load the list says so, and if they can't
+  be loaded it says that with a Retry, the stops listed without heights), its hours, and "Night in Lyon" with the next morning's departure at its
   foot; the next day opens at that night's stop. Rows show the date where it changes within a
   day (one day without nights is one list, as before, under a slim header with its driving
   and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the

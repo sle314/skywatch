@@ -56,6 +56,7 @@ const stop = (
   longitude: 14,
   km: hours * 100,
   seconds: hours * HOUR,
+  altitude: null,
 });
 
 describe("calendarDays", () => {

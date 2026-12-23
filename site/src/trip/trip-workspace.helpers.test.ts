@@ -148,6 +148,7 @@ describe("choosing a stop's night", () => {
     longitude: 4.83,
     km: 900,
     seconds: 30_000,
+    altitude: null,
   };
   const at = (km: number) => ({ latitude: 0, longitude: 0, km, seconds: 0 });
   const top = { id: "t", name: "Top", country: "", latitude: 0, longitude: 0 };
@@ -460,6 +461,7 @@ describe("stopRows", () => {
     longitude: 0,
     km,
     seconds,
+    altitude: null,
   });
   const stops = [
     stop("start", "Zagreb", 0, 0),
@@ -505,6 +507,16 @@ describe("stopRows", () => {
       wind: "14 km/h",
     });
     expect(rows[2]).toMatchObject({ weather: null, note: "No forecast yet" });
+  });
+
+  it("gives each stop its height, when the route has one", () => {
+    const high = [{ ...stop("town", "Brenner", 300, 10_000), altitude: 1370 }];
+    // "m" alone would read as a distance beside the km.
+    expect(stopRows(high, null, null, t)[0]?.altitude).toEqual({
+      text: "1,370 m alt.",
+      label: "Road altitude 1,370 m",
+    });
+    expect(stopRows(stops, null, null, t).map((row) => row.altitude)).toEqual([null, null, null]);
   });
 
   it("shows no chance of rain where the forecast gives none", () => {
@@ -657,6 +669,7 @@ describe("townOpening", () => {
     longitude: 14.5 + km / 1000,
     km,
     seconds,
+    altitude: null,
   });
   const stops = [
     stop("start", "Zagreb", 0, 0),

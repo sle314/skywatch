@@ -1,13 +1,22 @@
 import { useMemo } from "react";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
-import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
+import type {
+  Route,
+  RoutePoint,
+  RoutingError,
+  Town,
+  TownsError,
+  TownsSource,
+} from "@/routing/types";
 import { useLoaded } from "@/shared/use-loaded";
 import { planStops } from "@/trip/day-ends";
+import { loadRouteHeights } from "@/trip/route-heights";
 import { townRadiusKm, tripSamples, viaOnRoute } from "@/trip/stops";
 import { routePoints, type TripNight, type TripSettings } from "@/trip/trip-url";
 
-/** The routes found for the address's trip (`settings`), the one chosen, the towns along it and
- * its stops, planned by the hours driven each day (`drive`), each of the `nights` ending a day. */
+/** The routes found for the address's trip (`settings`), the one chosen, the towns along it, its
+ * road (its points, with their heights once those are in), and its stops, planned by the hours driven each
+ * day (`drive`), each of the `nights` ending a day. */
 export function useRouteStops(settings: TripSettings, drive: number[], nights: TripNight[]) {
   const { from, via, to, spacing } = settings;
   const points = routePoints(settings);
@@ -20,10 +29,14 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
   const selected = Math.min(settings.route, Math.max(0, found.length - 1));
   const route = found[selected] ?? null;
 
-  const samples = useMemo(
-    () => (route ? tripSamples(route.points, spacing) : []),
-    [route, spacing],
+  // Only the chosen route's, as only its stops are shown.
+  const heights = useLoaded<RoutePoint[], "unavailable">(
+    route ? `${routesKey}|${route.id}` : null,
+    (signal) => loadRouteHeights(route?.points ?? [], signal),
   );
+  const road = heights.status === "done" ? heights.value : (route?.points ?? null);
+
+  const samples = useMemo(() => (road ? tripSamples(road, spacing) : []), [road, spacing]);
   const radiusKm = townRadiusKm(spacing);
   const townsKey = route ? `${routesKey}|${route.id}|${spacing}` : null;
   const towns = useLoaded<{ candidates: Town[][]; source: TownsSource }, TownsError>(
@@ -38,10 +51,14 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
   const named = towns.status === "done" ? towns.value.candidates : null;
   const unnamed = towns.status === "failed";
   const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
-  const viaPlace = useMemo(() => (route && via ? viaOnRoute(route, via) : null), [route, via]);
+  // From the road rather than the route, so a stop on the way gets its height too.
+  const viaPlace = useMemo(
+    () => (route && road && via ? viaOnRoute({ points: road, via: route.via }, via) : null),
+    [route, road, via],
+  );
   const placed = useMemo(() => {
-    if (!route || !from || !to || !candidates) return null;
-    return planStops(route.points, samples, candidates, {
+    if (!route || !road || !from || !to || !candidates) return null;
+    return planStops(road, samples, candidates, {
       from,
       to,
       via: viaPlace,
@@ -51,7 +68,7 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
       drive,
       nights,
     });
-  }, [route, from, viaPlace, to, candidates, samples, spacing, drive, nights]);
+  }, [route, road, from, viaPlace, to, candidates, samples, spacing, drive, nights]);
 
-  return { routes, found, selected, route, towns, viaPlace, placed };
+  return { routes, found, selected, route, towns, heights, road, viaPlace, placed };
 }

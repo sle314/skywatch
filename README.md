@@ -4,7 +4,8 @@ The weather along a drive, at the hour you reach each town, and for many cities 
 The route forecast (the start page) plans routes with [GraphHopper](https://www.graphhopper.com/)
 and names the towns on the way from a bundled list of [GeoNames](https://www.geonames.org/)
 places (CC BY 4.0). Compare cities shows the coming days at five times a day, from
-[Open-Meteo](https://open-meteo.com/) (free, no API key), which also gives the route its weather.
+[Open-Meteo](https://open-meteo.com/) (free, no API key), which also gives the route its weather
+and the road's heights.
 Cities stay in the browser, and so do saved city lists unless you sign in with Google, which
 keeps them in your account.
 `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on it.

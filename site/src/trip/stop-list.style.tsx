@@ -205,6 +205,21 @@ export function StopKm({ children }: { children: string }) {
   return <span className="font-mono text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
+/** A stop's km and height, kept on one line, so a wrap never starts a line with the dot. */
+export function StopFigures({ children }: { children: ReactNode }) {
+  return <span className="flex items-baseline gap-x-2 whitespace-nowrap">{children}</span>;
+}
+
+/** A stop's height, after its km; its visible text abbreviated, `label` read out in full. */
+export function StopAltitude({ label, children }: { label: string; children: string }) {
+  return (
+    <span className="font-mono text-xs text-muted-foreground tabular-nums before:content-['·_']">
+      <span aria-hidden="true">{children}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 export function StopWeather({ children }: { children: ReactNode }) {
   return (
     <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs @xl:col-start-3">
