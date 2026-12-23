@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   draftPlaces,
   keyedPlaces,
+  movedVia,
   swappedPlaces,
   viasFull,
   withoutVia,
@@ -49,5 +50,18 @@ describe("the form's places to pass", () => {
     expect(draftPlaces(swapped)).toEqual({ from: lisbon, vias: [lyon, oslo], to: zagreb });
     expect(swapped.vias.map((via) => via.key)).toEqual(["via-2", "via-1"]);
     expect(swappedPlaces(swapped)).toEqual(draft);
+  });
+
+  it("moves a place to pass one place either way, and leaves it at either end", () => {
+    const three = keyedPlaces(
+      { ...trip, vias: [zagreb, oslo, lyon].filter((c) => c !== undefined) },
+      1,
+    );
+    const names = (draft: typeof three) => draftPlaces(draft).vias.map((via) => via.name);
+    expect(names(movedVia(three, "via-3", -1))).toEqual(["Zagreb", "Lyon", "Oslo"]);
+    expect(names(movedVia(three, "via-1", 1))).toEqual(["Oslo", "Zagreb", "Lyon"]);
+    expect(movedVia(three, "via-1", -1)).toBe(three);
+    expect(movedVia(three, "via-3", 1)).toBe(three);
+    expect(movedVia(three, "via-9", 1)).toBe(three);
   });
 });

@@ -49,6 +49,18 @@ export const withoutVia = (draft: Draft, key: string): Draft => ({
   vias: draft.vias.filter((via) => via.key !== key),
 });
 
+/** The draft with the place to pass keyed `key` moved one place earlier (-1) or later (1); as
+ * it was when already first or last. */
+export function movedVia(draft: Draft, key: string, step: -1 | 1): Draft {
+  const from = draft.vias.findIndex((via) => via.key === key);
+  const to = from + step;
+  const moving = draft.vias[from];
+  if (!moving || to < 0 || to >= draft.vias.length) return draft;
+  const vias = draft.vias.filter((via) => via.key !== key);
+  vias.splice(to, 0, moving);
+  return { ...draft, vias };
+}
+
 /** The trip the other way round: start and destination swapped, the places to pass reversed,
  * so it passes the same places on the same road. */
 export const swappedPlaces = <T extends { from: City | null; vias: unknown[]; to: City | null }>(

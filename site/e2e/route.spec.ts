@@ -235,6 +235,77 @@ test("passes several places in order, and drops one removed", async ({ page }) =
   expect(pointNames(calls.bodies.at(-1) ?? [])).toEqual(["Zagreb", "Lyon", "Lisbon"]);
 });
 
+test("reorders and removes places to pass from the keyboard, focus following", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  const calls = await fakeRouteApi(page);
+  await page.goto(
+    `${sharedTrip}&via=Oslo%2CNorway%2C59.91273%2C10.74609&via=Lyon%2CFrance%2C45.74846%2C4.84671`,
+  );
+  await expect(routeCards(page)).toHaveCount(1);
+  await openSettings(page);
+  await choose(page, trip.viaSearch, "Zag", "Choose Zagreb, Croatia");
+  await expect(viaChips(page)).toHaveText([/Oslo/, /Lyon/, /Zagreb/]);
+  await expect(page.getByRole("status").filter({ hasText: "Zagreb added, 3 of 3" })).toBeAttached();
+  // Oslo, first, has no Move up; Lyon's Move up comes after Oslo's Remove.
+  await expect(page.getByRole("button", { name: "Move Oslo up" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove Oslo" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Move Lyon up" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(viaChips(page)).toHaveText([/Lyon/, /Oslo/, /Zagreb/]);
+  // At the top Lyon has no Move up, so focus goes to its Move down.
+  await expect(page.getByRole("button", { name: "Move Lyon down" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Lyon moved to 1 of 3" })).toBeAttached();
+  await page.keyboard.press("Enter");
+  await expect(viaChips(page)).toHaveText([/Oslo/, /Lyon/, /Zagreb/]);
+  await expect(page.getByRole("button", { name: "Move Lyon down" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Lyon moved to 2 of 3" })).toBeAttached();
+
+  await page.getByRole("button", { name: "Remove Lyon" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(viaChips(page)).toHaveText([/Oslo/, /Zagreb/]);
+  await expect(page.getByRole("button", { name: "Remove Zagreb" })).toBeFocused();
+  const status = page.getByRole("status").filter({ hasText: "Lyon removed" });
+  await expect(status).toBeAttached();
+  // Every text the status shows from here, to tell a repeated one is said again.
+  await status.evaluate((element) => {
+    const said: string[] = [];
+    new MutationObserver(() => said.push(element.textContent ?? "")).observe(element, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    Object.assign(window, { said });
+  });
+  await page.getByRole("button", { name: "Remove Zagreb" }).click();
+  await expect(page.getByRole("button", { name: "Remove Oslo" })).toBeFocused();
+  await page.getByRole("button", { name: "Remove Oslo" }).click();
+  await expect(page.getByRole("searchbox", { name: trip.viaSearch })).toBeFocused();
+
+  await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
+  await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
+  await page.getByRole("button", { name: "Remove Oslo" }).first().click();
+  await page.getByRole("button", { name: "Remove Oslo" }).click();
+  await expect(viaChips(page)).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said.filter(Boolean)))
+    .toEqual([
+      "Zagreb removed",
+      "Oslo removed",
+      "Oslo added, 1 of 1",
+      "Oslo added, 2 of 2",
+      "Oslo removed",
+      "Oslo removed",
+    ]);
+
+  await choose(page, trip.viaSearch, "Lyon", "Choose Lyon, France");
+  await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
+  await page.getByRole("button", { name: "Move Oslo up" }).click();
+  await page.getByRole("button", { name: trip.find }).click();
+  await expect(page).toHaveURL(/via=Oslo.*via=Lyon/);
+  expect(pointNames(calls.bodies.at(-1) ?? [])).toEqual(["Zagreb", "Oslo", "Lyon", "Lisbon"]);
+});
+
 test("opens an old link with one place to pass as one chip", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);

@@ -1,4 +1,4 @@
-import { MapPin, X } from "lucide-react";
+import { ChevronDown, ChevronUp, MapPin, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 
@@ -55,6 +55,33 @@ export function ViaFull({ children }: { children: string | null }) {
     <div role="status" className="empty:-mt-1.5">
       {children && <p className="text-xs font-medium text-muted-foreground">{children}</p>}
     </div>
+  );
+}
+
+/** Says each move and removal to a screen reader. */
+export function ViaStatus({ children }: { children: string }) {
+  return (
+    <p role="status" className="sr-only">
+      {children}
+    </p>
+  );
+}
+
+export function MoveVia({
+  ref,
+  label,
+  direction,
+  onClick,
+}: {
+  ref?: Ref<HTMLButtonElement>;
+  label: string;
+  direction: "up" | "down";
+  onClick: () => void;
+}) {
+  return (
+    <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+      {direction === "up" ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+    </Button>
   );
 }
 
