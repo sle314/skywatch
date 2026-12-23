@@ -91,6 +91,18 @@ function parseNight(value: string): TripNight | null {
 
 const UNTIMED = "none";
 
+/** Every query key the trip's address is written with, by `tripQuery` and read by `parseTrip`. */
+export const TRIP_PARAMS = [
+  "from",
+  "via",
+  "to",
+  "depart",
+  "spacing",
+  "route",
+  "drive",
+  "night",
+] as const;
+
 const DEPART = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 function wholeNumber(value: string | null): number | null {

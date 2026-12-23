@@ -10,6 +10,7 @@ import {
   restoredQuery,
   routePoints,
   SPACING_KM,
+  TRIP_PARAMS,
   tripQuery,
 } from "@/trip/trip-url";
 
@@ -99,6 +100,23 @@ describe("parseTrip and tripQuery", () => {
         drive: [],
       }),
     ).toBe("");
+  });
+
+  it("writes exactly the keys TRIP_PARAMS names", () => {
+    const night = { place: lisbon, back: false };
+    const everything = {
+      from: zagreb,
+      via: lisbon,
+      to: zagreb,
+      timed: true,
+      depart: "2026-12-20T08:00",
+      spacing: 75,
+      route: 1,
+      drive: [4, 8],
+      nights: [night, { ...night, back: true }],
+    };
+    const keys = new Set(new URLSearchParams(tripQuery(everything)).keys());
+    expect([...keys].sort()).toEqual([...TRIP_PARAMS].sort());
   });
 
   it("falls back to defaults for missing or odd values", () => {

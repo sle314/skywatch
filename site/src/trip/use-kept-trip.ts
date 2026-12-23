@@ -8,6 +8,7 @@ import {
   namesPlace,
   queryToRestore,
   type Restore,
+  restoredAddress,
   returnsToKeptTrip,
   saveTrip,
   shownTrip,
@@ -71,7 +72,9 @@ export function useKeptTrip() {
     if (kept === null) return;
     setRestored(kept.query);
     setWaiting(kept.waiting);
-    router.replace(kept.query ? `${pathname}?${kept.query}` : pathname, { scroll: false });
+    router.replace(restoredAddress(pathname, kept.query, new URLSearchParams(searchParams)), {
+      scroll: false,
+    });
   });
   // On opening or an Activity re-show (effects re-run then), not on later address changes, so a
   // departure change after New trip can't pull in a trip another tab kept.

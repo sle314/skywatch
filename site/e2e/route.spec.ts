@@ -900,6 +900,20 @@ test("starts over with New trip", async ({ page }) => {
   expect(await tripKept(page)).toBeNull();
 });
 
+test("brings a kept trip back on the start page without losing a failed sign-in's error", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  await expect.poll(() => tripKept(page)).toContain("depart=2026-12-20T12%3A00");
+
+  await page.goto("/?error=OAuthCallbackError");
+  // The kept trip shows before its address is written, so only the written address proves the
+  // error stayed. A new page holds no routes: the places wait, and only the departure is written.
+  await expect(page).toHaveURL(/\/\?depart=2026-12-20T12%3A00&error=OAuthCallbackError$/);
+});
+
 async function saveRoute(page: Page) {
   await page.getByRole("button", { name: trip.saveList }).click();
   await expect(saveDialog(page).getByLabel(messages.savedLists.name)).toHaveValue(

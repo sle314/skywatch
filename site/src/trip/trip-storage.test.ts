@@ -8,6 +8,7 @@ import {
   namesPlace,
   placesQuery,
   queryToRestore,
+  restoredAddress,
   returnsToKeptTrip,
   savePicked,
   saveTrip,
@@ -284,5 +285,32 @@ describe("the places picked but not searched", () => {
     expect(warn).toHaveBeenCalledWith("trip_places_save_failed", {
       error: "The quota has been exceeded.",
     });
+  });
+});
+
+describe("restoredAddress", () => {
+  const current = (text: string) => new URLSearchParams(text);
+
+  it("keeps a failed sign-in's error after the kept trip", () => {
+    expect(restoredAddress("/", "from=A", current("error=OAuthCallbackError"))).toBe(
+      "/?from=A&error=OAuthCallbackError",
+    );
+  });
+
+  it("drops the current address's own trip keys for the kept trip's", () => {
+    expect(restoredAddress("/", query, current("spacing=200"))).toBe(`/?${query}`);
+  });
+
+  it("keeps the other keys with an empty kept query", () => {
+    expect(restoredAddress("/", "", current("error=Configuration"))).toBe("/?error=Configuration");
+  });
+
+  it("is the kept address alone when nothing else is in the address", () => {
+    expect(restoredAddress("/", "from=A", current(""))).toBe("/?from=A");
+    expect(restoredAddress("/", "", current(""))).toBe("/");
+  });
+
+  it("keeps every value of a repeated key", () => {
+    expect(restoredAddress("/", "from=A", current("tag=x&tag=y"))).toBe("/?from=A&tag=x&tag=y");
   });
 });

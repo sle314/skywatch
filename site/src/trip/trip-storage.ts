@@ -5,6 +5,7 @@ import {
   parseTrip,
   restoredQuery,
   routePoints,
+  TRIP_PARAMS,
   type TripSettings,
   tripQuery,
 } from "@/trip/trip-url";
@@ -83,6 +84,17 @@ export function queryToRestore(
   if (namesPlace(address)) return null;
   const kept = loadTrip(stores.tab) ?? loadTrip(stores.browser);
   return kept === null ? null : restoredQuery(kept, now);
+}
+
+/** The address a kept trip comes back at: its query, then every key of the current address the
+ * trip doesn't own (a failed sign-in's `error`), so bringing the trip back keeps what that
+ * address was showing. */
+export function restoredAddress(pathname: string, keptQuery: string, current: URLSearchParams) {
+  const params = new URLSearchParams(keptQuery);
+  const tripKeys: readonly string[] = TRIP_PARAMS;
+  for (const [key, value] of current) if (!tripKeys.includes(key)) params.append(key, value);
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
 }
 
 /** A kept trip's places held out of its address for Find routes, with the route picked among
