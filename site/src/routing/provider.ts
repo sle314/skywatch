@@ -8,8 +8,24 @@ import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
  * keeps that service's limits to itself. */
 export interface RoutingProvider {
   /** `points` are the start, any stops between, and the end; `alternatives` is the most routes
-   * wanted, which a provider may not reach. */
-  findRoutes(request: { points: LatLon[]; alternatives: number }): Promise<RoutingResult>;
+   * wanted, which a provider may not reach; `signal` calls the search off (the visitor left);
+   * `canSpend` is asked before the search spends `extra` credits beyond its price, and a search
+   * it refuses answers `tooMany`. */
+  findRoutes(request: {
+    points: LatLon[];
+    alternatives: number;
+    signal?: AbortSignal;
+    canSpend?: (extra: number) => boolean;
+  }): Promise<RoutingSearch>;
+  /** The credits one search through `pointCount` points costs, so the route handler can charge
+   * a client for it without knowing the provider's limits. */
+  credits(pointCount: number): number;
+}
+
+/** A search's answer, and the credits its requests cost, refused ones included. */
+export interface RoutingSearch {
+  result: RoutingResult;
+  spent: number;
 }
 
 /** Finds the cities and towns within `radiusKm` of each sample point, the best
@@ -36,7 +52,8 @@ function registered<T>(registry: Record<string, T>, name: string): T | undefined
 }
 
 const notConfigured: RoutingProvider = {
-  findRoutes: async () => ({ ok: false, error: "notConfigured" }),
+  findRoutes: async () => ({ result: { ok: false, error: "notConfigured" }, spent: 0 }),
+  credits: () => 0,
 };
 
 /** The routing provider `ROUTING_PROVIDER` names, GraphHopper when it is unset. */

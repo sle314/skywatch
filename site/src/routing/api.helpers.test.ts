@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clientIp,
   crossSite,
+  MAX_ROUTE_POINTS,
   MAX_TOWN_SAMPLES,
   routesRequest,
   townsAnswer,
@@ -12,14 +13,17 @@ const zagreb = { latitude: 45.81, longitude: 15.98 };
 const lisbon = { latitude: 38.72, longitude: -9.14 };
 
 describe("routesRequest", () => {
-  it("accepts two or three points", () => {
+  const many = (count: number) => Array.from({ length: count }, () => zagreb);
+
+  it("accepts from two points to the most a search may pass", () => {
     expect(routesRequest({ points: [zagreb, lisbon] })).toEqual({ points: [zagreb, lisbon] });
     expect(routesRequest({ points: [zagreb, zagreb, lisbon] })?.points).toHaveLength(3);
+    expect(routesRequest({ points: many(MAX_ROUTE_POINTS) })?.points).toHaveLength(50);
   });
 
   it("rejects anything else", () => {
     expect(routesRequest({ points: [zagreb] })).toBeNull();
-    expect(routesRequest({ points: [zagreb, zagreb, zagreb, lisbon] })).toBeNull();
+    expect(routesRequest({ points: many(MAX_ROUTE_POINTS + 1) })).toBeNull();
     expect(routesRequest({ points: [zagreb, { latitude: 91, longitude: 0 }] })).toBeNull();
     expect(routesRequest({ points: [zagreb, { latitude: "1", longitude: 0 }] })).toBeNull();
     expect(routesRequest(null)).toBeNull();

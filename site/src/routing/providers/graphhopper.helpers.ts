@@ -1,3 +1,4 @@
+import { MAX_ROUTE_POINTS } from "@/routing/api.helpers";
 import { alpha2 } from "@/routing/countries";
 import { haversineKm, nearestInOrder, thinPoints } from "@/routing/geometry";
 import type {
@@ -15,12 +16,25 @@ import { isRecord } from "@/shared/json";
 
 export const GRAPHHOPPER_URL = "https://graphhopper.com/api/1/route";
 
+/** Points per request on GraphHopper's free plan; paid plans take more
+ * (https://www.graphhopper.com/pricing/, "Max. locations per request"). */
+const FREE_PLAN_POINTS = 5;
+
+/** The points one request may hold, from `GRAPHHOPPER_MAX_POINTS`: a whole number from 2 to the
+ * app's own limit, the free plan's when unset or unreadable. */
+export function maxPointsOf(env: { GRAPHHOPPER_MAX_POINTS?: string }): number {
+  const value = Number(env.GRAPHHOPPER_MAX_POINTS?.trim() || Number.NaN);
+  if (!Number.isInteger(value)) return FREE_PLAN_POINTS;
+  return Math.min(Math.max(value, 2), MAX_ROUTE_POINTS);
+}
+
 /** Kilometres between the points kept of a route, which arrives with one every few metres. */
 const POINT_STEP_KM = 1;
 /** Shorter stretches of a numbered road don't name the route. */
 const MIN_ROAD_KM = 1;
 
-/** The request body. GraphHopper offers alternative routes only between two points. */
+/** The request body. GraphHopper offers alternative routes only between two points: its router
+ * refuses them through more ("Currently alternative routes work only with start and end point"). */
 export function routeRequestBody(points: LatLon[], alternatives: number) {
   const body: Record<string, unknown> = {
     points: points.map((point) => [point.longitude, point.latitude]),

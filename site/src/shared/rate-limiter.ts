@@ -1,5 +1,5 @@
-/** Allows each client `limit` requests per fixed window, kept in memory: each server instance
- * counts on its own. At most `maxClients` are remembered, the oldest forgotten first. */
+/** Allows each client `limit` requests (or weight) per fixed window, kept in memory: each server
+ * instance counts on its own. At most `maxClients` are remembered, the oldest forgotten first. */
 export function rateLimiter({
   limit,
   windowMs,
@@ -21,18 +21,30 @@ export function rateLimiter({
     if (windows.size >= maxClients && !oldest.done) windows.delete(oldest.value);
   }
 
+  function windowOf(client: string, now: number) {
+    let window = windows.get(client);
+    if (!window || expired(window.start, now)) {
+      windows.delete(client);
+      if (windows.size >= maxClients) makeRoom(now);
+      window = { start: now, count: 0 };
+      windows.set(client, window);
+    }
+    return window;
+  }
+
   return {
-    /** Counts a request from `client`, saying whether it is within the limit. */
-    allow(client: string, now: number): boolean {
-      let window = windows.get(client);
-      if (!window || expired(window.start, now)) {
-        windows.delete(client);
-        if (windows.size >= maxClients) makeRoom(now);
-        window = { start: now, count: 0 };
-        windows.set(client, window);
-      }
-      window.count += 1;
-      return window.count <= limit;
+    /** Counts a request from `client` weighing `weight`, saying whether it is within the limit. A
+     * request that would pass the limit is refused and not counted, so a lighter one may still
+     * fit; one weighing more than the whole limit is always refused. */
+    allow(client: string, now: number, weight = 1): boolean {
+      const window = windowOf(client, now);
+      if (window.count + weight > limit) return false;
+      window.count += weight;
+      return true;
+    },
+    /** Counts `weight` already spent by `client`, refusing nothing, so its next requests pay for it. */
+    record(client: string, now: number, weight: number): void {
+      windowOf(client, now).count += weight;
     },
     /** How many clients are remembered. */
     get size() {

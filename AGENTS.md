@@ -87,7 +87,19 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   in `provider.ts`, and add a recorded answer to `provider.test.ts`, whose contract test checks
   every registered adapter's output. Today: GraphHopper (key `GRAPHHOPPER_API_KEY`, never sent
   to the browser or logged; every search costs credits, so routes are only fetched on "Find
-  routes" or a shared link, and `/api/routes` allows each IP 20 searches an hour, counted in
+  routes" or a shared link; a search through more points than `GRAPHHOPPER_MAX_POINTS` (the
+  plan's points per request, 5 by default) goes in legs, each starting where the last ended,
+  the first alone and then 3 at a time under one 50 s deadline, stitched into one route by
+  `graphhopper-legs.helpers.ts`, a leg costing 1 credit up to 10 points (more: points / 10,
+  rounded up), and a first leg refused for too many points teaches the adapter the plan's number
+  for the instance's lifetime once a search with it goes through, logged as `routing_plan_limit_lower`; `/api/routes` allows each
+  IP 40 credits an hour, a search charged what `RoutingProvider.credits` says it costs (2
+  between two places, as they ask for alternatives), refused uncharged past it (and always when
+  it costs more than the whole 40); before a retry with the plan's smaller legs the adapter asks
+  the handler's `canSpend` for what it would spend beyond that price, answering `tooMany` when
+  the hour can't pay for it, and the handler charges afterwards what the search reports it spent
+  (every leg asked) beyond what it was charged; the request's signal calls the remaining legs off once the visitor
+  leaves; counted in
   memory per server instance, not globally; GraphHopper's own daily limit (answered as
   `quotaExceeded`) holds beyond it, and a firewall rule at the host can limit on top; the IP
   comes from `x-real-ip` / `x-forwarded-for`, which Vercel sets and a client can fake on a host

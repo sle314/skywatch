@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as postRoutes } from "@/app/api/routes/route";
 import { POST as postTowns } from "@/app/api/towns/route";
-import { ROUTE_SEARCH_LIMIT, TOWNS_LOOKUP_LIMIT } from "@/routing/api.helpers";
+import { ROUTE_CREDIT_LIMIT, TOWNS_LOOKUP_LIMIT } from "@/routing/api.helpers";
 import graphhopperRoutes from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
 
 const zagreb = { latitude: 45.8131, longitude: 15.9819 };
@@ -53,13 +53,35 @@ describe("POST /api/routes", () => {
   it("limits how often one client may search", async () => {
     vi.stubEnv("GRAPHHOPPER_API_KEY", "");
     const from = (ip: string) => post({ points: [zagreb, ljubljana] }, { "x-forwarded-for": ip });
-    for (let search = 0; search < ROUTE_SEARCH_LIMIT.searches; search++) {
+    // Each search between two places costs 2 credits, as it asks for alternatives.
+    for (let search = 0; search < ROUTE_CREDIT_LIMIT.credits / 2; search++) {
       expect((await postRoutes(from("203.0.113.9"))).status).toBe(503);
     }
     const refused = await postRoutes(from("203.0.113.9"));
     expect(refused.status).toBe(429);
     expect(await refused.json()).toEqual({ ok: false, error: "tooMany" });
     expect((await postRoutes(from("198.51.100.4"))).status).toBe(503);
+  });
+
+  it("charges a search through many places its credits", async () => {
+    vi.stubEnv("GRAPHHOPPER_API_KEY", "");
+    vi.stubEnv("GRAPHHOPPER_MAX_POINTS", "");
+    // 12 points go as 3 legs of at most 5 on the free plan: 3 credits.
+    const twelve = Array.from({ length: 12 }, () => zagreb);
+    const from = () => post({ points: twelve }, { "x-forwarded-for": "192.0.2.12" });
+    for (let search = 0; search < 13; search++) {
+      expect((await postRoutes(from())).status).toBe(503);
+    }
+    expect((await postRoutes(from())).status).toBe(429);
+  });
+
+  it("refuses a search costing more than the whole hourly budget", async () => {
+    vi.stubEnv("GRAPHHOPPER_API_KEY", "");
+    vi.stubEnv("GRAPHHOPPER_MAX_POINTS", "2");
+    const fifty = Array.from({ length: 50 }, () => zagreb);
+    const from = (points: unknown[]) => post({ points }, { "x-forwarded-for": "192.0.2.50" });
+    expect((await postRoutes(from(fifty))).status).toBe(429);
+    expect((await postRoutes(from(fifty.slice(0, 41)))).status).toBe(503);
   });
 
   it("passes on a spent quota", async () => {

@@ -4,8 +4,9 @@ import { isRecord } from "@/shared/json";
 // What the app's own /api/routes and /api/towns accept and answer: the handlers check requests
 // against these limits, and the browser keeps its town samples within them.
 
-/** Start, at most one stop between, and end. */
-export const MAX_ROUTE_POINTS = 3;
+/** Start, up to 48 places to pass, and end: no real trip comes near it, and it bounds the address
+ * and what one search may cost. */
+export const MAX_ROUTE_POINTS = 50;
 export const ROUTE_ALTERNATIVES = 3;
 /** A 6,250 km route at 25 km spacing, sampled every 6.25 km; the browser spaces longer routes'
  * samples wider. */
@@ -16,8 +17,9 @@ export const MAX_TOWN_RADIUS_KM = 25;
  * so an answer holds up to 4,000 towns for `MAX_TOWN_SAMPLES`, about half a megabyte (plus one
  * per sample in `towns`, for pages from before `candidates`). */
 export const TOWNS_PER_SAMPLE = 3;
-/** Route searches one client may make per window, as each spends the routing provider's credits. */
-export const ROUTE_SEARCH_LIMIT = { searches: 20, windowMs: 60 * 60 * 1000 };
+/** The routing provider's credits one client's searches may spend per window: 20 searches between
+ * two places (2 credits each, as they ask for alternatives), or fewer through many places. */
+export const ROUTE_CREDIT_LIMIT = { credits: 40, windowMs: 60 * 60 * 1000 };
 /** Town lookups one client may make per window: a trip asks once per route and spacing, and an
  * Overpass place finder would otherwise relay anyone's queries under this site's fair use. */
 export const TOWNS_LOOKUP_LIMIT = { lookups: 120, windowMs: 60 * 60 * 1000 };

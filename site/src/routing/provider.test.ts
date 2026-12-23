@@ -99,7 +99,10 @@ describe("routing providers", () => {
       "fetch",
       vi.fn(async () => Response.json(recorded?.answer)),
     );
-    const result = await routingProvider({ ...recorded?.env, ROUTING_PROVIDER: name }).findRoutes({
+    const { result } = await routingProvider({
+      ...recorded?.env,
+      ROUTING_PROVIDER: name,
+    }).findRoutes({
       points,
       alternatives: 3,
     });
@@ -117,12 +120,13 @@ describe("routing providers", () => {
         "fetch",
         vi.fn(async () => Response.json(recorded?.throughTwoVias)),
       );
-      const result = await routingProvider({ ...recorded?.env, ROUTING_PROVIDER: name }).findRoutes(
-        {
-          points: throughTwo,
-          alternatives: 3,
-        },
-      );
+      const { result } = await routingProvider({
+        ...recorded?.env,
+        ROUTING_PROVIDER: name,
+      }).findRoutes({
+        points: throughTwo,
+        alternatives: 3,
+      });
       expect(result.ok && result.routes).toHaveLength(1);
       const [route] = result.ok ? result.routes : [];
       if (route) expectRoute(route, 2);
@@ -134,18 +138,21 @@ describe("routing providers", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    expect(await routingProvider({}).findRoutes({ points, alternatives: 3 })).toEqual({
+    expect((await routingProvider({}).findRoutes({ points, alternatives: 3 })).result).toEqual({
       ok: false,
       error: "notConfigured",
     });
     expect(
-      await routingProvider({ ROUTING_PROVIDER: "nope" }).findRoutes({ points, alternatives: 3 }),
+      (await routingProvider({ ROUTING_PROVIDER: "nope" }).findRoutes({ points, alternatives: 3 }))
+        .result,
     ).toEqual({ ok: false, error: "notConfigured" });
     expect(
-      await routingProvider({ ROUTING_PROVIDER: "constructor" }).findRoutes({
-        points,
-        alternatives: 3,
-      }),
+      (
+        await routingProvider({ ROUTING_PROVIDER: "constructor" }).findRoutes({
+          points,
+          alternatives: 3,
+        })
+      ).result,
     ).toEqual({ ok: false, error: "notConfigured" });
     expect(fetch).not.toHaveBeenCalled();
   });

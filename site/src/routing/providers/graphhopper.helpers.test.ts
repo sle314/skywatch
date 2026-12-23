@@ -1,10 +1,29 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/routing/fixtures/graphhopper-routes.json" with { type: "json" };
-import { parseRoutes, routeRequestBody } from "@/routing/providers/graphhopper.helpers";
+import {
+  maxPointsOf,
+  parseRoutes,
+  routeRequestBody,
+} from "@/routing/providers/graphhopper.helpers";
 
 const zagreb = { latitude: 45.8131, longitude: 15.9819 };
 const graz = { latitude: 47.07, longitude: 15.44 };
 const ljubljana = { latitude: 46.0569, longitude: 14.5058 };
+
+describe("maxPointsOf", () => {
+  it("is the free plan's 5 unless set, kept from 2 to the app's own limit", () => {
+    expect(maxPointsOf({})).toBe(5);
+    expect(maxPointsOf({ GRAPHHOPPER_MAX_POINTS: " 30 " })).toBe(30);
+    expect(maxPointsOf({ GRAPHHOPPER_MAX_POINTS: "1" })).toBe(2);
+    expect(maxPointsOf({ GRAPHHOPPER_MAX_POINTS: "200" })).toBe(50);
+  });
+
+  it("falls back to 5 for anything not a whole number", () => {
+    for (const junk of ["", "five", "5.5", "Infinity"]) {
+      expect(maxPointsOf({ GRAPHHOPPER_MAX_POINTS: junk })).toBe(5);
+    }
+  });
+});
 
 describe("routeRequestBody", () => {
   it("asks for alternatives between two points, as lon/lat pairs", () => {
