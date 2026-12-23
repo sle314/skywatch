@@ -111,6 +111,7 @@ describe("tripDays", () => {
         fixed: null,
       },
       longDay: null,
+      highlights: null,
     });
     expect(day?.rows.map((row) => [row.name, row.time, row.heading])).toEqual([
       ["Zagreb", "22:00", "Sat, Dec 19"],
@@ -194,6 +195,71 @@ describe("tripDays", () => {
         [true, false, false],
       ]);
       expect(morning[1]?.rows[0]?.highlight).toEqual({ types: ["rain"], text: "Rain on leaving" });
+    });
+
+    const counts = (days: ReturnType<typeof daysOf>) => days.map((day) => day.header.highlights);
+
+    it("counts each day's stops per kind ticked, in order, one stop under each of its kinds", () => {
+      const wet = { code: 61, windGusts: 70 };
+      const both = daysOf(driven, [2], [1], leaving, nights, [], () => wet, ["wind", "rain"]);
+      // Celje's arrival falls between the hours given, so it has no weather.
+      expect(counts(both)).toEqual([
+        "2 stops with rain and 2 stops with strong wind",
+        "2 stops with rain and 2 stops with strong wind",
+      ]);
+      const mixed = (instant: number) =>
+        instant === Date.parse("2026-12-19T22:00Z")
+          ? { code: 45 }
+          : rainAt("2026-12-19T23:00Z")(instant);
+      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], mixed, ["fog", "rain"]))).toEqual(
+        ["1 stop with rain and 1 stop in fog", null],
+      );
+    });
+
+    it("counts a night's stop on its evening's day and its morning's, by each hour", () => {
+      const evening = rainAt("2026-12-19T23:00Z");
+      const morning = rainAt("2026-12-20T22:00Z");
+      const ticked: Highlight[] = ["rain"];
+      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], evening, ticked))).toEqual([
+        "1 stop with rain",
+        null,
+      ]);
+      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], morning, ticked))).toEqual([
+        null,
+        "1 stop with rain",
+      ]);
+      const both = (instant: number) => ({ ...evening(instant), ...morning(instant) });
+      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], both, ticked))).toEqual([
+        "1 stop with rain",
+        "1 stop with rain",
+      ]);
+    });
+
+    it("names the last stop judged when the forecast ends within the day", () => {
+      const forecastEnd = Date.parse("2026-12-20T23:00Z");
+      const days = daysOf(driven, [2], [1], leaving, nights, [], () => ({ code: 61 }), ["rain"]);
+      const shortened = daysOf(
+        driven,
+        [2],
+        [1],
+        leaving,
+        nights,
+        [],
+        // An hour with no time is one the forecast doesn't hold.
+        (instant) => (instant > forecastEnd ? { time: Number.NaN } : { code: 61 }),
+        ["rain"],
+      );
+      expect(counts(days)[1]).not.toMatch(/forecast until/);
+      expect(counts(shortened)[1]).toBe("1 stop with rain; forecast until Ljubljana");
+    });
+
+    it("counts nothing when nothing ticked is found, or nothing is ticked", () => {
+      const rain = () => ({ code: 61 });
+      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], rain, ["snow"]))).toEqual([
+        null,
+        null,
+      ]);
+      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], rain))).toEqual([null, null]);
     });
 
     it("highlights no row with nothing ticked", () => {

@@ -41,7 +41,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   wind (gusts or the wind itself over 50 km/h), fog and heat
   (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
   its left edge and says which ("Rain and strong wind (gusts 65 km/h)"); a later day's first
-  row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Nothing is ticked at
+  row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Each day's header
+  counts them ("3 stops with rain and 1 stop in fog"; nothing when none; "…; forecast until Lyon" when the forecast ends within the day). Nothing is ticked at
   first; the ticks are kept in this browser, across trips. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure the forecast no longer

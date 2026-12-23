@@ -106,6 +106,8 @@ export type TripText = ConditionText &
     | `trip.highlight.${Highlight}`
     | `trip.highlightRow.${Highlight | "windSustained"}`
     | "trip.highlightLeaving"
+    | `trip.highlightCount.${Highlight}`
+    | "trip.highlightCountUntil"
     | "trip.driveEndsAt"
     | "trip.driveDayHoursChosen"
     | "trip.nightAtStart"
@@ -372,10 +374,11 @@ export type HighlightView = NonNullable<ReturnType<typeof highlightView>>;
 const leavingView = (view: HighlightView | null, t: TripText) =>
   view && { ...view, text: t("trip.highlightLeaving", { highlight: view.text }) };
 
-const UNJUDGED: { highlight: HighlightView | null; leavingHighlight: HighlightView | null } = {
-  highlight: null,
-  leavingHighlight: null,
-};
+const UNJUDGED: {
+  beyondForecast: boolean;
+  highlight: HighlightView | null;
+  leavingHighlight: HighlightView | null;
+} = { beyondForecast: false, highlight: null, leavingHighlight: null };
 
 /** Whether the Highlight checkboxes are worth showing: while the forecast loads, and once it is
  * in only when some stop's arrival has weather to colour (not failed, nor all past it). */
@@ -451,6 +454,7 @@ export function stopRows(
       time: clockTime(arrival, timeZone),
       weather: at?.status === "found" ? weatherView(at.weather, t) : null,
       note: at && at.status !== "found" ? t(`trip.${at.status}`) : null,
+      beyondForecast: at?.status === "beyond",
       highlight: at?.status === "found" ? highlightView(at.weather, ticked, t) : null,
       leavingHighlight:
         leaving?.status === "found"

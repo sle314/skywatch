@@ -399,6 +399,15 @@
       "fog": "Fog",
       "heat": "Heat"
     },
+    "highlightCount": {
+      "rain": "{count, plural, one {# stop with rain} other {# stops with rain}}",
+      "snow": "{count, plural, one {# stop with snow} other {# stops with snow}}",
+      "ice": "{count, plural, one {# stop with ice risk} other {# stops with ice risk}}",
+      "wind": "{count, plural, one {# stop with strong wind} other {# stops with strong wind}}",
+      "fog": "{count, plural, one {# stop in fog} other {# stops in fog}}",
+      "heat": "{count, plural, one {# stop in heat} other {# stops in heat}}"
+    },
+    "highlightCountUntil": "{counts}; forecast until {place}",
     "highlightRow": {
       "rain": "rain",
       "snow": "snow",

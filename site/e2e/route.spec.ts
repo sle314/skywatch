@@ -628,14 +628,18 @@ test.describe("highlights", () => {
   const dayRows = (day: Locator) =>
     day.getByRole("list", { name: /^Day \d+ stops$/ }).getByRole("listitem");
 
-  /** Sunday has no highlighted row; every row of Monday and Tuesday is, its opening one too. */
+  /** Sunday has no highlighted row and no count; every row of Monday and Tuesday is, its
+   * opening one too, each day counting them. */
   async function expectRainHighlighted(page: Page) {
-    await expect(dayOn(page, "Sun, Dec 20").locator("[data-highlighted]")).toHaveCount(0);
+    const sunday = dayOn(page, "Sun, Dec 20");
+    await expect(sunday.locator("[data-highlighted]")).toHaveCount(0);
+    await expect(sunday.getByText(/ with rain$/)).toHaveCount(0);
     for (const date of ["Mon, Dec 21", "Tue, Dec 22"]) {
       const day = dayOn(page, date);
       const count = await dayRows(day).count();
       expect(count).toBeGreaterThan(1);
       await expect(day.locator("[data-highlighted]")).toHaveCount(count);
+      await expect(day.getByText(`${count} stops with rain`, { exact: true })).toBeVisible();
       await expect(dayRows(day).first().locator("[data-highlight]")).toHaveText(
         `${trip.highlightLead}${trip.highlightLeaving.replace("{highlight}", trip.highlight.rain)}`,
       );

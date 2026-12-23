@@ -4,6 +4,7 @@ import {
   instantDate,
   instantDay,
   instantTime,
+  listText,
   shortDate,
   weekdayTime,
 } from "@/i18n/format";
@@ -15,6 +16,7 @@ import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
 import { durationText, type StopRow, stopName, type TripText } from "@/trip/trip-workspace.helpers";
+import { HIGHLIGHTS } from "@/weather/highlights";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its
  * button to spend the night there, `highlighted` when it shows weather ticked to watch for. */
@@ -23,6 +25,25 @@ type DayRow = StopRow & {
   night: ReturnType<typeof nightChoice>;
   highlighted: boolean;
 };
+
+/** How many of a day's rows bring each kind of weather ticked ("3 stops with rain and 1 stop in
+ * fog"), with the last stop judged when the forecast ends within the day ("…; forecast until
+ * Lyon"), or null when none does. The rows hold only the kinds ticked. */
+function highlightCount(
+  rows: Pick<StopRow, "weather" | "highlight" | "beyondForecast" | "name">[],
+  t: TripText,
+): string | null {
+  const counts = HIGHLIGHTS.flatMap((type) => {
+    const count = rows.filter((row) => row.highlight?.types.includes(type)).length;
+    return count > 0 ? [t(`trip.highlightCount.${type}`, { count })] : [];
+  });
+  if (counts.length === 0) return null;
+  const judged = rows.findLastIndex((row) => row.weather !== null || row.highlight !== null);
+  const lastJudged = rows[judged];
+  return lastJudged && rows.slice(judged + 1).some((row) => row.beyondForecast)
+    ? t("trip.highlightCountUntil", { counts: listText(counts), place: lastJudged.name })
+    : listText(counts);
+}
 
 /** The first and last stop of each day of driving, the night's stop closing one day and
  * opening the next. */
@@ -306,6 +327,9 @@ export function tripDays(
         chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS
           ? t("trip.longDay", { duration: durationText(seconds, t) })
           : null,
+      // Counted after the opening row takes its morning's highlight, so a night's stop counts on
+      // the evening it arrives and the morning it leaves, each on its own day.
+      highlights: highlightCount(dayRows, t),
     };
     return {
       key: `day-${day + 1}`,

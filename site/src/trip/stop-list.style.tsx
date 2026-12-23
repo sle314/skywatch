@@ -114,6 +114,16 @@ export function DayWarning({ children }: { children: string }) {
   return <span className="text-xs font-medium text-destructive">{children}</span>;
 }
 
+/** How many of the day's stops bring weather ticked to watch for. */
+export function DayHighlight({ children }: { children: string }) {
+  return (
+    <span className="flex items-center gap-1 text-xs font-medium text-highlight">
+      <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+      {children}
+    </span>
+  );
+}
+
 export function DayFooter({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-between gap-x-2 pr-2">{children}</div>;
 }
