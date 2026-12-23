@@ -216,11 +216,13 @@ export function spacedStops(
   return stops;
 }
 
+/** The stop at a town placed on the route, in the town's own country when the data says, as a
+ * town off the road may lie across a border from it. */
 export const townStop = ({ town, at }: PlacedTown, countries: RouteCountry[]): Stop => ({
   id: town.id,
   kind: "town",
   name: town.name,
-  countryCode: countryAt(countries, at.km),
+  countryCode: town.countryCode ?? countryAt(countries, at.km),
   latitude: town.latitude,
   longitude: town.longitude,
   km: at.km,

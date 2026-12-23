@@ -56,7 +56,7 @@ function expectRoute(route: Route) {
 }
 
 function expectTown(town: Town) {
-  const { population, ...rest } = town;
+  const { population, countryCode, ...rest } = town;
   expect(rest).toEqual({
     id: expect.any(String),
     name: expect.any(String),
@@ -64,6 +64,7 @@ function expectTown(town: Town) {
     latitude: expect.any(Number),
     longitude: expect.any(Number),
   });
+  if (countryCode !== undefined) expect(countryCode).toMatch(/^[A-Z]{2}$/);
   if (population !== undefined) {
     expect(Number.isFinite(population)).toBe(true);
     expect(population).toBeGreaterThanOrEqual(0);

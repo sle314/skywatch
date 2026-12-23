@@ -25,6 +25,10 @@ import {
   NightNoteText,
   NightSearch,
   RemoveNightButton,
+  SleepLead,
+  SleepLink,
+  SleepLinks,
+  SleepStay,
   StopAltitude,
   StopCondition,
   StopCountry,
@@ -256,6 +260,18 @@ export function StopList({
                   <RemoveNightButton label={day.removeNight.label} onClick={day.removeNight.remove}>
                     {t("removeNightText")}
                   </RemoveNightButton>
+                )}
+                {day.sleep && (
+                  <SleepStay>
+                    <SleepLead>{t("sleepLead")}</SleepLead>
+                    <SleepLinks label={day.sleep.label}>
+                      {day.sleep.links.map((link) => (
+                        <SleepLink key={link.site} href={link.href} label={link.label}>
+                          {link.text}
+                        </SleepLink>
+                      ))}
+                    </SleepLinks>
+                  </SleepStay>
                 )}
               </DayFooter>
             )}

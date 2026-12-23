@@ -190,6 +190,54 @@ describe("tripDays", () => {
     // Chosen, that night is named all the same.
     const chosen = daysOf(ferry, [], [1], leaving, { nights: [1], canChoose: true }, crossing);
     expect(chosen[0]?.night).toBe("Night in Ljubljana · leaves Mon 04:00");
+    // No bed to look for where the car drives on, but one for the night chosen: in at 04:00,
+    // booked from the evening before.
+    expect(days.map((day) => day.sleep)).toEqual([null, null]);
+    expect(chosen[0]?.sleep?.links[0]?.href).toContain("checkin=2026-12-20&checkout=2026-12-21");
+  });
+
+  it("links each night spent but the trip's end to places to stay there", () => {
+    const [first, second] = daysOf(driven, [2], [1], leaving);
+    expect(first?.sleep?.label).toBe("Places to stay in Ljubljana");
+    expect(first?.sleep?.links.map((link) => [link.site, link.text])).toEqual([
+      ["booking", "Booking.com"],
+      ["maps", "Google Maps"],
+      ["airbnb", "Airbnb"],
+    ]);
+    // In Sat 23:00, out Sun 22:00.
+    expect(first?.sleep?.links[0]?.href).toBe(
+      "https://www.booking.com/searchresults.html?ss=Ljubljana%2C+Slovenia&checkin=2026-12-19&checkout=2026-12-20",
+    );
+    expect(first?.sleep?.links[0]?.label).toBe(
+      "Booking.com: places to stay in Ljubljana, Dec 19 to Dec 20 (opens in a new tab)",
+    );
+    // Google Maps takes no dates, so its label claims none.
+    expect(first?.sleep?.links[1]?.label).toBe(
+      "Google Maps: places to stay in Ljubljana (opens in a new tab)",
+    );
+    expect(second?.sleep).toBeNull();
+  });
+
+  it("links an untimed trip's nights without dates, and a km mark to Google Maps near it", () => {
+    const [first] = daysOf(driven, [2], [1], () => null);
+    expect(first?.sleep?.links[2]?.href).toBe(
+      "https://www.airbnb.com/s/Ljubljana%2C%20Slovenia/homes",
+    );
+    expect(first?.sleep?.links[2]?.label).toBe(
+      "Airbnb: places to stay in Ljubljana (opens in a new tab)",
+    );
+    const mark = { ...stop("mark", "", 140, 1), id: "km-140", latitude: 46.05, longitude: 14.5 };
+    const marked = [driven[0], mark, driven[3]].filter((stop) => stop !== undefined);
+    const sleep = daysOf(marked, [2], [1], leaving)[0]?.sleep;
+    expect(sleep?.label).toBe("Places to stay near Km 140");
+    expect(sleep?.links).toEqual([
+      {
+        site: "maps",
+        href: "https://www.google.com/maps/search/?api=1&query=hotels+near+46.0500%2C14.5000",
+        text: "Google Maps",
+        label: "Google Maps: places to stay near Km 140 (opens in a new tab)",
+      },
+    ]);
   });
 
   describe("each day's leaving time", () => {

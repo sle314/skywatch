@@ -13,6 +13,7 @@ import {
   spacedStops,
   stopsWithin,
   townRadiusKm,
+  townStop,
   tripSamples,
   tripSpan,
   viaOnRoute,
@@ -43,6 +44,19 @@ describe("countryAt", () => {
     expect(countryAt(countries, 10)).toBe("HR");
     expect(countryAt(countries, 40)).toBe("SI");
     expect(countryAt([], 10)).toBe("");
+  });
+});
+
+describe("townStop", () => {
+  it("puts a town in its own country when the data says, else in the road's", () => {
+    const across = { ...placeAt("Across", 100, 5_000, 10), countryCode: "AT" };
+    expect(townStop({ town: across, at: road(100), offRoadKm: 10 }, countries).countryCode).toBe(
+      "AT",
+    );
+    const unknown = placeAt("Unknown", 100, 5_000, 10);
+    expect(townStop({ town: unknown, at: road(100), offRoadKm: 10 }, countries).countryCode).toBe(
+      "SI",
+    );
   });
 });
 

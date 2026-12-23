@@ -1,7 +1,16 @@
-import { clockTime, instantDate, instantDay, instantTime, weekdayTime } from "@/i18n/format";
+import {
+  clockTime,
+  countryName,
+  instantDate,
+  instantDay,
+  instantTime,
+  shortDate,
+  weekdayTime,
+} from "@/i18n/format";
 import { highestBetween } from "@/routing/geometry";
 import type { RoutePoint } from "@/routing/types";
 import { uniformHours } from "@/trip/drive-days.helpers";
+import { nightStay, sleepLinks } from "@/trip/sleep-links.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
@@ -36,20 +45,83 @@ function rowHeadings(
   });
 }
 
-/** "Night in Lyon · leaves Mon 10:00" where a day ends, or null where the car leaves as soon as
- * it gets in (a long stretch, such as a ferry, ran past the morning), unless the visitor chose
- * that night. */
+/** Whether a day's end is a night spent there: always on an untimed trip; on a timed one unless
+ * the car leaves as soon as it gets in (a ferry in past the day's time, the night spent on board)
+ * and the visitor didn't choose that night. */
+function showsNight(
+  arrival: number | undefined,
+  leaves: number | null | undefined,
+  { timed, chosen }: { timed: boolean; chosen: boolean },
+): boolean {
+  if (!timed) return true;
+  return leaves != null && (leaves !== arrival || chosen);
+}
+
+/** "Night in Lyon · leaves Mon 10:00" where a day's night is spent (`showsNight`), else null. */
 function nightLine(
   place: string,
   arrival: number | undefined,
   leaves: number | null | undefined,
-  { timed, chosen }: { timed: boolean; chosen: boolean },
+  spent: { timed: boolean; chosen: boolean },
   t: TripText,
   timeZone?: string,
 ): string | null {
-  if (!timed) return t("trip.nightIn", { place });
-  if (leaves == null || (leaves === arrival && !chosen)) return null;
+  if (!showsNight(arrival, leaves, spent)) return null;
+  if (!spent.timed || leaves == null) return t("trip.nightIn", { place });
   return t("trip.nightInLeaves", { place, ...weekdayTime(leaves, timeZone) });
+}
+
+const SLEEP_SITES = {
+  booking: "trip.sleepBooking",
+  maps: "trip.sleepMaps",
+  airbnb: "trip.sleepAirbnb",
+} as const;
+
+/** Links to places to stay near a night's stop, for the nights booked, or null where no night
+ * is spent. A km mark has no name to search: Google Maps alone, near its spot. */
+function sleepAt(
+  stop: Stop,
+  arrival: number | undefined,
+  leaves: number | null | undefined,
+  spent: { timed: boolean; chosen: boolean },
+  t: TripText,
+  timeZone?: string,
+) {
+  if (!showsNight(arrival, leaves, spent)) return null;
+  const mark = stop.kind === "mark";
+  const country = countryName(stop.countryCode);
+  const place = mark
+    ? null
+    : country && country !== stop.countryCode
+      ? `${stop.name}, ${country}`
+      : stop.name;
+  const spot = `${stop.latitude.toFixed(4)},${stop.longitude.toFixed(4)}`;
+  const name = stopName(stop, t);
+  const near = String(mark);
+  const stay =
+    spent.timed && arrival !== undefined && leaves != null
+      ? nightStay(arrival, leaves, timeZone)
+      : null;
+  const dates = stay
+    ? { checkIn: shortDate(stay.checkIn), checkOut: shortDate(stay.checkOut) }
+    : { checkIn: "", checkOut: "" };
+  const mapsQuery = t("trip.sleepMapsQuery", { place: place ?? spot });
+  return {
+    label: t("trip.sleepIn", { place: name, near }),
+    links: sleepLinks(place, stay, mapsQuery).map(({ site, href }) => ({
+      site,
+      href,
+      text: t(SLEEP_SITES[site]),
+      // Google Maps takes no dates.
+      label: t("trip.sleepLinkLabel", {
+        site: t(SLEEP_SITES[site]),
+        place: name,
+        near,
+        dated: String(stay !== null && site !== "maps"),
+        ...dates,
+      }),
+    })),
+  };
 }
 
 const HOUR_SECONDS = 3600;
@@ -244,6 +316,17 @@ export function tripDays(
             timeZone,
           )
         : null,
+      sleep:
+        endsAtNight && end
+          ? sleepAt(
+              end,
+              times?.arrivals[last],
+              times?.leaves[last],
+              { timed: times !== null, chosen: chosenEnd },
+              t,
+              timeZone,
+            )
+          : null,
       removeNight:
         chosenEnd && end
           ? {

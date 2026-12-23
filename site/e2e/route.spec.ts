@@ -34,8 +34,12 @@ const routeCards = (page: Page) =>
 
 const stopsRegion = (page: Page) => page.getByRole("region", { name: trip.stops });
 
-/** Every row of every day, a night's stop counted again as the next day's first. */
-const stops = (page: Page) => stopsRegion(page).getByRole("listitem");
+/** Every row of every day, a night's stop counted again as the next day's first (not the
+ * links to places to stay under a night). */
+const stops = (page: Page) =>
+  stopsRegion(page)
+    .getByRole("list", { name: /^(Along the way|Day \d+ stops)$/ })
+    .getByRole("listitem");
 
 /** A stop row's moon, which chooses its night; every row also holds its town's button. */
 const moon = /^Spend a night at /;
@@ -1424,6 +1428,31 @@ test("says when the road's heights can't be loaded, and tries again", async ({ p
       .first()
       .getByText(/^Highest point about 1,370 m at km 390$/),
   ).toBeVisible();
+});
+
+test("links each night to places to stay there, in a new tab", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  const links = daySections(page)
+    .first()
+    .getByRole("list", { name: /^Places to stay in / });
+  await expect(links.getByRole("link")).toHaveText(["Booking.com", "Google Maps", "Airbnb"]);
+  await expect(daySections(page).first().getByText("Stay:", { exact: true })).toBeVisible();
+  for (const link of await links.getByRole("link").all()) {
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  // In on the 20th, leaving at 10:00 on the 21st. Never followed: tests reach no real site.
+  await expect(links.getByRole("link", { name: /^Booking\.com: / })).toHaveAttribute(
+    "href",
+    /checkin=2026-12-20&checkout=2026-12-21/,
+  );
+  await expect(
+    daySections(page)
+      .last()
+      .getByRole("list", { name: /^Places to stay/ }),
+  ).toHaveCount(0);
 });
 
 test("sets when each day leaves", async ({ page }) => {

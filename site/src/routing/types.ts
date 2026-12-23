@@ -65,6 +65,8 @@ export interface Town extends LatLon {
   kind: "city" | "town";
   /** How many people live there, when the data says. */
   population?: number;
+  /** The country it is in, ISO 3166-1 alpha-2, when the data says. */
+  countryCode?: string;
 }
 
 export type TownsError = "badInput" | "tooMany" | "unavailable";

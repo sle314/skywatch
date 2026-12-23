@@ -18,14 +18,15 @@ const LON_CELLS = 360 / CELL_DEGREES;
 export function parsePlaces(text: string): Place[] {
   return text.split("\n").flatMap((line): Place[] => {
     if (!line || line.startsWith("#")) return [];
-    const [id, name, , lat, lon, people] = line.split("\t");
+    const [id, name, country, lat, lon, people] = line.split("\t");
     if (!id || !name || !lat || !lon || !people) return [];
     const latitude = Number(lat);
     const longitude = Number(lon);
     const population = Number(people);
     if (![latitude, longitude, population].every(Number.isFinite)) return [];
     const kind = population >= CITY_POPULATION ? "city" : "town";
-    return [{ id: `geonames-${id}`, name, kind, latitude, longitude, population }];
+    const place = { id: `geonames-${id}`, name, kind, latitude, longitude, population } as const;
+    return [country && /^[A-Z]{2}$/.test(country) ? { ...place, countryCode: country } : place];
   });
 }
 

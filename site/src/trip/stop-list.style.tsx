@@ -118,6 +118,54 @@ export function DayFooter({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-between gap-x-2 pr-2">{children}</div>;
 }
 
+/** Where to look for a bed near the day's night, on its own line under it. */
+export function SleepStay({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex basis-full flex-wrap items-baseline gap-x-3 gap-y-1 px-3 pb-2 text-xs @md:px-4">
+      {children}
+    </div>
+  );
+}
+
+/** The words leading into the links, so they read as places to stay at a glance. */
+export function SleepLead({ children }: { children: string }) {
+  return <span className="text-muted-foreground">{children}</span>;
+}
+
+/** Links to places to stay near the day's night. */
+export function SleepLinks({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-x-3 gap-y-1">
+      {children}
+    </ul>
+  );
+}
+
+/** A site's search for places to stay, opening in a new tab. */
+export function SleepLink({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: string;
+}) {
+  return (
+    <li>
+      <a
+        href={href}
+        aria-label={label}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
+        {children}
+      </a>
+    </li>
+  );
+}
+
 /** Where the day ends, under its last stop. */
 export function DayNight({ children }: { children: string }) {
   return <p className="px-3 py-2 text-xs font-medium text-primary @md:px-4">{children}</p>;
