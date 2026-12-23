@@ -3,7 +3,7 @@ import { clockTime, hourOfDay, instantDay, laterDate, localDay } from "@/i18n/fo
 import { lastHour } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";
 import { departureInstant, nextFullHour } from "@/trip/trip-url";
-import { conditionKind } from "@/weather/conditions";
+import { conditionKind, FREEZING_CODES } from "@/weather/conditions";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -13,8 +13,6 @@ const ADVICE_HOURS = [6, 8, 10, 12, 14, 16, 18, 20] as const;
 
 /** Rain past this many millimetres an hour counts no more: a downpour is as bad as it gets. */
 const RAIN_CAP_MM = 8;
-/** Freezing drizzle and freezing rain, which ice the road as snow does. */
-const FREEZING_CODES: readonly number[] = [56, 57, 66, 67];
 const STRONG_WIND_KMH = 60;
 
 /** Scores under these read as little bad weather on the way, and as some. */

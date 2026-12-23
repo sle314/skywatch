@@ -105,6 +105,9 @@ export function uvLevel(index: number): UvLevel {
   return "low";
 }
 
+/** Freezing drizzle and freezing rain, which ice the road as snow does. */
+export const FREEZING_CODES: readonly number[] = [56, 57, 66, 67];
+
 /** Gusts above this (km/h) are pointed out. */
 export const STRONG_GUSTS = 50;
 
