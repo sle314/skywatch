@@ -4,8 +4,9 @@ import { cn } from "@/shared/utils";
 import type { ConditionKind } from "@/weather/conditions";
 import { washOf } from "@/weather/weather-looks";
 
+// A container, so its periods tighten by the card's own width, whatever holds it.
 const CARD =
-  "relative block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
+  "@container relative block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
 
 // The button's own focus outline falls outside the card's clipped box, so the card shows it.
 const OPENS =
@@ -106,19 +107,16 @@ export function RangeSeparator() {
   return <span className="text-[10px] text-muted-foreground">/</span>;
 }
 
-/** Scrolls sideways on phones; five equal columns on wider screens. */
+/** Five equal columns, all in view even on a phone's card: a narrow card's cells pad less and,
+ * narrower still, its names and conditions are a size smaller, so "Afternoon" and
+ * "Thunderstorm" fit a fifth of a 360 px phone. */
 export function PeriodRow({ children }: { children: ReactNode }) {
-  return <span className="flex divide-x overflow-x-auto sm:grid sm:grid-cols-5">{children}</span>;
+  return <span className="grid grid-cols-5 divide-x">{children}</span>;
 }
 
 export function PeriodCell({ kind, children }: { kind?: ConditionKind; children: ReactNode }) {
   return (
-    <span
-      className={cn(
-        "block min-w-20 shrink-0 px-3 py-3 text-center sm:min-w-0",
-        kind && washOf(kind),
-      )}
-    >
+    <span className={cn("block min-w-0 px-0.5 py-3 text-center @md:px-2", kind && washOf(kind))}>
       {children}
     </span>
   );
@@ -130,7 +128,7 @@ export function EmptyPeriod() {
 
 export function PeriodName({ children }: { children: string }) {
   return (
-    <span className="mb-1 block text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+    <span className="mb-1 block truncate text-[9px] font-medium text-muted-foreground uppercase @[22rem]:text-[10px] @md:tracking-wider">
       {children}
     </span>
   );
@@ -146,20 +144,27 @@ export function PeriodTemperature({ children }: { children: ReactNode }) {
 
 export function PeriodCondition({ children }: { children: string }) {
   return (
-    <span className="mb-2 block min-h-[2em] text-[10px] leading-tight text-muted-foreground">
+    <span className="mb-2 block min-h-[2em] text-[9px] leading-tight break-words hyphens-auto text-muted-foreground @[22rem]:text-[10px]">
       {children}
     </span>
   );
 }
 
 export function PeriodFacts({ children }: { children: ReactNode }) {
-  return <span className="block space-y-1 font-mono text-[10px]">{children}</span>;
+  return (
+    <span className="block space-y-1 font-mono text-[9px] @[22rem]:text-[10px]">{children}</span>
+  );
 }
 
 const FACT_ICONS = { chance: Droplets, wind: Wind, humidity: Thermometer };
 
+// Wind's unit names it, so a narrow card drops its icon to fit "105 km/h" in a fifth of a
+// 320 px phone; chance and humidity, both percentages, keep theirs to tell them apart.
+const ICON_SHOWN = { chance: "block", wind: "hidden @[22rem]:block", humidity: "block" };
+
 /** A fact named in text for screen readers, since a card's covering button keeps a hover
- * tooltip from showing: the icon tells the facts apart on sight. */
+ * tooltip from showing: the icon tells the facts apart on sight. Narrower still than a fact
+ * fits, it wraps under its icon rather than overlap the next cell. */
 export function PeriodFact({
   fact,
   label,
@@ -171,8 +176,8 @@ export function PeriodFact({
 }) {
   const Icon = FACT_ICONS[fact];
   return (
-    <span className="flex items-center justify-center gap-1 text-muted-foreground">
-      <Icon aria-hidden="true" className="size-3" />
+    <span className="flex flex-wrap items-center justify-center gap-x-1 text-muted-foreground">
+      <Icon aria-hidden="true" className={cn("size-3 shrink-0", ICON_SHOWN[fact])} />
       <span className="sr-only">{label}</span>
       {children}
     </span>
