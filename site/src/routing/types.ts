@@ -24,6 +24,12 @@ export interface RouteCountry {
   fromKm: number;
 }
 
+/** The route crosses by ferry from where it boards (`fromKm`) to where it lands (`toKm`). */
+export interface RouteFerry {
+  fromKm: number;
+  toKm: number;
+}
+
 export interface Route {
   id: string;
   distanceKm: number;
@@ -36,6 +42,8 @@ export interface Route {
   roads: RouteRoad[];
   /** In the order the route crosses them. */
   countries: RouteCountry[];
+  /** In route order. */
+  ferries: RouteFerry[];
 }
 
 /** `quotaExceeded` is the routing provider's own limit, `tooMany` this site's limit per client. */

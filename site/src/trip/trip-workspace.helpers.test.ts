@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
-import { driveDays, stopTimes } from "@/trip/timeline";
+import { dayTimeline, stopTimes } from "@/trip/timeline";
 import {
   departureHint,
   departureOnAddress,
@@ -41,6 +41,7 @@ const route = (id: string, roads: [string, number][], codes: string[]): Route =>
   points: [],
   roads: roads.map(([name, km]) => ({ name, km })),
   countries: codes.map((code, index) => ({ code, fromKm: index * 100 })),
+  ferries: [],
 });
 
 describe("sameSpot and samePlaces", () => {
@@ -457,7 +458,7 @@ describe("stopRows", () => {
     stop("town", "Ljubljana", 140, 7200),
   ];
   const departure = Date.parse("2026-12-19T22:00:00Z");
-  const nonStop = driveDays(stops, []);
+  const nonStop = dayTimeline(stops, []);
   const times = stopTimes(nonStop, departure);
   const weather = (time: number): TimedWeather => ({
     time,
@@ -532,6 +533,15 @@ describe("stopRows", () => {
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   });
 
+  it("keeps a stop's row id when the stops before it change, and tells a town's passes apart", () => {
+    const [start, mark, town] = stopRows(stops, null, null, t);
+    const [, again] = stopRows([stops[0] as Stop, stops[2] as Stop], null, null, t);
+    expect(again?.id).toBe(town?.id);
+    const back = stopRows([...stops, stop("town", "Ljubljana", 280, 9000)], null, null, t);
+    expect(new Set(back.map((row) => row.id)).size).toBe(4);
+    expect([start?.id, mark?.id]).not.toContain(town?.id);
+  });
+
   it("lists the places alone without a departure", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const hours = stops.map(() => [weather(departure)]);
@@ -586,7 +596,7 @@ describe("townOpening", () => {
   ];
   const departure = Date.parse("2026-12-19T08:00:00Z");
   // A night at Ljubljana, the third stop.
-  const times = stopTimes(driveDays(stops, [8], [2]), departure);
+  const times = stopTimes(dayTimeline(stops, [2]), departure);
 
   it("leaves the start at the departure, with no km or arrival to tell", () => {
     expect(townOpening(stops[0] as Stop, 0, times, t, null)).toMatchObject({

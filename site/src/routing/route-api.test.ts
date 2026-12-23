@@ -22,6 +22,26 @@ describe("loadRoutes", () => {
     expect(JSON.parse(String(init.body))).toEqual({ points: [zagreb, lisbon] });
   });
 
+  it("reads a route answered without ferries as crossing none", async () => {
+    const route = {
+      id: "0",
+      distanceKm: 1,
+      durationSeconds: 60,
+      points: [],
+      roads: [],
+      countries: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true, routes: [route] })),
+    );
+    const rome = { latitude: 41.9, longitude: 12.5 };
+    expect(await loadRoutes([rome, lisbon])).toEqual({
+      ok: true,
+      routes: [{ ...route, ferries: [] }],
+    });
+  });
+
   it("forgets failures, so a retry asks again", async () => {
     const fetch = vi.fn(async () =>
       Response.json({ ok: false, error: "quotaExceeded" }, { status: 429 }),

@@ -562,7 +562,7 @@ test("puts the routes and their tools in one row, the days in the first screen",
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
   for (const name of [trip.adviseButton, trip.saveList, trip.wholeRoute]) {
     const button = await page.getByRole("button", { name }).boundingBox();
@@ -589,7 +589,7 @@ test("draws each day's rain and temperature on one scale", async ({ page }) => {
   await fakeRouteApi(page);
   // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const caption = /^-?\d+( to -?\d+)? °C, /;
   for (const index of [0, 1, 2]) {
     const day = daySections(page).nth(index);
@@ -618,7 +618,7 @@ test("keeps a strip's place on a day the forecast doesn't reach", async ({ page 
   await fakeRouteApi(page);
   // The fixtures' forecast ends with 2026-12-22 (UTC): day 1 is in it, the others aren't.
   await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const [first, second] = [daySections(page).nth(0), daySections(page).nth(1)];
   await expect(first.getByText(/^-?\d+( to -?\d+)? °C, /)).toBeVisible();
   // Besides its rows' notes, the day says it once more in its strip's place.
@@ -1180,9 +1180,9 @@ test("opens an untimed route's list in Compare with nothing to update", async ({
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=none&drive=8`);
-  await expect(stops(page)).toHaveCount(57);
+  await expect(stops(page)).toHaveCount(59);
   // Without a departure the days are numbered, each with its night and no times.
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   await expect(daySections(page).nth(1)).toHaveAccessibleName("Day 2");
   await expect(
     daySections(page)
@@ -1229,7 +1229,7 @@ test("opens a saved route's list as a route, its days ending where the list's da
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const nightOf = async (index: number) => {
     const line =
       (await daySections(page)
@@ -1238,7 +1238,7 @@ test("opens a saved route's list as a route, its days ending where the list's da
         .textContent()) ?? "";
     return line.replace(/^Night in (.+?)(?: · leaves .*)?$/, "$1");
   };
-  const nights = [await nightOf(0), await nightOf(1)];
+  const nights = [await nightOf(0), await nightOf(1), await nightOf(2)];
   await saveRoute(page);
   await page.keyboard.press("Escape");
   // A destination picked but not searched is replaced too, though the list ends at Lisbon again.
@@ -1256,18 +1256,18 @@ test("opens a saved route's list as a route, its days ending where the list's da
   expect(address.get("depart")).toBe("2026-12-21T10:00");
   expect(address.get("drive")).toBeNull();
   expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(nights);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   // The trip opened folds once found, though the form was open over the same places.
   await expect(summaryLine(page)).toHaveText(
-    "Zagreb → Lisbon · Mon, Dec 21, 10:00 · 2 nights chosen, otherwise non-stop · a town every 50 km",
+    "Zagreb → Lisbon · Mon, Dec 21, 10:00 · 3 nights chosen, otherwise non-stop · a town every 50 km",
   );
   const settings = await openSettings(page);
   await expect(settings.getByText("Lisbon, Portugal")).toBeVisible();
   await expect(settings.getByText("Oslo, Norway")).toHaveCount(0);
-  expect([await nightOf(0), await nightOf(1)]).toEqual(nights);
+  expect([await nightOf(0), await nightOf(1), await nightOf(2)]).toEqual(nights);
   await expect(
     daySections(page)
-      .nth(2)
+      .nth(3)
       .getByText(/^Night in /),
   ).toHaveCount(0);
 });
@@ -1324,12 +1324,25 @@ test("spreads the drive over days, with a night on the way at the end of each", 
   await expect(lisbonRow.getByRole("heading", { name: /Day 4 · Tue, Dec 22/ })).toBeVisible();
 });
 
+test("ends each day near its driving hours", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  const [first, second] = [daySections(page).first(), daySections(page).nth(1)];
+  const times = (await first.getByText(/^Leaves 10:00, arrives \d\d:\d\d$/).textContent()) ?? "";
+  const [hours = 0, minutes = 0] = times.slice(-5).split(":").map(Number);
+  // 8 h from 10:00, within half an hour either way.
+  expect(hours * 60 + minutes).toBeGreaterThanOrEqual(17 * 60 + 30);
+  expect(hours * 60 + minutes).toBeLessThanOrEqual(18 * 60 + 30);
+  await expect(second.getByText(/^Leaves 10:00, arrives /)).toBeVisible();
+});
+
 test("stacks the days one above the other on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const first = await daySections(page).first().boundingBox();
   const second = await daySections(page).nth(1).boundingBox();
   expect(first && second && second.y >= first.y + first.height).toBe(true);
@@ -1346,7 +1359,7 @@ test("writes the hours driven each day to the address, and drives without stops 
   const settings = await openSettings(page);
   await settings.getByRole("button", { name: trip.addDriveDay }).click();
   await expect(page).toHaveURL(/drive=8(&|$)/);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   await expect(stopsRegion(page).getByText(/^Night in .+ · leaves Sun 10:00$/)).toHaveCount(1);
   await settings.getByRole("button", { name: trip.addDriveDay }).click();
   const day2 = settings.getByRole("textbox", { name: "Hours driven on day 2" });
@@ -1379,7 +1392,7 @@ test("moves the nights as hours are typed, without leaving the field or searchin
   const calls = await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
   const days = daySections(page);
-  await expect(days).toHaveCount(3);
+  await expect(days).toHaveCount(4);
   const settings = await openSettings(page);
   const day1 = settings.getByRole("textbox", { name: "Hours driven on day 1" });
   await day1.fill("4");
@@ -1405,7 +1418,7 @@ test("shows the days side by side on a wide screen, each setting its own hours",
   const calls = await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
   const days = daySections(page);
-  await expect(days).toHaveCount(3);
+  await expect(days).toHaveCount(4);
   const first = await days.first().boundingBox();
   const second = await days.nth(1).boundingBox();
   expect(second?.y).toBe(first?.y);
@@ -1452,7 +1465,7 @@ test("shows four days to a row on a wide screen, three on a narrower one", async
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=4`);
-  await expect(daySections(page)).toHaveCount(6);
+  await expect(daySections(page)).toHaveCount(7);
   await expectDaysPerRow(page, 4);
 
   await page.setViewportSize({ width: 1024, height: 800 });
@@ -1464,7 +1477,7 @@ test("lays the settings across the top of the page", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const settings = await (await openSettings(page)).boundingBox();
   const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
   const results = await stopsRegion(page).boundingBox();
@@ -1514,7 +1527,7 @@ test("waits for typing to pause even when a keystroke leaves the hours as they w
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const addresses: string[] = [];
   page.on("framenavigated", (frame) => addresses.push(frame.url()));
   const day1 = (await openSettings(page)).getByRole("textbox", { name: "Hours driven on day 1" });
@@ -1531,7 +1544,7 @@ test("lets hours typed in a day's section before going back give way to a later 
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
@@ -1558,7 +1571,7 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(stops(page)).toHaveCount(57);
+  await expect(stops(page)).toHaveCount(59);
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
@@ -1682,14 +1695,14 @@ test("chooses a night's town from the stops, each day ending there, and drops it
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   const calls = await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const byHours = [await nightLine(page, 0).textContent(), await nightLine(page, 1).textContent()];
   // Only towns and places chosen get the moon: not the start, the end or a km mark; every row's
   // name opens its forecast.
   for (const row of [
     stops(page).first(),
     stops(page).last(),
-    stops(page).filter({ hasText: "Km 255" }),
+    stops(page).filter({ hasText: "Km 254" }),
   ]) {
     await expect(row.getByRole("button", { name: moon })).toHaveCount(0);
     await expect(row.getByRole("button", { name: /^Forecast for / })).toHaveCount(1);
@@ -1755,14 +1768,14 @@ test("runs day 1 on to day 2's first town chosen as its night, warning of the lo
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   await expect(
     daySections(page)
       .first()
       .getByText(/^Long day: /),
   ).toHaveCount(0);
-  // Day 2 opens at day 1's night; its first town after that, past day 1's 8 h.
-  const town = daySections(page).nth(1).getByRole("listitem").nth(1);
+  // Day 2 opens at day 1's night, about 8 h on; its second town after that, past 8 h and a tenth.
+  const town = daySections(page).nth(1).getByRole("listitem").nth(2);
   const name = (await town.getByRole("button", { name: moon }).getAttribute("aria-label"))?.replace(
     "Spend a night at ",
     "",
@@ -1782,7 +1795,7 @@ test("keeps both nights chosen with two quick clicks", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const later = daySections(page)
     .nth(2)
     .getByRole("listitem")
@@ -1806,12 +1819,12 @@ test("adds a night by search, saying why one off the route ends no day", async (
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   await choose(page, trip.nightSearch, "Oslo", "Choose Oslo, Norway");
   await expect(page).toHaveURL(/night=Oslo/);
   const note = page.getByText(/^Oslo is [\d,]+ km off this route/);
   await expect(note).toBeVisible();
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   await page.getByRole("button", { name: "Remove the night at Oslo" }).click();
   await expect(page).not.toHaveURL(/night=/);
   await expect(note).toHaveCount(0);
@@ -1822,7 +1835,7 @@ test("keeps focus near a night removed with the button that goes with it", async
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(3);
+  await expect(daySections(page)).toHaveCount(4);
   const city36 = page.getByRole("button", { name: "Spend a night at City 36" });
   const remove = { name: "Remove the night at City 36" };
 
@@ -1997,14 +2010,14 @@ test.describe("a stop's forecast in a dialog", () => {
     await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
     await fakeRouteApi(page);
     await page.goto(`${sharedTrip}&drive=8`);
-    await expect(daySections(page)).toHaveCount(3);
-    // The end, reached on the third day: its card is two cards down.
+    await expect(daySections(page)).toHaveCount(4);
+    // The end, reached on the fourth day: its card is three cards down.
     await stops(page)
       .last()
       .getByRole("button", { name: /^Forecast for / })
       .click();
     const dialog = page.getByRole("dialog");
-    const card = dialog.getByRole("button", { name: /^Details for Dec 21, 2026, Arrive / });
+    const card = dialog.getByRole("button", { name: /^Details for Dec 22, 2026, Arrive / });
     await expect(card).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole("button", { name: messages.town.close })).toBeFocused();
   });
@@ -2037,7 +2050,7 @@ test.describe("a stop's forecast in a dialog", () => {
     await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
     await fakeRouteApi(page);
     await page.goto(`${sharedTrip}&drive=8`);
-    await expect(daySections(page)).toHaveCount(3);
+    await expect(daySections(page)).toHaveCount(4);
     // The night's stop opens day 2, at the time it is left.
     const night = daySections(page).nth(1).getByRole("listitem").first();
     const time = (await night.getByText(/^\d\d:\d\d$/).textContent()) ?? "";

@@ -111,7 +111,8 @@
         { "code": "FR", "fromKm": 800 },
         { "code": "ES", "fromKm": 1500 },
         { "code": "PT", "fromKm": 2450 }
-      ]
+      ],
+      "ferries": []
     },
     {
       "id": "1",
@@ -227,7 +228,8 @@
         { "code": "FR", "fromKm": 900 },
         { "code": "ES", "fromKm": 1600 },
         { "code": "PT", "fromKm": 2550 }
-      ]
+      ],
+      "ferries": []
     }
   ]
 }

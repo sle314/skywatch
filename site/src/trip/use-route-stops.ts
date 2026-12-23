@@ -2,12 +2,13 @@ import { useMemo } from "react";
 import { loadRoutes, loadTowns } from "@/routing/route-api";
 import type { Route, RoutingError, Town, TownsError, TownsSource } from "@/routing/types";
 import { useLoaded } from "@/shared/use-loaded";
-import { buildStops, townRadiusKm, tripSamples, viaOnRoute, withNights } from "@/trip/stops";
+import { planStops } from "@/trip/day-ends";
+import { townRadiusKm, tripSamples, viaOnRoute } from "@/trip/stops";
 import { routePoints, type TripNight, type TripSettings } from "@/trip/trip-url";
 
 /** The routes found for the address's trip (`settings`), the one chosen, the towns along it and
- * its stops, each of the `nights` ending a day. */
-export function useRouteStops(settings: TripSettings, nights: TripNight[]) {
+ * its stops, planned by the hours driven each day (`drive`), each of the `nights` ending a day. */
+export function useRouteStops(settings: TripSettings, drive: number[], nights: TripNight[]) {
   const { from, via, to, spacing } = settings;
   const points = routePoints(settings);
   const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
@@ -38,20 +39,19 @@ export function useRouteStops(settings: TripSettings, nights: TripNight[]) {
   const unnamed = towns.status === "failed";
   const candidates = useMemo(() => named ?? (unnamed ? [] : null), [named, unnamed]);
   const viaPlace = useMemo(() => (route && via ? viaOnRoute(route, via) : null), [route, via]);
-  const listed = useMemo(() => {
+  const placed = useMemo(() => {
     if (!route || !from || !to || !candidates) return null;
-    return buildStops(route.points, samples, candidates, {
+    return planStops(route.points, samples, candidates, {
       from,
       to,
       via: viaPlace,
       countries: route.countries,
+      ferries: route.ferries,
       spacingKm: spacing,
+      drive,
+      nights,
     });
-  }, [route, from, viaPlace, to, candidates, samples, spacing]);
-  const placed = useMemo(
-    () => (listed && route ? withNights(listed, route, viaPlace, nights) : null),
-    [listed, route, viaPlace, nights],
-  );
+  }, [route, from, viaPlace, to, candidates, samples, spacing, drive, nights]);
 
   return { routes, found, selected, route, towns, viaPlace, placed };
 }

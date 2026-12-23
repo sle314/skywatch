@@ -1,4 +1,4 @@
-import type { LatLon, RoutingResult, TownsResult } from "@/routing/types";
+import type { LatLon, Route, RoutingResult, TownsResult } from "@/routing/types";
 import { isRecord } from "@/shared/json";
 
 // The browser's client for the app's own /api/routes and /api/towns. Answers are kept for the
@@ -63,10 +63,15 @@ export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
       ok: false,
       error: "unavailable",
     });
-    if (result.ok) routesFound.add(key);
-    return result;
+    if (!result.ok) return result;
+    routesFound.add(key);
+    return { ok: true, routes: result.routes.map(withFerries) };
   });
 }
+
+// A server from before ferries were marked answers none; the stops then read none.
+const withFerries = (route: Route): Route =>
+  Array.isArray(route.ferries) ? route : { ...route, ferries: [] };
 
 /** Whether this page holds routes found through `points`, so showing them asks the service
  * nothing. Not while a search is on its way: it may yet fail, and showing it would search again. */

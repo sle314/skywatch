@@ -13,7 +13,8 @@ import {
   routeListDraft,
 } from "@/trip/route-list.helpers";
 import type { Stop } from "@/trip/stops";
-import { driveDays } from "@/trip/timeline";
+import { everyStopBetween } from "@/trip/stops.fixture";
+import { dayTimeline } from "@/trip/timeline";
 import { departureInWindow, departureWindow, parseTrip } from "@/trip/trip-url";
 
 const zagreb = {
@@ -168,7 +169,7 @@ describe("routeListDraft", () => {
 
   it("starts a timed trip's list on the departure's date, each place on its day", () => {
     // Leaving Sat 19 Dec 2026 10:00 in Zagreb.
-    const timeline = driveDays(stops, []);
+    const timeline = dayTimeline(stops, []);
     const draft = routeListDraft(
       stops,
       places,
@@ -182,7 +183,7 @@ describe("routeListDraft", () => {
   });
 
   it("puts every place of a trip without a departure on the first day, with no first date", () => {
-    const draft = routeListDraft(stops, places, driveDays(stops, []), null, "Europe/Zagreb");
+    const draft = routeListDraft(stops, places, dayTimeline(stops, []), null, "Europe/Zagreb");
     expect(draft.start).toBeUndefined();
     expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 0]);
   });
@@ -195,7 +196,7 @@ describe("routeListDraft", () => {
         stop("town", `town-${k + 1}`, `Town ${k + 1}`, "SI", (k + 1) / 2),
       ),
     ];
-    const draft = routeListDraft(slow, places, driveDays(slow, [0.5]), null);
+    const draft = routeListDraft(slow, places, dayTimeline(slow, everyStopBetween(slow)), null);
     const days = draft.cities.map((city) => city.day ?? 0);
     expect(days.slice(99, 102)).toEqual([98, 99, 99]);
     expect(days.at(-1)).toBe(99);
@@ -209,7 +210,7 @@ describe("routeListDraft", () => {
       ),
       stop("end", "end", "Lisbon", "PT", MAX_LIST_CITIES),
     ];
-    const draft = routeListDraft(long, places, driveDays(long, []), null);
+    const draft = routeListDraft(long, places, dayTimeline(long, []), null);
     expect(draft.cities).toHaveLength(MAX_LIST_CITIES + 1);
     const items = new Map<string, string>();
     const storage = {
@@ -240,7 +241,7 @@ describe("routeListDraft", () => {
       const draft = routeListDraft(
         driven,
         places,
-        driveDays(driven, [8]),
+        dayTimeline(driven, [2]),
         Date.UTC(2026, 11, 19, 17),
         timeZone,
       );
@@ -248,7 +249,7 @@ describe("routeListDraft", () => {
     });
 
     it("puts an untimed trip's places on their days of driving", () => {
-      const draft = routeListDraft(driven, places, driveDays(driven, [8]), null);
+      const draft = routeListDraft(driven, places, dayTimeline(driven, [2]), null);
       expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 0, 1, 1]);
     });
   });

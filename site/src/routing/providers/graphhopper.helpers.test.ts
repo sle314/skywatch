@@ -15,7 +15,7 @@ describe("routeRequestBody", () => {
     ]);
     expect(body.algorithm).toBe("alternative_route");
     expect(body["alternative_route.max_paths"]).toBe(3);
-    expect(body.details).toEqual(["time", "distance", "street_ref", "country"]);
+    expect(body.details).toEqual(["time", "distance", "street_ref", "country", "road_environment"]);
     expect(body.points_encoded).toBe(false);
     expect(body.instructions).toBe(true);
   });
@@ -56,6 +56,26 @@ describe("parseRoutes", () => {
     expect(routes?.[0]?.countries).toEqual([
       { code: "HR", fromKm: 0 },
       { code: "SI", fromKm: 40.1 },
+    ]);
+  });
+
+  it("marks the ferries from where they board to where they land, one by one", () => {
+    expect(routes?.[0]?.ferries).toEqual([]);
+    const path = structuredClone(fixture.paths[0]) as Record<string, unknown> & {
+      details: Record<string, unknown>;
+    };
+    path.details.road_environment = [
+      [0, 3, "road"],
+      [3, 4, "ferry"],
+      [4, 5, "ferry"],
+      [5, 6, "road"],
+      [6, 7, "ferry"],
+    ];
+    const [route] = parseRoutes({ paths: [path] }) ?? [];
+    const kmAt = (index: number) => route?.points[index]?.km;
+    expect(route?.ferries).toEqual([
+      { fromKm: 40.1, toKm: kmAt(5) },
+      { fromKm: kmAt(6), toKm: 140.25 },
     ]);
   });
 
@@ -134,6 +154,7 @@ describe("parseRoutes", () => {
     expect(route?.points.at(-1)?.seconds).toBe(6600);
     expect(route?.roads).toEqual([]);
     expect(route?.countries).toEqual([]);
+    expect(route?.ferries).toEqual([]);
   });
 
   it("rejects answers that aren't routes", () => {

@@ -9,6 +9,7 @@ const route = (roads: [string, number][]): Route => ({
   points: [],
   roads: roads.map(([name, km]) => ({ name, km })),
   countries: [],
+  ferries: [],
 });
 
 describe("distinctRoads", () => {

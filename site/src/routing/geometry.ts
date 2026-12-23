@@ -1,4 +1,4 @@
-import type { LatLon, RoutePoint } from "@/routing/types";
+import type { LatLon, RouteFerry, RoutePoint } from "@/routing/types";
 
 export const EARTH_RADIUS_KM = 6371.0088;
 export const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -127,6 +127,49 @@ export function pointAtKm(points: RoutePoint[], km: number): RoutePoint | null {
     km,
     seconds: lerp(before.seconds, after.seconds, share),
   };
+}
+
+/** Where the route is `seconds` of driving from the start, between its points; clamped to the
+ * route's ends. A stretch of equal seconds answers its first point. */
+export function pointAtSeconds(points: RoutePoint[], seconds: number): RoutePoint | null {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) return null;
+  if (seconds <= first.seconds) return first;
+  if (seconds >= last.seconds) return last;
+  // The first point at or past `seconds`, by binary search.
+  let low = 0;
+  let high = points.length - 1;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if ((points[middle]?.seconds ?? 0) < seconds) low = middle;
+    else high = middle;
+  }
+  const before = points[low] ?? first;
+  const after = points[high] ?? last;
+  if (after.seconds === seconds) return after;
+  const share = (seconds - before.seconds) / (after.seconds - before.seconds);
+  return {
+    latitude: lerp(before.latitude, after.latitude, share),
+    longitude: lerpLongitude(before.longitude, after.longitude, share),
+    km: lerp(before.km, after.km, share),
+    seconds,
+  };
+}
+
+/** The ferry the route is on `seconds` of driving from the start, from where it boards to where
+ * it lands; null when on a road, or at either end of a crossing. */
+export function ferryAt(
+  points: RoutePoint[],
+  ferries: RouteFerry[],
+  seconds: number,
+): { from: RoutePoint; to: RoutePoint } | null {
+  const at = pointAtSeconds(points, seconds);
+  const ferry = at && ferries.find(({ fromKm, toKm }) => fromKm < at.km && at.km < toKm);
+  if (!ferry) return null;
+  const from = pointAtKm(points, ferry.fromKm);
+  const to = pointAtKm(points, ferry.toKm);
+  return from && to ? { from, to } : null;
 }
 
 /** The route from `fromKm` to `toKm`, its ends interpolated and clamped to the route's. */

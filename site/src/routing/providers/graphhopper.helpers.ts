@@ -1,6 +1,13 @@
 import { alpha2 } from "@/routing/countries";
 import { haversineKm, thinPoints } from "@/routing/geometry";
-import type { LatLon, Route, RouteCountry, RoutePoint, RouteRoad } from "@/routing/types";
+import type {
+  LatLon,
+  Route,
+  RouteCountry,
+  RouteFerry,
+  RoutePoint,
+  RouteRoad,
+} from "@/routing/types";
 import { isRecord } from "@/shared/json";
 
 // GraphHopper's request and answer, turned into the app's own routes. Nothing outside this
@@ -21,7 +28,8 @@ export function routeRequestBody(points: LatLon[], alternatives: number) {
     points_encoded: false,
     // Only to find where the route reaches a stop on the way; they cost no extra credits.
     instructions: true,
-    details: ["time", "distance", "street_ref", "country"],
+    // `road_environment` marks the ferries, so a day's drive never ends on board.
+    details: ["time", "distance", "street_ref", "country", "road_environment"],
   };
   if (points.length === 2 && alternatives > 1) {
     body.algorithm = "alternative_route";
@@ -149,6 +157,20 @@ function countriesOf(entries: Interval[], km: number[]): RouteCountry[] {
   return countries;
 }
 
+/** The stretches marked ferry, those meeting end to end joined. */
+function ferriesOf(entries: Interval[], km: number[]): RouteFerry[] {
+  const ferries: RouteFerry[] = [];
+  for (const [from, to, value] of entries) {
+    if (typeof value !== "string" || value.toLowerCase() !== "ferry" || to === from) continue;
+    const fromKm = round(km[from] ?? 0, 2);
+    const toKm = round(km[to] ?? 0, 2);
+    const last = ferries.at(-1);
+    if (last?.toKm === fromKm) last.toKm = toKm;
+    else ferries.push({ fromKm, toKm });
+  }
+  return ferries;
+}
+
 function routeOf(path: unknown, index: number): Route | null {
   if (!isRecord(path)) return null;
   const { distance, time } = path;
@@ -185,6 +207,7 @@ function routeOf(path: unknown, index: number): Route | null {
     points: thinPoints(points, POINT_STEP_KM),
     roads: roadsOf(intervals(path.details, "street_ref", count), km),
     countries: countriesOf(intervals(path.details, "country", count), km),
+    ferries: ferriesOf(intervals(path.details, "road_environment", count), km),
     ...(via ? { via } : {}),
   };
 }

@@ -15,11 +15,12 @@ import { type PickerOpener, pickerOpener } from "@/shared/open-picker";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useLoaded } from "@/shared/use-loaded";
+import { isChosenNight } from "@/trip/day-ends";
 import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
-import { hoursByStop, isChosenNight, stopsWithin, tripSpan } from "@/trip/stops";
-import { driveDays, stopTimes } from "@/trip/timeline";
+import { hoursByStop, stopsWithin, tripSpan } from "@/trip/stops";
+import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { placesQuery } from "@/trip/trip-storage";
 import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summary.helpers";
@@ -140,15 +141,17 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
+  // The hours as shown, so a day's hours edit moves the stops at once, as a night does.
   const { routes, found, selected, route, towns, viaPlace, placed } = useRouteStops(
     settings,
+    shownDrive,
     nights,
   );
   const stops = placed?.stops ?? null;
   const departure = departureInstant(depart) ?? now.getTime();
   const timeline = useMemo(
-    () => (placed ? driveDays(placed.stops, settings.drive, placed.nights) : []),
-    [placed, settings.drive],
+    () => (placed ? dayTimeline(placed.stops, placed.overnights) : []),
+    [placed],
   );
   // Without a departure there are no arrival hours: the graph shows every stop's weather now.
   const times = useMemo(
@@ -230,7 +233,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
   const town = useTownOpener();
   const toggleListedNight = (index: number) => {
     const stop = stops?.[index];
-    if (stop && placed?.nights.includes(index)) nightFocus.focusAfter(stopRowId(stop, index));
+    if (stop && placed?.nights.includes(index)) nightFocus.focusAfter(stopRowId(stop));
     toggleNight(index);
   };
   const removeSetAsideNight = (night: TripNight) => {

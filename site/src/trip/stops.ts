@@ -112,7 +112,7 @@ export const NIGHT_OFF_ROUTE_KM = 25;
 export const NIGHT_END_KM = 10;
 /** A stop named like a chosen night this near it as the crow flies is that place: a place found
  * by search has slightly other coordinates than the town list's. */
-const NIGHT_SAME_TOWN_KM = 5;
+export const NIGHT_SAME_TOWN_KM = 5;
 
 /** A chosen night and the stop (its index) whose day it ends. */
 export interface NightEnd {
@@ -128,18 +128,6 @@ export interface SetAsideNight {
   offRoadKm: number;
 }
 
-/** Why a chosen night `offRoadKm` off the route, `fromStartKm` and `toEndKm` along it from its
- * ends, ends no day; null when it does. */
-function setAsideReason(
-  offRoadKm: number,
-  fromStartKm: number,
-  toEndKm: number,
-): SetAsideNight["reason"] | null {
-  if (offRoadKm > NIGHT_OFF_ROUTE_KM) return "offRoute";
-  if (fromStartKm < NIGHT_END_KM) return "atStart";
-  return toEndKm < NIGHT_END_KM ? "atEnd" : null;
-}
-
 /** Whether a night can be spent at a stop: not at the trip's ends, nor at a km mark, whose name
  * is made up and moves with the spacing. */
 export const holdsNight = (stop: Stop) =>
@@ -147,7 +135,7 @@ export const holdsNight = (stop: Stop) =>
 
 /** Whether a stop is where a chosen night was stored from (its coordinates as the address keeps
  * them) or a town of the same name beside it. */
-function standsForNight(stop: Stop, place: City): boolean {
+export function standsForNight(stop: Stop, place: City): boolean {
   if (!holdsNight(stop)) return false;
   return (
     sameStoredSpot(stop, place) ||
@@ -156,94 +144,9 @@ function standsForNight(stop: Stop, place: City): boolean {
 }
 
 /** Whether two spots are the same as the address keeps coordinates, to five decimals. */
-function sameStoredSpot(a: LatLon, b: LatLon): boolean {
+export function sameStoredSpot(a: LatLon, b: LatLon): boolean {
   const stored = (value: number) => Math.round(value * 100_000);
   return stored(a.latitude) === stored(b.latitude) && stored(a.longitude) === stored(b.longitude);
-}
-
-/** Whether `place` is a night already chosen on the trip `placed` (as `withNights` answers it):
- * a stop ending a day stands for it, or a night set aside is there. */
-export function isChosenNight(
-  placed: Pick<ReturnType<typeof withNights>, "stops" | "nights" | "setAside">,
-  place: City,
-): boolean {
-  return (
-    placed.nights.some((index) => {
-      const stop = placed.stops[index];
-      return stop !== undefined && standsForNight(stop, place);
-    }) || placed.setAside.some(({ night }) => sameStoredSpot(night.place, place))
-  );
-}
-
-/** The stop a chosen night's place is listed as: of the stops standing for it, the pass nearest
- * where it lies on the route (`km`, `offRoadKm` off it), as a town the route comes back past is
- * listed twice; none when no pass is that near, as a town listed only on the other pass. */
-function nightStopIndex(
-  stops: Stop[],
-  place: City,
-  { km, offRoadKm }: { km: number; offRoadKm: number },
-): number | null {
-  let best: number | null = null;
-  stops.forEach((stop, index) => {
-    if (!standsForNight(stop, place)) return;
-    if (Math.abs(stop.km - km) > NIGHT_SAME_TOWN_KM + offRoadKm) return;
-    const nearer = best === null || Math.abs(stop.km - km) < Math.abs((stops[best]?.km ?? 0) - km);
-    if (nearer) best = index;
-  });
-  return best;
-}
-
-/**
- * The stops with the trip's chosen nights: each ends its day at the stop that stands for it,
- * or at a stop of its own, of kind "night", where it lies on the route. `nights` are the stops'
- * indexes ending a day, in route order, each once, and `ends` which night each stands for; a
- * night off the route or at its ends is set aside instead, so it can say why.
- */
-export function withNights(
-  stops: Stop[],
-  route: Pick<Route, "points" | "countries">,
-  via: ViaOnRoute | null,
-  nights: TripNight[],
-): { stops: Stop[]; nights: number[]; ends: NightEnd[]; setAside: SetAsideNight[] } {
-  const startKm = stops[0]?.km ?? 0;
-  const endKm = stops.at(-1)?.km ?? 0;
-  const setAside: SetAsideNight[] = [];
-  const chosen: { night: TripNight; stop: Stop }[] = [];
-  const all = [...stops];
-  for (const night of nights) {
-    const projection = nightOnRoute(route, via, night);
-    if (!projection) continue;
-    const { at, offRoadKm } = projection;
-    const reason = setAsideReason(offRoadKm, at.km - startKm, endKm - at.km);
-    if (reason) {
-      setAside.push({ night, reason, offRoadKm });
-      continue;
-    }
-    const index = nightStopIndex(all, night.place, { km: at.km, offRoadKm });
-    if (index !== null) {
-      const stop = all[index];
-      if (stop) chosen.push({ night, stop });
-      continue;
-    }
-    const { place } = night;
-    const stop: Stop = {
-      id: `night-${place.latitude}-${place.longitude}`,
-      kind: "night",
-      name: place.name,
-      countryCode: countryAt(route.countries, at.km),
-      latitude: place.latitude,
-      longitude: place.longitude,
-      km: at.km,
-      seconds: at.seconds,
-    };
-    // After the stops before it, never past the end.
-    const after = all.findIndex((other, position) => position > 0 && other.km > at.km);
-    all.splice(after < 0 ? all.length - 1 : after, 0, stop);
-    chosen.push({ night, stop });
-  }
-  const ends = chosen.map(({ night, stop }) => ({ night, index: all.indexOf(stop) }));
-  const indexes = [...new Set(ends.map(({ index }) => index))].sort((a, b) => a - b);
-  return { stops: all, nights: indexes, ends, setAside };
 }
 
 /** A town found along a leg, where it lies on the route and how far off it. */
@@ -307,7 +210,7 @@ export function spacedStops(
   return stops;
 }
 
-const townStop = ({ town, at }: PlacedTown, countries: RouteCountry[]): Stop => ({
+export const townStop = ({ town, at }: PlacedTown, countries: RouteCountry[]): Stop => ({
   id: town.id,
   kind: "town",
   name: town.name,
@@ -319,8 +222,13 @@ const townStop = ({ town, at }: PlacedTown, countries: RouteCountry[]): Stop => 
 });
 
 function markStop(points: RoutePoint[], km: number, countries: RouteCountry[]): Stop | null {
-  const at = pointAtKm(points, km);
+  return markAt(pointAtKm(points, km), countries);
+}
+
+/** A km mark at `at`, a point on the route. */
+export function markAt(at: RoutePoint | null, countries: RouteCountry[]): Stop | null {
   if (!at) return null;
+  const { km } = at;
   return {
     id: `km-${Math.round(km)}`,
     kind: "mark",
@@ -343,6 +251,28 @@ export interface StopsTrip {
   spacingKm: number;
 }
 
+/** One of the trip's own places (its start, stop on the way or end) where the route reaches it. */
+export const ownStop = (
+  city: City,
+  point: RoutePoint,
+  kind: "start" | "via" | "end",
+  countries: RouteCountry[],
+): Stop => ({
+  id: kind,
+  kind,
+  name: city.name,
+  countryCode: countryAt(countries, point.km),
+  latitude: city.latitude,
+  longitude: city.longitude,
+  km: point.km,
+  seconds: point.seconds,
+});
+
+/** Whether `town` is one of the trip's own places `city`: named like it within a spacing of it
+ * as the crow flies, so a namesake on a winding approach still counts as near. */
+const standsForOwn = (town: Town, city: City, spacingKm: number) =>
+  sameName(town.name, city.name) && haversineKm(town, city) <= spacingKm;
+
 /**
  * The towns found along the trip, in route order, each placed where it lies on the route.
  * `candidates[i]` are the towns found near `samples[i + 1]`. A town is placed once, except when
@@ -361,10 +291,8 @@ export function placedTowns(
   const last = samples.at(-1);
   if (!first || !last) return [];
   const { via, spacingKm } = trip;
-  // As the crow flies, so a namesake on a winding approach still counts as near.
   const own = [trip.from, trip.to, ...(via ? [via.city] : [])];
-  const standsFor = (town: Town) =>
-    own.some((city) => sameName(town.name, city.name) && haversineKm(town, city) <= spacingKm);
+  const standsFor = (town: Town) => own.some((city) => standsForOwn(town, city, spacingKm));
   const found = samples.slice(1, -1).map((sample, index) => ({
     sample,
     towns: (candidates[index] ?? []).filter((town) => !standsFor(town)),
@@ -409,52 +337,6 @@ export function placedTowns(
 /** The towns of `towns` placed between two fixed points, ends left out. */
 export const townsBetween = (towns: PlacedTown[], fromKm: number, toKm: number) =>
   towns.filter(({ at }) => at.km > fromKm && at.km < toKm);
-
-/**
- * The trip's stops: its start, towns spread evenly between each pair of its fixed points
- * (`spacedStops`), its stop on the way, and its end. The stop on the way is a fixed stop the
- * spacing starts again from.
- */
-export function buildStops(
-  points: RoutePoint[],
-  samples: RoutePoint[],
-  candidates: Town[][],
-  trip: StopsTrip,
-): Stop[] {
-  const first = samples[0];
-  const last = samples.at(-1);
-  if (!first || !last) return [];
-  const place = (city: City, point: RoutePoint, kind: "start" | "via" | "end"): Stop => ({
-    id: kind,
-    kind,
-    name: city.name,
-    countryCode: countryAt(trip.countries, point.km),
-    latitude: city.latitude,
-    longitude: city.longitude,
-    km: point.km,
-    seconds: point.seconds,
-  });
-  const { via, spacingKm, countries } = trip;
-  const towns = placedTowns(points, samples, candidates, trip);
-  // Each leg's towns lie in its own km range, a turnaround's way back included.
-  const between = (fromKm: number, toKm: number) =>
-    spacedStops(points, townsBetween(towns, fromKm, toKm), { fromKm, toKm }, spacingKm, countries);
-  if (!via) {
-    return [
-      place(trip.from, first, "start"),
-      ...between(first.km, last.km),
-      place(trip.to, last, "end"),
-    ];
-  }
-  const viaKm = Math.min(Math.max(via.at.km, first.km), last.km);
-  return [
-    place(trip.from, first, "start"),
-    ...between(first.km, viaKm),
-    place(via.city, via.at, "via"),
-    ...between(viaKm, last.km),
-    place(trip.to, last, "end"),
-  ];
-}
 
 /** From the departure to the last arrival (`arrivals`, one instant per stop). */
 export function tripSpan(departure: number, arrivals: number[]): Span {

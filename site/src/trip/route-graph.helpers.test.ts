@@ -17,7 +17,8 @@ import {
   timeAxis,
 } from "@/trip/route-graph.helpers";
 import type { Stop } from "@/trip/stops";
-import { driveDays, stopTimes } from "@/trip/timeline";
+import { everyStopBetween } from "@/trip/stops.fixture";
+import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { rainText } from "@/weather/describe";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
@@ -70,14 +71,15 @@ const point = (overrides: Partial<GraphPoint>): GraphPoint => ({
   ...overrides,
 });
 
-/** The trip's times and, for each stop, its arrival hour's weather from `at(index)`. */
+/** The trip's times, its days ending at the `overnights`, and, for each stop, its arrival hour's
+ * weather from `at(index)`. */
 function trip(
   stops: Stop[],
-  drive: number[],
+  overnights: number[],
   at: (index: number) => Partial<TimedWeather> | null = () => ({}),
   departure = DEPARTURE,
 ) {
-  const timeline = driveDays(stops, drive);
+  const timeline = dayTimeline(stops, overnights);
   const times = stopTimes(timeline, departure);
   const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
   const hours = times.arrivals.map((arrival, index) => {
@@ -167,7 +169,7 @@ describe("timeAxis", () => {
 
   it("squeezes each night to a narrow band, whatever its length", () => {
     // 4 h a day: nights at Town 4 and Town 8, each from 12:00 to 08:00 the next morning.
-    const { timeline, times } = trip(hourlyStops(10), [4]);
+    const { timeline, times } = trip(hourlyStops(10), [4, 8]);
     const axis = timeAxis(timeline, times);
     expect(axis.stretches.map((stretch) => stretch.last)).toEqual([4, 8, 9]);
     const plot = GRAPH_LAYOUT.right - GRAPH.left;
@@ -181,7 +183,7 @@ describe("timeAxis", () => {
 
   it("keeps nights to half the plot however many there are", () => {
     // 0.5 h a day over 30 h: a night at every stop.
-    const { timeline, times } = trip(hourlyStops(31), [0.5]);
+    const { timeline, times } = trip(hourlyStops(31), everyStopBetween(hourlyStops(31)));
     const axis = timeAxis(timeline, times);
     const plot = GRAPH_LAYOUT.right - GRAPH.left;
     // The band is drawn to a tenth of a unit.
@@ -290,7 +292,7 @@ describe("routeGraph", () => {
 
   it("breaks the temperature line at each night and labels the band with its town", () => {
     const stops = hourlyStops(10);
-    const { timeline, times, forecast } = trip(stops, [4], (index) => ({
+    const { timeline, times, forecast } = trip(stops, [4, 8], (index) => ({
       precipitation: index === 6 ? 1.5 : 0,
       code: index === 6 ? 73 : 0,
       temperature: index,
@@ -413,13 +415,13 @@ describe("routeGraph", () => {
   it("names each night's band only where the label fits", () => {
     // 0.5 h a day over 30 h: 29 nights, each band just wide enough for its name.
     const stops = hourlyStops(31);
-    const { timeline, times, forecast } = trip(stops, [0.5]);
+    const { timeline, times, forecast } = trip(stops, everyStopBetween(stops));
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
     expect(graph?.nights).toHaveLength(29);
     expect(graph?.nightLabels).toHaveLength(29);
     // More nights than fit at the font's height across: no names, the table still has them.
     const many = hourlyStops(81);
-    const crowded = trip(many, [0.5]);
+    const crowded = trip(many, everyStopBetween(many));
     const narrow = routeGraph(many, crowded.timeline, crowded.times, crowded.forecast, t, ZONE);
     expect(narrow?.nights).toHaveLength(79);
     expect(narrow?.nightLabels).toEqual([]);
@@ -431,7 +433,7 @@ describe("routeGraph", () => {
     const stops = hourlyStops(31).map((stop, index) =>
       index === 2 ? { ...stop, seconds: HOUR + 300 } : stop,
     );
-    const { timeline, times, forecast } = trip(stops, [0.5]);
+    const { timeline, times, forecast } = trip(stops, everyStopBetween(stops));
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
     expect(graph?.nights.slice(0, 2).map((night) => night.index)).toEqual([1, 2]);
     const names = graph?.nightLabels.map((label) => label.name) ?? [];
@@ -473,7 +475,7 @@ describe("a chosen night's own stop", () => {
       const stops = hourlyStops(9).map((stop, index) =>
         index === 2 || index === 6 ? { ...stop, kind, name: `Lyon ${index}` } : stop,
       );
-      const timeline = driveDays(stops, [], night);
+      const timeline = dayTimeline(stops, night);
       const times = stopTimes(timeline, DEPARTURE);
       const hours = times.arrivals.map((arrival) => [weather(nearestHour(arrival))]);
       const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };

@@ -26,7 +26,8 @@
         "time": [[0, 3, 1800000], [3, 7, 3600000]],
         "distance": [[0, 3, 40100.2], [3, 7, 100150.3]],
         "street_ref": [[0, 1, null], [1, 3, "A3;E70"], [3, 7, "A2"]],
-        "country": [[0, 3, "HRV"], [3, 7, "SVN"]]
+        "country": [[0, 3, "HRV"], [3, 7, "SVN"]],
+        "road_environment": [[0, 5, "road"], [5, 6, "bridge"], [6, 7, "road"]]
       },
       "ascend": 410.2,
       "descend": 300.9,
@@ -50,7 +51,8 @@
         "time": [[0, 3, 6600000]],
         "distance": [[0, 3, 162800.0]],
         "street_ref": [[0, 2, "D1"], [2, 3, "A2"]],
-        "country": [[0, 2, "HRV"], [2, 3, "SVN"]]
+        "country": [[0, 2, "HRV"], [2, 3, "SVN"]],
+        "road_environment": [[0, 3, "road"]]
       },
       "ascend": 610.0,
       "descend": 500.0,

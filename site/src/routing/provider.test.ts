@@ -48,6 +48,11 @@ function expectRoute(route: Route) {
   for (const road of route.roads)
     expect(road).toEqual({ name: expect.any(String), km: expect.any(Number) });
   for (const country of route.countries) expect(country.code).toMatch(/^[A-Z]{2}$/);
+  route.ferries.forEach((ferry, index) => {
+    expect(ferry.fromKm).toBeLessThan(ferry.toKm);
+    expect(ferry.fromKm).toBeGreaterThanOrEqual(route.ferries[index - 1]?.toKm ?? 0);
+    expect(ferry.toKm).toBeLessThanOrEqual(route.points.at(-1)?.km ?? 0);
+  });
 }
 
 function expectTown(town: Town) {

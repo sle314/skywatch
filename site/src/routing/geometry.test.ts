@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   EARTH_RADIUS_KM,
+  ferryAt,
   haversineKm,
   nearestPoint,
   pointAtKm,
+  pointAtSeconds,
   projectOnRoute,
   radians,
   routeBetween,
@@ -99,6 +101,63 @@ describe("thinPoints", () => {
   it("leaves short lines alone", () => {
     const points = [point(0), point(0.2)];
     expect(thinPoints(points, 1)).toBe(points);
+  });
+});
+
+describe("pointAtSeconds", () => {
+  // A ferry's wait: 10 to 12 km take no time.
+  const points = [point(0, 0), point(10, 600), point(12, 600), point(30, 1200)];
+
+  it("interpolates position, km and time between points", () => {
+    const at = pointAtSeconds(points, 900);
+    expect(at?.km).toBe(21);
+    expect(at?.seconds).toBe(900);
+    expect(at?.longitude).toBeCloseTo(15.21);
+  });
+
+  it("clamps to the route's ends", () => {
+    expect(pointAtSeconds(points, -5)).toBe(points[0]);
+    expect(pointAtSeconds(points, 5000)).toBe(points[3]);
+    expect(pointAtSeconds([], 5)).toBeNull();
+  });
+
+  it("answers the first point of a stretch of equal seconds", () => {
+    expect(pointAtSeconds(points, 600)).toBe(points[1]);
+  });
+});
+
+describe("ferryAt", () => {
+  // 100 km/h to km 100, a 60 km ferry for 3 h to km 160, then the road.
+  const points = [
+    point(0, 0),
+    point(100, 3600),
+    point(120, 7200),
+    point(140, 10_800),
+    point(160, 14_400),
+    point(260, 18_000),
+  ];
+  const ferries = [{ fromKm: 100, toKm: 160 }];
+
+  it("answers the whole crossing around a time on it, from boarding to landing", () => {
+    const crossing = { from: { km: 100, seconds: 3600 }, to: { km: 160, seconds: 14_400 } };
+    expect(ferryAt(points, ferries, 9000)).toMatchObject(crossing);
+    expect(ferryAt(points, ferries, 7200)).toMatchObject(crossing);
+  });
+
+  it("interpolates a crossing's ends between the route's points", () => {
+    const ferry = ferryAt(points, [{ fromKm: 110, toKm: 150 }], 9000);
+    expect(ferry?.from).toMatchObject({ km: 110, seconds: 5400 });
+    expect(ferry?.to).toMatchObject({ km: 150, seconds: 12_600 });
+  });
+
+  it("answers null on the road, at the quays, or where no ferry is marked", () => {
+    expect(ferryAt(points, ferries, 1800)).toBeNull();
+    expect(ferryAt(points, ferries, 3600)).toBeNull();
+    expect(ferryAt(points, ferries, 14_400)).toBeNull();
+    expect(ferryAt(points, ferries, 16_000)).toBeNull();
+    // As slow as a ferry, but a road: only a marked crossing counts.
+    expect(ferryAt(points, [], 9000)).toBeNull();
+    expect(ferryAt([], ferries, 1000)).toBeNull();
   });
 });
 

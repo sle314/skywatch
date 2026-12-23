@@ -330,9 +330,10 @@ function weatherView(weather: TimedWeather, t: TripText) {
 export const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
-/** A stop's row's id: a town the route comes back past is listed again, so its id alone isn't
- * unique. */
-export const stopRowId = (stop: Stop, index: number) => `${index}:${stop.id}`;
+/** A stop's row's id, kept while the stop stays where it is though the stops before it change
+ * (a night dropped plans them again): a town the route comes back past is listed again, further
+ * on, so its id alone isn't unique. */
+export const stopRowId = (stop: Stop) => `${stop.id}@${stop.km}`;
 
 /**
  * The list of stops: where, how far, when the car gets there and the weather then. `times`
@@ -349,7 +350,7 @@ export function stopRows(
   return stops.map((stop, index) => {
     const name = stopName(stop, t);
     const place = {
-      id: stopRowId(stop, index),
+      id: stopRowId(stop),
       index,
       chosen:
         stop.kind === "start" ||

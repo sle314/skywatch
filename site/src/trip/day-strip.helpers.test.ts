@@ -4,7 +4,7 @@ import { messages } from "@/i18n/messages";
 import { dayStrips, missingStrips, STRIP, stripSummary } from "@/trip/day-strip.helpers";
 import type { GraphPoint } from "@/trip/route-graph.helpers";
 import type { Stop } from "@/trip/stops";
-import { driveDays, stopTimes } from "@/trip/timeline";
+import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -36,7 +36,7 @@ function hourlyStops(count: number): Stop[] {
  * `at(index)` gives a stop's weather on arrival, null for none. */
 function strips(at: (index: number) => Partial<TimedWeather> | null = () => ({})) {
   const stops = hourlyStops(7);
-  const timeline = driveDays(stops, [3]);
+  const timeline = dayTimeline(stops, [3]);
   const times = stopTimes(timeline, DEPARTURE);
   const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
   const hours = times.arrivals.map((arrival, index) => {
@@ -117,7 +117,7 @@ describe("dayStrips", () => {
   });
 
   it("says why a day has no strip, by whether it ends before the forecast starts", () => {
-    const timeline = driveDays(hourlyStops(7), [3]);
+    const timeline = dayTimeline(hourlyStops(7), [3]);
     const times = stopTimes(timeline, DEPARTURE);
     const [first] = strips((index) => (index <= 3 ? {} : null));
     const ahead = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 19, 23) };

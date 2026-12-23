@@ -9,7 +9,7 @@ import {
   hourHazard,
   stopWeights,
 } from "@/trip/departure-advice.helpers";
-import { driveDays, type TimelineStop } from "@/trip/timeline";
+import { dayTimeline, type TimelineStop } from "@/trip/timeline";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
@@ -33,9 +33,8 @@ const weather = (time: number, overrides: Partial<TimedWeather> = {}): TimedWeat
 /** A stop every `everyHours` of driving over `hours`, driven without stopping. */
 function nonStop(hours: number, everyHours = 1): TimelineStop[] {
   const count = Math.ceil(hours / everyHours) + 1;
-  return driveDays(
+  return dayTimeline(
     Array.from({ length: count }, (_, index) => ({
-      kind: index === 0 ? "start" : index === count - 1 ? "end" : "town",
       seconds: Math.min(index * everyHours, hours) * HOUR,
     })),
     [],
@@ -145,14 +144,7 @@ describe("departureAdvice", () => {
 
   it("scores the stops by the driving time each stands for, per hour", () => {
     // Two stops 4 h apart and one 1 h on: the middle stands for 2.5 h of the 5.
-    const uneven = driveDays(
-      [
-        { kind: "start", seconds: 0 },
-        { kind: "town", seconds: 4 * HOUR },
-        { kind: "end", seconds: 5 * HOUR },
-      ],
-      [],
-    );
+    const uneven = dayTimeline([{ seconds: 0 }, { seconds: 4 * HOUR }, { seconds: 5 * HOUR }], []);
     const rainy = forecast(3, FIRST_HOUR, LAST_HOUR);
     rainy[1] =
       rainy[1]?.map((hour) => ({ ...hour, precipitation: 1, precipitationProbability: null })) ??
@@ -169,13 +161,7 @@ describe("departureAdvice", () => {
     expect(advice.others).toEqual([]);
 
     // Driven 8 h a day, the same trip takes days, past the whole forecast.
-    const byDay = driveDays(
-      timeline.map((stop, index) => ({
-        kind: index === 0 ? "start" : index === timeline.length - 1 ? "end" : "town",
-        seconds: stop.seconds,
-      })),
-      [8],
-    );
+    const byDay = dayTimeline(timeline, [8, 16, 24]);
     const daily = departureAdvice({ timeline: byDay, hours: short, departure: null, now: NOW });
     expect(daily.best).toBeNull();
   });
