@@ -11,6 +11,7 @@ import {
   localDay,
   longDay,
   mediumDay,
+  sentenceCase,
   shortDate,
   shortWeekday,
   weekday,
@@ -86,5 +87,15 @@ describe("laterDate", () => {
     // the same day.
     vi.stubEnv("TZ", "Europe/Zagreb");
     expect(laterDate("2027-10-31", 1)).toBe("2027-11-01");
+  });
+});
+
+describe("sentenceCase", () => {
+  it("upper-cases the first letter only", () => {
+    expect(sentenceCase("rain and strong wind (gusts 65 km/h)")).toBe(
+      "Rain and strong wind (gusts 65 km/h)",
+    );
+    expect(sentenceCase("fog")).toBe("Fog");
+    expect(sentenceCase("")).toBe("");
   });
 });

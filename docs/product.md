@@ -35,7 +35,14 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   a small strip under its heading: its stops' temperature as a line over their rain as bars
   (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
   out, summed up beneath in a line or two ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
-  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). The whole trip is in the
+  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). With a departure,
+  "Highlight" over the days (while some of the trip has a forecast) ticks the weather to watch for: rain (drizzle, rain, showers and
+  storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
+  wind (gusts or the wind itself over 50 km/h), fog and heat
+  (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
+  its left edge and says which ("Rain and strong wind (gusts 65 km/h)"); a later day's first
+  row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Nothing is ticked at
+  first; the ticks are kept in this browser, across trips. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure the forecast no longer
   covers moves to the next full hour); one whose routes the page doesn't already hold (a new visit or tab)

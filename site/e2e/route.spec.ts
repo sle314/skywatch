@@ -616,6 +616,96 @@ test("draws each day's rain and temperature on one scale", async ({ page }) => {
   await expect(stopsRegion(page).getByText(caption)).toHaveCount(0);
 });
 
+test.describe("highlights", () => {
+  // Leaving Sun 12:00 at 8 h a day: Sunday is dry; Monday's and Tuesday's stops, each opening
+  // with the night's stop left that morning, are in the fixture's rain, which covers Tuesday's
+  // whole day; Wednesday is past it.
+  const highlighted = `${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`;
+  const highlightGroup = (page: Page) =>
+    page.getByRole("group", { name: trip.highlightLegend, exact: true });
+  const dayOn = (page: Page, date: string) =>
+    daySections(page).filter({ has: page.getByRole("heading", { name: new RegExp(date) }) });
+  const dayRows = (day: Locator) =>
+    day.getByRole("list", { name: /^Day \d+ stops$/ }).getByRole("listitem");
+
+  /** Sunday has no highlighted row; every row of Monday and Tuesday is, its opening one too. */
+  async function expectRainHighlighted(page: Page) {
+    await expect(dayOn(page, "Sun, Dec 20").locator("[data-highlighted]")).toHaveCount(0);
+    for (const date of ["Mon, Dec 21", "Tue, Dec 22"]) {
+      const day = dayOn(page, date);
+      const count = await dayRows(day).count();
+      expect(count).toBeGreaterThan(1);
+      await expect(day.locator("[data-highlighted]")).toHaveCount(count);
+      await expect(dayRows(day).first().locator("[data-highlight]")).toHaveText(
+        `${trip.highlightLead}${trip.highlightLeaving.replace("{highlight}", trip.highlight.rain)}`,
+      );
+    }
+  }
+
+  test("highlights the stops in the weather ticked, and remembers the ticks", async ({
+    page,
+    context,
+  }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await page.goto(highlighted);
+    await expect(daySections(page)).toHaveCount(4);
+    const boxes = highlightGroup(page).getByRole("checkbox");
+    await expect(boxes).toHaveCount(6);
+    for (const box of await boxes.all()) await expect(box).not.toBeChecked();
+    await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(0);
+
+    const rain = highlightGroup(page).getByRole("checkbox", {
+      name: trip.highlight.rain,
+      exact: true,
+    });
+    await rain.focus();
+    await page.keyboard.press("Space");
+    await expect(rain).toBeChecked();
+    await expectRainHighlighted(page);
+
+    await page.reload();
+    await expect(rain).toBeChecked();
+    await expectRainHighlighted(page);
+
+    // Another tab of this browser keeps them too.
+    const other = await context.newPage();
+    await fakeOpenMeteo(other);
+    await fakeRouteApi(other);
+    await other.goto(highlighted);
+    await expect(
+      highlightGroup(other).getByRole("checkbox", { name: trip.highlight.rain, exact: true }),
+    ).toBeChecked();
+    await expectRainHighlighted(other);
+    await other.close();
+
+    await rain.uncheck();
+    await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(0);
+
+    // Without a departure the rows show no weather to highlight.
+    await openSettings(page);
+    await page.getByRole("checkbox", { name: trip.timed }).uncheck();
+    await expect(page).toHaveURL(/depart=none/);
+    await expect(highlightGroup(page)).toHaveCount(0);
+  });
+
+  test("offers no highlight for a trip past the forecast, or when it fails", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    // The fixtures' forecast ends with 2026-12-22 (UTC).
+    await page.goto(`${sharedTrip}&depart=2026-12-30T10%3A00&drive=8`);
+    await expect(stops(page).last()).toContainText(trip.beyond);
+    await expect(highlightGroup(page)).toHaveCount(0);
+
+    await page.route("https://*.open-meteo.com/v1/forecast**", (route) =>
+      route.fulfill({ status: 500, body: "{}" }),
+    );
+    await page.goto(highlighted);
+    await expect(stopsRegion(page).getByText(trip.forecastFailed)).toBeVisible();
+    await expect(highlightGroup(page)).toHaveCount(0);
+  });
+});
+
 test("keeps a strip's place on a day the forecast doesn't reach", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await fakeOpenMeteo(page);

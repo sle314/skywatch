@@ -1,4 +1,4 @@
-import { LoaderCircle, Moon } from "lucide-react";
+import { LoaderCircle, Moon, TriangleAlert } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -179,24 +179,31 @@ export function Stops({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** A row of the stop list; without a departure there is no time column. */
+/** A row of the stop list; without a departure there is no time column. A `highlighted` row,
+ * bringing weather ticked to watch for, gets a bar down its left edge, a shape beside the
+ * colour. */
 export function StopItem({
   chosen,
   timed,
+  highlighted,
   children,
 }: {
   chosen: boolean;
   timed: boolean;
+  highlighted: boolean;
   children: ReactNode;
 }) {
   return (
     <li
+      // Absent rather than "false" when not highlighted, so `[data-highlighted]` finds only these.
+      data-highlighted={highlighted || undefined}
       className={cn(
         "grid items-center gap-x-3 gap-y-1.5 px-3 py-2.5 @md:px-4",
         timed
           ? "grid-cols-[3.5rem_minmax(0,1fr)] @xl:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)]"
           : "grid-cols-[minmax(0,1fr)]",
         chosen && "bg-secondary/50",
+        highlighted && "shadow-[inset_3px_0_0_var(--color-highlight)]",
       )}
     >
       {children}
@@ -282,6 +289,20 @@ export function StopCondition({ children }: { children: string }) {
 
 export function WeatherFigure({ children }: { children: string }) {
   return <span className="font-mono tabular-nums">{children}</span>;
+}
+
+/** The weather ticked to watch for that a stop brings, in words. */
+export function StopHighlight({ lead, children }: { lead: string; children: string }) {
+  return (
+    <span
+      data-highlight
+      className="col-start-2 flex items-center gap-1 text-xs font-medium text-highlight @xl:col-start-3"
+    >
+      <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="sr-only">{lead}</span>
+      {children}
+    </span>
+  );
 }
 
 export function StopNote({ children }: { children: string }) {

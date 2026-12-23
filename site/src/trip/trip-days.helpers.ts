@@ -17,8 +17,12 @@ import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
 import { durationText, type StopRow, stopName, type TripText } from "@/trip/trip-workspace.helpers";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its
- * button to spend the night there. */
-type DayRow = StopRow & { heading: string | null; night: ReturnType<typeof nightChoice> };
+ * button to spend the night there, `highlighted` when it shows weather ticked to watch for. */
+type DayRow = StopRow & {
+  heading: string | null;
+  night: ReturnType<typeof nightChoice>;
+  highlighted: boolean;
+};
 
 /** The first and last stop of each day of driving, the night's stop closing one day and
  * opening the next. */
@@ -207,7 +211,8 @@ export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
  * ends it, the hours input that sets its driving (`drive` the address's hours) and its `rows`
  * (`stopRows`' for the same stops). A trip of one day has a slim header, its driving and hours
  * alone, and its rows dated as one list. A day after the first opens with the previous night's
- * stop again, at the time it leaves and without its weather, which the day before shows.
+ * stop again, at the time it leaves and without its weather, which the day before shows, its
+ * highlight the weather it is left in.
  * `nights` are the stops chosen to end a day at (indexes), and `canChoose` whether another may
  * be: a town, stop on the way or night's own stop gets a button to choose or drop it, and a
  * day ending at one says how to drop it, and warns when it drives longer than its hours.
@@ -237,6 +242,7 @@ export function tripDays(
             time: leaves == null ? null : clockTime(leaves, timeZone),
             weather: null,
             note: null,
+            highlight: row.leavingHighlight,
             night: null,
           }
         : { ...row, night: choice(stops[first + index], first + index) },
@@ -305,7 +311,13 @@ export function tripDays(
       key: `day-${day + 1}`,
       label: single ? t("trip.stops") : t("trip.dayStops", { day: day + 1 }),
       header,
-      rows: dayRows.map((row, index): DayRow => ({ ...row, heading: headings[index] ?? null })),
+      rows: dayRows.map(
+        (row, index): DayRow => ({
+          ...row,
+          heading: headings[index] ?? null,
+          highlighted: row.highlight !== null,
+        }),
+      ),
       night: endsAtNight
         ? nightLine(
             stopName(end, t),

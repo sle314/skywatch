@@ -7,6 +7,7 @@ import {
   useOptimistic,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { browser } from "react-dom";
 import { useTownOpener } from "@/forecast/use-town-dialog";
@@ -38,6 +39,7 @@ import {
   wallTime,
 } from "@/trip/trip-url";
 import {
+  canHighlight,
   type DepartureField,
   dayOneDeparture,
   departureHint,
@@ -48,6 +50,7 @@ import {
   departureTyped,
   departureWindowText,
   driveNote,
+  highlightOptions,
   leaveAtWith,
   nightsOnFind,
   nightsWith,
@@ -72,6 +75,7 @@ import { useRouteStops } from "@/trip/use-route-stops";
 import { useSettingsFold } from "@/trip/use-settings-fold";
 import { useTripPlaces } from "@/trip/use-trip-places";
 import { loadRouteForecast } from "@/weather/forecast-store";
+import { highlightsStore } from "@/weather/highlights-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
@@ -205,13 +209,20 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       })
     : [];
   const canAddNight = nights.length < DRIVE_HOURS.days;
+  // The weather to point out along the way, this browser's own choice across trips.
+  const ticked = useSyncExternalStore(
+    highlightsStore.subscribe,
+    highlightsStore.getSnapshot,
+    highlightsStore.getServerSnapshot,
+  );
+  const rows = stops ? stopRows(stops, times, weather, t, timeZone, ticked) : [];
   // The days of driving the stops are listed in.
   const drivingDays = stops
     ? tripDays(
         stops,
         timeline,
         times,
-        stopRows(stops, times, weather, t, timeZone),
+        rows,
         shownDrive,
         { nights: placed?.nights ?? [], canChoose: canAddNight },
         t,
@@ -470,6 +481,11 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       days: listedDays,
       oneDay: drivingDays.length <= 1,
       timed,
+      // Only a timed trip's rows show weather to colour.
+      highlights:
+        timed && stops && canHighlight(forecast.status, rows)
+          ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
+          : null,
       drive: shownDrive,
       changeDrive,
       changeLeave,

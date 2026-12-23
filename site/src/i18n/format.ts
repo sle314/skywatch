@@ -108,3 +108,7 @@ const andList = new Intl.ListFormat(locale, { type: "conjunction" });
 
 /** "Lyon, Bordeaux and Porto" */
 export const listText = (items: string[]) => andList.format(items);
+
+/** The text with its first letter upper-cased, for a sentence joined from lower-case words. */
+export const sentenceCase = (text: string) =>
+  text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);

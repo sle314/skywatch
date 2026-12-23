@@ -389,6 +389,26 @@
     "removeNight": "Remove the night at {place}",
     "removeNightText": "Remove night",
     "longDay": "Long day: {duration} driving",
+    "highlightLegend": "Highlight",
+    "highlightLead": "Watch for: ",
+    "highlight": {
+      "rain": "Rain",
+      "snow": "Snow",
+      "ice": "Ice",
+      "wind": "Strong wind",
+      "fog": "Fog",
+      "heat": "Heat"
+    },
+    "highlightRow": {
+      "rain": "rain",
+      "snow": "snow",
+      "ice": "ice risk",
+      "wind": "strong wind (gusts {speed} km/h)",
+      "windSustained": "strong wind ({speed} km/h)",
+      "fog": "fog",
+      "heat": "heat"
+    },
+    "highlightLeaving": "{highlight} on leaving",
     "nightSearch": "Add a night at…",
     "driveEndsAt": "Ends at {place}: {duration}",
     "driveDayHoursChosen": "Hours driven on day {day}, which ends at {place}",

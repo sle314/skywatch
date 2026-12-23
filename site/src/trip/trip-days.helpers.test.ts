@@ -12,6 +12,8 @@ import {
 } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { stopRows } from "@/trip/trip-workspace.helpers";
+import type { Highlight } from "@/weather/highlights";
+import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
 
@@ -29,8 +31,8 @@ const stop = (kind: Stop["kind"], name: string, km: number, hours: number): Stop
 
 const HOUR = 3_600_000;
 
-/** The trip's days, ending at the `overnights`, with a forecast hour at every arrival, so each
- * row has weather. */
+/** The trip's days, ending at the `overnights`, with a forecast hour at every arrival and every
+ * night's leaving, so each row has weather: dry unless `weather` changes it at an instant. */
 function daysOf(
   stops: Stop[],
   drive: number[],
@@ -38,27 +40,32 @@ function daysOf(
   times: (timeline: TimelineStop[]) => StopTimes | null,
   choices = { nights: [] as number[], canChoose: true },
   ferries: FerrySpan[] = [],
+  weather: (instant: number) => Partial<TimedWeather> = () => ({}),
+  ticked: readonly Highlight[] = [],
 ) {
   const timeline = dayTimeline(stops, overnights, ferries);
   const at = times(timeline);
   const arrivals = at?.arrivals ?? stops.map(() => 0);
-  const hours = arrivals.map((arrival) => [
-    {
-      time: Math.floor(arrival / HOUR) * HOUR,
-      temperature: 3,
-      code: 0,
-      precipitation: 0,
-      precipitationProbability: 0,
-      windSpeed: 10,
-      windGusts: null,
-    },
-  ]);
+  const hour = (instant: number): TimedWeather => ({
+    time: Math.floor(instant / HOUR) * HOUR,
+    temperature: 3,
+    code: 0,
+    precipitation: 0,
+    precipitationProbability: 0,
+    windSpeed: 10,
+    windGusts: null,
+    ...weather(instant),
+  });
+  const hours = arrivals.map((arrival, index) => {
+    const leaves = at?.leaves[index];
+    return leaves == null ? [hour(arrival)] : [hour(arrival), hour(leaves)];
+  });
   const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours };
   return tripDays(
     stops,
     timeline,
     at,
-    stopRows(stops, at, forecast, t, "UTC"),
+    stopRows(stops, at, forecast, t, "UTC", ticked),
     drive,
     choices,
     t,
@@ -159,6 +166,44 @@ describe("tripDays", () => {
       ["Maribor", "00:00", "Mon, Dec 21"],
     ]);
     expect(second?.rows[0]).toMatchObject({ weather: null, note: null });
+  });
+
+  describe("highlights", () => {
+    const rainAt = (iso: string) => (instant: number) =>
+      instant === Date.parse(iso) ? { code: 61 } : {};
+    const highlighted = (days: ReturnType<typeof daysOf>) =>
+      days.map((day) => day.rows.map((row) => row.highlighted));
+    const nights = { nights: [] as number[], canChoose: true };
+
+    it("judges a later day's opening stop by the morning it is left, not the evening before", () => {
+      // Wet on arriving at Ljubljana on Saturday night, dry when leaving on Sunday.
+      const evening = daysOf(driven, [2], [1], leaving, nights, [], rainAt("2026-12-19T23:00Z"), [
+        "rain",
+      ]);
+      expect(highlighted(evening)).toEqual([
+        [false, true],
+        [false, false, false],
+      ]);
+      expect(evening[1]?.rows[0]?.highlight).toBeNull();
+
+      const morning = daysOf(driven, [2], [1], leaving, nights, [], rainAt("2026-12-20T22:00Z"), [
+        "rain",
+      ]);
+      expect(highlighted(morning)).toEqual([
+        [false, false],
+        [true, false, false],
+      ]);
+      expect(morning[1]?.rows[0]?.highlight).toEqual({ types: ["rain"], text: "Rain on leaving" });
+    });
+
+    it("highlights no row with nothing ticked", () => {
+      const days = daysOf(driven, [2], [1], leaving, nights, [], () => ({ code: 61 }));
+      expect(
+        highlighted(days)
+          .flat()
+          .every((each) => !each),
+      ).toBe(true);
+    });
   });
 
   it("heads each day by its number without a departure, and names the night", () => {

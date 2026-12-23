@@ -7,6 +7,7 @@ import { DayHours } from "@/trip/day-hours";
 import { DayLeave } from "@/trip/day-leave";
 import { DayStrip } from "@/trip/day-strip";
 import type { DayStripView } from "@/trip/day-strip.helpers";
+import { HighlightPicker } from "@/trip/highlight-picker";
 import {
   DayFact,
   DayFacts,
@@ -33,6 +34,7 @@ import {
   StopCondition,
   StopCountry,
   StopFigures,
+  StopHighlight,
   StopItem,
   StopKm,
   StopNote,
@@ -54,8 +56,9 @@ import {
 } from "@/trip/stop-list.style";
 import type { setAsideNotes, TripDay } from "@/trip/trip-days.helpers";
 import type { TripNight } from "@/trip/trip-url";
-import type { TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
+import type { highlightOptions, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
 import type { DayLeaveChange } from "@/trip/use-day-leave";
+import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
@@ -81,6 +84,7 @@ export function StopList({
   days,
   oneDay,
   timed,
+  highlights,
   drive,
   changeDrive,
   changeLeave,
@@ -111,6 +115,11 @@ export function StopList({
   days: ListedDay[];
   oneDay: boolean;
   timed: boolean;
+  /** The Highlight checkboxes, null when the rows show no weather to colour. */
+  highlights: {
+    options: ReturnType<typeof highlightOptions>;
+    toggle: (type: Highlight) => void;
+  } | null;
   /** The hours driven each day, which each day's header sets. */
   drive: number[];
   changeDrive: (drive: number[]) => void;
@@ -148,6 +157,7 @@ export function StopList({
         <StopsTitle>{t("stops")}</StopsTitle>
         <StopsSummary>{summary}</StopsSummary>
       </StopsHeading>
+      {highlights && <HighlightPicker options={highlights.options} toggle={highlights.toggle} />}
       {loading && <ListSpinner label={t("findingTowns")} />}
       {failed && (
         <ListError message={t("townsFailed")}>
@@ -206,7 +216,12 @@ export function StopList({
             <DayStrip strip={day.strip} missing={day.stripMissing} loading={day.stripLoading} />
             <Stops label={day.label}>
               {day.rows.map((row) => (
-                <StopItem key={row.id} chosen={row.chosen} timed={timed}>
+                <StopItem
+                  key={row.id}
+                  chosen={row.chosen}
+                  timed={timed}
+                  highlighted={row.highlighted}
+                >
                   {row.heading && <StopRowDate>{row.heading}</StopRowDate>}
                   {row.time && <StopTime>{row.time}</StopTime>}
                   <StopPlace>
@@ -248,6 +263,9 @@ export function StopList({
                       )}
                       <WeatherFigure>{row.weather.wind}</WeatherFigure>
                     </StopWeather>
+                  )}
+                  {row.highlight && (
+                    <StopHighlight lead={t("highlightLead")}>{row.highlight.text}</StopHighlight>
                   )}
                   {row.note && <StopNote>{row.note}</StopNote>}
                 </StopItem>

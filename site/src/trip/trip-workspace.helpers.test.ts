@@ -5,6 +5,7 @@ import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import {
+  canHighlight,
   dayOneDeparture,
   departureHint,
   departureOnAddress,
@@ -15,6 +16,7 @@ import {
   departureWindowText,
   driveNote,
   durationText,
+  highlightOptions,
   leaveAtWith,
   nightsOnFind,
   nightsWith,
@@ -31,7 +33,7 @@ import {
   townOpening,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
-import { placeKey } from "@/weather/open-meteo.helpers";
+import { nearestHour, placeKey } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
@@ -564,6 +566,78 @@ describe("stopRows", () => {
     expect([start?.id, mark?.id]).not.toContain(town?.id);
   });
 
+  describe("highlights", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-21T23:00Z") };
+    const one = (overrides: Partial<TimedWeather>, ticked: Parameters<typeof stopRows>[5]) =>
+      stopRows(
+        stops.slice(0, 1),
+        times,
+        { days, hours: [[{ ...weather(departure), ...overrides }]] },
+        t,
+        "UTC",
+        ticked,
+      )[0]?.highlight;
+
+    it("tells only the kinds ticked, in a sentence", () => {
+      expect(one({}, ["rain"])).toEqual({ types: ["rain"], text: "Rain" });
+      expect(one({}, ["snow", "fog"])).toBeNull();
+      expect(one({}, [])).toBeNull();
+      expect(one({}, undefined)).toBeNull();
+      expect(one({ code: 45, precipitation: 0 }, ["rain", "fog"])).toEqual({
+        types: ["fog"],
+        text: "Fog",
+      });
+    });
+
+    it("names strong wind by its gusts, or its sustained speed when the gusts aren't strong", () => {
+      expect(one({ code: 0, windGusts: 65 }, ["wind"])?.text).toBe("Strong wind (gusts 65 km/h)");
+      expect(one({ code: 0, windSpeed: 55, windGusts: null }, ["wind"])?.text).toBe(
+        "Strong wind (55 km/h)",
+      );
+      expect(one({ code: 0, windSpeed: 55, windGusts: 48 }, ["wind"])?.text).toBe(
+        "Strong wind (55 km/h)",
+      );
+      expect(one({ windGusts: 65 }, ["rain", "wind"])).toEqual({
+        types: ["rain", "wind"],
+        text: "Rain and strong wind (gusts 65 km/h)",
+      });
+      expect(one({ code: 66, temperature: -1, windGusts: 70 }, ["rain", "ice", "wind"])?.text).toBe(
+        "Rain, ice risk, and strong wind (gusts 70 km/h)",
+      );
+    });
+
+    it("tells none without a departure or past the forecast", () => {
+      const hours = stops.map(() => [weather(departure)]);
+      const untimed = stopRows(stops, null, { days, hours }, t, "UTC", ["rain"]);
+      expect(untimed.map((row) => row.highlight)).toEqual([null, null, null]);
+      const past = stopRows(stops, times, { days, hours }, t, "UTC", ["rain"]);
+      // Only Zagreb's arrival has its hour in this forecast.
+      expect(past.map((row) => row.highlight?.text ?? null)).toEqual(["Rain", null, null]);
+    });
+
+    it("judges a night's stop again when it is left the next morning, and no other stop", () => {
+      const withNight = stopTimes(dayTimeline(stops, [1]), departure);
+      const leaves = withNight.leaves[1];
+      expect(leaves).toEqual(expect.any(Number));
+      const dry = { code: 0, precipitation: 0 };
+      const hours = [
+        [weather(departure)],
+        [
+          { ...weather(nearestHour(withNight.arrivals[1] ?? 0)), ...dry },
+          { ...weather(nearestHour(leaves ?? 0)), code: 45, precipitation: 0 },
+        ],
+        [weather(nearestHour(withNight.arrivals[2] ?? 0))],
+      ];
+      const rows = stopRows(stops, withNight, { days, hours }, t, "UTC", ["rain", "fog"]);
+      expect(rows.map((row) => row.highlight?.text ?? null)).toEqual(["Rain", null, "Rain"]);
+      expect(rows.map((row) => row.leavingHighlight?.text ?? null)).toEqual([
+        null,
+        "Fog on leaving",
+        null,
+      ]);
+    });
+  });
+
   it("lists the places alone without a departure", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const hours = stops.map(() => [weather(departure)]);
@@ -576,6 +650,30 @@ describe("stopRows", () => {
     expect(
       rows.every((row) => row.time === null && row.weather === null && row.note === null),
     ).toBe(true);
+  });
+});
+
+describe("canHighlight", () => {
+  it("offers the checkboxes while loading, then only with some weather to colour", () => {
+    const shown = [{ weather: null }, { weather: {} }];
+    const none = [{ weather: null }, { weather: null }];
+    expect(canHighlight("loading", none)).toBe(true);
+    expect(canHighlight("done", shown)).toBe(true);
+    expect(canHighlight("done", none)).toBe(false);
+    expect(canHighlight("failed", shown)).toBe(false);
+  });
+});
+
+describe("highlightOptions", () => {
+  it("gives a checkbox per kind, in order, ticked as chosen", () => {
+    expect(highlightOptions(["snow", "heat"], t)).toEqual([
+      { type: "rain", label: "Rain", checked: false },
+      { type: "snow", label: "Snow", checked: true },
+      { type: "ice", label: "Ice", checked: false },
+      { type: "wind", label: "Strong wind", checked: false },
+      { type: "fog", label: "Fog", checked: false },
+      { type: "heat", label: "Heat", checked: true },
+    ]);
   });
 });
 
