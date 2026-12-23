@@ -16,11 +16,14 @@ import type { DayForecast } from "@/weather/types";
 export type DayCardText = ConditionText &
   Translate<"day.degrees" | "day.percent" | "day.speed" | `day.${PeriodName}`>;
 
-export function dayCardView(day: DayForecast, t: DayCardText) {
+/** One day's card; `marks` are the ready labels of the hours picked out on it. */
+export function dayCardView(day: DayForecast, t: DayCardText, marks: string[] = []) {
   const shown = day.periods.length ? day.periods : day.hours;
   return {
     weekday: shortWeekday(day.date),
     date: shortDate(day.date),
+    marks,
+    marked: marks.length > 0,
     tags: weatherTags(day.periods.map((period) => period.code)),
     ...temperatureRange(
       shown.map((hour) => hour.temperature),

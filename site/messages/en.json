@@ -54,6 +54,7 @@
     "noDataForDate": "No data for this date",
     "noForecast": "No forecast data available.",
     "openDay": "Details for {day}",
+    "openDayMarked": "Details for {day}, {marks}",
     "chooseDays": "Choose days",
     "sameDay": "Same day for all",
     "visitDay": "Visit on",

@@ -66,6 +66,17 @@ test("shows one city's days and a day's hours", async ({ page }) => {
   await expect(cards).toHaveCount(1);
 });
 
+test("keeps focus on the day it opens and goes back to", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon]);
+  await page.goto("/city");
+  const card = page.getByRole("button", { name: "Details for Dec 19, 2026" });
+  await card.click();
+  await expect(page.getByRole("button", { name: messages.detail.back })).toBeFocused();
+  await page.getByRole("button", { name: messages.detail.back }).click();
+  await expect(card).toBeFocused();
+});
+
 test("reorders, reverses and removes cities", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon, oslo]);

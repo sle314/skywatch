@@ -1,3 +1,4 @@
+import type { HourMark } from "@/forecast/city-view.helpers";
 import type { Translate } from "@/i18n";
 import { hourOfDay, longDay, weekday } from "@/i18n/format";
 import {
@@ -144,15 +145,30 @@ function hourRow(hour: HourForecast, t: DayDetailText) {
   };
 }
 
-export function dayDetailView(day: DayForecast, t: DayDetailText) {
+/** One day's hours; `marks` are the day's picked-out hours, the first of which is scrolled to. */
+export function dayDetailView(day: DayForecast, t: DayDetailText, marks: HourMark[] = []) {
+  const markOf = (hour: number) => {
+    const labels = marks.filter((mark) => mark.hour === hour).map((mark) => mark.label);
+    return labels.length ? labels.join(", ") : null;
+  };
+  const scrollHour = day.hours.find((hour) => markOf(hour.hour) !== null)?.hour ?? null;
   return {
     weekday: weekday(day.date),
     date: longDay(day.date),
+    scrollHour,
     ...temperatureRange(
       day.hours.map((hour) => hour.temperature),
       t,
     ),
     summaries: summaries(day.hours, t),
-    hours: day.hours.map((hour) => hourRow(hour, t)),
+    hours: day.hours.map((hour) => {
+      const mark = markOf(hour.hour);
+      return {
+        ...hourRow(hour, t),
+        mark,
+        marked: mark !== null,
+        scrollTarget: hour.hour === scrollHour,
+      };
+    }),
   };
 }

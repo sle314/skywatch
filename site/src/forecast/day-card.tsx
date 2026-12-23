@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { Ref } from "react";
 import { dayCardView } from "@/forecast/day-card.helpers";
 import {
   DayCardFrame,
@@ -10,6 +11,7 @@ import {
   DayName,
   DaySummary,
   EmptyPeriod,
+  MarkTag,
   PeriodCell,
   PeriodCondition,
   PeriodFact,
@@ -24,26 +26,33 @@ import {
 import type { DayForecast } from "@/weather/types";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
-/** One day's five periods at a glance. */
+/** One day's five periods at a glance; `marks` label hours picked out on it. */
 export function DayCard({
   day,
+  marks,
   onOpen,
   openLabel,
+  ref,
 }: {
   day: DayForecast;
+  marks?: string[];
   onOpen?: () => void;
   openLabel?: string;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const t = useTranslations();
-  const view = dayCardView(day, t);
+  const view = dayCardView(day, t, marks);
   return (
-    <DayCardFrame onOpen={onOpen} label={openLabel}>
+    <DayCardFrame ref={ref} onOpen={onOpen} label={openLabel} marked={view.marked}>
       <DayCardHeader>
         <DayHeading>
           <DayName>{view.weekday}</DayName>
           <DayDate>{view.date}</DayDate>
         </DayHeading>
         <DaySummary>
+          {view.marks.map((mark) => (
+            <MarkTag key={mark}>{mark}</MarkTag>
+          ))}
           {view.tags.snow && <WeatherTag tag="snow">{t("day.snow")}</WeatherTag>}
           {view.tags.rain && <WeatherTag tag="rain">{t("day.rain")}</WeatherTag>}
           {view.tags.storm && <WeatherTag tag="storm">{t("day.storm")}</WeatherTag>}

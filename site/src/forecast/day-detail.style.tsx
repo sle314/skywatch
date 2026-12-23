@@ -8,7 +8,7 @@ import {
   Thermometer,
   Wind,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { SummaryKey } from "@/forecast/day-detail.helpers";
 import { cn } from "@/shared/utils";
 import type { ConditionKind } from "@/weather/conditions";
@@ -26,9 +26,18 @@ export function DetailHeader({ children }: { children: ReactNode }) {
   );
 }
 
-export function BackButton({ onClick, children }: { onClick: () => void; children: string }) {
+export function BackButton({
+  onClick,
+  ref,
+  children,
+}: {
+  onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
+  children: string;
+}) {
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary"
@@ -134,8 +143,46 @@ export function HourList({ children }: { children: ReactNode }) {
   return <ul className="divide-y divide-border/50 sm:hidden">{children}</ul>;
 }
 
-export function HourItem({ kind, children }: { kind: ConditionKind; children: ReactNode }) {
-  return <li className={cn("px-3 py-2.5", washOf(kind))}>{children}</li>;
+const MARKED_HOUR = "font-semibold ring-2 ring-primary ring-inset";
+
+export function HourItem({
+  kind,
+  marked,
+  ref,
+  children,
+}: {
+  kind: ConditionKind;
+  marked: boolean;
+  ref?: Ref<HTMLLIElement>;
+  children: ReactNode;
+}) {
+  return (
+    <li ref={ref} className={cn("px-3 py-2.5", washOf(kind), marked && MARKED_HOUR)}>
+      {children}
+    </li>
+  );
+}
+
+/** An hour picked out on the day, such as when a trip gets there; drawn as the day card's. */
+export function HourMarkTag({ children }: { children: string }) {
+  return (
+    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-primary-foreground">
+      {children}
+    </span>
+  );
+}
+
+/** A phone's hour mark, on its own line under the time, where a full label fits; it wraps
+ * rather than overflow when two marks share the hour. Rounded to look as `HourMarkTag` on one
+ * line, without a pill's round ends on two. */
+export function HourMarkLine({ children }: { children: string }) {
+  return (
+    <div className="mt-1.5">
+      <span className="inline-block rounded-[0.6rem] bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground">
+        {children}
+      </span>
+    </div>
+  );
 }
 
 export function HourMain({ children }: { children: ReactNode }) {
@@ -203,12 +250,24 @@ export function HeadCell({ start = false, children }: { start?: boolean; childre
   );
 }
 
-export function HourTableRow({ kind, children }: { kind: ConditionKind; children: ReactNode }) {
+export function HourTableRow({
+  kind,
+  marked,
+  ref,
+  children,
+}: {
+  kind: ConditionKind;
+  marked: boolean;
+  ref?: Ref<HTMLTableRowElement>;
+  children: ReactNode;
+}) {
   return (
     <tr
+      ref={ref}
       className={cn(
         "border-b border-border/50 transition-colors hover:bg-secondary/30",
         washOf(kind),
+        marked && MARKED_HOUR,
       )}
     >
       {children}
@@ -216,10 +275,10 @@ export function HourTableRow({ kind, children }: { kind: ConditionKind; children
   );
 }
 
-export function TimeCell({ children }: { children: string }) {
+export function TimeCell({ children }: { children: ReactNode }) {
   return (
     <th scope="row" className="px-3 py-2 text-left font-mono font-medium whitespace-nowrap">
-      {children}
+      <span className="inline-flex items-center gap-2">{children}</span>
     </th>
   );
 }

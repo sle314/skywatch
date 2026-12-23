@@ -23,6 +23,14 @@ describe("dayCardView", () => {
     ]);
     expect(view.periods[0]?.condition).toBe("conditions.slightRain");
     expect(view.missing).toEqual([]);
+    expect(view).toMatchObject({ marks: [], marked: false });
+  });
+
+  it("carries the labels of the hours picked out on the day", () => {
+    const first = days[0];
+    if (!first) throw new Error("no fixture day");
+    const view = dayCardView(first, t, ["Arrive 10:40", "Leave 08:00"]);
+    expect(view).toMatchObject({ marks: ["Arrive 10:40", "Leave 08:00"], marked: true });
   });
 
   it("keeps five columns when periods are missing", () => {

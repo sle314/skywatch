@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { HourMark } from "@/forecast/city-view.helpers";
 import {
   CenteredNote,
   DayGrid,
@@ -15,21 +16,27 @@ import { DayDetail } from "@/forecast/day-detail";
 import { useCityView } from "@/forecast/use-city-view";
 import { Button } from "@/shared/ui/button";
 import type { City } from "@/weather/types";
+import type { ForecastState } from "@/weather/use-forecast";
 
-/** One city's coming days as cards; a card opens that day's hours. */
+/** One city's coming days as cards; a card opens that day's hours. `marks` pick out hours,
+ * and `forecast`, when given, is used instead of fetching its own. */
 export function CityView({
   city,
   days,
   date,
   onSelectDate,
+  marks,
+  forecast,
 }: {
   city: City | null;
   days: number;
   date: string | null;
   onSelectDate: (date: string | null) => void;
+  marks?: HourMark[];
+  forecast?: ForecastState & { retry: () => void };
 }) {
   const t = useTranslations();
-  const view = useCityView(city, days, date, t);
+  const view = useCityView(city, days, date, onSelectDate, t, { marks, forecast });
   if (!city) {
     return (
       <CenteredNote>
@@ -38,7 +45,17 @@ export function CityView({
       </CenteredNote>
     );
   }
-  if (view.detail) return <DayDetail day={view.detail} onBack={() => onSelectDate(null)} />;
+  if (view.detail) {
+    return (
+      <DayDetail
+        key={view.detail.date}
+        day={view.detail}
+        marks={view.detailMarks}
+        onBack={view.back}
+        backRef={view.backRef}
+      />
+    );
+  }
   return (
     <>
       {view.loading && (
@@ -69,9 +86,11 @@ export function CityView({
             {view.cards.map((card) => (
               <DayCard
                 key={card.day.date}
+                ref={view.cardRef(card.day.date)}
                 day={card.day}
+                marks={card.marks}
                 openLabel={card.label}
-                onOpen={() => onSelectDate(card.day.date)}
+                onOpen={() => view.open(card.day.date)}
               />
             ))}
           </DayGrid>

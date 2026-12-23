@@ -1,35 +1,43 @@
 import { Droplets, Thermometer, Wind } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "@/shared/utils";
 import type { ConditionKind } from "@/weather/conditions";
 import { washOf } from "@/weather/weather-looks";
 
 const CARD = "block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
 
-/** The card; a button when it opens the day's details. */
+const MARKED = "ring-2 ring-primary";
+
+/** The card; a button when it opens the day's details. A `marked` day is ringed. */
 export function DayCardFrame({
   onOpen,
   label,
+  marked = false,
+  ref,
   children,
 }: {
   onOpen?: () => void;
   label?: string;
+  marked?: boolean;
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
   return onOpen ? (
     <button
+      ref={ref}
       type="button"
       onClick={onOpen}
       aria-label={label}
       className={cn(
         CARD,
         "transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        marked && MARKED,
       )}
     >
       {children}
     </button>
   ) : (
-    <article className={CARD}>{children}</article>
+    <article className={cn(CARD, marked && MARKED)}>{children}</article>
   );
 }
 
@@ -42,7 +50,7 @@ export function DayCardHeader({ children }: { children: ReactNode }) {
 }
 
 export function DayHeading({ children }: { children: ReactNode }) {
-  return <span className="flex items-baseline gap-2">{children}</span>;
+  return <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap">{children}</span>;
 }
 
 export function DayName({ children }: { children: string }) {
@@ -73,6 +81,15 @@ export function WeatherTag({ tag, children }: { tag: keyof typeof TAGS; children
         TAGS[tag],
       )}
     >
+      {children}
+    </span>
+  );
+}
+
+/** An hour picked out on the day, such as when a trip gets there. */
+export function MarkTag({ children }: { children: string }) {
+  return (
+    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-primary-foreground">
       {children}
     </span>
   );
