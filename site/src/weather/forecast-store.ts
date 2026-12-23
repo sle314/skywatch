@@ -1,6 +1,6 @@
 import { FAILED, type Fetched, fetchForecasts, fetchRouteForecast } from "@/weather/open-meteo";
 import { placeKey, routeForecastKey, type Span } from "@/weather/open-meteo.helpers";
-import type { City, DayForecast, TimedWeather } from "@/weather/types";
+import type { City, PlaceForecast, TimedWeather } from "@/weather/types";
 
 /** How long a fetched forecast is reused; Open-Meteo updates its models about hourly. */
 export const FRESH_MS = 10 * 60 * 1000;
@@ -19,7 +19,7 @@ type Entry<T> = {
 export const ROUTES_KEPT = 8;
 
 // Each place is asked once however many views show it; failures are forgotten so a retry asks.
-const cache = new Map<string, Entry<DayForecast[]>>();
+const cache = new Map<string, Entry<PlaceForecast>>();
 const routeCache = new Map<string, Entry<TimedWeather[][]>>();
 
 function whileFresh<T>(
@@ -114,7 +114,7 @@ const GATHER_MS = 50;
 
 let gathering: {
   place: Place;
-  answer: (forecast: Fetched<DayForecast[]> | Promise<Fetched<DayForecast[]>>) => void;
+  answer: (forecast: Fetched<PlaceForecast> | Promise<Fetched<PlaceForecast>>) => void;
 }[] = [];
 
 function askGathered() {
@@ -127,13 +127,13 @@ function askGathered() {
 }
 
 const gathered = (place: Place) =>
-  new Promise<Fetched<DayForecast[]>>((answer) => {
+  new Promise<Fetched<PlaceForecast>>((answer) => {
     if (gathering.length === 0) setTimeout(askGathered, GATHER_MS);
     gathering.push({ place, answer });
   });
 
 /** A place's whole forecast, asked together with the other places asked for at the same time. */
-export function loadForecast(place: Place, now = Date.now()): Promise<Fetched<DayForecast[]>> {
+export function loadForecast(place: Place, now = Date.now()): Promise<Fetched<PlaceForecast>> {
   return whileFresh(cache, placeKey(place), now, () => gathered(place));
 }
 

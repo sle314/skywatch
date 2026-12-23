@@ -38,6 +38,17 @@ export interface DayForecast {
   hours: HourForecast[];
 }
 
+/** A place's whole forecast. */
+export interface PlaceForecast {
+  /** The one offset from UTC Open-Meteo labels every hour with, fixed when asked (a daylight
+   * saving change within the days does not move it); null when the answer lacks it. */
+  utcOffsetSeconds: number | null;
+  /** The place's time zone ("Europe/Lisbon"), which does follow a daylight saving change; null
+   * when the answer lacks one the browser knows. */
+  timeZone: string | null;
+  days: DayForecast[];
+}
+
 /** The weather at one hour, timed as an instant, for places along a route. */
 export interface TimedWeather {
   /** Epoch milliseconds at the start of the hour. */

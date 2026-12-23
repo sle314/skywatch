@@ -4,7 +4,10 @@ import type { DayForecast } from "@/weather/types";
 
 const t = (key: string, values?: Record<string, string | number>) => `${key} ${values?.day}`;
 const day = (date: string): DayForecast => ({ date, periods: [], hours: [] });
-const done = { status: "done" as const, value: [day("2026-12-19"), day("2026-12-20")] };
+const done = {
+  status: "done" as const,
+  value: { utcOffsetSeconds: 0, timeZone: null, days: [day("2026-12-19"), day("2026-12-20")] },
+};
 
 describe("cityViewView", () => {
   it("shows as many days as asked for, as cards", () => {
@@ -22,6 +25,13 @@ describe("cityViewView", () => {
   it("caps the loading placeholders and flags failure and emptiness", () => {
     expect(cityViewView({ status: "loading" }, 10, null, t).placeholders).toHaveLength(6);
     expect(cityViewView({ status: "failed", error: "unavailable" }, 10, null, t).failed).toBe(true);
-    expect(cityViewView({ status: "done", value: [] }, 10, null, t).empty).toBe(true);
+    expect(
+      cityViewView(
+        { status: "done", value: { utcOffsetSeconds: 0, timeZone: null, days: [] } },
+        10,
+        null,
+        t,
+      ).empty,
+    ).toBe(true);
   });
 });

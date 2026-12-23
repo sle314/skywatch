@@ -77,7 +77,10 @@ describe("daysShown", () => {
 describe("cityDayView", () => {
   const day = { date: "2026-12-20", periods: [], hours: [] };
   const city = { id: "a", name: "A", country: "", latitude: 0, longitude: 0 };
-  const done = { status: "done" as const, value: [day] };
+  const done = {
+    status: "done" as const,
+    value: { utcOffsetSeconds: 0, timeZone: null, days: [day] },
+  };
 
   it("finds the day, or says it is missing", () => {
     expect(cityDayView(done, city, "2026-12-20", false, t).day).toBe(day);

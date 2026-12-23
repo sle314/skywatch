@@ -2,6 +2,7 @@
   "latitude": 38.71667,
   "longitude": -9.13333,
   "timezone": "Europe/Lisbon",
+  "utc_offset_seconds": 0,
   "hourly_units": {},
   "hourly": {
     "time": [

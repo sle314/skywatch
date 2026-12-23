@@ -5,7 +5,7 @@ import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json"
 
 const t = (key: string, values?: Record<string, string | number>) =>
   values ? `${key}:${Object.values(values).join("|")}` : key;
-const days = parseForecast(lisbon) ?? [];
+const days = parseForecast(lisbon)?.days ?? [];
 
 describe("dayCardView", () => {
   it("names the five periods and tags a rainy day", () => {

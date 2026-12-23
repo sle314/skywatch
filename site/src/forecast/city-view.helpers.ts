@@ -11,7 +11,7 @@ export function cityViewView(
   date: string | null,
   t: Translate<"forecast.openDay">,
 ) {
-  const shown = state.status === "done" ? state.value.slice(0, days) : [];
+  const shown = state.status === "done" ? state.value.days.slice(0, days) : [];
   const detail = shown.find((day) => day.date === date) ?? null;
   return {
     loading: state.status === "loading",

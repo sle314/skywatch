@@ -7,7 +7,7 @@ const t = (key: string, values?: Record<string, string | number>) =>
   values ? `${key}:${Object.values(values).join("|")}` : key;
 
 describe("dayDetailView", () => {
-  const [snowy] = parseForecast(oslo) ?? [];
+  const [snowy] = parseForecast(oslo)?.days ?? [];
   if (!snowy) throw new Error("no fixture day");
   const view = dayDetailView(snowy, t);
 

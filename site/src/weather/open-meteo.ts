@@ -12,7 +12,7 @@ import {
   type Span,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
-import type { City, DayForecast, TimedWeather } from "@/weather/types";
+import type { City, PlaceForecast, TimedWeather } from "@/weather/types";
 
 // Open-Meteo is free and needs no key; this module is the only place that calls it.
 
@@ -76,7 +76,7 @@ async function getJson(url: string, event: string, slot: SlotOptions = {}): Prom
 
 async function fetchForecastBatch(
   places: Pick<City, "latitude" | "longitude">[],
-): Promise<Fetched<DayForecast[]>[]> {
+): Promise<Fetched<PlaceForecast>[]> {
   const fetched = await getJson(forecastUrl(places), "forecast_fetch_failed");
   if (!fetched.ok && fetched.badRequest && places.length > 1) return askEachAlone(places);
   if (!fetched.ok) return places.map(() => FAILED);
@@ -86,8 +86,8 @@ async function fetchForecastBatch(
     return places.map(() => FAILED);
   }
   return places.map((place, index) => {
-    const days = forecasts[index];
-    if (days) return { ok: true, value: days };
+    const forecast = forecasts[index];
+    if (forecast) return { ok: true, value: forecast };
     console.warn("forecast_parse_failed", { latitude: place.latitude, longitude: place.longitude });
     return FAILED;
   });
@@ -96,8 +96,8 @@ async function fetchForecastBatch(
 /** Each place asked on its own, one after another, so only the place out of range fails. */
 async function askEachAlone(
   places: Pick<City, "latitude" | "longitude">[],
-): Promise<Fetched<DayForecast[]>[]> {
-  const forecasts: Fetched<DayForecast[]>[] = [];
+): Promise<Fetched<PlaceForecast>[]> {
+  const forecasts: Fetched<PlaceForecast>[] = [];
   for (const place of places) forecasts.push(...(await fetchForecastBatch([place])));
   return forecasts;
 }
@@ -107,7 +107,7 @@ async function askEachAlone(
  * its own answer can't be read or it is out of range. */
 export function fetchForecasts(
   places: Pick<City, "latitude" | "longitude">[],
-): Promise<Fetched<DayForecast[]>>[] {
+): Promise<Fetched<PlaceForecast>>[] {
   const requests = askEach(inRequests(places, FORECAST_PLACES_PER_REQUEST), fetchForecastBatch, {
     event: "forecast_fetch_threw",
     failed: (batch) => batch.map(() => FAILED),

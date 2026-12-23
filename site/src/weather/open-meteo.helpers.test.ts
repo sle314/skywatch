@@ -60,7 +60,7 @@ describe("forecastUrl", () => {
 
 describe("parseForecast", () => {
   it("groups hours into days with the five periods picked out", () => {
-    const days = parseForecast(lisbon);
+    const days = parseForecast(lisbon)?.days;
     expect(days).toHaveLength(4);
     expect(days?.[0]?.date).toBe("2026-12-19");
     expect(days?.[0]?.hours).toHaveLength(24);
@@ -68,7 +68,7 @@ describe("parseForecast", () => {
   });
 
   it("rounds readings and turns visibility into kilometres", () => {
-    const [day] = parseForecast(hourly(["2026-12-19T06:00"], [4.6])) ?? [];
+    const [day] = parseForecast(hourly(["2026-12-19T06:00"], [4.6]))?.days ?? [];
     expect(day?.hours[0]).toMatchObject({
       hour: 6,
       temperature: 5,
@@ -80,13 +80,38 @@ describe("parseForecast", () => {
   });
 
   it("reads the hour from the text, whatever the viewer's time zone", () => {
-    const [day] = parseForecast(hourly(["2026-12-19T23:00"], [1])) ?? [];
+    const [day] = parseForecast(hourly(["2026-12-19T23:00"], [1]))?.days ?? [];
     expect(day?.hours[0]?.hour).toBe(23);
   });
 
   it("leaves out hours with no temperature", () => {
-    const days = parseForecast(hourly(["2026-12-19T06:00", "2026-12-19T10:00"], [3, null]));
+    const days = parseForecast(hourly(["2026-12-19T06:00", "2026-12-19T10:00"], [3, null]))?.days;
     expect(days?.[0]?.hours.map((hour) => hour.hour)).toEqual([6]);
+  });
+
+  it("keeps the offset Open-Meteo labels the hours with", () => {
+    for (const offset of [0, 3600, 19800, -18000]) {
+      const json = { ...hourly(["2026-12-19T06:00"], [1]), utc_offset_seconds: offset };
+      expect(parseForecast(json)?.utcOffsetSeconds).toBe(offset);
+    }
+  });
+
+  it("keeps no offset when the answer has none that is a number", () => {
+    for (const offset of [undefined, "3600", Number.NaN, Number.POSITIVE_INFINITY]) {
+      const json = { ...hourly(["2026-12-19T06:00"], [1]), utc_offset_seconds: offset };
+      const forecast = parseForecast(json);
+      expect(forecast?.utcOffsetSeconds).toBeNull();
+      expect(forecast?.days[0]?.hours).toHaveLength(1);
+    }
+  });
+
+  it("keeps the place's time zone when the browser knows it", () => {
+    const zone = (timezone: unknown) =>
+      parseForecast({ ...hourly(["2026-12-19T06:00"], [1]), timezone })?.timeZone;
+    expect(parseForecast(lisbon)?.timeZone).toBe("Europe/Lisbon");
+    expect(zone("America/New_York")).toBe("America/New_York");
+    expect(zone("GMT")).toBe("GMT");
+    for (const timezone of [undefined, "", "Mars/Olympus", 3600]) expect(zone(timezone)).toBeNull();
   });
 
   it("rejects what is not a forecast", () => {
@@ -241,7 +266,10 @@ describe("FORECAST_PLACES_PER_REQUEST", () => {
 describe("parseForecasts", () => {
   it("reads one place's object or several places' list, each on its own", () => {
     expect(parseForecasts(lisbon, 1)?.[0]).toEqual(parseForecast(lisbon));
-    expect(parseForecasts([lisbon, {}], 2)?.map((days) => days !== null)).toEqual([true, false]);
+    expect(parseForecasts([lisbon, {}], 2)?.map((forecast) => forecast !== null)).toEqual([
+      true,
+      false,
+    ]);
     expect(parseForecasts([lisbon], 2)).toBeNull();
   });
 });

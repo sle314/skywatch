@@ -1,5 +1,5 @@
 import { isRecord } from "@/shared/json";
-import type { City, DayForecast, HourForecast, TimedWeather } from "@/weather/types";
+import type { City, HourForecast, PlaceForecast, TimedWeather } from "@/weather/types";
 
 /** Open-Meteo's longest forecast. A city's is fetched whole, so changing how many days are
  * shown never fetches again; a route asks only for its trip's whole UTC days (`forecastDays`). */
@@ -63,11 +63,24 @@ const numberAt = (series: unknown, index: number): number | null => {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 };
 
-/** The forecast's days, or null when the response is not a forecast. Hours without a
+/** A time zone name the browser can format with, else null. */
+function knownTimeZone(value: unknown): string | null {
+  if (typeof value !== "string" || value === "") return null;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+/** The forecast's days, offset and time zone, or null when the response is not a forecast. Hours without a
  * temperature or weather code, which the far end of the forecast can have, are left out. */
-export function parseForecast(json: unknown): DayForecast[] | null {
-  const hourly = isRecord(json) ? json.hourly : null;
+export function parseForecast(json: unknown): PlaceForecast | null {
+  if (!isRecord(json)) return null;
+  const hourly = json.hourly;
   if (!isRecord(hourly) || !Array.isArray(hourly.time)) return null;
+  const offset = json.utc_offset_seconds;
   const days = new Map<string, HourForecast[]>();
   hourly.time.forEach((time: unknown, index) => {
     if (typeof time !== "string") return;
@@ -98,14 +111,18 @@ export function parseForecast(json: unknown): DayForecast[] | null {
     });
     days.set(date, hours);
   });
-  return [...days].map(([date, hours]) => {
-    const sorted = hours.toSorted((a, b) => a.hour - b.hour);
-    return {
-      date,
-      hours: sorted,
-      periods: sorted.filter((hour) => (PERIOD_HOURS as readonly number[]).includes(hour.hour)),
-    };
-  });
+  return {
+    utcOffsetSeconds: typeof offset === "number" && Number.isFinite(offset) ? offset : null,
+    timeZone: knownTimeZone(json.timezone),
+    days: [...days].map(([date, hours]) => {
+      const sorted = hours.toSorted((a, b) => a.hour - b.hour);
+      return {
+        date,
+        hours: sorted,
+        periods: sorted.filter((hour) => (PERIOD_HOURS as readonly number[]).includes(hour.hour)),
+      };
+    }),
+  };
 }
 
 /** The places a geocoder response lists; anything malformed is skipped. */
@@ -220,9 +237,9 @@ const locationsOf = (json: unknown, count: number): unknown[] | null => {
   return locations.length === count ? locations : null;
 };
 
-/** Each place's days, in the order asked (null for one that isn't a forecast), or null when the
+/** Each place's forecast, in the order asked (null for one that isn't a forecast), or null when the
  * answer doesn't hold `count` places. */
-export function parseForecasts(json: unknown, count: number): (DayForecast[] | null)[] | null {
+export function parseForecasts(json: unknown, count: number): (PlaceForecast | null)[] | null {
   return locationsOf(json, count)?.map((location) => parseForecast(location)) ?? null;
 }
 

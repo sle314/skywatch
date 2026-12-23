@@ -52,7 +52,7 @@ export function cityDayView(
 ) {
   const own = city.day ?? 0;
   const shown = laterDate(date, own);
-  const value = state.status === "done" ? state.value : [];
+  const value = state.status === "done" ? state.value.days : [];
   const day: DayForecast | null = value.find((entry) => entry.date === shown) ?? null;
   const last = value.at(-1)?.date;
   // Judged from what the place's forecast holds, not a fixed number of days.
