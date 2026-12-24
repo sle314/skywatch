@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
 import { fakeRouteApi } from "./routes-api";
 
@@ -94,4 +94,15 @@ test("the header links to the privacy page", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: messages.privacy.deleting.heading }),
   ).toBeVisible();
+});
+
+test("every page sends a content security policy and a permissions policy", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  for (const path of ["/", "/compare", "/city", "/lists", "/privacy"]) {
+    const response = await page.goto(path);
+    const headers = response?.headers() ?? {};
+    expect(headers["content-security-policy"], path).toContain("object-src 'none'");
+    expect(headers["content-security-policy"], path).toContain("https://tile.openstreetmap.org");
+    expect(headers["permissions-policy"], path).toContain("camera=()");
+  }
 });

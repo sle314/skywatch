@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
 import { fakeRouteApi, TILE_HOST } from "./routes-api";
 

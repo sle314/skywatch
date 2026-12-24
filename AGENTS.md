@@ -125,10 +125,15 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   (`osm-tiles.helpers.ts`). The attribution, OpenStreetMap's alone (Leaflet's English prefix is
   off), stays visible on the map; the map is mounted only once Map is pressed, and nothing prefetches
   tiles, raises `keepBuffer` or caches them for offline use. The Referrer-Policy must keep
-  sending the origin (the policy asks for a Referer); a CSP at the host would need `img-src
-  https://tile.openstreetmap.org data:` (Leaflet blanks a cancelled tile with a data: image) and
+  sending the origin (the policy asks for a Referer); the content security policy allows the
+  tile host and `data:` in `img-src` (Leaflet blanks a cancelled tile with a data: image) and
   Leaflet's inline styles. e2e answers the tile host with
   `e2e/fixtures/tile.png` in `fakeRouteApi` and never reaches it.
+- The content security policy in `site/next.config.ts` lets the browser load only from this
+  site, Open-Meteo's two hosts (`connect-src`) and OpenStreetMap's tiles (`img-src`), and lets a
+  form post lead only here or to Google's sign-in: an outside host the browser must reach goes
+  into the matching directive. Every e2e test fails on a violation (`site/e2e/csp.ts`; import
+  `test` from there), as `page.route` answers only after the policy allows a request.
 - Ask before adding a dependency.
 
 ## Accounts

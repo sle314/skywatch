@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import { expect, test } from "./csp";
 import { fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
 
 // Pages visited before stay in the document, hidden, so only the shown one's panel counts.
