@@ -1,4 +1,5 @@
 # Tests take no outside input.
 site/e2e/
+.claude/hooks/tests/
 *.test.ts
 *.test.tsx

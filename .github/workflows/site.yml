@@ -9,6 +9,7 @@ on:
       - "mise.toml"
       - ".github/workflows/site.yml"
       - ".github/workflows/deploy.yml"
+      - ".claude/**"
   workflow_call:
   # Weekly too, so a dependency or runner change that breaks the checks shows up in quiet weeks.
   schedule:
@@ -40,6 +41,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: site/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Lint hook tests
+        working-directory: .
+        run: python3 -m unittest discover -s .claude/hooks/tests
       - run: pnpm exec biome ci
       - run: pnpm typecheck
       - run: pnpm test
