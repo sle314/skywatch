@@ -145,6 +145,7 @@ function CityDay({
       {showDays && (
         <VisitDaySelect
           label={t("forecast.visitDay")}
+          compact={compact}
           value={view.visitDay}
           onChange={view.changeDay}
         >
@@ -156,12 +157,12 @@ function CityDay({
         </VisitDaySelect>
       )}
       {view.loading && (
-        <RowNote>
+        <RowNote compact={compact}>
           <RowSpinner label={t("forecast.loadingCity", { name: city.name })} />
         </RowNote>
       )}
       {view.failed && (
-        <RowNote>
+        <RowNote compact={compact}>
           <RowText failed>{t("forecast.loadFailed")}</RowText>
           <Button size="sm" variant="outline" onClick={view.retry}>
             {t("forecast.retry")}
@@ -169,12 +170,12 @@ function CityDay({
         </RowNote>
       )}
       {view.missing && (
-        <RowNote>
+        <RowNote compact={compact}>
           <RowText>{t("forecast.noDataForDate")}</RowText>
         </RowNote>
       )}
       {view.beyond && (
-        <RowNote>
+        <RowNote compact={compact}>
           <RowText>{view.beyond}</RowText>
         </RowNote>
       )}

@@ -189,22 +189,28 @@ export function CityRowDay({ compact, children }: { compact: boolean; children: 
 /** A native select, which phones show as their own picker, named by its wrapping label. */
 export function VisitDaySelect({
   label,
+  compact,
   value,
   onChange,
   children,
 }: {
   label: string;
+  /** Stacks the label above a full-width select, as "Day 12 · Wed, Dec 30" doesn't fit beside it
+   * in a compact card. */
+  compact: boolean;
   value: string;
   onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   children: ReactNode;
 }) {
   return (
-    <label className="mb-2 flex items-center gap-2 px-1 text-xs">
+    <label
+      className={cn("mb-2 flex gap-2 px-1 text-xs", compact ? "flex-col gap-1" : "items-center")}
+    >
       <span className="text-muted-foreground">{label}</span>
       <select
         value={value}
         onChange={onChange}
-        className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        className="h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         {children}
       </select>
@@ -212,9 +218,16 @@ export function VisitDaySelect({
   );
 }
 
-export function RowNote({ children }: { children: ReactNode }) {
+/** A note where the day's card goes; a compact one as tall as a compact card, so the card
+ * arriving in its place doesn't jump. Forced colours drop the ring, so a border outlines it. */
+export function RowNote({ compact, children }: { compact: boolean; children: ReactNode }) {
   return (
-    <div className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl bg-card ring-1 ring-foreground/10">
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 rounded-xl bg-card ring-1 ring-foreground/10 forced-colors:border",
+        compact ? "h-49 px-3 text-center" : "h-32",
+      )}
+    >
       {children}
     </div>
   );

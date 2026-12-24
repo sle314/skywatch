@@ -515,6 +515,145 @@ test("opens compact when this browser chose it before", async ({ page }) => {
   await expect(page.getByRole("main").getByText("Morning")).toHaveCount(0);
 });
 
+test.describe("in the compact view", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("weather-compare-layout", "compact"));
+  });
+
+  test("retries each city's failed forecast in its own card", async ({ page }) => {
+    await fakeOpenMeteo(page, { failForecasts: true });
+    await withCities(page, [lisbon, oslo]);
+    await page.goto("/compare");
+    const rows = page.getByRole("main").getByRole("listitem");
+    const lisbonRow = rows.filter({ hasText: "Lisbon" });
+    const osloRow = rows.filter({ hasText: "Oslo" });
+    for (const row of [lisbonRow, osloRow]) {
+      await expect(row.getByText(messages.forecast.loadFailed)).toBeVisible();
+      await expect(row.getByRole("button", { name: messages.forecast.retry })).toBeVisible();
+    }
+
+    await page.unrouteAll({ behavior: "wait" });
+    await fakeOpenMeteo(page);
+    await lisbonRow.getByRole("button", { name: messages.forecast.retry }).click();
+    await osloRow.getByRole("button", { name: messages.forecast.retry }).click();
+    await expect(
+      lisbonRow.getByRole("button", { name: "Details for Lisbon on Dec 19, 2026" }),
+    ).toBeVisible();
+    await expect(
+      osloRow.getByRole("button", { name: "Details for Oslo on Dec 19, 2026" }),
+    ).toBeVisible();
+  });
+
+  test("chooses each city's day in its own card", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await withCities(page, [lisbon, oslo]);
+    await page.goto("/compare");
+    const rows = page.getByRole("main").getByRole("listitem");
+    const lisbonRow = rows.filter({ hasText: "Lisbon" });
+    const osloRow = rows.filter({ hasText: "Oslo" });
+
+    await page.getByRole("button", { name: messages.forecast.chooseDays }).click();
+    await expect(lisbonRow.getByLabel(messages.forecast.visitDay)).toBeVisible();
+    await osloRow
+      .getByLabel(messages.forecast.visitDay)
+      .selectOption({ label: "Day 2 · Sun, Dec 20" });
+    await expect(osloRow.getByRole("heading", { name: /Day 2 · Sun, Dec 20/ })).toBeVisible();
+    // The fixture's Dec 20 in Oslo is overcast all day.
+    await expect(osloRow.getByText("Overcast").first()).toBeAttached();
+
+    // The fixtures hold Dec 19 to 22; Oslo, a day on, runs out a day sooner.
+    for (const date of ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"]) {
+      await page.getByRole("button", { name: messages.forecast.nextDay }).click();
+      await expect(page).toHaveURL(new RegExp(`\\/compare\\?date=${date}$`));
+    }
+    await expect(lisbonRow.getByText("No forecast yet for Wed, Dec 23")).toBeVisible();
+    await expect(osloRow.getByText("No forecast yet for Thu, Dec 24")).toBeVisible();
+  });
+
+  // Two columns fit a 360 px phone with about 4 px to spare, less than a classic scrollbar takes,
+  // so two cities keep the list too short to scroll.
+  for (const width of [360, 390]) {
+    test.describe(`on a ${width} px phone`, () => {
+      test.use({ viewport: { width, height: 800 } });
+
+      test("sets two cities side by side", async ({ page }) => {
+        await fakeOpenMeteo(page);
+        await withCities(page, [lisbon, oslo]);
+        await page.goto("/compare");
+        await expect(
+          page.getByRole("button", { name: messages.forecast.compactView }),
+        ).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Details for Oslo/ })).toBeVisible();
+        const list = page.getByRole("main").getByRole("list");
+        expect(await list.evaluate((element) => element.closest("section")?.scrollHeight)).toBe(
+          await list.evaluate((element) => element.closest("section")?.clientHeight),
+        );
+        const [first, second] = await list
+          .getByRole("listitem")
+          .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+        expect(second.top).toBe(first.top);
+        expect(second.left).toBeGreaterThanOrEqual(first.right);
+      });
+    });
+  }
+
+  test.describe("on a 320 px phone", () => {
+    test.use({ viewport: { width: 320, height: 800 } });
+
+    test("sets the cities in one column that fits", async ({ page }) => {
+      await fakeOpenMeteo(page);
+      await withCities(page, [lisbon, oslo]);
+      await page.goto("/compare");
+      await expect(page.getByRole("button", { name: /^Details for Oslo/ })).toBeVisible();
+      const list = page.getByRole("main").getByRole("list");
+      const [first, second] = await list
+        .getByRole("listitem")
+        .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+      expect(second.left).toBe(first.left);
+      expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+      const overflowing = await list.getByRole("listitem").evaluateAll(
+        (items) =>
+          items.flatMap((item) => {
+            const edge = item.getBoundingClientRect().right;
+            return [...item.querySelectorAll("*")].filter(
+              (each) => each.getBoundingClientRect().right > edge + 0.5,
+            );
+          }).length,
+      );
+      expect(overflowing).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    });
+  });
+
+  test.describe("on a 360 px phone set to a large font", () => {
+    test.use({ viewport: { width: 360, height: 800 } });
+
+    test("narrows its one column and its cards' lines to fit the list", async ({ page }) => {
+      await fakeOpenMeteo(page);
+      await withCities(page, [lisbon, oslo]);
+      await page.goto("/compare");
+      await page.addStyleTag({ content: "html { font-size: 40px !important; }" });
+      await expect(page.getByRole("button", { name: /^Details for Oslo/ })).toBeVisible();
+      const list = page.getByRole("main").getByRole("list");
+      const grid = await list.evaluate((element) => ({
+        scroll: element.scrollWidth,
+        client: element.clientWidth,
+      }));
+      expect(grid.scroll).toBe(grid.client);
+      const overflowing = await list.getByRole("listitem").evaluateAll(
+        (items) =>
+          items.flatMap((item) => {
+            const edge = item.getBoundingClientRect().right;
+            return [...item.querySelectorAll("*")].filter(
+              (each) => each.getBoundingClientRect().right > edge + 0.5,
+            );
+          }).length,
+      );
+      expect(overflowing).toBe(0);
+    });
+  });
+});
+
 test("raises the forecast days to reach a date in the address", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon]);
