@@ -106,6 +106,26 @@ describe("list store on Postgres", () => {
     );
     expect(row).toEqual({ start_type: "date", cities_type: "array" });
   });
+
+  it("stores route settings as jsonb, and reads a row whose settings don't read as a list without", async () => {
+    const store = await emptyTable();
+    const oslo = { id: "1", name: "Oslo", country: "Norway", latitude: 59.9, longitude: 10.7 };
+    const route = {
+      address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+      stamp: "abc",
+    };
+    await store.save("alice", checked({ id: "a", name: "Trip", cities: [oslo], route }));
+    const [row] = await db.query("select pg_typeof(route)::text as route_type from city_lists", []);
+    expect(row).toEqual({ route_type: "jsonb" });
+    await db.query(
+      `update city_lists set route = '{"address":"to=nowhere","stamp":"abc"}'::jsonb where owner = 'alice'`,
+      [],
+    );
+    expect(await store.all("alice")).toEqual({
+      ok: true,
+      lists: [{ id: "a", name: "Trip", cities: [oslo] }],
+    });
+  });
 });
 
 describe("logins", () => {

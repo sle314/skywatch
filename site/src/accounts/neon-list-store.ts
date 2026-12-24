@@ -24,8 +24,9 @@ const UNAVAILABLE: ListsResult = { ok: false, error: "unavailable" };
 /** The lists of the rows that read as lists; any other row is left out with a warning. */
 function listsOf(rows: Row[]): SavedCityList[] {
   const lists: SavedCityList[] = [];
-  for (const { id, name, cities, start } of rows) {
-    const list = start === null ? { id, name, cities } : { id, name, cities, start };
+  for (const { id, name, cities, start, route } of rows) {
+    const dated = start === null ? { id, name, cities } : { id, name, cities, start };
+    const list = route === null || route === undefined ? dated : { ...dated, route };
     if (isSavedList(list)) lists.push(readList(list));
     else console.warn("city_list_row_unreadable", { id: typeof id === "string" ? id : null });
   }
@@ -56,7 +57,7 @@ export function sqlListStore(db: Db): ListStore {
     async save(owner, input) {
       const checked = checkedList(input);
       if (!checked.ok) return { ok: false, error: "invalid" };
-      const { id, name, cities, start } = checked.list;
+      const { id, name, cities, start, route } = checked.list;
       try {
         const [, saved, rows] = await db.transaction([
           { text: LOCK_OWNER, params: [owner] },
@@ -71,6 +72,8 @@ export function sqlListStore(db: Db): ListStore {
               start ?? null,
               MAX_LISTS,
               nameKey(name),
+              route ? JSON.stringify(route) : null,
+              route !== undefined,
             ],
           },
           { text: SELECT_LISTS, params: [owner] },

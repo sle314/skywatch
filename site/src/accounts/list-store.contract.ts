@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { ListStore, ListsResult } from "@/accounts/list-store";
 import { checked } from "@/cities/checked-list.fixture";
 import type { SavedCityList } from "@/cities/list-validation";
@@ -160,5 +160,43 @@ export function listStoreContract(makeStore: () => ListStore | Promise<ListStore
     const [read] = listsOf(await store.all("alice"));
     if (read) read.cities.length = 0;
     expect(listsOf(await store.all("alice"))).toEqual([list("a")]);
+  });
+
+  describe("route settings", () => {
+    const route = {
+      address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+      stamp: "abc",
+      highlights: ["rain" as const, "fog" as const],
+    };
+    const trip = list("a", "Trip");
+    const first = async (result: ListsResult) => listsOf(result)[0];
+
+    it("are saved with a list and read back, never by another owner", async () => {
+      expect(await first(await save("alice", { ...trip, route }))).toEqual({ ...trip, route });
+      expect(await first(await store.all("alice"))).toEqual({ ...trip, route });
+      await save("bob", { ...trip, name: "Bob's" });
+      expect(await first(await store.all("bob"))).toEqual({ ...trip, name: "Bob's" });
+    });
+
+    it("stay through a save that doesn't mention them", async () => {
+      await save("alice", { ...trip, route });
+      await save("alice", { ...trip, name: "Renamed", cities: [oslo] });
+      expect(await first(await store.all("alice"))).toEqual({
+        ...trip,
+        name: "Renamed",
+        cities: [oslo],
+        route,
+      });
+    });
+
+    it("are cleared by null and replaced by others", async () => {
+      await save("alice", { ...trip, route });
+      const other = { address: route.address, stamp: "def" };
+      expect((await first(await save("alice", { ...trip, route: other })))?.route).toEqual(other);
+      expect(await first(await store.save("alice", checked({ ...trip, route: null })))).toEqual(
+        trip,
+      );
+      expect(await first(await store.all("alice"))).toEqual(trip);
+    });
   });
 }

@@ -100,6 +100,8 @@ describe("sql list store", () => {
       "2027-03-28",
       MAX_LISTS,
       "trip",
+      null,
+      false,
     ]);
     expect(select).toEqual({ text: SELECT_LISTS, params: ["alice"] });
   });
@@ -111,6 +113,39 @@ describe("sql list store", () => {
     expect(typeof cities).toBe("string");
     expect(JSON.parse(String(cities))).toEqual(trip.cities);
     expect(batches[0]?.[1]?.params[4]).toBeNull();
+  });
+
+  it("binds the route settings as JSON text, and whether the save names them", async () => {
+    const route = {
+      address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+      stamp: "abc",
+    };
+    const paramsOf = async (list: unknown) => {
+      const { db, batches } = fakeDb(saving([row()]));
+      await sqlListStore(db).save("alice", checked(list));
+      return batches[0]?.[1]?.params.slice(7);
+    };
+    const set = await paramsOf({ ...trip, route });
+    expect(JSON.parse(String(set?.[0]))).toEqual(route);
+    expect(set?.[1]).toBe(true);
+    expect(await paramsOf({ ...trip, route: null })).toEqual([null, true]);
+    expect(await paramsOf(trip)).toEqual([null, false]);
+    expect(await paramsOf({ ...trip, route: undefined })).toEqual([null, false]);
+  });
+
+  it("reads a row's null route as a list without settings, and a readable one as its settings", async () => {
+    const route = {
+      address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+      stamp: "abc",
+    };
+    const { db } = fakeDb(() => [row({ route: null }), row({ id: "b", name: "B", route })]);
+    expect(await sqlListStore(db).all("alice")).toEqual({
+      ok: true,
+      lists: [
+        { id: "a", name: "Trip", cities: [oslo] },
+        { id: "b", name: "B", cities: [oslo], route },
+      ],
+    });
   });
 
   it("binds the name's `nameKey`, not one the database folds", async () => {
