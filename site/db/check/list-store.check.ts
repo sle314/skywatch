@@ -1,7 +1,7 @@
 // Run by `scripts/db-check.sh` against a throwaway Postgres: the logins' setup as an owner made as
-// Neon makes one (not a superuser), the migrations as the migrator, then the list store's shared
-// contract as the site's login, through the store's own code and SQL, as on Neon, and what each
-// login must not be able to do.
+// Neon makes one (not a superuser), the migrations as the migrator, then the list store's and the
+// route draft store's shared contracts as the site's login, through each store's own code and SQL,
+// as on Neon, and what each login must not be able to do.
 import { beforeAll, describe, expect, it } from "vitest";
 import { listStoreContract } from "../../src/accounts/list-store.contract.ts";
 import {
@@ -14,6 +14,8 @@ import {
 } from "../../src/accounts/logins.ts";
 import { migrate } from "../../src/accounts/migrations.ts";
 import { sqlListStore } from "../../src/accounts/neon-list-store.ts";
+import { sqlRouteDraftStore } from "../../src/accounts/neon-route-draft-store.ts";
+import { routeDraftStoreContract } from "../../src/accounts/route-draft-store.contract.ts";
 import { checked } from "../../src/cities/checked-list.fixture.ts";
 import { migrationFiles } from "../migration-files.ts";
 import { psqlDb } from "./psql-db.ts";
@@ -43,6 +45,11 @@ const ownerOf = async (table: string, on = owner) =>
 const emptyTable = async () => {
   await db.query("delete from city_lists", []);
   return sqlListStore(db);
+};
+
+const emptyDrafts = async () => {
+  await db.query("delete from route_drafts", []);
+  return sqlRouteDraftStore(db);
 };
 
 let passwordsBefore: unknown[] = [];
@@ -128,6 +135,51 @@ describe("list store on Postgres", () => {
   });
 });
 
+// Inside this file, not one of its own: check files run in parallel, and this one's `beforeAll`
+// sets up the logins every test here relies on.
+describe("route draft store on Postgres", () => {
+  routeDraftStoreContract(
+    emptyDrafts,
+    async (_store, owner) => {
+      await db.query(
+        "insert into route_drafts (owner, address, revision) values ($1::text, 'spacing=75', gen_random_uuid()) on conflict (owner) do update set address = excluded.address, revision = excluded.revision",
+        [owner],
+      );
+    },
+    async (_store, owner) => {
+      const rows = await db.query("select 1 from route_drafts where owner = $1::text", [owner]);
+      return rows.length > 0;
+    },
+  );
+
+  it("stores the revision as a uuid", async () => {
+    const store = await emptyDrafts();
+    await store.save("alice", "from=Oslo%2CNorway%2C59.9%2C10.7", "replace");
+    const [row] = await db.query(
+      "select pg_typeof(revision)::text as revision_type from route_drafts",
+      [],
+    );
+    expect(row).toEqual({ revision_type: "uuid" });
+  });
+
+  it("lets one of two saves at once based on the same draft through, the other a clash", async () => {
+    const store = await emptyDrafts();
+    const first = await store.save("alice", "from=Oslo%2CNorway%2C59.9%2C10.7", { revision: null });
+    if (!first.ok || !first.draft) throw new Error("draft_missing");
+    const basis = { revision: first.draft.revision };
+    const answers = await Promise.all([
+      store.save("alice", "from=Rome%2CItaly%2C41.9%2C12.5", basis),
+      store.save("alice", "from=Bern%2CSwitzerland%2C46.9%2C7.4", basis),
+    ]);
+    const saved = answers.filter((answer) => answer.ok);
+    expect(saved).toHaveLength(1);
+    expect(answers.filter((answer) => !answer.ok)).toEqual([
+      { ok: false, error: "clash", draft: expect.anything() },
+    ]);
+    expect(await store.get("alice")).toEqual(saved[0]);
+  });
+});
+
 describe("logins", () => {
   it("are set up by an owner without a superuser's powers, as on Neon", async () => {
     const [role] = await owner.db.query(
@@ -145,6 +197,7 @@ describe("logins", () => {
 
   it("hands the migrator the tables, and keeps the migration record with the owner", async () => {
     expect(await ownerOf("city_lists")).toEqual({ tableowner: MIGRATOR });
+    expect(await ownerOf("route_drafts")).toEqual({ tableowner: MIGRATOR });
     expect(await ownerOf("made_before")).toEqual({ tableowner: MIGRATOR });
     const [others] = await owner.db.query(
       "select (select typowner::regrole::text from pg_type where typname = 'mood') as type, (select proowner::regrole::text from pg_proc where proname = 'made_before_fn') as routine",
@@ -167,6 +220,9 @@ describe("logins", () => {
       "truncate city_lists",
       "alter table city_lists add column extra integer",
       "drop table city_lists",
+      "truncate route_drafts",
+      "alter table route_drafts add column extra integer",
+      "drop table route_drafts",
     ]) {
       await expect(db.query(statement, [])).rejects.toMatchObject(PERMISSION_DENIED);
     }
@@ -206,6 +262,7 @@ describe("logins", () => {
     try {
       for (const statement of [
         "truncate city_lists",
+        "truncate route_drafts",
         "truncate made_later",
         "select version from schema_migrations",
         "create table site_made (id integer)",
