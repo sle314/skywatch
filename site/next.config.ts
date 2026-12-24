@@ -10,8 +10,9 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  // Leaflet blanks a cancelled tile with a data: image.
-  "img-src 'self' data: blob: https://tile.openstreetmap.org",
+  // Leaflet blanks a cancelled tile with a data: image. Google serves a signed-in visitor's
+  // avatar from lh3 to lh6 and has moved between them.
+  "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.googleusercontent.com",
   "font-src 'self'",
   "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com",
   "object-src 'none'",

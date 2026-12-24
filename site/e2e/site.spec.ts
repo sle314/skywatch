@@ -103,6 +103,7 @@ test("every page sends a content security policy and a permissions policy", asyn
     const headers = response?.headers() ?? {};
     expect(headers["content-security-policy"], path).toContain("object-src 'none'");
     expect(headers["content-security-policy"], path).toContain("https://tile.openstreetmap.org");
+    expect(headers["content-security-policy"], path).toContain("https://*.googleusercontent.com");
     expect(headers["permissions-policy"], path).toContain("camera=()");
   }
 });
