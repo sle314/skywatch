@@ -51,7 +51,8 @@ function opensChosenTrip(searchParams: URLSearchParams) {
 /** The address's trip, kept in this tab and browser and brought back when the route view opens on
  * an address with no place, or its address stops naming one. A trip whose routes this page
  * doesn't hold comes back with its places `waiting` for Find routes, out of the address. Signed
- * in, it is kept in step with the account's draft too (`draft-sync.ts`). */
+ * in, it is kept in step with the account's draft too (`draft-sync.ts`), `clash` asking which trip
+ * to keep when another device changed it as this one did. */
 export function useKeptTrip() {
   const router = useRouter();
   const pathname = usePathname();
@@ -120,10 +121,16 @@ export function useKeptTrip() {
   const checkTie = useEffectEvent(() =>
     keepTieFor(tabStorage(), inAddress ? tripQuery(address) : null),
   );
+  // On a re-show the view opened long ago: a trip chosen since (a list, a link) is still just
+  // chosen, sent over whatever the account holds.
+  const chooseIfChosen = useEffectEvent(() => {
+    if (query !== null && opensChosenTrip(searchParams)) sync.choose(query);
+  });
   // On opening or an Activity re-show (effects re-run then), not on later address changes, so a
   // departure change after New trip can't pull in a trip another tab kept.
   useEffect(() => {
     dropped.current = null;
+    chooseIfChosen();
     routeOpenings.shown();
     checkTie();
     restoreKept();
@@ -207,12 +214,24 @@ export function useKeptTrip() {
     });
   }, [signedIn, sync]);
 
+  const clash = useSyncExternalStore(
+    draftSync.clash.subscribe,
+    draftSync.clash.getSnapshot,
+    () => null,
+  );
+
   return {
     settings,
     waiting,
     forget: () => {
       drop();
       sync.note(null, true);
+    },
+    /** Another device changed the account's trip as this one did: which to keep, until chosen. */
+    clash: clash && {
+      cleared: clash.draft === null,
+      keepMine: sync.keepMine,
+      useOther: sync.useOther,
     },
   };
 }

@@ -43,13 +43,14 @@ export function isChange(lastNoted: string | null, kept: string | null, forgetti
   return kept !== lastNoted;
 }
 
-export type OpeningStep = "adopt" | "clear" | "confirm" | "send" | "none";
+export type OpeningStep = "adopt" | "clash" | "clear" | "confirm" | "send" | "none";
 
 /** What opening the route view signed in does with the account's `draft`, given the trip `shown`
  * and `inStep`, the tab's record (a new tab's copied from the browser's with its trip).
  * A trip just chosen is sent. A trip untouched since it was in step with this account takes the
  * account's newer draft, or is cleared when another device pressed New trip; one changed here
- * since is sent: the last edit made here wins. A trip with no record or another account's isn't
+ * since is sent while the account still holds the draft it was in step with, and is a clash
+ * (the person chooses) when the account's changed too. A trip with no record or another account's isn't
  * this account's: left alone, unless it is still the trip this tab showed when Sign in was pressed
  * there (`signingIn`). An empty view takes the account's draft. Places `picked` in the fields but
  * not searched are a change made here, which taking or clearing a draft would throw away: left. */
@@ -76,7 +77,11 @@ export function openingStep({
   if (chosen) return shown === null ? "none" : "send";
   if (draft && sameTrip(shown, draft.address, now)) return "confirm";
   if (inStep?.account === account) {
-    if (!sameTrip(shown, inStep.query, now)) return "send";
+    if (!sameTrip(shown, inStep.query, now)) {
+      // New trip here while another device's New trip deleted the draft too: already in step.
+      if (shown === null && draft === null) return "confirm";
+      return (draft?.revision ?? null) === inStep.revision ? "send" : "clash";
+    }
     if ((draft?.revision ?? null) === inStep.revision || picked) return "none";
     return draft ? "adopt" : "clear";
   }

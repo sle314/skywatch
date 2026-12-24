@@ -58,14 +58,19 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   it changed since this tab (a new tab: this browser) last had it and the trip here didn't, nor
   were places picked here but not searched (its places waiting for Find routes; New trip on
   another device empties the view); a trip changed
-  here since, signed in, is sent instead, so the last edit made here wins, and so is a link or a
-  list opened as a route. Signing out leaves the trip in this browser and forgets it was the
+  here since, signed in, is sent instead, and so is a link or a list opened as a route. When the
+  account's trip changed on another device as well (or another tab), a notice above the settings
+  says so ("This trip was changed on another device.", or "cleared"), nothing here is sent until
+  the choice, and Keep this trip sends this one while Use the other shows the account's (its
+  places waiting for Find routes) and drops the change made here; the same change on both is no
+  question. A reload asks again. Signing out leaves the trip in this browser and forgets it was the
   account's, so changes made signed out stay here: a trip the account doesn't have here (kept
   through signing out, or left by someone else) is neither sent nor replaced by the account's
   trip, but it is sent whole once changed signed in, or when Sign in was pressed from its tab to
   keep it and it is unchanged on the way back (a Sign in cancelled forgets that); an otherwise
   empty view shows the account's trip. A change that can't reach the account (offline) is tried
-  again while the page is open and sent at the next opening. New trip starts over (signed in, on
+  again while the page is open and sent at the next opening, unless the account's trip changed
+  meanwhile, which asks as above. New trip starts over (signed in, on
   every device; signed out, in this browser only); on a trip that isn't the account's it only
   clears this browser, and the account's trip shows. The settings span the top of the page and
   the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold

@@ -193,21 +193,36 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   next opening finds it differs from the record and sends it. Opening the route view signed in
   (`openingStep`) sends a trip just chosen without reading (unless none of its places reads): a
   list opened as a route (`routeOpenings.unshown()`, cleared when the view shows) or a link (an
-  address naming a place other than the tab's trip). Otherwise it reads the account's draft once
+  address naming a place other than the tab's trip), also when it lands in a view kept alive,
+  hidden, which then sends it on its re-show (`choose`). Otherwise it reads the account's draft once
   (again at the next showing when that read failed or the view was hidden) and compares the trip
   with the tab's record: this account's, one still equal to it takes a newer draft, its places
   waiting for Find routes (no paid search; the tab's tie to a saved list is kept only for the same places, `keepTieFor`), or
   is cleared when the draft is gone (New trip on another device), unless places picked in the
   fields over it wait for Find routes (`loadPicked`), left then; one that differs (changed here
   signed in but not yet sent: an empty view where the record holds a trip is a New trip, and
-  deletes the draft) is sent. A trip with no record or another account's is not this account's:
+  deletes the draft) is sent while the account still holds the record's revision, and is a clash
+  when it holds another (below). A trip with no record or another account's is not this account's:
   never sent at opening, unless Sign in was pressed from this tab and the tab still shows the trip it kept then
   (`accounts/sign-in-tab.ts`, the tab's kept query in `sessionStorage`, set by the button and
   taken by the next signed-in opening once its read answers, and forgotten once the page sees
   nobody signed in, as after a cancelled sign-in); a change made
   to it sends it, and New trip on it deletes nothing, the empty view then taking the draft. Any
   other empty view takes the draft. A kept trip the view brings back after it opened (the Route
-  link, Back) is no change (`rebase`): the next opening decides. Signed out, unknown or expired, nothing is read or sent and the
+  link, Back) is no change (`rebase`): the next opening decides. Each write is based on
+  (`basisFor`) the revision kept over a clash, else the tab's record's when it is this
+  account's, else the one the opening read; a trip just chosen, and a change to it before it is
+  sent, is `"replace"`. A clash, answered by a save or found at opening (`openingStep`'s
+  `clash`, writing nothing), holds what is unsent: nothing more is sent, later changes only
+  replace it, until the person chooses in the notice above the trip's settings
+  (`trip/draft-clash.tsx`, from `draftSync.clash`; focus is not moved to it, and goes to the
+  trip once it closes): Keep this trip (`keepMine`) sends the latest change, else the trip shown
+  (an empty one deletes), based on the revision the account then held, which clashes again if it
+  changed once more; Use the other (`useOther`) adopts the account's trip, or clears the view when
+  it was cleared, dropping the change. A clash whose draft is the same trip is confirmed
+  quietly. Nothing of a clash is stored: a reload finds it again at opening, and signing out
+  forgets it. Another tab of this browser that saved since counts as another device. Signed out,
+  unknown or expired, nothing is read or sent and the
   trip stays in the browser as before. Unit tests hand `createDraftSync` fake actions; e2e
   (accounts off) checks no action is sent.
 - The browser learns who is signed in from the header: `AccountMenu` renders `AccountState` (it

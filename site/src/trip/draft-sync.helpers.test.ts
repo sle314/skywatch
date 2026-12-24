@@ -115,7 +115,8 @@ describe("openingStep", () => {
     expect(step(trip, atTrip, draft, picked)).toBe("none");
     expect(step(trip, atTrip, null, picked)).toBe("none");
     expect(step(null, null, draft, picked)).toBe("none");
-    expect(step(`${trip}&drive=4`, atTrip, draft, picked)).toBe("send");
+    expect(step(`${trip}&drive=4`, atTrip, { ...draft, revision: "r1" }, picked)).toBe("send");
+    expect(step(`${trip}&drive=4`, atTrip, draft, picked)).toBe("clash");
   });
 
   it("confirms a trip already equal to the account's draft, whatever this browser knew", () => {
@@ -126,9 +127,21 @@ describe("openingStep", () => {
 
   it("sends a trip changed here since it was in step, or a New trip pressed here", () => {
     const changed = new URLSearchParams({ from: ZAGREB }).toString();
-    expect(step(changed, atTrip)).toBe("send");
-    expect(step(changed, atTrip, null)).toBe("send");
-    expect(step(null, atTrip)).toBe("send");
+    const unchanged = { address: other, revision: "r1" };
+    expect(step(changed, atTrip, unchanged)).toBe("send");
+    expect(step(null, atTrip, unchanged)).toBe("send");
+    const atNone: InStep = { account: A, revision: null, query: null };
+    expect(step(changed, atNone, null)).toBe("send");
+  });
+
+  it("is a clash when the account's draft changed too since the trip here was in step", () => {
+    const changed = new URLSearchParams({ from: ZAGREB }).toString();
+    expect(step(changed, atTrip)).toBe("clash");
+    expect(step(changed, atTrip, null)).toBe("clash");
+    expect(step(null, atTrip)).toBe("clash");
+    expect(step(changed, { account: A, revision: null, query: null })).toBe("clash");
+    // New trip here and on the other device alike.
+    expect(step(null, atTrip, null)).toBe("confirm");
   });
 
   it("never sends a trip with no record or another account's, and adopts into an empty view", () => {

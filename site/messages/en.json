@@ -333,6 +333,11 @@
     "spacingValue": "{km} km",
     "find": "Find routes",
     "newTrip": "New trip",
+    "draftClash": "This trip was changed on another device.",
+    "draftClashCleared": "This trip was cleared on another device.",
+    "draftClashHeld": "Changes made here stay here until you choose.",
+    "keepThisTrip": "Keep this trip",
+    "useOtherTrip": "Use the other",
     "summary": "{places} · {departure} · {drive} · {spacing}",
     "summaryDeparture": "{day}, {time}",
     "summaryUntimed": "No departure time",
@@ -557,7 +562,7 @@
     },
     "account": {
       "heading": "If you sign in with Google",
-      "text": "Signing in is optional. Skywatch asks Google only for your basic profile: Google's id for you, your name and your profile picture. It does not ask for your email address. Your name and picture are only shown in the site's header and are kept in an encrypted session cookie on your device, never in a database; the cookie expires 30 days after your last visit, or when you sign out. Skywatch's database keeps your saved city lists (their names, cities, start dates and, for a saved route, its settings: the places it passes, nights, hours, departure and leaving times and the weather you ticked) and the trip you are planning (its places, dates and settings) until New trip deletes it, stored under your Google id. If the database cannot be reached, a list you save is kept in your browser until it can be moved to your account, and a change to the trip you are planning is sent once it can."
+      "text": "Signing in is optional. Skywatch asks Google only for your basic profile: Google's id for you, your name and your profile picture. It does not ask for your email address. Your name and picture are only shown in the site's header and are kept in an encrypted session cookie on your device, never in a database; the cookie expires 30 days after your last visit, or when you sign out. Skywatch's database keeps your saved city lists (their names, cities, start dates and, for a saved route, its settings: the places it passes, nights, hours, departure and leaving times and the weather you ticked) and the trip you are planning (its places, dates and settings) until New trip deletes it, stored under your Google id. If the database cannot be reached, a list you save is kept in your browser until it can be moved to your account, and a change to the trip you are planning is sent once it can, unless your account's trip changed meanwhile on another device; you are then asked which to keep. A trip you open from a list or a link replaces your account's trip without asking."
     },
     "services": {
       "heading": "Services the site uses",
@@ -569,7 +574,7 @@
     },
     "deleting": {
       "heading": "Removing your data",
-      "text": "Deleting a list on the Lists page removes it from your account at once; it leaves the trip you are planning. New trip, while signed in, deletes that trip from your account when it is the trip on screen; on any other trip it only clears this browser. Once you have deleted all your lists and pressed New trip on your account's trip while signed in, the database keeps nothing about you. Signing out removes the session cookie. You can also remove Skywatch's access to your Google account at any time in your <googlePermissions>Google account's connections</googlePermissions>."
+      "text": "Deleting a list on the Lists page removes it from your account at once; it leaves the trip you are planning. New trip, while signed in, deletes that trip from your account when it is the trip on screen (if it changed meanwhile on another device, you are asked first); on any other trip it only clears this browser. Once you have deleted all your lists and pressed New trip on your account's trip while signed in, the database keeps nothing about you. Signing out removes the session cookie. You can also remove Skywatch's access to your Google account at any time in your <googlePermissions>Google account's connections</googlePermissions>."
     }
   }
 }

@@ -108,7 +108,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const now = useClock("hour");
   // The address's trip, or the kept one while the view brings it back; parsed once per address, so
   // the places keep their identity for the memos below.
-  const { settings, waiting, forget } = useKeptTrip();
+  const { settings, waiting, forget, clash } = useKeptTrip();
   const depart = settings.depart ?? nextFullHour(now);
   // Built from the hourly clock, so it moves on with the default departure.
   const departWindow = useMemo(() => departureWindow(now), [now]);
@@ -371,9 +371,13 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   // The summary and the tools beside the routes go when the routes do (searching again), the
   // form opening in the summary's place: focus goes to the routes, or the Start field.
   const routesGoneRef = useFocusHandoff(() => routesRef.current ?? fold.start());
+  // The clash notice goes once a choice is made, from one of its buttons: focus goes to the
+  // Start field, or to Edit while the settings are folded (the field is hidden then).
+  const clashGoneRef = useFocusHandoff(() => (fold.open ? fold.start() : fold.toggleRef.current));
 
   return {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
+    clash: clash && { ...clash, noticeRef: clashGoneRef },
     settings: {
       // Told from the address, the trip searched, whatever is being edited; the nights counted
       // from the address until the stops are placed, so it doesn't read "Non-stop" meanwhile.

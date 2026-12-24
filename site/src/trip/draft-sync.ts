@@ -1,6 +1,6 @@
 import type { RouteDraftAnswer } from "@/accounts/route-draft";
 import { accountRouteDraft, saveAccountRouteDraft } from "@/accounts/route-draft-actions";
-import type { RouteDraft } from "@/accounts/route-draft-store";
+import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
 import { takeSignInTab } from "@/accounts/sign-in-tab";
 import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
@@ -10,6 +10,7 @@ import {
   keptForm,
   openingStep,
   readInStep,
+  sameTrip,
 } from "@/trip/draft-sync.helpers";
 import { checkedDraft } from "@/trip/trip-draft";
 import type { TripStorage, TripStores } from "@/trip/trip-storage";
@@ -54,12 +55,28 @@ export interface DraftSyncOptions {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** The account's trip changed on another device since this tab was in step with it, while the
+ * trip here changed too: `draft` is what the account holds (null: cleared), and nothing is sent
+ * until the person chooses. */
+export interface DraftClash {
+  account: string;
+  draft: RouteDraft | null;
+}
+
+/** A revision of `account`'s draft (null: none). */
+interface Seen {
+  account: string;
+  revision: string | null;
+}
+
 /** Keeps the trip being planned in step with the signed-in account: each change is sent a second
  * after the last one, one call at a time, a failed one tried again after a pause and when the
  * page comes back online or into view; opening the route view reads the account's draft once
  * (`openingStep`). Beside each kept trip (the tab's and the browser's) is a record of the trip
  * last confirmed with which account (`InStep`): a change never sent is told apart from it at the
- * next opening, and sent then.
+ * next opening, and sent then. Each write is based on the revision last had from the account, so
+ * one made over another device's newer change comes back a clash (`DraftClash`), held until the
+ * person keeps this trip or takes the other.
  * Signed out, unknown or expired, nothing is read or sent. Never throws. */
 export function createDraftSync(
   actions: RouteDraftActions,
@@ -100,8 +117,23 @@ export function createDraftSync(
     }
   }
 
+  /** The revision the last opening read, for a write on a trip with no record of this account. */
+  let seen: Seen | null = null;
+  /** The revision the person chose to keep this trip over, until that write is confirmed. */
+  let override: Seen | null = null;
+
+  let clash: DraftClash | null = null;
+  const clashListeners = new Set<() => void>();
+  function setClash(next: DraftClash | null): void {
+    if (next === clash) return;
+    clash = next;
+    if (next) cancelRetry();
+    for (const listener of clashListeners) listener();
+  }
+
   /** Records that the trip kept in this tab and browser, `query`, is the account's draft `draft`. */
   function confirmed(account: string, draft: RouteDraft | null, query: string | null): void {
+    override = null;
     const value: InStep = { account, revision: draft?.revision ?? null, query };
     const { tab, browser } = stores();
     for (const storage of [tab, browser]) {
@@ -136,6 +168,9 @@ export function createDraftSync(
     if (!signedOut()) return;
     dropRecords();
     takeSignInTab(stores().tab);
+    seen = null;
+    override = null;
+    setClash(null);
   }
   signedIn.subscribe(forgetWhenSignedOut);
   forgetWhenSignedOut();
@@ -147,8 +182,19 @@ export function createDraftSync(
     return null;
   }
 
-  /** The latest change not yet confirmed: null for a New trip's delete. */
-  let unsent: { account: string; address: string | null } | null = null;
+  /** The latest change not yet confirmed: null for a New trip's delete; `replace` for a trip just
+   * chosen, written over whatever the account holds. */
+  let unsent: { account: string; address: string | null; replace: boolean } | null = null;
+
+  /** What a write to `account` is based on: the revision kept over a clash, else the one the tab
+   * was last in step with, else the one the opening read. */
+  function basisFor(account: string, replace: boolean): DraftBasis {
+    if (replace) return "replace";
+    if (override?.account === account) return { revision: override.revision };
+    const mark = inStep(stores().tab);
+    if (mark?.account === account) return { revision: mark.revision };
+    return { revision: seen?.account === account ? seen.revision : null };
+  }
 
   /** Sends `unsent`; "failed" when it is still to send. */
   async function sendOnce(): Promise<"done" | "failed"> {
@@ -163,7 +209,8 @@ export function createDraftSync(
     }
     let answer: RouteDraftAnswer;
     try {
-      answer = await actions.saveAccountRouteDraft(write.address, write.account, "replace");
+      const basis = basisFor(write.account, write.replace);
+      answer = await actions.saveAccountRouteDraft(write.address, write.account, basis);
     } catch (error) {
       // Offline, or a page left open across a deploy.
       console.warn("route_draft_call_failed", { error: message(error) });
@@ -171,7 +218,15 @@ export function createDraftSync(
     }
     const mine = forAccount(answer, write.account);
     if (mine?.ok) confirmed(write.account, mine.draft, mine.draft?.address ?? null);
-    else if (mine?.error === "invalid" || mine?.error === "tooLong") {
+    else if (mine?.error === "clash") {
+      const held = mine.draft;
+      // Another device made the same change: nothing to choose between.
+      if (!sameTrip(write.address, held?.address ?? null, Date.now())) {
+        setClash({ account: write.account, draft: held });
+        return "done";
+      }
+      confirmed(write.account, held, held?.address ?? null);
+    } else if (mine?.error === "invalid" || mine?.error === "tooLong") {
       console.warn("route_draft_refused", { error: mine.error });
     } else if (mine) return "failed";
     drop();
@@ -196,14 +251,16 @@ export function createDraftSync(
     }, wait);
   }
 
-  /** Sends the latest change, one call in flight: one made meanwhile goes after it. */
+  /** Sends the latest change, one call in flight: one made meanwhile goes after it. Nothing while a
+   * clash waits for the person's choice. */
   function send(): Promise<void> {
     if (sending) return sending;
+    if (clash) return Promise.resolve();
     cancelRetry();
     sending = (async () => {
       let sent: "done" | "failed";
       do sent = await sendOnce();
-      while (sent === "done" && unsent);
+      while (sent === "done" && unsent && !clash);
       if (sent === "failed") scheduleRetry();
       else failures = 0;
     })().finally(() => {
@@ -218,8 +275,9 @@ export function createDraftSync(
 
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Sends `address` (null deletes the draft) to `account` after the pause. */
-  function queue(account: string, address: string | null): void {
+  /** Sends `address` (null deletes the draft) to `account` after the pause; `replace` for a trip
+   * just chosen, which a change made to it before it is sent still is. */
+  function queue(account: string, address: string | null, replace = false): void {
     if (address !== null) {
       const checked = checkedDraft(address);
       if (!checked.ok) {
@@ -227,7 +285,8 @@ export function createDraftSync(
         return;
       }
     }
-    unsent = { account, address };
+    const replacing = replace || (unsent?.account === account && unsent.replace);
+    unsent = { account, address, replace: replacing };
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
@@ -254,6 +313,7 @@ export function createDraftSync(
     session(chosen: boolean, baseline: string | null, fromTab: boolean) {
       // The tab now keeps the browser's trip, so it keeps that trip's record too.
       if (!fromTab) copyBrowserRecord();
+      let justChosen = chosen;
       let lastNoted = baseline === null ? null : keptForm(baseline);
       let changes = 0;
       let opened = false;
@@ -271,18 +331,19 @@ export function createDraftSync(
         if (opened || !account) return;
         opened = true;
         const before = changes;
-        const draft = chosen ? null : await readDraft(account);
+        const draft = justChosen ? null : await readDraft(account);
         if (draft === "failed" || view.hidden() || current() !== account) {
           opened = false;
           return;
         }
+        if (!justChosen) seen = { account, revision: draft?.revision ?? null };
         const signingIn = takeSignInTab(stores().tab);
         // A change made during the read is on its way already.
         if (changes !== before) return;
         const shown = view.shown();
         const mark = record();
         const step = openingStep({
-          chosen,
+          chosen: justChosen,
           signingIn: fromTab ? signingIn : null,
           picked: view.picked(),
           shown,
@@ -292,7 +353,11 @@ export function createDraftSync(
           now: Date.now(),
         });
         ours ||= step !== "none" || mark?.account === account;
-        if (step === "send") queue(account, shown);
+        // This opening settles where the trip stands, so an earlier view's question no longer does.
+        if (step !== "clash") setClash(null);
+        if (step === "adopt" || step === "clear") unsent = null;
+        if (step === "send") queue(account, shown, chosen);
+        else if (step === "clash") setClash({ account, draft });
         else if (step === "confirm") confirmed(account, draft, shown);
         else if (step === "adopt" && draft) {
           lastNoted = keptForm(view.adopt(draft.address));
@@ -323,13 +388,65 @@ export function createDraftSync(
             void open(lastView);
           }
         },
+        /** A trip was just chosen into the view after it opened (it was kept alive, hidden): sent
+         * over whatever the account holds, as one it opened on. */
+        choose(query: string): void {
+          justChosen = true;
+          lastNoted = keptForm(query);
+          changes += 1;
+          const account = current();
+          if (!account) return;
+          ours = true;
+          queue(account, lastNoted, true);
+        },
         /** The view brought the kept trip back as `query` after it opened: not a change made
          * here, so not sent; the next opening decides. */
         rebase(query: string | null): void {
           lastNoted = query === null ? null : keptForm(query);
         },
         open,
+        /** Keeps the trip here over the clash: sends it (the latest change made, else the trip
+         * shown; New trip deletes) based on the draft the account holds now. */
+        keepMine(): void {
+          const held = clash;
+          if (!held) return;
+          setClash(null);
+          if (current() !== held.account) return;
+          ours = true;
+          override = { account: held.account, revision: held.draft?.revision ?? null };
+          const address =
+            unsent?.account === held.account ? unsent.address : (lastView?.shown() ?? null);
+          unsent = { account: held.account, address, replace: false };
+          void send();
+        },
+        /** Takes the account's trip over the clash, dropping the change made here. */
+        useOther(): void {
+          const held = clash;
+          if (!held) return;
+          setClash(null);
+          if (unsent?.account === held.account) unsent = null;
+          if (current() !== held.account || !lastView) return;
+          ours = true;
+          if (held.draft) {
+            lastNoted = keptForm(lastView.adopt(held.draft.address));
+            confirmed(held.account, held.draft, lastNoted);
+          } else {
+            lastNoted = null;
+            lastView.clear();
+            confirmed(held.account, null, null);
+          }
+        },
       };
+    },
+    /** The clash waiting for the person's choice, for `useSyncExternalStore`. */
+    clash: {
+      subscribe(listener: () => void) {
+        clashListeners.add(listener);
+        return () => {
+          clashListeners.delete(listener);
+        };
+      },
+      getSnapshot: (): DraftClash | null => clash,
     },
     /** The kept trip was just saved or cleared: with nobody signed in, the records no longer stand
      * for it (another tab may have written them since this page saw it was signed out). */

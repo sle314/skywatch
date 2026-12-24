@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { TownDialog } from "@/forecast/town-dialog";
 import { ViewSwitcher } from "@/layout/view-switcher";
+import { DraftClash } from "@/trip/draft-clash";
 import { RouteTools } from "@/trip/route-tools";
 import { StopList } from "@/trip/stop-list";
 import { TripSettingsForm } from "@/trip/trip-settings";
@@ -32,6 +33,7 @@ export function TripWorkspace() {
         <ViewSwitcher view="route" />
       </TripHeader>
       <TripBody>
+        {trip.clash && <DraftClash {...trip.clash} />}
         <TripSettingsForm {...trip.settings} />
         <TripResults>
           <RouteTools {...trip.tools} />
