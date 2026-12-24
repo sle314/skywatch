@@ -32,7 +32,7 @@ export function TownDialogHeader({ children }: { children: ReactNode }) {
 }
 
 export function TownDialogHeading({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>;
+  return <div className="flex min-w-0 flex-1 flex-col gap-1 break-words">{children}</div>;
 }
 
 export function TownDialogTitle({ children }: { children: string }) {

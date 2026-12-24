@@ -221,10 +221,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   says "No forecast yet" and keeps its day. "Same day for all" clears the days. A city's name
   opens its forecast in a dialog, the Single city view (full screen on a phone), its days
   reaching the one compared; its day's card opens that day hour by hour there. Back closes the
-  dialog rather than leaving the page. Compact view shows each city as a small card, the day's
-  low and high with tags for rain, snow, storms, ice, hail and strong wind, then the five times
-  one under another (time, weather, temperature, chance of rain), side by side in a grid; the
-  card still opens the day's hours. The choice is kept in this browser.
+  dialog rather than leaving the page. Compact view shows each city as a small card, its country
+  on a line under its name, the day's low and high with tags for rain, snow, storms, ice, hail
+  and strong wind, then the five times one under another (time, weather, temperature, chance of
+  rain), side by side in a grid; the card still opens the day's hours. The choice is kept in
+  this browser.
 - **Single city** (`/city`): one city's days as cards with five periods each (06:00, 10:00,
   14:00, 18:00, 22:00), tagged as in Compare cities; a card opens the day's 24 hours with totals.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return

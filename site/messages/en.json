@@ -57,6 +57,7 @@
     "openDayMarked": "Details for {day}, {marks}",
     "chooseDays": "Choose days",
     "compactView": "Compact view",
+    "placeInFull": "{name}, {country}",
     "sameDay": "Same day for all",
     "visitDay": "Visit on",
     "dayLabel": "Day {number} · {date}",

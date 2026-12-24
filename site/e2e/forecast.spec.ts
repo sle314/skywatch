@@ -570,6 +570,38 @@ test.describe("in the compact view", () => {
     await expect(osloRow.getByText("No forecast yet for Thu, Dec 24")).toBeVisible();
   });
 
+  test("puts a long name's country on its own line, both in full on hover and in its dialog", async ({
+    page,
+  }) => {
+    await fakeOpenMeteo(page);
+    const name = "Llanfairpwllgwyngyllgogerychwyrndrobwll";
+    const country = "United Kingdom of Great Britain";
+    await withCities(page, [{ ...lisbon, name, country }]);
+    await page.goto("/compare");
+    const heading = page.getByRole("main").getByRole("heading", { name: new RegExp(name) });
+    const nameButton = heading.getByRole("button");
+    await expect(nameButton).toHaveAttribute("title", `${name}, ${country}`);
+    await expect(heading.getByText(country)).toBeVisible();
+    const [nameBox, countryBox] = await heading.evaluate((element) => {
+      const button = element.querySelector("button");
+      const place = button?.nextElementSibling;
+      if (!button || !place) throw new Error("heading without its name and country");
+      return [button.getBoundingClientRect().toJSON(), place.getBoundingClientRect().toJSON()];
+    });
+    expect(countryBox.top).toBeGreaterThanOrEqual(nameBox.bottom);
+    expect(countryBox.width).toBeGreaterThan(40);
+
+    // A phone can't hover, so the dialog the name opens shows both whole.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await nameButton.click();
+    const dialog = page.getByRole("dialog", { name });
+    const title = dialog.getByRole("heading", { name });
+    await expect(title).toBeVisible();
+    await expect(dialog.getByText(country)).toBeVisible();
+    const fits = await title.evaluate((element) => element.scrollWidth <= element.clientWidth);
+    expect(fits).toBe(true);
+  });
+
   // Two columns fit a 360 px phone with about 4 px to spare, less than a classic scrollbar takes,
   // so two cities keep the list too short to scroll.
   for (const width of [360, 390]) {

@@ -115,14 +115,14 @@ export function CityRowHeading({ compact, children }: { compact: boolean; childr
   );
 }
 
-/** The name and country, kept on one line in a compact card: the country is cut short first,
- * then the name. */
+/** The name and country: side by side, or in a compact card one under the other, so a long
+ * name never squeezes the country out. */
 export function CityRowTitle({ compact, children }: { compact: boolean; children: ReactNode }) {
   return (
     <span
       className={
         compact
-          ? "flex max-w-full min-w-0 items-center gap-2 whitespace-nowrap"
+          ? "flex max-w-full min-w-0 basis-full flex-col items-start whitespace-nowrap"
           : "flex items-center gap-2"
       }
     >
@@ -134,11 +134,14 @@ export function CityRowTitle({ compact, children }: { compact: boolean; children
 /** The place's name, which opens its forecast in a dialog. */
 export function CityNameButton({
   label,
+  title,
   compact,
   onOpen,
   children,
 }: {
   label: string;
+  /** The name and country in full, for when a compact card cuts them short. */
+  title: string;
   compact: boolean;
   onOpen: (button: HTMLButtonElement) => void;
   children: string;
@@ -147,11 +150,12 @@ export function CityNameButton({
     <button
       type="button"
       aria-label={label}
+      title={title}
       aria-haspopup="dialog"
       onClick={(event) => onOpen(event.currentTarget)}
       className={cn(
         "rounded-sm text-sm font-semibold tracking-tight underline-offset-4 hover:underline focus-visible:underline",
-        compact && "min-w-0 truncate",
+        compact && "max-w-full truncate",
       )}
     >
       {children}
@@ -164,7 +168,7 @@ export function CityRowCountry({ compact, children }: { compact: boolean; childr
     <span
       className={cn(
         "text-xs font-normal text-muted-foreground",
-        compact && "min-w-0 shrink-[999] truncate",
+        compact && "min-h-4 max-w-full truncate",
       )}
     >
       {children}

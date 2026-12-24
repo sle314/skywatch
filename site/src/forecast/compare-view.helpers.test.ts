@@ -87,8 +87,12 @@ describe("cityDayView", () => {
     expect(cityDayView(done, city, "2026-12-20", false, t)).toMatchObject({
       openLabel: 'forecast.openCityDay {"city":"A","day":"Dec 20, 2026"}',
       townLabel: 'town.forecastFor {"place":"A"}',
+      fullName: "A",
     });
     expect(cityDayView(done, city, "2026-12-19", false, t).openLabel).toBe("");
+    expect(cityDayView(done, { ...city, country: "B" }, "2026-12-20", false, t).fullName).toBe(
+      'forecast.placeInFull {"name":"A","country":"B"}',
+    );
   });
 
   it("finds the day, or says it is missing", () => {

@@ -12,6 +12,7 @@ export type CityDayText = Translate<
   | "forecast.dayNumber"
   | "forecast.dayBeyond"
   | "forecast.openCityDay"
+  | "forecast.placeInFull"
   | "town.forecastFor"
 >;
 
@@ -69,6 +70,9 @@ export function cityDayView(
     // Every row compares the same day, so the card's name says whose it is.
     openLabel: day ? t("forecast.openCityDay", { city: city.name, day: mediumDay(day.date) }) : "",
     townLabel: t("town.forecastFor", { place: city.name }),
+    fullName: city.country
+      ? t("forecast.placeInFull", { name: city.name, country: city.country })
+      : city.name,
     missing: state.status === "done" && !day && !beyond,
     beyond: beyond ? t("forecast.dayBeyond", { date: weekdayDate(shown) }) : null,
     heading: showDays ? dayLabel(date, own, t) : null,

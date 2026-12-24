@@ -135,7 +135,12 @@ function CityDay({
     <li>
       <CityRowHeading compact={compact}>
         <CityRowTitle compact={compact}>
-          <CityNameButton label={view.townLabel} compact={compact} onOpen={view.openTown}>
+          <CityNameButton
+            label={view.townLabel}
+            title={view.fullName}
+            compact={compact}
+            onOpen={view.openTown}
+          >
             {city.name}
           </CityNameButton>
           <CityRowCountry compact={compact}>{city.country}</CityRowCountry>
