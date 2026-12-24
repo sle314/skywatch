@@ -134,8 +134,9 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   site, Open-Meteo's two hosts (`connect-src`), OpenStreetMap's tiles and Google's account
   pictures (`*.googleusercontent.com`, `img-src`), and lets a
   form post lead only here or to Google's sign-in: an outside host the browser must reach goes
-  into the matching directive. Every e2e test fails on a violation (`site/e2e/csp.ts`; import
-  `test` from there), as `page.route` answers only after the policy allows a request.
+  into the matching directive. Every e2e test fails on a violation on any of its pages
+  (`site/e2e/csp.ts`; import `test` from there; a browser context a test makes itself needs
+  `watchCspViolations`), as `page.route` answers only after the policy allows a request.
   Scripts are allowed `'unsafe-inline'` (prerendered pages can't carry a nonce), so the policy
   limits where content loads from but doesn't stop an injected inline script: escaping still
   has to.

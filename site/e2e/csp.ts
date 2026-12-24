@@ -18,12 +18,19 @@ export async function watchCspViolations(context: BrowserContext, violations: st
 }
 
 /** Waits until every open page of `context` has reported the violations its last action caused:
- * the browser fires the event in a later task, and the report reaches the test asynchronously. */
+ * the browser fires the event in a later task, and the report reaches the test asynchronously.
+ * A message channel queues a task even under a test's paused fake clock, which setTimeout won't. */
 export async function flushCspViolations(context: BrowserContext) {
   const openPages = context.pages().filter((page) => !page.isClosed());
-  await Promise.all(
-    openPages.map((page) => page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))),
-  );
+  await Promise.all(openPages.map((page) => page.evaluate(nextTask)));
+}
+
+function nextTask() {
+  return new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => resolve();
+    channel.port2.postMessage(null);
+  });
 }
 
 /** Playwright's `test`, failing any test whose pages break the content security policy. */
