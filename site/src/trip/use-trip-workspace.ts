@@ -482,14 +482,16 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
           : null,
       // The answer's own array, so the map refits only on a new search.
       map: routeMapView(
-        routes.status === "done" ? routes.value : null,
-        selected,
-        stops,
-        rows,
-        placed?.overnights ?? [],
-        settings.spacing,
-        forecast.status === "failed",
-        openTown,
+        {
+          found: routes.status === "done" ? routes.value : null,
+          selected,
+          stops,
+          rows,
+          overnights: placed?.overnights ?? [],
+          spacingKm: settings.spacing,
+          forecastFailed: forecast.status === "failed",
+          openTown,
+        },
         t,
       ),
       // The routes or stops being found count as the forecast on its way: it can't be asked for

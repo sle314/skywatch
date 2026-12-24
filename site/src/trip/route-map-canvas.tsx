@@ -11,6 +11,7 @@ import {
   PinDot,
   PinWeather,
   TilesNote,
+  WatchBadge,
 } from "@/trip/route-map-canvas.style";
 import type { MapLoad } from "@/trip/use-route-map";
 import { useRouteMapCanvas } from "@/trip/use-route-map-canvas";
@@ -61,12 +62,14 @@ function StopPin({
       size={pin.size}
       thinnable={pin.thinnable}
       night={pin.night}
+      watch={pin.watched}
       onClick={onClick}
       onFocus={onFocus}
     >
       {pin.condition && <PinWeather kind={pin.condition} />}
       {pin.dot && <PinDot />}
       {pin.night && <NightBadge />}
+      {pin.watched && <WatchBadge />}
       <PinChip name={pin.hover.name} time={pin.hover.time} />
     </PinButton>
   );

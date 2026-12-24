@@ -1,8 +1,10 @@
-import type { Translate } from "@/i18n";
+import { locale, type Translate } from "@/i18n";
+import { listText } from "@/i18n/format";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import type { StopRow } from "@/trip/trip-workspace.helpers";
 import type { ConditionKind } from "@/weather/conditions";
+import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 
 export type LatLngPair = [latitude: number, longitude: number];
 
@@ -45,7 +47,15 @@ export function routeBounds(found: readonly Route[]): [LatLngPair, LatLngPair] |
   ];
 }
 
-export type MapText = Translate<"trip.mapPin" | "trip.mapNightHere">;
+export type MapText = Translate<
+  | "trip.mapPin"
+  | "trip.mapNightHere"
+  | "trip.mapLegend.weather"
+  | "trip.mapLegend.watch"
+  | "trip.mapLegend.beyond"
+  | "trip.mapLegend.night"
+  | `trip.highlight.${Highlight}`
+>;
 
 /** How big a stop's pin is: the trip's own places biggest, km marks smallest. */
 export type PinSize = "end" | "town" | "mark";
@@ -74,6 +84,11 @@ export interface MapPin {
   dot: boolean;
   size: PinSize;
   night: boolean;
+  /** The ticked weather met at this stop: on arrival, then, at a night's stop, on leaving. */
+  watch: string[];
+  /** The kinds of ticked weather behind `watch`. */
+  watchKinds: Highlight[];
+  watched: boolean;
   /** Hidden while the map is zoomed out too far for the pins to stand apart. */
   thinnable: boolean;
   /** Its button's name, starting as the stop list's button does. */
@@ -100,10 +115,15 @@ export function mapPins(
     const night = overnights.includes(index);
     const size = pinSize(stop.kind);
     const face = faceOf(row);
+    const watch = [row.highlight?.text, row.leavingHighlight?.text].filter((text): text is string =>
+      Boolean(text),
+    );
+    const kinds = [...(row.highlight?.types ?? []), ...(row.leavingHighlight?.types ?? [])];
     const details = [
       row.time,
       row.weather?.condition,
       row.weather?.temperature.text,
+      ...watch,
       row.note,
       night ? t("trip.mapNightHere") : null,
     ].filter((detail): detail is string => Boolean(detail));
@@ -118,7 +138,11 @@ export function mapPins(
         dot: face === "plain",
         size,
         night,
-        thinnable: size !== "end" && !night,
+        watch,
+        watchKinds: HIGHLIGHTS.filter((type) => kinds.includes(type)),
+        watched: watch.length > 0,
+        // What a driver looks for first always shows.
+        thinnable: size !== "end" && !night && watch.length === 0,
         label:
           details.length > 0
             ? t("trip.mapPin", { place: row.townLabel, details: details.join(", ") })
@@ -127,6 +151,45 @@ export function mapPins(
       },
     ];
   });
+}
+
+/** The pins with ticked weather, as one string that stays equal while they do, so the map
+ * raises them only when they change. */
+export const watchKey = (pins: readonly MapPin[]) =>
+  pins
+    .filter((pin) => pin.watched)
+    .map((pin) => pin.id)
+    .join(" ");
+
+export type LegendMark = "weather" | "watch" | "beyond" | "night";
+
+/** The marks the map holds, each told in words, in a fixed order; "Watch for" names only the
+ * ticked weather some pin meets. */
+export function mapLegend(
+  pins: readonly MapPin[],
+  t: MapText,
+): { mark: LegendMark; text: string }[] {
+  const met = HIGHLIGHTS.filter((type) => pins.some((pin) => pin.watchKinds.includes(type)));
+  const kinds = listText(met.map((type) => t(`trip.highlight.${type}`).toLocaleLowerCase(locale)));
+  const lines: { mark: LegendMark; text: string; shown: boolean }[] = [
+    {
+      mark: "weather",
+      text: t("trip.mapLegend.weather"),
+      shown: pins.some((pin) => pin.face === "weather"),
+    },
+    {
+      mark: "watch",
+      text: t("trip.mapLegend.watch", { kinds }),
+      shown: pins.some((pin) => pin.watched),
+    },
+    {
+      mark: "beyond",
+      text: t("trip.mapLegend.beyond"),
+      shown: pins.some((pin) => pin.face === "beyond"),
+    },
+    { mark: "night", text: t("trip.mapLegend.night"), shown: pins.some((pin) => pin.night) },
+  ];
+  return lines.filter((line) => line.shown).map(({ mark, text }) => ({ mark, text }));
 }
 
 /** Pin discs need this many pixels between neighbours to stand apart. */
@@ -141,14 +204,16 @@ export function thinBelowZoom(spacingKm: number, latitude: number): number {
 
 /** What the route map is handed: every route found (one array per answer, so the map refits only
  * on a new search), the one chosen and its stops (kept while they are), for the map's effects;
- * and, worked out each render, the pins, the zoom below which towns hide, and the opener of a
- * stop's forecast. */
+ * and, worked out each render, the pins, which of them to raise, the zoom below which towns
+ * hide, the legend and the opener of a stop's forecast. */
 export interface RouteMapView {
   found: readonly Route[];
   selected: number;
   stops: readonly Stop[] | null;
   pins: MapPin[];
+  watchKey: string;
   thinBelow: number;
+  legend: { mark: LegendMark; text: string }[];
   /** The forecast failed, so the pins show no weather. */
   forecastFailed: boolean;
   openTown: (index: number, opener: HTMLElement) => void;
@@ -156,25 +221,39 @@ export interface RouteMapView {
 
 /** The map's view while routes are found, else null (no map to show). */
 export function routeMapView(
-  found: readonly Route[] | null,
-  selected: number,
-  stops: readonly Stop[] | null,
-  rows: readonly StopRow[],
-  overnights: readonly number[],
-  spacingKm: number,
-  forecastFailed: boolean,
-  openTown: RouteMapView["openTown"],
+  {
+    found,
+    selected,
+    stops,
+    rows,
+    overnights,
+    spacingKm,
+    forecastFailed,
+    openTown,
+  }: {
+    found: readonly Route[] | null;
+    selected: number;
+    stops: readonly Stop[] | null;
+    rows: readonly StopRow[];
+    overnights: readonly number[];
+    spacingKm: number;
+    forecastFailed: boolean;
+    openTown: RouteMapView["openTown"];
+  },
   t: MapText,
 ): RouteMapView | null {
   const bounds = found && routeBounds(found);
   if (!found || !bounds) return null;
   const middle = (bounds[0][0] + bounds[1][0]) / 2;
+  const pins = stops ? mapPins(stops, rows, overnights, t) : [];
   return {
     found,
     selected,
     stops,
-    pins: stops ? mapPins(stops, rows, overnights, t) : [],
+    pins,
+    watchKey: watchKey(pins),
     thinBelow: thinBelowZoom(spacingKm, middle),
+    legend: mapLegend(pins, t),
     forecastFailed,
     openTown,
   };

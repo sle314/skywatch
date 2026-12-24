@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Route, RoutePoint } from "@/routing/types";
 import {
+  mapLegend,
   mapPins,
   routeBounds,
   routeLines,
   routeMapView,
   thinBelowZoom,
+  watchKey,
 } from "@/trip/route-map.helpers";
 import type { Stop } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
@@ -130,7 +132,7 @@ const weather = (time: number, code = 63): TimedWeather => ({
   time,
   temperature: 8,
   code,
-  precipitation: 1.2,
+  precipitation: code === 0 || code === 45 ? 0 : 1.2,
   precipitationProbability: 80,
   windSpeed: 10,
   windGusts: null,
@@ -215,35 +217,143 @@ describe("thinBelowZoom", () => {
   });
 });
 
+describe("watch-for on the map", () => {
+  // Lyon is a night: rain on arrival, fog the next morning as it is left.
+  const nightTimes = stopTimes(dayTimeline(stops, [3]), departure);
+  // The forecast's hours are whole; each stop's weather is its arrival's nearest hour.
+  const onHour = (instant: number) => Math.round(instant / 3_600_000) * 3_600_000;
+  const arrive = (index: number) => onHour(nightTimes.arrivals[index] ?? 0);
+  const leaves = onHour(nightTimes.leaves[3] ?? 0);
+  const wide = { from: days.from, to: days.from + 3 * 86_400_000 };
+  const watchHours = (lyonArrival: number, lyonLeaving: number) => [
+    [weather(arrive(0), 0)],
+    [weather(arrive(1), 63)],
+    [weather(arrive(2), 0)],
+    [weather(arrive(3), lyonArrival), weather(leaves, lyonLeaving)],
+    [weather(arrive(4), 0)],
+  ];
+  const pinsFor = (ticked: ("rain" | "fog")[], lyonArrival = 63, lyonLeaving = 45) =>
+    mapPins(
+      stops,
+      stopRows(
+        stops,
+        nightTimes,
+        { days: wide, hours: watchHours(lyonArrival, lyonLeaving) },
+        t,
+        "UTC",
+        ticked,
+      ),
+      [3],
+      t,
+    );
+
+  it("takes the arrival's ticked weather, and a night's next morning", () => {
+    expect(pinsFor(["rain"]).map((pin) => pin.watch)).toEqual([[], ["Rain"], [], ["Rain"], []]);
+    expect(pinsFor(["fog"])[3]?.watch).toEqual(["Fog on leaving"]);
+    expect(pinsFor(["rain", "fog"])[3]?.watch).toEqual(["Rain", "Fog on leaving"]);
+    expect(pinsFor([]).every((pin) => pin.watch.length === 0 && !pin.watched)).toBe(true);
+  });
+
+  it("keeps the kinds met, a night's morning included, in the Highlight order", () => {
+    expect(pinsFor(["rain", "fog"]).map((pin) => pin.watchKinds)).toEqual([
+      [],
+      ["rain"],
+      [],
+      ["rain", "fog"],
+      [],
+    ]);
+    expect(mapLegend(pinsFor(["rain", "fog"]), t)).toContainEqual({
+      mark: "watch",
+      text: "Watch for: rain and fog",
+    });
+  });
+
+  it("names the watched weather after the forecast, arrival first", () => {
+    const [, ljubljana, , lyon] = pinsFor(["rain", "fog"]);
+    expect(ljubljana?.label).toMatch(/, Moderate rain, 8°, Rain$/);
+    expect(lyon?.label).toMatch(/, Moderate rain, 8°, Rain, Fog on leaving, night here$/);
+  });
+
+  it("keeps a watched town shown when zoomed out", () => {
+    expect(pinsFor(["rain"])[1]?.thinnable).toBe(false);
+    expect(pinsFor([])[1]?.thinnable).toBe(true);
+  });
+
+  it("lists only the watched pins in the key, the same for the same pins", () => {
+    const pins = pinsFor(["rain"]);
+    expect(watchKey(pins)).toBe([pins[1]?.id, pins[3]?.id].join(" "));
+    expect(watchKey(pinsFor(["rain"]))).toBe(watchKey(pins));
+    expect(watchKey(pinsFor([]))).toBe("");
+  });
+});
+
+describe("mapLegend", () => {
+  const marks = (legend: ReturnType<typeof mapLegend>) => legend.map((line) => line.mark);
+
+  it("says what the weather icons are, once there is weather", () => {
+    expect(mapLegend(mapPins(stops, rows, [], t), t)).toEqual([
+      { mark: "weather", text: "Weather on arrival, as in the list" },
+      { mark: "beyond", text: "No forecast yet" },
+    ]);
+  });
+
+  it("names only the ticked weather some pin meets", () => {
+    // Fog is ticked too, but no stop is foggy.
+    const watchedRows = stopRows(stops, times, { days, hours }, t, "UTC", ["rain", "fog"]);
+    const legend = mapLegend(mapPins(stops, watchedRows, [], t), t);
+    expect(legend).toContainEqual({ mark: "watch", text: "Watch for: rain" });
+    const dry = stopRows(stops, times, { days, hours }, t, "UTC", ["snow"]);
+    expect(marks(mapLegend(mapPins(stops, dry, [], t), t))).not.toContain("watch");
+  });
+
+  it("tells nights, and nothing else for a trip without a departure", () => {
+    const untimed = mapPins(stops, stopRows(stops, null, null, t), [3], t);
+    expect(marks(mapLegend(untimed, t))).toEqual(["night"]);
+  });
+});
+
 describe("routeMapView", () => {
   const found = [route("a", [point(44, 1), point(46, 3)])];
   const openTown = () => {};
+  const view = (changes: Partial<Parameters<typeof routeMapView>[0]> = {}) =>
+    routeMapView(
+      {
+        found,
+        selected: 0,
+        stops,
+        rows,
+        overnights: [],
+        spacingKm: 25,
+        forecastFailed: false,
+        openTown,
+        ...changes,
+      },
+      t,
+    );
 
   it("hands the routes and stops through as they are, with the pins", () => {
-    const view = routeMapView(found, 0, stops, rows, [], 25, false, openTown, t);
-    expect(view?.found).toBe(found);
-    expect(view?.stops).toBe(stops);
-    expect(view?.selected).toBe(0);
-    expect(view?.pins).toHaveLength(stops.length);
-    expect(view?.thinBelow).toBe(thinBelowZoom(25, 45));
-    expect(view?.openTown).toBe(openTown);
+    const shown = view();
+    expect(shown?.found).toBe(found);
+    expect(shown?.stops).toBe(stops);
+    expect(shown?.selected).toBe(0);
+    expect(shown?.pins).toHaveLength(stops.length);
+    expect(shown?.thinBelow).toBe(thinBelowZoom(25, 45));
+    expect(shown?.openTown).toBe(openTown);
+    expect(shown?.watchKey).toBe("");
+    expect(shown?.legend.map((line) => line.mark)).toEqual(["weather", "beyond"]);
   });
 
   it("tells the map when the forecast failed", () => {
-    expect(routeMapView(found, 0, stops, rows, [], 25, false, openTown, t)?.forecastFailed).toBe(
-      false,
-    );
-    expect(routeMapView(found, 0, stops, rows, [], 25, true, openTown, t)?.forecastFailed).toBe(
-      true,
-    );
+    expect(view()?.forecastFailed).toBe(false);
+    expect(view({ forecastFailed: true })?.forecastFailed).toBe(true);
   });
 
   it("draws the route without pins while the stops are on their way", () => {
-    expect(routeMapView(found, 0, null, [], [], 25, false, openTown, t)?.pins).toEqual([]);
+    expect(view({ stops: null, rows: [] })?.pins).toEqual([]);
   });
 
   it("has no map before routes are found", () => {
-    expect(routeMapView(null, 0, null, [], [], 25, false, openTown, t)).toBeNull();
-    expect(routeMapView([], 0, null, [], [], 25, false, openTown, t)).toBeNull();
+    expect(view({ found: null })).toBeNull();
+    expect(view({ found: [] })).toBeNull();
   });
 });

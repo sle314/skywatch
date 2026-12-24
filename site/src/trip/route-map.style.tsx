@@ -1,6 +1,7 @@
-import { LoaderCircle, MapIcon } from "lucide-react";
+import { CloudSun, LoaderCircle, MapIcon, Moon, TriangleAlert } from "lucide-react";
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { cn } from "@/shared/utils";
+import type { LegendMark } from "@/trip/route-map.helpers";
 
 export function MapRegion({
   ref,
@@ -105,4 +106,44 @@ export function MapPlaceholder({
 
 export function MapNote({ children }: { children: string }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+/** Empty, it takes no room. */
+export function LegendList({ children }: { children: ReactNode }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground empty:hidden">
+      {children}
+    </ul>
+  );
+}
+
+const LEGEND_MARKS: Record<LegendMark, ReactNode> = {
+  weather: (
+    <span className="flex size-4 items-center justify-center rounded-full bg-card ring-1 ring-foreground/20">
+      <CloudSun className="size-3 text-amber-400" />
+    </span>
+  ),
+  watch: (
+    <span className="flex size-4 items-center justify-center rounded-full bg-card ring-2 ring-highlight">
+      <TriangleAlert className="size-2.5 text-highlight" />
+    </span>
+  ),
+  beyond: (
+    <span className="size-4 rounded-full border-2 border-dashed border-muted-foreground bg-card/70" />
+  ),
+  night: (
+    <span className="flex size-4 items-center justify-center rounded-full bg-card ring-1 ring-foreground/20">
+      <Moon className="size-2.5 text-foreground" />
+    </span>
+  ),
+};
+
+/** A mark the map holds, drawn as small as on the map, then told in words. */
+export function LegendItem({ mark, children }: { mark: LegendMark; children: string }) {
+  return (
+    <li className="flex items-center gap-1.5">
+      <span aria-hidden="true">{LEGEND_MARKS[mark]}</span>
+      {children}
+    </li>
+  );
 }

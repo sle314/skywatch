@@ -473,6 +473,12 @@
     "mapZoomOut": "Zoom out",
     "mapPin": "{place}, {details}",
     "mapNightHere": "night here",
+    "mapLegend": {
+      "weather": "Weather on arrival, as in the list",
+      "watch": "Watch for: {kinds}",
+      "beyond": "No forecast yet",
+      "night": "Night"
+    },
     "stripSummary": "{min} to {max} °C, {rain}",
     "stripSummaryEven": "{value} °C, {rain}",
     "stripWettest": "{rain} at {place}",

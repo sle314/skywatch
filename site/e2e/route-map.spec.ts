@@ -584,6 +584,42 @@ test.describe("the route's map", () => {
     await expect(zagreb).toBeFocused();
   });
 
+  test("rings the stops in the weather ticked, with a legend", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    // Leaving Sun 12:00 at 8 h a day: the stops reached from Monday are in the fixture's rain.
+    await openMap(page, "&depart=2026-12-20T12%3A00&drive=8");
+    const watched = mapRegion(page).locator("[data-pin][data-watch]");
+    const legend = page.locator("#route-map-end");
+    await expect(watched).toHaveCount(0);
+    await expect(legend).toContainText(trip.mapLegend.weather);
+    await expect(legend).not.toContainText("Watch for:");
+
+    const rain = page.getByRole("checkbox", { name: trip.highlight.rain, exact: true });
+    await rain.check();
+    const highlightedRows = page
+      .getByRole("region", { name: trip.stops })
+      .locator("[data-highlighted]");
+    await expect(highlightedRows).not.toHaveCount(0);
+    // A night's stop opens the next day again, so its rows count once, by their town.
+    const towns = await highlightedRows.evaluateAll(
+      (rows) =>
+        new Set(
+          rows.map((row) =>
+            row.querySelector('button[aria-label^="Forecast for "]')?.getAttribute("aria-label"),
+          ),
+        ).size,
+    );
+    await expect(watched).toHaveCount(towns);
+    // What a driver looks for first shows however far out the map is.
+    for (const pin of await watched.all()) await expect(pin).toBeVisible();
+    await expect(legend).toContainText(trip.mapLegend.watch.replace("{kinds}", "rain"));
+
+    await rain.uncheck();
+    await expect(watched).toHaveCount(0);
+    await expect(legend).not.toContainText("Watch for:");
+  });
+
   test("leaves the page's keys alone once a focused pin goes with its stop", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);

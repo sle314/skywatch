@@ -1,4 +1,4 @@
-import { Moon } from "lucide-react";
+import { Moon, TriangleAlert } from "lucide-react";
 import type { FocusEvent, MouseEvent, ReactNode, Ref } from "react";
 import { cn } from "@/shared/utils";
 import type { PinFace, PinSize } from "@/trip/route-map.helpers";
@@ -58,6 +58,7 @@ export function PinButton({
   size,
   thinnable,
   night,
+  watch,
   onClick,
   onFocus,
   children,
@@ -67,6 +68,8 @@ export function PinButton({
   size: PinSize;
   thinnable: boolean;
   night: boolean;
+  /** Ticked weather met here: a ring in the highlight colour, beside the badge's shape. */
+  watch: boolean;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onFocus: (event: FocusEvent<HTMLButtonElement>) => void;
   children: ReactNode;
@@ -78,12 +81,14 @@ export function PinButton({
       data-pin=""
       data-thinnable={thinnable || undefined}
       data-night={night || undefined}
+      data-watch={watch || undefined}
       onClick={onClick}
       onFocus={onFocus}
       className={cn(
         "group pointer-events-auto relative flex size-full cursor-pointer items-center justify-center rounded-full shadow",
         PIN_FACES[face],
         size === "end" && "ring-2 ring-primary",
+        watch && "ring-2 ring-highlight",
       )}
     >
       {children}
@@ -121,6 +126,17 @@ export function PinChip({ name, time }: { name: string; time: string | null }) {
     >
       {name}
       {time && <span className="ml-1 text-muted-foreground">{time}</span>}
+    </span>
+  );
+}
+
+export function WatchBadge() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -top-1 -right-1 flex size-3.5 items-center justify-center rounded-full bg-card ring-1 ring-highlight"
+    >
+      <TriangleAlert className="size-2.5 text-highlight" />
     </span>
   );
 }

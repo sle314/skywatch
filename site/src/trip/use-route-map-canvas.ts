@@ -38,7 +38,7 @@ export type MapCanvasText = Translate<"trip.mapZoomIn" | "trip.mapZoomOut"> & {
  * opening and on a new search only, so a viewer's pan and zoom stay, and an empty marker per
  * stop for its pin to be drawn into. Tells `onLoad` it is drawn. */
 export function useRouteMapCanvas(
-  { found, selected, stops, pins, thinBelow }: RouteMapView,
+  { found, selected, stops, pins, watchKey, thinBelow }: RouteMapView,
   onLoad: (outcome: Exclude<MapLoad, "loading">) => void,
   t: MapCanvasText,
 ) {
@@ -57,8 +57,10 @@ export function useRouteMapCanvas(
   const keptView = useRef<{ bounds: Bounds; center: L.LatLng; zoom: number } | null>(null);
   const [health, setHealth] = useState<TileHealth>("fine");
   const [zoom, setZoom] = useState<number | null>(null);
-  // Each stop's marker element by its pin's id, which the pin's portal renders into.
-  const [markers, setMarkers] = useState<ReadonlyMap<string, HTMLElement>>(new Map());
+  // Each stop's marker by its pin's id, with the element the pin's portal renders into.
+  const [markers, setMarkers] = useState<
+    ReadonlyMap<string, { marker: L.Marker; element: HTMLElement }>
+  >(new Map());
   const lines = useMemo(() => routeLines(found, selected), [found, selected]);
   const bounds = useMemo(() => routeBounds(found), [found]);
 
@@ -225,15 +227,15 @@ export function useRouteMapCanvas(
       }).addTo(map);
       return { id: stopRowId(stop), marker };
     });
-    const elements = new Map<string, HTMLElement>();
+    const shown = new Map<string, { marker: L.Marker; element: HTMLElement }>();
     for (const { id, marker } of added) {
       const element = marker.getElement();
       if (!element) continue;
       // A press on a pin never starts a drag or a double-click zoom of the map.
       L.DomEvent.disableClickPropagation(element);
-      elements.set(id, element);
+      shown.set(id, { marker, element });
     }
-    setMarkers(elements);
+    setMarkers(shown);
     return () => {
       for (const { marker } of added) marker.remove();
       // The focusout Firefox and Safari skip for a focused pin removed here or just before by
@@ -242,12 +244,20 @@ export function useRouteMapCanvas(
     };
   }, [stops]);
 
+  // Pins with ticked weather sit over their neighbours. Leaflet reads a marker's order only as
+  // it is made or moved, so it is set here; never `setIcon`, which would replace the element
+  // the pin is drawn into.
+  useEffect(() => {
+    const watched = new Set(watchKey.split(" "));
+    for (const [id, { marker }] of markers) marker.setZIndexOffset(watched.has(id) ? 1000 : 0);
+  }, [watchKey, markers]);
+
   return {
     containerRef,
     tilesFailed: health === "failed",
     thin: zoom !== null && zoom < thinBelow,
     pins: pins.flatMap((pin) => {
-      const element = markers.get(pin.id);
+      const element = markers.get(pin.id)?.element;
       return element ? [{ pin, element }] : [];
     }),
     /** Brings a pin reached from the keyboard into view, at once: the browser scrolls a focused

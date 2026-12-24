@@ -3,6 +3,8 @@ import { useTranslations } from "next-intl";
 import type { Ref } from "react";
 import type { RouteMapView } from "@/trip/route-map.helpers";
 import {
+  LegendItem,
+  LegendList,
   MapAside,
   MapEnd,
   MapNote,
@@ -37,7 +39,8 @@ const RouteMapCanvas = dynamic<RouteMapCanvasProps>(
   { ssr: false },
 );
 
-/** The route on a map, beside the stop list, which stays the full account of the same places. */
+/** The route on a map, beside the stop list, which stays the full account of the same places;
+ * its legend names only the marks it shows. */
 export function RouteMap({
   ref,
   id,
@@ -61,6 +64,13 @@ export function RouteMap({
       <RouteMapCanvas map={map} onLoad={setLoad} />
       <MapEnd ref={endRef} id={END_ID}>
         {map.forecastFailed && <MapNote>{t("trip.mapForecastFailed")}</MapNote>}
+        <LegendList>
+          {map.legend.map((line) => (
+            <LegendItem key={line.mark} mark={line.mark}>
+              {line.text}
+            </LegendItem>
+          ))}
+        </LegendList>
       </MapEnd>
     </MapRegion>
   );
