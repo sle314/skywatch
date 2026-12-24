@@ -3,8 +3,8 @@ import { hourOfDay, shortDate, shortWeekday } from "@/i18n/format";
 import { conditionKind, FREEZING_CODES, HAIL_CODES, weatherTags } from "@/weather/conditions";
 import {
   type ConditionText,
-  chanceMark,
   conditionText,
+  knownChanceMark,
   type PeriodName,
   periodName,
   temperatureMark,
@@ -15,7 +15,9 @@ import { PERIOD_HOURS } from "@/weather/open-meteo.helpers";
 import type { DayForecast } from "@/weather/types";
 
 export type DayCardText = ConditionText &
-  Translate<"day.degrees" | "day.percent" | "day.speed" | `day.${PeriodName}`>;
+  Translate<
+    "day.degrees" | "day.percent" | "day.chanceUnknown" | "day.speed" | `day.${PeriodName}`
+  >;
 
 /** One day's card; `marks` are the ready labels of the hours picked out on it. */
 export function dayCardView(day: DayForecast, t: DayCardText, marks: string[] = []) {
@@ -47,7 +49,7 @@ export function dayCardView(day: DayForecast, t: DayCardText, marks: string[] = 
       kind: conditionKind(period.code),
       condition: conditionText(period.code, t),
       temperature: temperatureMark(period.temperature, t),
-      chance: chanceMark(period.precipitationProbability, t),
+      chance: knownChanceMark(period.precipitationProbability, t),
       wind: t("day.speed", { value: period.windSpeed }),
       humidity: t("day.percent", { value: period.humidity }),
     })),

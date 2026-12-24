@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chanceMark,
   conditionText,
+  knownChanceMark,
   periodName,
   rainAmount,
   rainText,
@@ -46,6 +47,13 @@ describe("marks", () => {
   it("pairs a chance of rain's text with its level", () => {
     expect(chanceMark(75, t)).toEqual({ text: "day.percent:75", level: "high" });
     expect(chanceMark(5, t)).toEqual({ text: "day.percent:5", level: "none" });
+  });
+
+  it("shows an unknown chance of rain as unknown, not 0%", () => {
+    const named = (key: string) => key;
+    expect(knownChanceMark(null, named)).toEqual({ text: "day.chanceUnknown", level: "none" });
+    expect(knownChanceMark(0, t)).toEqual({ text: "day.percent:0", level: "none" });
+    expect(knownChanceMark(75, t)).toEqual(chanceMark(75, t));
   });
 });
 

@@ -82,6 +82,17 @@ describe("parseForecast", () => {
     });
   });
 
+  it("keeps a missing chance of rain unknown, never 0", () => {
+    const json = hourly(["2026-12-19T06:00", "2026-12-19T07:00"], [4, 5]);
+    const withChance = {
+      hourly: { ...json.hourly, precipitation_probability: [null, 37.6] },
+    };
+    const hours = parseForecast(withChance)?.days[0]?.hours;
+    expect(hours?.map((hour) => hour.precipitationProbability)).toEqual([null, 38]);
+    const [day] = parseForecast(json)?.days ?? [];
+    expect(day?.hours[0]?.precipitationProbability).toBeNull();
+  });
+
   it("reads the hour from the text, whatever the viewer's time zone", () => {
     const [day] = parseForecast(hourly(["2026-12-19T23:00"], [1]))?.days ?? [];
     expect(day?.hours[0]?.hour).toBe(23);

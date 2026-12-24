@@ -27,6 +27,31 @@ describe("dayDetailView", () => {
     expect(view.hours[0]?.notableUv).toBeNull();
   });
 
+  it("shows a missing chance of rain as unknown, and the day's highest of those known", () => {
+    const withChances = (chance: (hour: number) => number | null) =>
+      dayDetailView(
+        {
+          ...snowy,
+          hours: snowy.hours.map((hour) => ({
+            ...hour,
+            precipitationProbability: chance(hour.hour),
+          })),
+        },
+        t,
+      );
+    const unknown = withChances(() => null);
+    expect(unknown.hours[0]?.chance).toEqual({ text: "day.chanceUnknown", level: "none" });
+    expect(unknown.summaries.find((summary) => summary.key === "chance")).toMatchObject({
+      value: "day.chanceUnknown",
+      highlight: false,
+    });
+    const partly = withChances((hour) => (hour < 12 ? 60 : null));
+    expect(partly.summaries.find((summary) => summary.key === "chance")).toMatchObject({
+      value: "day.percent:60",
+      highlight: true,
+    });
+  });
+
   it("marks nothing without marks", () => {
     expect(view.hours.some((hour) => hour.marked || hour.scrollTarget)).toBe(false);
     expect(view.scrollHour).toBeNull();

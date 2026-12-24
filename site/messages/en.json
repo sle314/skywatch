@@ -91,6 +91,7 @@
     "degrees": "{value}°",
     "range": "{min}° – {max}°",
     "percent": "{value}%",
+    "chanceUnknown": "–",
     "speed": "{value} km/h",
     "millimetres": "{value} mm",
     "morning": "Morning",

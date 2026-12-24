@@ -16,7 +16,8 @@ export interface HourForecast {
   /** WMO weather interpretation code. */
   code: number;
   humidity: number;
-  precipitationProbability: number;
+  /** Percent, or null where Open-Meteo gives none (about the forecast's last day). */
+  precipitationProbability: number | null;
   /** Millimetres in the hour. */
   precipitation: number;
   windSpeed: number;

@@ -7,8 +7,6 @@ Things to maybe do later.
   day out from the viewer's today.
 - Let the comparison and single-city views share one URL state for the city and days, not just
   the date.
-- A city forecast's missing chance of rain reads as 0% (`parseForecast`), as the route forecast's
-  did before it kept it unknown; the far end of the 16 days then looks drier than it is.
 
 ## Route forecast
 

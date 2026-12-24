@@ -69,6 +69,17 @@ describe("dayCardView", () => {
     expect(view.tags).toMatchObject({ ice: true });
   });
 
+  it("shows a period's missing chance of rain as unknown", () => {
+    const first = days[0];
+    const morning = first?.periods[0];
+    if (!first || !morning) throw new Error("no fixture day");
+    const view = dayCardView(
+      { ...first, periods: [{ ...morning, precipitationProbability: null }] },
+      t,
+    );
+    expect(view.periods[0]?.chance).toEqual({ text: "day.chanceUnknown", level: "none" });
+  });
+
   it("keeps five columns when periods are missing", () => {
     const first = days[0];
     if (!first) throw new Error("no fixture day");

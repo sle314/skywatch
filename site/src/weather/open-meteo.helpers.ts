@@ -63,6 +63,8 @@ const numberAt = (series: unknown, index: number): number | null => {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 };
 
+const roundedOrNull = (value: number | null) => (value === null ? null : Math.round(value));
+
 /** A time zone name the browser can format with, else null. */
 function knownTimeZone(value: unknown): string | null {
   if (typeof value !== "string" || value === "") return null;
@@ -99,7 +101,7 @@ export function parseForecast(json: unknown): PlaceForecast | null {
       dewPoint: rounded("dewPoint"),
       code,
       humidity: rounded("humidity"),
-      precipitationProbability: rounded("precipitationProbability"),
+      precipitationProbability: roundedOrNull(value("precipitationProbability")),
       precipitation: value("precipitation") ?? 0,
       windSpeed: rounded("windSpeed"),
       windGusts: rounded("windGusts"),
@@ -279,8 +281,6 @@ export function routeForecastUrl(
   });
   return `https://api.open-meteo.com/v1/forecast?${params}`;
 }
-
-const roundedOrNull = (value: number | null) => (value === null ? null : Math.round(value));
 
 /** Past the strongest gust ever measured (408 km/h), so a gust beyond it is a bad value. */
 const MAX_GUSTS = 410;

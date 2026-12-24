@@ -43,6 +43,15 @@ export function chanceMark(probability: number, t: Translate<"day.percent">) {
   return { text: t("day.percent", { value: probability }), level: precipitationLevel(probability) };
 }
 
+/** A chance of rain's mark, or a dash where the forecast has none, as 0% would look dry. */
+export function knownChanceMark(
+  probability: number | null,
+  t: Translate<"day.percent" | "day.chanceUnknown">,
+) {
+  if (probability === null) return { text: t("day.chanceUnknown"), level: "none" as const };
+  return chanceMark(probability, t);
+}
+
 /** Rain to a tenth of a millimetre, without a trailing zero: 0, 0.4, 12. */
 export const rainAmount = (millimetres: number) => Math.round(millimetres * 10) / 10;
 

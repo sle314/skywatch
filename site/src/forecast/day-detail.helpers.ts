@@ -11,8 +11,8 @@ import {
 } from "@/weather/conditions";
 import {
   type ConditionText,
-  chanceMark,
   conditionText,
+  knownChanceMark,
   rainAmount,
   rainText,
   temperatureMark,
@@ -26,6 +26,7 @@ export type DayDetailText = ConditionText &
   Translate<
     | "day.degrees"
     | "day.percent"
+    | "day.chanceUnknown"
     | "day.speed"
     | "day.range"
     | "day.millimetres"
@@ -53,7 +54,8 @@ function summaries(hours: HourForecast[], t: DayDetailText) {
   const pick = <K extends keyof HourForecast>(key: K) => hours.map((hour) => hour[key]);
   const temperatures = pick("temperature");
   const total = sum(pick("precipitation"));
-  const chance = max(pick("precipitationProbability"));
+  const chances = pick("precipitationProbability").filter((chance) => chance !== null);
+  const chance = chances.length ? max(chances) : null;
   const uv = max(pick("uvIndex"));
   return [
     {
@@ -71,8 +73,8 @@ function summaries(hours: HourForecast[], t: DayDetailText) {
     {
       key: "chance",
       label: t("detail.maxChance"),
-      value: t("day.percent", { value: chance }),
-      highlight: chance >= 50,
+      value: knownChanceMark(chance, t).text,
+      highlight: chance !== null && chance >= 50,
     },
     {
       key: "wind",
@@ -116,7 +118,7 @@ function hourRow(hour: HourForecast, t: DayDetailText) {
       band: temperatureBand(hour.feelsLike),
     },
     dewPoint: temperatureMark(hour.dewPoint, t),
-    chance: chanceMark(hour.precipitationProbability, t),
+    chance: knownChanceMark(hour.precipitationProbability, t),
     precipitation: {
       text: String(rain),
       tone: rain > 0 ? ("wet" as const) : ("plain" as const),
