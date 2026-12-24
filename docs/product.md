@@ -51,9 +51,23 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   first; the ticks are kept in this browser, across trips. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure the forecast no longer
-  covers moves to the next full hour); one whose routes the page doesn't already hold (a new visit or tab)
+  covers moves to the next full hour), and, signed in with Google, in the account, so another
+  device opens on it; one whose routes the page doesn't already hold (a new visit or tab)
   comes back in the form, "Not searched yet", until Find routes, as only that or a link with
-  the places searches routes. New trip starts over. The settings span the top of the page and
+  the places searches routes. Signed in, opening the route view shows the account's trip when
+  it changed since this tab (a new tab: this browser) last had it and the trip here didn't, nor
+  were places picked here but not searched (its places waiting for Find routes; New trip on
+  another device empties the view); a trip changed
+  here since, signed in, is sent instead, so the last edit made here wins, and so is a link or a
+  list opened as a route. Signing out leaves the trip in this browser and forgets it was the
+  account's, so changes made signed out stay here: a trip the account doesn't have here (kept
+  through signing out, or left by someone else) is neither sent nor replaced by the account's
+  trip, but it is sent whole once changed signed in, or when Sign in was pressed from its tab to
+  keep it and it is unchanged on the way back (a Sign in cancelled forgets that); an otherwise
+  empty view shows the account's trip. A change that can't reach the account (offline) is tried
+  again while the page is open and sent at the next opening. New trip starts over (signed in, on
+  every device; signed out, in this browser only); on a trip that isn't the account's it only
+  clears this browser, and the account's trip shows. The settings span the top of the page and
   the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold
   into one line telling the trip searched ("Zagreb → Lisbon · Sat, Dec 19, 10:00 · 8 h a day · a
   town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
@@ -75,7 +89,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   or saved, and lists held in this browser), a warning and a confirm when the list was
   changed elsewhere since, and, while the route still leaves on the date it opened with, the
   list's own first day kept (a date beyond the forecast isn't replaced by the forecast's last
-  day) and its ticks kept until they are changed. New trip forgets the list.
+  day) and its ticks kept until they are changed. An Update that finds the list gone says so;
+  one that finds the account out of reach, or the list no longer between the same ends or
+  keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Route graph** (in the route view, behind Whole route in the row beside the routes, closed until
   opened; it says when the forecast is still loading or holds none of the trip's days): above the stops,

@@ -1,11 +1,26 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { signedInStore } from "@/accounts/signed-in-store";
 import { holdsRoutes } from "@/routing/route-api";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
+import { draftSync } from "@/trip/draft-sync";
+import { type Adopting, adoptLanding, keptQueryOf, opensNewTrip } from "@/trip/draft-sync.helpers";
 import { keepTieFor, saveTie } from "@/trip/route-list-tie";
+import { routeOpenings } from "@/trip/route-opening";
 import {
   clearTrip,
   holdUnsearched,
+  keptPlaces,
+  loadPicked,
+  loadTrip,
   namesPlace,
   queryToRestore,
   type Restore,
@@ -16,7 +31,7 @@ import {
   stillRestoring,
   type TripStores,
 } from "@/trip/trip-storage";
-import { holdsTrip, parseTrip, tripQuery } from "@/trip/trip-url";
+import { holdsTrip, parseTrip, restoredQuery, tripQuery } from "@/trip/trip-url";
 
 const tripStores = (): TripStores => ({ tab: tabStorage(), browser: pageStorage() });
 
@@ -25,9 +40,18 @@ function keptToShow(address: Pick<URLSearchParams, "has">): Restore | null {
   return kept === null ? null : holdUnsearched(kept, holdsRoutes);
 }
 
+/** Whether the view opens on a trip just chosen (a list opened as a route, or a link), read before
+ * this view keeps anything. An address naming a place counts even when none reads, as the restore
+ * then brings no kept trip back. */
+function opensChosenTrip(searchParams: URLSearchParams) {
+  const address = namesPlace(searchParams) ? tripQuery(parseTrip(searchParams)) : null;
+  return routeOpenings.unshown() || opensNewTrip(address, loadTrip(tabStorage()), Date.now());
+}
+
 /** The address's trip, kept in this tab and browser and brought back when the route view opens on
  * an address with no place, or its address stops naming one. A trip whose routes this page
- * doesn't hold comes back with its places `waiting` for Find routes, out of the address. */
+ * doesn't hold comes back with its places `waiting` for Find routes, out of the address. Signed
+ * in, it is kept in step with the account's draft too (`draft-sync.ts`). */
 export function useKeptTrip() {
   const router = useRouter();
   const pathname = usePathname();
@@ -36,14 +60,21 @@ export function useKeptTrip() {
   const inAddress = holdsTrip(address);
   // Also read on mount, so a returning trip has no empty first render; shown until its address
   // commits.
+  const [chosen] = useState(() => opensChosenTrip(searchParams));
+  // Which kept trip the view opens on, read before this view keeps one in both stores.
+  const [fromTab] = useState(() => loadTrip(tabStorage()) !== null);
   const [initial] = useState(() => keptToShow(searchParams));
   const [restored, setRestored] = useState(initial?.query ?? null);
   const [waiting, setWaiting] = useState(initial?.waiting ?? null);
+  // The account's draft shown in place of the trip, until the address shows it or moves on.
+  const [adopting, setAdopting] = useState<Adopting | null>(null);
+  const landing = adoptLanding(adopting, searchParams);
+  if (landing !== adopting) setAdopting(landing);
   // Hiding the view keeps its trip as restoring; an address naming a place on the re-show, even
   // one that can't be read, replaces it.
-  const restoring = stillRestoring(restored, searchParams);
+  const restoring = landing === null ? stillRestoring(restored, searchParams) : restored;
   if (restoring !== restored) setRestored(restoring);
-  if (waiting !== null && namesPlace(searchParams)) setWaiting(null);
+  if (landing === null && waiting !== null && namesPlace(searchParams)) setWaiting(null);
   const settings = useMemo(
     () => (restored === null ? address : parseTrip(new URLSearchParams(restored))),
     [restored, address],
@@ -63,6 +94,13 @@ export function useKeptTrip() {
     setWaiting((held) => kept.waiting ?? held);
   });
   useLayoutEffect(() => () => keepShownOnHide(), []);
+  const visible = useRef(false);
+  useLayoutEffect(() => {
+    visible.current = true;
+    return () => {
+      visible.current = false;
+    };
+  }, []);
 
   // The trip New trip dropped (or the unreadable address it left): a restoring address committing
   // after the press mustn't save it, nor the press itself bring the kept trip back.
@@ -71,6 +109,7 @@ export function useKeptTrip() {
   const restoreKept = useEffectEvent(() => {
     const kept = keptToShow(searchParams);
     if (kept === null) return;
+    sync.rebase(keptQueryOf(kept));
     setRestored(kept.query);
     setWaiting(kept.waiting);
     router.replace(restoredAddress(pathname, kept.query, new URLSearchParams(searchParams)), {
@@ -85,6 +124,7 @@ export function useKeptTrip() {
   // departure change after New trip can't pull in a trip another tab kept.
   useEffect(() => {
     dropped.current = null;
+    routeOpenings.shown();
     checkTie();
     restoreKept();
   }, []);
@@ -103,22 +143,76 @@ export function useKeptTrip() {
   // places wait for Find routes, they and their route are kept with it.
   const kept = inAddress ? address : waiting && { ...settings, ...waiting };
   const query = kept ? tripQuery(kept) : null;
+  // The kept query as the view opened, the restore's even before its address commits: only a
+  // change from it is a change to send.
+  const [baseline] = useState(() => (initial ? keptQueryOf(initial) : query));
+  const [sync] = useState(() => draftSync.session(chosen, baseline, fromTab));
+  // A null kept query only passes by while the restore brings the trip back, unless New trip.
+  const shownQuery = useRef(baseline);
   useEffect(() => {
     if (query === dropped.current) return;
     dropped.current = null;
-    if (query !== null) saveTrip(tripStores(), query);
-  }, [query]);
+    if (query !== null) {
+      shownQuery.current = query;
+      saveTrip(tripStores(), query);
+      draftSync.tripKept();
+    }
+    sync.note(query);
+  }, [query, sync]);
+
+  function drop() {
+    dropped.current = shownTrip(restored, address) ?? searchParams.toString();
+    shownQuery.current = null;
+    clearTrip(tripStores());
+    draftSync.tripKept();
+    saveTie(tabStorage(), null);
+    setAdopting(null);
+    setRestored(null);
+    setWaiting(null);
+    router.replace(pathname, { scroll: false });
+  }
+
+  const adopt = useEffectEvent((draft: string) => {
+    const restore = holdUnsearched(restoredQuery(draft, Date.now()), holdsRoutes);
+    // Before the adopted trip is kept, which `keepTieFor` compares with: Update must not write
+    // another device's trip over the list this tab's trip was opened from.
+    keepTieFor(tabStorage(), keptQueryOf(restore));
+    const from = [tripQuery(address), restored].filter((trip) => trip !== null);
+    setAdopting({ query: restore.query, from });
+    setRestored(restore.query);
+    setWaiting(restore.waiting);
+    router.replace(restoredAddress(pathname, restore.query, new URLSearchParams(searchParams)), {
+      scroll: false,
+    });
+    return keptQueryOf(restore);
+  });
+  const clearShown = useEffectEvent(() => drop());
+  // After the save effect above, so the trip it compares is the one the restore committed.
+  const signedIn = useSyncExternalStore(
+    signedInStore.subscribe,
+    signedInStore.getSnapshot,
+    signedInStore.getServerSnapshot,
+  );
+  useEffect(() => {
+    if (signedIn !== "signedIn") return;
+    void sync.open({
+      shown: () => shownQuery.current,
+      picked: () => {
+        const shown = parseTrip(new URLSearchParams(shownQuery.current ?? ""));
+        return keptPlaces(loadPicked(tabStorage()), shown) !== null;
+      },
+      hidden: () => !visible.current,
+      adopt,
+      clear: clearShown,
+    });
+  }, [signedIn, sync]);
 
   return {
     settings,
     waiting,
     forget: () => {
-      dropped.current = shownTrip(restored, address) ?? searchParams.toString();
-      clearTrip(tripStores());
-      saveTie(tabStorage(), null);
-      setRestored(null);
-      setWaiting(null);
-      router.replace(pathname, { scroll: false });
+      drop();
+      sync.note(null, true);
     },
   };
 }

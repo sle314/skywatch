@@ -6,12 +6,12 @@ import {
   AccountName,
   Avatar,
   SignInArea,
-  SignInButton,
   SignInForm,
 } from "@/accounts/account-menu.style";
 import { AccountState } from "@/accounts/account-state";
 import { accountState } from "@/accounts/session";
 import { signInWithGoogle } from "@/accounts/sign-in";
+import { SignInButton } from "@/accounts/sign-in-button";
 import { SignInErrorNotice } from "@/accounts/sign-in-error-notice";
 import { SignOutButton } from "@/accounts/sign-out-button";
 
@@ -29,7 +29,7 @@ export async function AccountMenu() {
         <AccountState account={view.account} />
         <SignInErrorNotice />
         <SignInForm action={signInWithGoogle}>
-          <SignInButton>{t("signIn")}</SignInButton>
+          <SignInButton />
         </SignInForm>
       </SignInArea>
     );

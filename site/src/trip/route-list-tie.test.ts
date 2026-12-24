@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listStamp } from "@/cities/working-trip";
+import { keptQueryOf } from "@/trip/draft-sync.helpers";
 import { keepTieFor, loadTie, retie, saveTie, tieHolds, tieTo } from "@/trip/route-list-tie";
-import type { TripStorage } from "@/trip/trip-storage";
+import { holdUnsearched, type TripStorage } from "@/trip/trip-storage";
 
 const KEY = "weather-trip-list";
 const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };
@@ -91,6 +92,19 @@ describe("the tie on opening the route view", () => {
     expect(loadTie(storage)).toEqual(tie);
     storage.items.set("weather-trip", ends);
     keepTieFor(storage, throughOslo);
+    expect(loadTie(storage)).toBeNull();
+  });
+});
+
+describe("the tie when the account's draft replaces the trip", () => {
+  it("holds for the same places, and is forgotten for others, places waiting for Find routes too", () => {
+    const storage = memoryStorage();
+    const tie = tieTo(list, null, [], ends);
+    saveTie(storage, tie);
+    storage.items.set("weather-trip", ends);
+    keepTieFor(storage, keptQueryOf(holdUnsearched(`${ends}&drive=8`, () => false)));
+    expect(loadTie(storage)).toEqual(tie);
+    keepTieFor(storage, keptQueryOf(holdUnsearched(throughOslo, () => false)));
     expect(loadTie(storage)).toBeNull();
   });
 });

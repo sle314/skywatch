@@ -1511,6 +1511,32 @@ test("starts over with New trip", async ({ page }) => {
   expect(await tripKept(page)).toBeNull();
 });
 
+test("keeps the trip in this browser only when nobody is signed in", async ({ page }) => {
+  // Server Actions are POSTs carrying this header; signed out, the trip must never reach one.
+  const actionCalls: string[] = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-action"]) actionCalls.push(request.url());
+  });
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+
+  const settings = await openSettings(page);
+  await settings.getByRole("button", { name: trip.addDriveDay }).click();
+  await expect(page).toHaveURL(/drive=8(&|$)/);
+  await stops(page).nth(20).getByRole("button", { name: moon }).click();
+  await expect(page).toHaveURL(/night=/);
+  expect(await tripKept(page)).toContain("night=");
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await tripKept(page)).toBeNull();
+  // Past the second a signed-in change waits before it is sent.
+  await page.waitForTimeout(1500);
+  expect(actionCalls).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("weather-trip-account"))).toBeNull();
+});
+
 test("brings a kept trip back on the start page without losing a failed sign-in's error", async ({
   page,
 }) => {

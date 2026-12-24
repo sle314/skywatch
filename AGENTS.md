@@ -179,6 +179,37 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   hour per owner (`ROUTE_DRAFT_LIMITS`, apart from the lists'), and a typed `RouteDraftAnswer`
   (`accounts/route-draft.ts`): the draft (`{ address, revision }` or null), a clash or a reason,
   with the account's fingerprint; never the address in a log.
+  The browser side is `trip/draft-sync.ts` (`createDraftSync`, decisions in
+  `draft-sync.helpers.ts`), which `use-kept-trip.ts` drives. Beside each kept trip, the tab's in
+  `sessionStorage` and the browser's in `localStorage`, is a record (`weather-trip-account`): the
+  account (fingerprint), revision and kept query last confirmed (`InStep`), both written after a
+  confirmed save or an adopted draft, and both dropped once the page sees nobody signed in
+  (signed out or expired), and again whenever such a page keeps or clears the trip (another tab
+  may have written them since), so a change made signed out is never sent unasked. A view opening on
+  the browser's trip copies the browser's record into the tab with it. Signed in, each change of
+  the kept trip's query (null only from New trip) is sent a second after the last change, one call at a time, a failed one tried
+  again after 5 s, 30 s, then every 2 min while the tab is open, and at once when the browser
+  comes back online or the page into view; nothing unsent is stored, as the trip itself is: the
+  next opening finds it differs from the record and sends it. Opening the route view signed in
+  (`openingStep`) sends a trip just chosen without reading (unless none of its places reads): a
+  list opened as a route (`routeOpenings.unshown()`, cleared when the view shows) or a link (an
+  address naming a place other than the tab's trip). Otherwise it reads the account's draft once
+  (again at the next showing when that read failed or the view was hidden) and compares the trip
+  with the tab's record: this account's, one still equal to it takes a newer draft, its places
+  waiting for Find routes (no paid search; the tab's tie to a saved list is kept only for the same places, `keepTieFor`), or
+  is cleared when the draft is gone (New trip on another device), unless places picked in the
+  fields over it wait for Find routes (`loadPicked`), left then; one that differs (changed here
+  signed in but not yet sent: an empty view where the record holds a trip is a New trip, and
+  deletes the draft) is sent. A trip with no record or another account's is not this account's:
+  never sent at opening, unless Sign in was pressed from this tab and the tab still shows the trip it kept then
+  (`accounts/sign-in-tab.ts`, the tab's kept query in `sessionStorage`, set by the button and
+  taken by the next signed-in opening once its read answers, and forgotten once the page sees
+  nobody signed in, as after a cancelled sign-in); a change made
+  to it sends it, and New trip on it deletes nothing, the empty view then taking the draft. Any
+  other empty view takes the draft. A kept trip the view brings back after it opened (the Route
+  link, Back) is no change (`rebase`): the next opening decides. Signed out, unknown or expired, nothing is read or sent and the
+  trip stays in the browser as before. Unit tests hand `createDraftSync` fake actions; e2e
+  (accounts off) checks no action is sent.
 - The browser learns who is signed in from the header: `AccountMenu` renders `AccountState` (it
   shows nothing) in every case, with the account's fingerprint or null (always null with
   accounts off), which publishes into `accounts/signed-in-store.ts` (`unknown` until then).

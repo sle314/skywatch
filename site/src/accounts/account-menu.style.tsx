@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Button } from "@/shared/ui/button";
 
 export function SignInForm({
   action,
@@ -13,14 +12,6 @@ export function SignInForm({
 
 export function SignInArea({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>;
-}
-
-export function SignInButton({ children }: { children: string }) {
-  return (
-    <Button type="submit" variant="outline" size="sm">
-      {children}
-    </Button>
-  );
 }
 
 export function AccountBar({ children }: { children: ReactNode }) {

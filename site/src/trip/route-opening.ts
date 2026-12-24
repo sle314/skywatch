@@ -6,6 +6,7 @@ import { highlightsStore } from "@/weather/highlights-store";
 highlightsStore.onOutsideChange((ticked) => retie(tabStorage(), ticked));
 
 let openings = 0;
+let unshown = false;
 const listeners = new Set<() => void>();
 
 /** Trips opened into the route view from another view (a saved list), counted so a route view
@@ -26,6 +27,14 @@ export const routeOpenings = {
     savePicked(tabStorage(), null);
     saveTie(tabStorage(), tie);
     openings += 1;
+    unshown = true;
     for (const onChange of listeners) onChange();
+  },
+  /** Whether a trip was opened since the route view last showed: one just chosen, even when it
+   * names the tab's own trip. */
+  unshown: () => unshown,
+  /** The route view showed what was opened. */
+  shown() {
+    unshown = false;
   },
 };
