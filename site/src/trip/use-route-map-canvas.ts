@@ -1,5 +1,5 @@
 import * as L from "leaflet";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Translate } from "@/i18n";
 import { OSM_COPYRIGHT_URL, OSM_MAX_ZOOM, OSM_TILE_URL, osmTileOptions } from "@/map/osm-tiles";
 import {
@@ -8,11 +8,21 @@ import {
   tileHealth,
   withOutcome,
 } from "@/map/osm-tiles.helpers";
-import { type RouteMapView, routeBounds, routeLines } from "@/trip/route-map.helpers";
+import {
+  type MapPin,
+  PIN_PIXELS,
+  pinSize,
+  type RouteMapView,
+  routeBounds,
+  routeLines,
+} from "@/trip/route-map.helpers";
 import { ROUTE_LINE_LOOKS } from "@/trip/route-map-looks";
+import { stopRowId } from "@/trip/trip-workspace.helpers";
 import { type MapLoad, useLoadOutcome } from "@/trip/use-route-map";
 
 const FIT_PADDING: L.PointExpression = [24, 24];
+/** How far inside the map's edge a pin reached by Tab is brought. */
+const FOCUS_PADDING: L.PointExpression = [40, 40];
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 type Bounds = ReturnType<typeof routeBounds>;
@@ -25,10 +35,10 @@ export type MapCanvasText = Translate<"trip.mapZoomIn" | "trip.mapZoomOut"> & {
 };
 
 /** The Leaflet map behind the route map: OpenStreetMap's tiles, every route found, framed on
- * opening and on a new search only, so a viewer's pan and zoom stay. Tells `onLoad` it is
- * drawn. */
+ * opening and on a new search only, so a viewer's pan and zoom stay, and an empty marker per
+ * stop for its pin to be drawn into. Tells `onLoad` it is drawn. */
 export function useRouteMapCanvas(
-  { found, selected }: RouteMapView,
+  { found, selected, stops, pins, thinBelow }: RouteMapView,
   onLoad: (outcome: Exclude<MapLoad, "loading">) => void,
   t: MapCanvasText,
 ) {
@@ -46,6 +56,9 @@ export function useRouteMapCanvas(
   const framed = useRef<Bounds>(null);
   const keptView = useRef<{ bounds: Bounds; center: L.LatLng; zoom: number } | null>(null);
   const [health, setHealth] = useState<TileHealth>("fine");
+  const [zoom, setZoom] = useState<number | null>(null);
+  // Each stop's marker element by its pin's id, which the pin's portal renders into.
+  const [markers, setMarkers] = useState<ReadonlyMap<string, HTMLElement>>(new Map());
   const lines = useMemo(() => routeLines(found, selected), [found, selected]);
   const bounds = useMemo(() => routeBounds(found), [found]);
 
@@ -89,6 +102,31 @@ export function useRouteMapCanvas(
       map.dragging.disable();
       map.touchZoom.disable();
     });
+    // Leaflet counts only its container's own focus, so a focused pin would turn its keys and
+    // the wheel off: focus anywhere inside counts here.
+    const focusIn = () => map.fire("focus");
+    const focusOut = (event: globalThis.FocusEvent) => {
+      if (!(event.relatedTarget instanceof Node && container.contains(event.relatedTarget))) {
+        map.fire("blur");
+      }
+    };
+    // Firefox and Safari fire no focusout for a focused pin removed with its stop, which would
+    // leave Leaflet's keys taking every key on the page: a key pressed outside turns them off
+    // before Leaflet's own listener, on the document, hears it.
+    const keyOutside = (event: KeyboardEvent) => {
+      if (!(event.target instanceof Node && container.contains(event.target))) map.fire("blur");
+    };
+    container.addEventListener("focusin", focusIn);
+    container.addEventListener("focusout", focusOut);
+    document.addEventListener("keydown", keyOutside, { capture: true });
+    map.on("zoomend", () => setZoom(map.getZoom()));
+    // Leaflet never scrolls its container; the browser may, to show a focused pin, which would
+    // shift every pane off its place.
+    const unscroll = () => {
+      container.scrollTop = 0;
+      container.scrollLeft = 0;
+    };
+    container.addEventListener("scroll", unscroll);
     // Leaflet focuses the map on mousedown and then restores only the window's scroll, but the
     // page scrolls in its own container: focused first without scrolling, Leaflet leaves it.
     // A touch fires mousedown only for a tap, never for a swipe, so a swipe scrolling the page
@@ -102,6 +140,10 @@ export function useRouteMapCanvas(
     return () => {
       resize.disconnect();
       container.removeEventListener("mousedown", focusFirst, { capture: true });
+      container.removeEventListener("scroll", unscroll);
+      container.removeEventListener("focusin", focusIn);
+      container.removeEventListener("focusout", focusOut);
+      document.removeEventListener("keydown", keyOutside, { capture: true });
       keptView.current = { bounds: framed.current, center: map.getCenter(), zoom: map.getZoom() };
       map.remove();
       mapRef.current = null;
@@ -113,8 +155,9 @@ export function useRouteMapCanvas(
     if (!map) return;
     const kept = keptView.current;
     if (kept && kept.bounds === bounds) map.setView(kept.center, kept.zoom, { animate: false });
-    else if (bounds) map.fitBounds(bounds, { padding: FIT_PADDING });
+    else if (bounds) map.fitBounds(bounds, { padding: FIT_PADDING, animate: false });
     framed.current = bounds;
+    setZoom(map.getZoom());
   }, [bounds]);
 
   useEffect(() => {
@@ -161,5 +204,61 @@ export function useRouteMapCanvas(
     };
   }, [lines]);
 
-  return { containerRef, tilesFailed: health === "failed" };
+  // In stop order, so Tab follows the route. Rebuilt only for new stops: the weather, the ticks
+  // and the forecast only re-render the pins inside.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!stops) {
+      setMarkers(new Map());
+      return;
+    }
+    const added = stops.map((stop) => {
+      const pixels = PIN_PIXELS[pinSize(stop.kind)];
+      const icon = L.divIcon({ className: "", iconSize: [pixels, pixels] });
+      // Not Leaflet's keyboard marker: the pin inside is a real button, and Leaflet would also
+      // turn Enter into a click, opening the forecast twice.
+      const marker = L.marker([stop.latitude, stop.longitude], {
+        icon,
+        keyboard: false,
+        interactive: false,
+      }).addTo(map);
+      return { id: stopRowId(stop), marker };
+    });
+    const elements = new Map<string, HTMLElement>();
+    for (const { id, marker } of added) {
+      const element = marker.getElement();
+      if (!element) continue;
+      // A press on a pin never starts a drag or a double-click zoom of the map.
+      L.DomEvent.disableClickPropagation(element);
+      elements.set(id, element);
+    }
+    setMarkers(elements);
+    return () => {
+      for (const { marker } of added) marker.remove();
+      // The focusout Firefox and Safari skip for a focused pin removed here or just before by
+      // React, so the wheel stops zooming the map too; a blur with no focus inside is harmless.
+      if (!map.getContainer().contains(document.activeElement)) map.fire("blur");
+    };
+  }, [stops]);
+
+  return {
+    containerRef,
+    tilesFailed: health === "failed",
+    thin: zoom !== null && zoom < thinBelow,
+    pins: pins.flatMap((pin) => {
+      const element = markers.get(pin.id);
+      return element ? [{ pin, element }] : [];
+    }),
+    /** Brings a pin reached from the keyboard into view, at once: the browser scrolls a focused
+     * element into view right after this, and the pin must be inside the map by then. A mouse
+     * press focuses too, but panning then would move the pin from under the pointer. */
+    focusPin: (event: FocusEvent<HTMLElement>, pin: MapPin) => {
+      if (!event.currentTarget.matches(":focus-visible")) return;
+      mapRef.current?.panInside([pin.latitude, pin.longitude], {
+        padding: FOCUS_PADDING,
+        animate: false,
+      });
+    },
+  };
 }

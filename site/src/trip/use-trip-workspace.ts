@@ -21,7 +21,7 @@ import { isChosenNight } from "@/trip/day-ends";
 import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
-import { routeMapView } from "@/trip/route-map.helpers";
+import { type MapText, routeMapView } from "@/trip/route-map.helpers";
 import {
   chosenOnSamePass,
   nightsOnRoute,
@@ -99,7 +99,7 @@ export interface DepartureFieldView {
   picker: PickerOpener;
 }
 
-export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
+export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   const router = useRouter();
@@ -317,6 +317,11 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
     section: routesRef,
   });
   const town = useTownOpener();
+  // The stop list's buttons and the map's pins open the same forecast.
+  const openTown = (index: number, opener: HTMLElement) => {
+    const stop = stops?.[index];
+    if (stop) town.show(townOpening(stop, index, times, t, opener));
+  };
   const toggleListedNight = (index: number) => {
     const stop = stops?.[index];
     if (stop && placed?.nights.includes(index)) nightFocus.focusAfter(stopRowId(stop));
@@ -476,7 +481,17 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
             : routeGraphNow(stops, thisHour, weather, t, timeZone)
           : null,
       // The answer's own array, so the map refits only on a new search.
-      map: routeMapView(routes.status === "done" ? routes.value : null, selected),
+      map: routeMapView(
+        routes.status === "done" ? routes.value : null,
+        selected,
+        stops,
+        rows,
+        placed?.overnights ?? [],
+        settings.spacing,
+        forecast.status === "failed",
+        openTown,
+        t,
+      ),
       // The routes or stops being found count as the forecast on its way: it can't be asked for
       // before.
       forecast: {
@@ -550,10 +565,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
       heightsLoading: heights.status === "loading",
       heightsFailed: heights.status === "failed",
       retryHeights: heights.retry,
-      openTown: (index: number, opener: HTMLElement) => {
-        const stop = stops?.[index];
-        if (stop) town.show(townOpening(stop, index, times, t, opener));
-      },
+      openTown,
     },
   };
 }

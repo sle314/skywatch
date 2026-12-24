@@ -81,14 +81,22 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   no map is loaded before): the route on OpenStreetMap's map, every route found drawn, the
   chosen one solid on top and the others faint and dashed, framed to fit on opening and on a
   new search (choosing another route, panning, or going to another page and back keeps the
-  view). Scrolling over it scrolls the
+  view). Each stop is a pin showing
+  its weather on arrival with its row's icon (past the forecast a hollow dashed disc; without a
+  departure or before the forecast is in, a plain dot), the start, places passed and destination
+  bigger with a ring, nights with a moon; its name and time show on hover or keyboard focus, and
+  pressing it opens the stop's forecast as its name in the list does, focus coming back to it.
+  Zoomed out too far for the towns to stand apart, only the start, places passed, nights and
+  destination show; zooming in brings the towns and km marks back. Tab goes through the shown
+  pins in route order, the map moving to show the one reached. Scrolling over it scrolls the
   page until it is clicked or focused; then the wheel zooms, as do pinch, double-click, the + and
   − buttons and the + and − keys, and the arrow keys move it. On a touch screen a finger scrolls
   the page over it until it is tapped; then one finger moves it and pinching zooms it. With
   reduced motion asked for, it zooms and stops without animating. "Skip the map" jumps past it. In
   the dark theme the map is darkened, the line keeping its colours. When the map's images can't
   load (none of the latest loading), it says so and still draws the route; when the map itself
-  can't load, it says to reload.
+  can't load, it says to reload; when the forecast can't load, a note under it says so and
+  points to Try again in the stop list.
 - **When to leave** (in the route view, in the row beside the routes, working once the stops are
   listed; pressed again, it closes the advice): "When to leave?" asks for the
   whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00

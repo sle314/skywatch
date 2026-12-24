@@ -102,3 +102,7 @@ export function MapPlaceholder({
     </div>
   );
 }
+
+export function MapNote({ children }: { children: string }) {
+  return <p className="text-sm text-muted-foreground">{children}</p>;
+}

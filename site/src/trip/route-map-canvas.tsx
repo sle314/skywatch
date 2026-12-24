@@ -1,7 +1,17 @@
 import "leaflet/dist/leaflet.css";
 import { useTranslations } from "next-intl";
-import type { RouteMapView } from "@/trip/route-map.helpers";
-import { MapCanvas, TilesNote } from "@/trip/route-map-canvas.style";
+import type { FocusEvent, MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import type { MapPin, RouteMapView } from "@/trip/route-map.helpers";
+import {
+  MapCanvas,
+  NightBadge,
+  PinButton,
+  PinChip,
+  PinDot,
+  PinWeather,
+  TilesNote,
+} from "@/trip/route-map-canvas.style";
 import type { MapLoad } from "@/trip/use-route-map";
 import { useRouteMapCanvas } from "@/trip/use-route-map-canvas";
 
@@ -11,14 +21,53 @@ export interface RouteMapCanvasProps {
   onLoad: (outcome: Exclude<MapLoad, "loading">) => void;
 }
 
-/** The Leaflet map itself, loaded only in the browser and only once the map is opened. */
+/** The Leaflet map itself, loaded only in the browser and only once the map is opened; each
+ * stop's pin is drawn by React into its marker's element. */
 export function RouteMapCanvas({ map, onLoad }: RouteMapCanvasProps) {
   const t = useTranslations();
   const canvas = useRouteMapCanvas(map, onLoad, t);
   return (
     <>
-      <MapCanvas ref={canvas.containerRef} label={t("trip.mapKeys")} />
+      <MapCanvas ref={canvas.containerRef} label={t("trip.mapKeys")} thin={canvas.thin} />
+      {canvas.pins.map(({ pin, element }) =>
+        createPortal(
+          <StopPin
+            pin={pin}
+            onClick={(event) => map.openTown(pin.index, event.currentTarget)}
+            onFocus={(event) => canvas.focusPin(event, pin)}
+          />,
+          element,
+          pin.id,
+        ),
+      )}
       <TilesNote>{canvas.tilesFailed ? t("trip.mapTilesFailed") : null}</TilesNote>
     </>
+  );
+}
+
+function StopPin({
+  pin,
+  onClick,
+  onFocus,
+}: {
+  pin: MapPin;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onFocus: (event: FocusEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <PinButton
+      label={pin.label}
+      face={pin.face}
+      size={pin.size}
+      thinnable={pin.thinnable}
+      night={pin.night}
+      onClick={onClick}
+      onFocus={onFocus}
+    >
+      {pin.condition && <PinWeather kind={pin.condition} />}
+      {pin.dot && <PinDot />}
+      {pin.night && <NightBadge />}
+      <PinChip name={pin.hover.name} time={pin.hover.time} />
+    </PinButton>
   );
 }

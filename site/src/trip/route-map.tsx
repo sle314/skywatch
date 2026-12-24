@@ -2,7 +2,14 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type { Ref } from "react";
 import type { RouteMapView } from "@/trip/route-map.helpers";
-import { MapAside, MapEnd, MapPlaceholder, MapRegion, SkipLink } from "@/trip/route-map.style";
+import {
+  MapAside,
+  MapEnd,
+  MapNote,
+  MapPlaceholder,
+  MapRegion,
+  SkipLink,
+} from "@/trip/route-map.style";
 import type { RouteMapCanvasProps } from "@/trip/route-map-canvas";
 import { useMapUnavailable, useRouteMap } from "@/trip/use-route-map";
 
@@ -52,7 +59,9 @@ export function RouteMap({
         {load === "failed" ? t("trip.mapFailed") : t("trip.mapLoading")}
       </MapPlaceholder>
       <RouteMapCanvas map={map} onLoad={setLoad} />
-      <MapEnd ref={endRef} id={END_ID} />
+      <MapEnd ref={endRef} id={END_ID}>
+        {map.forecastFailed && <MapNote>{t("trip.mapForecastFailed")}</MapNote>}
+      </MapEnd>
     </MapRegion>
   );
 }

@@ -1,6 +1,20 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import { messages } from "@/i18n/messages";
 import type { Route, RoutePoint } from "@/routing/types";
-import { routeBounds, routeLines, routeMapView } from "@/trip/route-map.helpers";
+import {
+  mapPins,
+  routeBounds,
+  routeLines,
+  routeMapView,
+  thinBelowZoom,
+} from "@/trip/route-map.helpers";
+import type { Stop } from "@/trip/stops";
+import { dayTimeline, stopTimes } from "@/trip/timeline";
+import { stopRows } from "@/trip/trip-workspace.helpers";
+import type { TimedWeather } from "@/weather/types";
+
+const t = createTranslator({ locale: "en", messages });
 
 const point = (latitude: number, longitude: number): RoutePoint => ({
   latitude,
@@ -90,16 +104,146 @@ describe("routeBounds", () => {
   });
 });
 
+const stop = (kind: Stop["kind"], name: string, km: number, seconds: number): Stop => ({
+  id: name || `km-${km}`,
+  kind,
+  name,
+  countryCode: "HR",
+  latitude: 45 + km / 100,
+  longitude: 15 - km / 100,
+  km,
+  seconds,
+  altitude: null,
+});
+
+const stops = [
+  stop("start", "Zagreb", 0, 0),
+  stop("town", "Ljubljana", 140, 5000),
+  stop("mark", "", 200, 7200),
+  stop("night", "Lyon", 300, 10_800),
+  stop("end", "Lisbon", 400, 14_400),
+];
+const departure = Date.parse("2026-12-19T10:00:00Z");
+const times = stopTimes(dayTimeline(stops, []), departure);
+const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
+const weather = (time: number, code = 63): TimedWeather => ({
+  time,
+  temperature: 8,
+  code,
+  precipitation: 1.2,
+  precipitationProbability: 80,
+  windSpeed: 10,
+  windGusts: null,
+});
+const hour = (offset: number) => departure + offset * 3_600_000;
+// Lisbon is reached after the forecast's last hour.
+const hours = [
+  [weather(hour(0), 0)],
+  [weather(hour(1))],
+  [weather(hour(2))],
+  [weather(hour(3))],
+  [],
+];
+const rows = stopRows(stops, times, { days, hours }, t, "UTC");
+
+describe("mapPins", () => {
+  it("gives one pin per stop, in stop order", () => {
+    const pins = mapPins(stops, rows, [3], t);
+    expect(pins.map((pin) => [pin.id, pin.index])).toEqual(rows.map((row) => [row.id, row.index]));
+    expect(pins[1]).toMatchObject({ latitude: 46.4, longitude: 13.6 });
+  });
+
+  it("shows the weather on arrival, past the forecast hollow, and plain without either", () => {
+    const pins = mapPins(stops, rows, [], t);
+    expect(pins.map((pin) => [pin.face, pin.condition, pin.dot])).toEqual([
+      ["weather", "clear", false],
+      ["weather", "heavyRain", false],
+      ["weather", "heavyRain", false],
+      ["weather", "heavyRain", false],
+      ["beyond", null, false],
+    ]);
+    const untimed = mapPins(stops, stopRows(stops, null, null, t), [], t);
+    expect(untimed.every((pin) => pin.face === "plain" && pin.dot)).toBe(true);
+    const loading = mapPins(stops, stopRows(stops, times, null, t, "UTC"), [], t);
+    expect(loading.map((pin) => pin.face)).toEqual(["plain", "plain", "plain", "plain", "plain"]);
+  });
+
+  it("sizes the trip's own places biggest and km marks smallest", () => {
+    const via = [stop("via", "Graz", 50, 1800)];
+    expect(mapPins(stops, rows, [], t).map((pin) => pin.size)).toEqual([
+      "end",
+      "town",
+      "mark",
+      "town",
+      "end",
+    ]);
+    expect(mapPins(via, stopRows(via, null, null, t), [], t)[0]?.size).toBe("end");
+  });
+
+  it("marks the nights, and hides only towns and km marks when zoomed out", () => {
+    const pins = mapPins(stops, rows, [3], t);
+    expect(pins.map((pin) => pin.night)).toEqual([false, false, false, true, false]);
+    expect(pins.map((pin) => pin.thinnable)).toEqual([false, true, true, false, false]);
+    const asTown = mapPins(stops, rows, [1], t);
+    expect(asTown[1]?.thinnable).toBe(false);
+  });
+
+  it("names each pin as the list's button, then what its row says", () => {
+    const pins = mapPins(stops, rows, [3], t);
+    expect(pins[1]?.label).toBe("Forecast for Ljubljana, 11:23, Moderate rain, 8°");
+    expect(pins[3]?.label).toBe("Forecast for Lyon, 13:00, Moderate rain, 8°, night here");
+    expect(pins[4]?.label).toBe("Forecast for Lisbon, 14:00, No forecast yet");
+    const untimed = mapPins(stops, stopRows(stops, null, null, t), [], t);
+    expect(untimed[0]?.label).toBe("Forecast for Zagreb");
+  });
+
+  it("shows the name and time on hover", () => {
+    const pins = mapPins(stops, rows, [], t);
+    expect(pins[2]?.hover).toEqual({ name: "Km 200", time: "12:00" });
+  });
+});
+
+describe("thinBelowZoom", () => {
+  it("is the zoom at which one spacing spans a pin", () => {
+    // At zoom 6, 25 km is about 14 px at latitude 45; at 7, about 28.
+    expect(thinBelowZoom(25, 45)).toBe(7);
+  });
+
+  it("is lower for a wider spacing or further from the equator", () => {
+    expect(thinBelowZoom(100, 45)).toBeLessThan(thinBelowZoom(25, 45));
+    expect(thinBelowZoom(25, 70)).toBeLessThan(thinBelowZoom(25, 45));
+  });
+});
+
 describe("routeMapView", () => {
-  it("hands the routes found through as they are, with the chosen one", () => {
-    const found = [route("a", [point(1, 1)])];
-    const view = routeMapView(found, 0);
+  const found = [route("a", [point(44, 1), point(46, 3)])];
+  const openTown = () => {};
+
+  it("hands the routes and stops through as they are, with the pins", () => {
+    const view = routeMapView(found, 0, stops, rows, [], 25, false, openTown, t);
     expect(view?.found).toBe(found);
+    expect(view?.stops).toBe(stops);
     expect(view?.selected).toBe(0);
+    expect(view?.pins).toHaveLength(stops.length);
+    expect(view?.thinBelow).toBe(thinBelowZoom(25, 45));
+    expect(view?.openTown).toBe(openTown);
+  });
+
+  it("tells the map when the forecast failed", () => {
+    expect(routeMapView(found, 0, stops, rows, [], 25, false, openTown, t)?.forecastFailed).toBe(
+      false,
+    );
+    expect(routeMapView(found, 0, stops, rows, [], 25, true, openTown, t)?.forecastFailed).toBe(
+      true,
+    );
+  });
+
+  it("draws the route without pins while the stops are on their way", () => {
+    expect(routeMapView(found, 0, null, [], [], 25, false, openTown, t)?.pins).toEqual([]);
   });
 
   it("has no map before routes are found", () => {
-    expect(routeMapView(null, 0)).toBeNull();
-    expect(routeMapView([], 0)).toBeNull();
+    expect(routeMapView(null, 0, null, [], [], 25, false, openTown, t)).toBeNull();
+    expect(routeMapView([], 0, null, [], [], 25, false, openTown, t)).toBeNull();
   });
 });
