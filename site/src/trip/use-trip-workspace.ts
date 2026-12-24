@@ -21,6 +21,7 @@ import { isChosenNight } from "@/trip/day-ends";
 import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
+import { routeMapView } from "@/trip/route-map.helpers";
 import {
   chosenOnSamePass,
   nightsOnRoute,
@@ -474,6 +475,8 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText) {
             ? routeGraph(stops, timeline, times, weather, t, timeZone)
             : routeGraphNow(stops, thisHour, weather, t, timeZone)
           : null,
+      // The answer's own array, so the map refits only on a new search.
+      map: routeMapView(routes.status === "done" ? routes.value : null, selected),
       // The routes or stops being found count as the forecast on its way: it can't be asked for
       // before.
       forecast: {

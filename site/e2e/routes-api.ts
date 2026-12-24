@@ -5,6 +5,10 @@ import type { Page } from "@playwright/test";
 // the browser's calls to the app's /api/routes and /api/towns are answered here instead.
 
 const routes = readFileSync(new URL("./fixtures/api-routes.json", import.meta.url), "utf8");
+const tile = readFileSync(new URL("./fixtures/tile.png", import.meta.url));
+
+/** OpenStreetMap's tile server, and the subdomains it used to have, so no test reaches it. */
+export const TILE_HOST = /^https:\/\/([a-z]\.)?tile\.openstreetmap\.org\//;
 
 type Sample = { latitude: number; longitude: number };
 type FakePoint = Sample & { km: number; seconds: number };
@@ -77,6 +81,7 @@ export async function fakeRouteApi(
     if (points.length > 2) return route.fulfill({ json: throughVias(points.slice(1, -1)) });
     return route.fulfill({ contentType: "application/json", body: routes });
   });
+  await page.route(TILE_HOST, (route) => route.fulfill({ contentType: "image/png", body: tile }));
   await page.route("**/api/towns", (route) => {
     calls.towns++;
     if (failTownsOnce && !townsFailed) {

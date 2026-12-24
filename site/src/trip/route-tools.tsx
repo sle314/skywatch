@@ -4,12 +4,15 @@ import type { CityListDraft } from "@/cities/city-lists";
 import { AdvicePanel } from "@/trip/departure-advice";
 import { RouteGraph } from "@/trip/route-graph";
 import type { RouteGraphView } from "@/trip/route-graph.helpers";
+import { RouteMap } from "@/trip/route-map";
+import type { RouteMapView } from "@/trip/route-map.helpers";
 import { RoutePicker } from "@/trip/route-picker";
 import {
   AdviseButton,
   GraphNote,
   GraphPanel,
   GraphToggle,
+  MapToggle,
   ToolsActions,
   ToolsArea,
   ToolsRow,
@@ -20,14 +23,17 @@ import { useRouteTools } from "@/trip/use-route-tools";
 
 const ADVICE_ID = "route-advice";
 const GRAPH_ID = "route-graph";
+const MAP_ID = "route-map";
 
 /** The routes to choose from, and once they are found, the tools beside them: When to leave?,
- * Save as city list and Whole route, each kept in place while the stops reload; the advice and
- * the chart open full width under the row, the chart only while there are routes to draw. */
+ * Save as city list, Whole route and Map, each kept in place while the stops reload; the advice,
+ * the chart and the map open full width under the row, the chart and map only while there are
+ * routes to draw. */
 export function RouteTools({
   routes,
   advice,
   graph,
+  map,
   forecast,
   list,
   routesRef,
@@ -36,6 +42,8 @@ export function RouteTools({
   routes: Omit<ComponentProps<typeof RoutePicker>, "ref">;
   advice: DepartureAdviceTrip | null;
   graph: RouteGraphView | null;
+  /** Null until routes are found. */
+  map: RouteMapView | null;
   /** The routes, stops or forecast on the way, or the forecast failed. */
   forecast: { loading: boolean; failed: boolean };
   list: CityListDraft | null;
@@ -68,6 +76,14 @@ export function RouteTools({
             >
               {t("trip.wholeRoute")}
             </GraphToggle>
+            <MapToggle
+              ref={tools.map.toggleRef}
+              expanded={tools.map.open}
+              controls={MAP_ID}
+              onClick={tools.map.toggle}
+            >
+              {t("trip.mapButton")}
+            </MapToggle>
           </ToolsActions>
         )}
       </ToolsRow>
@@ -79,6 +95,9 @@ export function RouteTools({
           <RouteGraph graph={tools.graph.view} />
           <GraphNote busy={tools.graph.busy}>{tools.graph.note && t(tools.graph.note)}</GraphNote>
         </GraphPanel>
+      )}
+      {routes.found && tools.map.open && map && (
+        <RouteMap ref={tools.map.panelRef} id={MAP_ID} map={map} />
       )}
     </ToolsArea>
   );

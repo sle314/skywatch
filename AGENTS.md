@@ -117,6 +117,18 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   session). Tests never call them: unit
   tests fake `fetch`, e2e answers the browser's calls to `/api/*` with `page.route`
   (`e2e/routes-api.ts`).
+- OpenStreetMap tiles (the route's map): free, no key, under its tile usage policy. Loaded by
+  Leaflet in the browser only from `site/src/map/osm-tiles.ts`'s one URL; Leaflet is imported
+  only by `trip/route-map-canvas.tsx` and its hook, reached through `next/dynamic` with
+  `ssr: false` in `route-map.tsx` (it reads `window` as it loads; `leaflet-imports.test.ts`
+  checks), its tile layer's health a typed result judged by the latest tiles answered
+  (`osm-tiles.helpers.ts`). The attribution, OpenStreetMap's alone (Leaflet's English prefix is
+  off), stays visible on the map; the map is mounted only once Map is pressed, and nothing prefetches
+  tiles, raises `keepBuffer` or caches them for offline use. The Referrer-Policy must keep
+  sending the origin (the policy asks for a Referer); a CSP at the host would need `img-src
+  https://tile.openstreetmap.org data:` (Leaflet blanks a cancelled tile with a data: image) and
+  Leaflet's inline styles. e2e answers the tile host with
+  `e2e/fixtures/tile.png` in `fakeRouteApi` and never reaches it.
 - Ask before adding a dependency.
 
 ## Accounts

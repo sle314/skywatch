@@ -77,6 +77,18 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the current hour along a km axis (each town named with its km from the start), from today's
   forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
   the wettest stop without an hour; the table gives each stop's km instead of its arrival.
+- **Map** (in the route view, behind Map in the row beside the routes, closed until opened, so
+  no map is loaded before): the route on OpenStreetMap's map, every route found drawn, the
+  chosen one solid on top and the others faint and dashed, framed to fit on opening and on a
+  new search (choosing another route, panning, or going to another page and back keeps the
+  view). Scrolling over it scrolls the
+  page until it is clicked or focused; then the wheel zooms, as do pinch, double-click, the + and
+  − buttons and the + and − keys, and the arrow keys move it. On a touch screen a finger scrolls
+  the page over it until it is tapped; then one finger moves it and pinching zooms it. With
+  reduced motion asked for, it zooms and stops without animating. "Skip the map" jumps past it. In
+  the dark theme the map is darkened, the line keeping its colours. When the map's images can't
+  load (none of the latest loading), it says so and still draws the route; when the map itself
+  can't load, it says to reload.
 - **When to leave** (in the route view, in the row beside the routes, working once the stops are
   listed; pressed again, it closes the advice): "When to leave?" asks for the
   whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00

@@ -5,8 +5,8 @@ import { GRAPH_NOTES, graphPanelState } from "@/trip/route-tools.helpers";
 import { type DepartureAdviceTrip, useDepartureAdvice } from "@/trip/use-departure-advice";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 
-/** The row of tools over the stops: When to leave?, opening its panel, and Whole route, opening
- * the chart, closed until asked for and kept so while this view stays. */
+/** The row of tools over the stops: When to leave?, opening its panel, Whole route, opening the
+ * chart, and Map, opening the map, each closed until asked for and kept so while this view stays. */
 export function useRouteTools(
   {
     advice: trip,
@@ -23,6 +23,8 @@ export function useRouteTools(
 ) {
   const advice = useDepartureAdvice(trip, t);
   const [graphOpen, setGraphOpen] = useState(false);
+  // Closed at first, so no tile is asked of OpenStreetMap until someone wants the map.
+  const [mapOpen, setMapOpen] = useState(false);
   const graphState = graphPanelState({ drawn: graph !== null, ...forecast });
 
   // When the panel closes under the focus (Leave then, the stops reloading, a new forecast day),
@@ -32,6 +34,11 @@ export function useRouteTools(
   const panelRef = useFocusHandoff(() =>
     advice.asked ? null : (adviseRef.current ?? routesRef.current),
   );
+
+  // The map goes under the focus with the routes (a new search): focus goes to Map, or to the
+  // routes when Map went with them.
+  const mapToggleRef = useRef<HTMLButtonElement>(null);
+  const mapPanelRef = useFocusHandoff(() => mapToggleRef.current ?? routesRef.current);
 
   return {
     advise: {
@@ -53,6 +60,12 @@ export function useRouteTools(
       view: graph,
       note: GRAPH_NOTES[graphState],
       busy: graphState === "loading",
+    },
+    map: {
+      open: mapOpen,
+      toggle: () => setMapOpen((open) => !open),
+      toggleRef: mapToggleRef,
+      panelRef: mapPanelRef,
     },
   };
 }

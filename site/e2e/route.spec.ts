@@ -767,7 +767,7 @@ test("puts the routes and their tools in one row, the days in the first screen",
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(daySections(page)).toHaveCount(4);
   const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
-  for (const name of [trip.adviseButton, trip.saveList, trip.wholeRoute]) {
+  for (const name of [trip.adviseButton, trip.saveList, trip.wholeRoute, trip.mapButton]) {
     const button = await page.getByRole("button", { name }).boundingBox();
     expect(
       routes &&

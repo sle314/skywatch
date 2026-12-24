@@ -40,3 +40,14 @@ export function routeBounds(found: readonly Route[]): [LatLngPair, LatLngPair] |
     [north, east],
   ];
 }
+
+/** What the route map is handed: every route found (one array per answer, so the map refits only
+ * on a new search) and the one chosen. */
+export interface RouteMapView {
+  found: readonly Route[];
+  selected: number;
+}
+
+/** The map's view while routes are found, else null (no map to show). */
+export const routeMapView = (found: readonly Route[] | null, selected: number) =>
+  found && found.length > 0 ? { found, selected } : null;

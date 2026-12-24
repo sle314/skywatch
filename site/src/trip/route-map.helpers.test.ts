@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Route, RoutePoint } from "@/routing/types";
-import { routeBounds, routeLines } from "@/trip/route-map.helpers";
+import { routeBounds, routeLines, routeMapView } from "@/trip/route-map.helpers";
 
 const point = (latitude: number, longitude: number): RoutePoint => ({
   latitude,
@@ -87,5 +87,19 @@ describe("routeBounds", () => {
       [40, 10 - 199_999 / 100_000],
       [40 + 199_999 / 100_000, 10],
     ]);
+  });
+});
+
+describe("routeMapView", () => {
+  it("hands the routes found through as they are, with the chosen one", () => {
+    const found = [route("a", [point(1, 1)])];
+    const view = routeMapView(found, 0);
+    expect(view?.found).toBe(found);
+    expect(view?.selected).toBe(0);
+  });
+
+  it("has no map before routes are found", () => {
+    expect(routeMapView(null, 0)).toBeNull();
+    expect(routeMapView([], 0)).toBeNull();
   });
 });

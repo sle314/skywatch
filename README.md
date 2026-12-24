@@ -10,8 +10,9 @@ Cities stay in the browser, and so do saved city lists unless you sign in with G
 keeps them in your account.
 `docs/product.md` says what it is for; `AGENTS.md` holds the rules for working on it.
 
-Built with Next.js 16, React 19, Tailwind 4, shadcn/ui on Base UI, next-intl, Biome, Vitest and
-Playwright, checked in CI and deployed to Vercel from GitHub Actions.
+Built with Next.js 16, React 19, Tailwind 4, shadcn/ui on Base UI, next-intl, Leaflet with
+OpenStreetMap's tiles (the route's map), Biome, Vitest and Playwright, checked in CI and deployed
+to Vercel from GitHub Actions.
 
 ## Requirements
 

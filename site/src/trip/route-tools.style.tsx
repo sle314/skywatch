@@ -1,4 +1,11 @@
-import { CalendarClock, ChartSpline, ChevronDown, LoaderCircle } from "lucide-react";
+import {
+  CalendarClock,
+  ChartSpline,
+  ChevronDown,
+  LoaderCircle,
+  type LucideIcon,
+  MapIcon,
+} from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -59,26 +66,41 @@ export function AdviseButton({
   );
 }
 
-export function GraphToggle({
-  expanded,
-  controls,
-  onClick,
-  children,
-}: {
+export function GraphToggle(props: PanelToggleProps) {
+  return <PanelToggle icon={ChartSpline} {...props} />;
+}
+
+export function MapToggle(props: PanelToggleProps) {
+  return <PanelToggle icon={MapIcon} {...props} />;
+}
+
+interface PanelToggleProps {
+  ref?: Ref<HTMLButtonElement>;
   expanded: boolean;
   controls: string;
   onClick: () => void;
   children: string;
-}) {
+}
+
+/** A button opening a panel under the row, its chevron turning as it opens. */
+function PanelToggle({
+  icon: Icon,
+  ref,
+  expanded,
+  controls,
+  onClick,
+  children,
+}: PanelToggleProps & { icon: LucideIcon }) {
   return (
     <Button
+      ref={ref}
       variant="outline"
       size="sm"
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onClick}
     >
-      <ChartSpline aria-hidden="true" />
+      <Icon aria-hidden="true" />
       {children}
       <ChevronDown
         aria-hidden="true"

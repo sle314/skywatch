@@ -17,6 +17,7 @@ const SECTIONS = ["summary", "browser", "account", "services", "hosting", "delet
 const LINKS = {
   openMeteo: "https://open-meteo.com/en/terms#privacy",
   graphHopper: "https://www.graphhopper.com/privacy/",
+  osm: "https://osmfoundation.org/wiki/Privacy_Policy",
   vercel: "https://vercel.com/legal/privacy-policy",
   neon: "https://neon.com/privacy-policy",
   googlePermissions: "https://myaccount.google.com/connections",
