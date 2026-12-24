@@ -211,16 +211,22 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   so is one off the route when the trip already passes 48 places. Back, Close and Escape never
   search.
 - **Compare cities** (`/compare`; the start page before the route view, so an old link with a
-  day opens it): every city's forecast for the same day, stepping a day at a time. The day is
+  day opens it): every city's forecast for the same day, stepping a day at a time, each day's
+  card tagged for rain, snow, storms, ice (freezing rain or drizzle), hail and strong wind (gusts
+  or the wind itself over 50 km/h), the first three by its five times, ice, hail and wind by any
+  of its 24 hours, as in the Single city view. The day is
   in the address (`?date=2026-12-20`) so it can be shared; a date further out than the chosen number of days raises it to reach the date. Each place can
   be set to a day of the trip ("Choose days", then "Visit on" per row), counted from the
   stepper's day, so stepping moves the whole trip; a place whose day lies past its forecast
   says "No forecast yet" and keeps its day. "Same day for all" clears the days. A city's name
   opens its forecast in a dialog, the Single city view (full screen on a phone), its days
   reaching the one compared; its day's card opens that day hour by hour there. Back closes the
-  dialog rather than leaving the page.
+  dialog rather than leaving the page. Compact view shows each city as a small card, the day's
+  low and high with tags for rain, snow, storms, ice, hail and strong wind, then the five times
+  one under another (time, weather, temperature, chance of rain), side by side in a grid; the
+  card still opens the day's hours. The choice is kept in this browser.
 - **Single city** (`/city`): one city's days as cards with five periods each (06:00, 10:00,
-  14:00, 18:00, 22:00); a card opens the day's 24 hours with totals.
+  14:00, 18:00, 22:00), tagged as in Compare cities; a card opens the day's 24 hours with totals.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return
   trip; days are mirrored so the return trip runs forward), remove. The cities are the same
   in every view (and stay in this browser). Save, on the city panel, updates the list the cities were opened from or last saved as

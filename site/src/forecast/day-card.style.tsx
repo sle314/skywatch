@@ -5,8 +5,9 @@ import type { ConditionKind } from "@/weather/conditions";
 import { washOf } from "@/weather/weather-looks";
 
 // A container, so its periods tighten by the card's own width, whatever holds it.
+// Forced colours drop the ring, a box shadow, so a border outlines the card there.
 const CARD =
-  "@container relative block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10";
+  "@container relative block w-full overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10 forced-colors:border";
 
 // The button's own focus outline falls outside the card's clipped box, so the card shows it.
 const OPENS =
@@ -23,17 +24,20 @@ export function DayCardFrame({
   onOpen,
   label,
   marked = false,
+  compact = false,
   ref,
   children,
 }: {
   onOpen?: (button: HTMLButtonElement) => void;
   label?: string;
   marked?: boolean;
+  /** As tall as a compact note, so a card that arrives in its place doesn't jump. */
+  compact?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
   return (
-    <article className={cn(CARD, onOpen && OPENS, marked && MARKED)}>
+    <article className={cn(CARD, compact && "min-h-49", onOpen && OPENS, marked && MARKED)}>
       {children}
       {onOpen && (
         <button
@@ -49,12 +53,31 @@ export function DayCardFrame({
   );
 }
 
-export function DayCardHeader({ children }: { children: ReactNode }) {
+/** A compact header keeps room for a second line of tags, so every card's lines sit level. */
+export function DayCardHeader({
+  compact = false,
+  children,
+}: {
+  compact?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <span className="flex items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4 sm:py-3">
+    <span
+      className={
+        compact
+          ? "flex min-h-14 flex-wrap content-start items-center gap-x-1.5 gap-y-1 border-b px-2 py-1.5"
+          : "flex items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4 sm:py-3"
+      }
+    >
       {children}
     </span>
   );
+}
+
+/** Min / max kept together, so the tags after them are what wraps on a narrow card. */
+/** A day's low and high, kept on one line however the tags beside them wrap. */
+export function DayRange({ children }: { children: ReactNode }) {
+  return <span className="flex items-center gap-1.5 whitespace-nowrap">{children}</span>;
 }
 
 export function DayHeading({ children }: { children: ReactNode }) {
@@ -79,13 +102,16 @@ const TAGS = {
   snow: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
   rain: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
   storm: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  ice: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
+  hail: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+  wind: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
 };
 
 export function WeatherTag({ tag, children }: { tag: keyof typeof TAGS; children: string }) {
   return (
     <span
       className={cn(
-        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase",
+        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wider whitespace-nowrap uppercase",
         TAGS[tag],
       )}
     >
@@ -117,6 +143,45 @@ export function PeriodRow({ children }: { children: ReactNode }) {
 export function PeriodCell({ kind, children }: { kind?: ConditionKind; children: ReactNode }) {
   return (
     <span className={cn("block min-w-0 px-0.5 py-3 text-center @md:px-2", kind && washOf(kind))}>
+      {children}
+    </span>
+  );
+}
+
+export function CompactPeriods({ children }: { children: ReactNode }) {
+  return <span className="block">{children}</span>;
+}
+
+/** One period on one line, a line's height even for a missing period's dash so every card's
+ * five lines sit level; a card too narrow for it, as at a large font, wraps the chance under. */
+export function CompactPeriod({ kind, children }: { kind?: ConditionKind; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "flex min-h-7 flex-wrap items-center gap-x-1 px-2 whitespace-nowrap",
+        kind && washOf(kind),
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function CompactTime({ children }: { children: string }) {
+  return <span className="font-mono text-xs text-muted-foreground">{children}</span>;
+}
+
+/** The condition in words for screen readers; the icon says it on sight. */
+export function CompactCondition({ children }: { children: string }) {
+  return <span className="sr-only">{children}</span>;
+}
+
+/** The chance of rain at the line's end, named for screen readers as the full card's is. */
+export function CompactChance({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="ml-auto flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground">
+      <Droplets aria-hidden="true" className="size-3 shrink-0" />
+      <span className="sr-only">{label}</span>
       {children}
     </span>
   );

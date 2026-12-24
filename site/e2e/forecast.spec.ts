@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
@@ -407,6 +408,113 @@ test("visits each place on its own day of the trip", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Monday" })).toBeVisible();
 });
 
+test("switches to a compact view and keeps it", async ({ page }) => {
+  const calls = await fakeOpenMeteo(page);
+  await withCities(page, [lisbon, oslo]);
+  await page.goto("/compare");
+  const rows = page.getByRole("main").getByRole("listitem");
+  const lisbonRow = rows.filter({ hasText: "Lisbon" });
+  const osloRow = rows.filter({ hasText: "Oslo" });
+  const toggle = page.getByRole("button", { name: messages.forecast.compactView });
+  await expect(lisbonRow.getByText("Morning")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const asked = calls.forecasts;
+
+  const list = page
+    .getByRole("main")
+    .getByRole("list")
+    .filter({ has: page.getByRole("button", { name: /^Details for Lisbon/ }) });
+  await expect(list).toHaveCSS("display", "block");
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toBeFocused();
+  await expect(list).toHaveCSS("display", "grid");
+  await expect(lisbonRow.getByText("06:00")).toBeVisible();
+  await expect(lisbonRow.getByText(/^\d+%$/).first()).toBeVisible();
+  // Condition words and the chance's name stay for screen readers only.
+  await expect(lisbonRow.getByText("Clear").first()).toBeAttached();
+  await expect(osloRow.getByText("Slight snow").first()).toBeAttached();
+  await expect(lisbonRow.getByText(messages.day.chance).first()).toBeAttached();
+  await expect(osloRow.getByText(messages.day.chance).first()).toBeAttached();
+  await expect(lisbonRow.getByText("Morning")).toHaveCount(0);
+  await expect(lisbonRow.getByText(/km\/h/)).toHaveCount(0);
+
+  const lisbonCard = lisbonRow.getByRole("button", { name: "Details for Lisbon on Dec 19, 2026" });
+  await lisbonCard.click();
+  const day = page.getByRole("dialog", { name: "Lisbon" });
+  await expect(day.getByRole("heading", { name: "Saturday" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(lisbonCard).toBeFocused();
+
+  await page.getByRole("button", { name: "Forecast for Lisbon" }).click();
+  await expect(page.getByRole("dialog", { name: "Lisbon" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(calls.forecasts).toBe(asked);
+
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(lisbonCard).toBeVisible();
+  await expect(list).toHaveCSS("display", "grid");
+  await expect(lisbonRow.getByText("Morning")).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(lisbonRow.getByText("Morning")).toBeVisible();
+  await page.reload();
+  await expect(lisbonRow.getByText("Morning")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
+test("keeps the compact toggle's focus outline in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon, oslo]);
+  await page.goto("/compare");
+  const toggle = page.getByRole("button", { name: messages.forecast.compactView });
+  await expect(toggle).toBeVisible();
+  // Forced colours paint the outline in the system's colour only while the button isn't opted out.
+  const outline = () =>
+    toggle.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        adjust: style.forcedColorAdjust,
+        style: style.outlineStyle,
+        color: style.outlineColor,
+        page: getComputedStyle(document.body).backgroundColor,
+        apart:
+          Number.parseFloat(style.outlineOffset) > 0 ||
+          style.outlineColor !== style.backgroundColor,
+      };
+    });
+  await toggle.focus();
+  for (const pressed of ["false", "true"]) {
+    await expect(toggle).toHaveAttribute("aria-pressed", pressed);
+    // Pressed, the fill is the ring's Highlight, so only a gap or another colour sets the ring apart.
+    await expect.poll(outline).toMatchObject({ adjust: "auto", style: "solid", apart: true });
+    const ring = await outline();
+    expect(ring.color).not.toBe(ring.page);
+    await page.keyboard.press("Enter");
+  }
+});
+
+test("opens compact when this browser chose it before", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon, oslo]);
+  await page.addInitScript(() => localStorage.setItem("weather-compare-layout", "compact"));
+  await page.goto("/compare");
+  await expect(page.getByRole("button", { name: messages.forecast.compactView })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    page.getByRole("button", { name: "Details for Lisbon on Dec 19, 2026" }),
+  ).toBeVisible();
+  await expect(page.getByRole("main").getByText("Morning")).toHaveCount(0);
+});
+
 test("raises the forecast days to reach a date in the address", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon]);
@@ -498,3 +606,49 @@ test.describe("on a phone", () => {
     await expect(page.getByText("Clear").first()).toBeVisible();
   });
 });
+
+/** Lisbon's first day with freezing rain in the morning, hail at midday and 70 km/h gusts in the
+ * afternoon. */
+async function withRoughLisbon(page: Page) {
+  const body = JSON.parse(
+    readFileSync(new URL("./fixtures/forecast-lisbon.json", import.meta.url), "utf8"),
+  );
+  body.hourly.weather_code[6] = 66;
+  body.hourly.weather_code[10] = 96;
+  body.hourly.wind_gusts_10m[14] = 70;
+  await page.route("https://*.open-meteo.com/v1/forecast?*", (route) => {
+    const latitude = new URL(route.request().url()).searchParams.get("latitude");
+    return latitude === lisbon.latitude.toFixed(4)
+      ? route.fulfill({ json: body })
+      : route.fallback();
+  });
+}
+
+for (const width of [320, 390, 1280]) {
+  test.describe(`a full card at ${width} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test("tags ice, hail and strong wind and still fits", async ({ page }) => {
+      await fakeOpenMeteo(page);
+      await withRoughLisbon(page);
+      await withCities(page, [lisbon]);
+      await page.goto("/compare");
+      const card = page
+        .getByRole("button", { name: "Details for Lisbon on Dec 19, 2026" })
+        .locator("..");
+      await expect(card.getByText("Morning")).toBeVisible();
+      for (const tag of [messages.day.ice, messages.day.hail, messages.day.strongWind]) {
+        // The header's tag comes first; "Wind" also labels each period's wind for screen readers.
+        await expect(card.getByText(tag, { exact: true }).first()).toBeVisible();
+      }
+      const overflowing = await card.evaluate((element) => {
+        const edge = element.getBoundingClientRect().right;
+        return [...element.querySelectorAll("*")].filter(
+          (each) => each.getBoundingClientRect().right > edge + 0.5,
+        ).length;
+      });
+      expect(overflowing).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  });
+}

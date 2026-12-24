@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayCardView } from "@/forecast/day-card.helpers";
 import { parseForecast } from "@/weather/open-meteo.helpers";
+import type { HourForecast } from "@/weather/types";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
 
 const t = (key: string, values?: Record<string, string | number>) =>
@@ -13,7 +14,14 @@ describe("dayCardView", () => {
     if (!rainy) throw new Error("no fixture day");
     const view = dayCardView(rainy, t);
     expect(view.weekday).toBe("Sun");
-    expect(view.tags).toEqual({ snow: false, rain: true, storm: false });
+    expect(view.tags).toEqual({
+      snow: false,
+      rain: true,
+      storm: false,
+      ice: false,
+      hail: false,
+      wind: true,
+    });
     expect(view.periods.map((period) => period.name)).toEqual([
       "day.morning",
       "day.midday",
@@ -31,6 +39,34 @@ describe("dayCardView", () => {
     if (!first) throw new Error("no fixture day");
     const view = dayCardView(first, t, ["Arrive 10:40", "Leave 08:00"]);
     expect(view).toMatchObject({ marks: ["Arrive 10:40", "Leave 08:00"], marked: true });
+  });
+
+  it("tags ice, hail and strong wind from any of the day's hours", () => {
+    const first = days[0];
+    if (!first) throw new Error("no fixture day");
+    const calm = dayCardView(first, t);
+    expect(calm.tags).toMatchObject({ ice: false, hail: false, wind: false });
+    // 03:00 is none of the five periods.
+    const withHour = (change: Partial<HourForecast>) => ({
+      ...first,
+      hours: first.hours.map((hour) => (hour.hour === 3 ? { ...hour, ...change } : hour)),
+    });
+    const wild = dayCardView(withHour({ code: 66, windSpeed: 20, windGusts: 75 }), t);
+    expect(wild.tags).toMatchObject({ ice: true, hail: false, wind: true, rain: calm.tags.rain });
+    const hail = dayCardView(withHour({ code: 96 }), t);
+    expect(hail.tags).toMatchObject({ ice: false, hail: true, storm: calm.tags.storm });
+  });
+
+  it("tags from the periods when the day has no hours", () => {
+    const first = days[0];
+    const morning = first?.periods[0];
+    if (!first || !morning) throw new Error("no fixture day");
+    const rest = first.periods.slice(1);
+    const view = dayCardView(
+      { ...first, hours: [], periods: [{ ...morning, code: 66 }, ...rest] },
+      t,
+    );
+    expect(view.tags).toMatchObject({ ice: true });
   });
 
   it("keeps five columns when periods are missing", () => {

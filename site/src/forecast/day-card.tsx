@@ -4,11 +4,17 @@ import { useTranslations } from "next-intl";
 import type { Ref } from "react";
 import { dayCardView } from "@/forecast/day-card.helpers";
 import {
+  CompactChance,
+  CompactCondition,
+  CompactPeriod,
+  CompactPeriods,
+  CompactTime,
   DayCardFrame,
   DayCardHeader,
   DayDate,
   DayHeading,
   DayName,
+  DayRange,
   DaySummary,
   EmptyPeriod,
   MarkTag,
@@ -57,13 +63,18 @@ export function DayCard({
           {view.tags.snow && <WeatherTag tag="snow">{t("day.snow")}</WeatherTag>}
           {view.tags.rain && <WeatherTag tag="rain">{t("day.rain")}</WeatherTag>}
           {view.tags.storm && <WeatherTag tag="storm">{t("day.storm")}</WeatherTag>}
-          <Temperature band={view.min.band} size="sm">
-            {view.min.text}
-          </Temperature>
-          <RangeSeparator />
-          <Temperature band={view.max.band} size="sm">
-            {view.max.text}
-          </Temperature>
+          {view.tags.ice && <WeatherTag tag="ice">{t("day.ice")}</WeatherTag>}
+          {view.tags.hail && <WeatherTag tag="hail">{t("day.hail")}</WeatherTag>}
+          {view.tags.wind && <WeatherTag tag="wind">{t("day.strongWind")}</WeatherTag>}
+          <DayRange>
+            <Temperature band={view.min.band} size="sm">
+              {view.min.text}
+            </Temperature>
+            <RangeSeparator />
+            <Temperature band={view.max.band} size="sm">
+              {view.max.text}
+            </Temperature>
+          </DayRange>
         </DaySummary>
       </DayCardHeader>
       <PeriodRow>
@@ -97,6 +108,62 @@ export function DayCard({
           </PeriodCell>
         ))}
       </PeriodRow>
+    </DayCardFrame>
+  );
+}
+
+/** One day's five periods one under another, small enough to sit several to a row. */
+export function CompactDayCard({
+  day,
+  onOpen,
+  openLabel,
+}: {
+  day: DayForecast;
+  /** Called with the card's button, which focus can go back to. */
+  onOpen: (button: HTMLButtonElement) => void;
+  openLabel: string;
+}) {
+  const t = useTranslations();
+  const view = dayCardView(day, t);
+  return (
+    <DayCardFrame onOpen={onOpen} label={openLabel} compact>
+      <DayCardHeader compact>
+        <DayRange>
+          <Temperature band={view.min.band} size="sm">
+            {view.min.text}
+          </Temperature>
+          <RangeSeparator />
+          <Temperature band={view.max.band} size="sm">
+            {view.max.text}
+          </Temperature>
+        </DayRange>
+        {view.tags.snow && <WeatherTag tag="snow">{t("day.snow")}</WeatherTag>}
+        {view.tags.rain && <WeatherTag tag="rain">{t("day.rain")}</WeatherTag>}
+        {view.tags.storm && <WeatherTag tag="storm">{t("day.storm")}</WeatherTag>}
+        {view.tags.ice && <WeatherTag tag="ice">{t("day.ice")}</WeatherTag>}
+        {view.tags.hail && <WeatherTag tag="hail">{t("day.hail")}</WeatherTag>}
+        {view.tags.wind && <WeatherTag tag="wind">{t("day.strongWind")}</WeatherTag>}
+      </DayCardHeader>
+      <CompactPeriods>
+        {view.periods.map((period) => (
+          <CompactPeriod key={period.hour} kind={period.kind}>
+            <CompactTime>{period.time}</CompactTime>
+            <ConditionIcon kind={period.kind} />
+            <CompactCondition>{period.condition}</CompactCondition>
+            <Temperature band={period.temperature.band} size="md">
+              {period.temperature.text}
+            </Temperature>
+            <CompactChance label={t("day.chance")}>
+              <Chance level={period.chance.level}>{period.chance.text}</Chance>
+            </CompactChance>
+          </CompactPeriod>
+        ))}
+        {view.missing.map((key) => (
+          <CompactPeriod key={key}>
+            <EmptyPeriod />
+          </CompactPeriod>
+        ))}
+      </CompactPeriods>
     </DayCardFrame>
   );
 }

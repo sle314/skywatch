@@ -1,5 +1,6 @@
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useState, useSyncExternalStore } from "react";
 import type { ListCity } from "@/cities/list-validation";
+import { compareLayoutStore } from "@/forecast/compare-layout-store";
 import {
   type CityDayText,
   cityDayView,
@@ -21,9 +22,16 @@ export function useCompareView(
   const [choosing, setChoosing] = useState(false);
   const day = compareViewView(dates, chosen);
   const town = useTownOpener();
+  const layout = useSyncExternalStore(
+    compareLayoutStore.subscribe,
+    compareLayoutStore.getSnapshot,
+    compareLayoutStore.getServerSnapshot,
+  );
   return {
     ...day,
     town,
+    compact: layout === "compact",
+    toggleCompact: () => compareLayoutStore.set(layout === "compact" ? "full" : "compact"),
     openTown: (city: ListCity, day: string | null, opener: HTMLElement) =>
       town.show(compareOpening(city, { date: null, reach: day }, opener)),
     openDay: (city: ListCity, day: string, opener: HTMLElement) =>

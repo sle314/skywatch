@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, LoaderCircle, MapPin } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LayoutGrid, LoaderCircle, MapPin } from "lucide-react";
 import type { ChangeEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/utils";
 
 export function ComparePanel({ children }: { children: ReactNode }) {
   return <section className="flex flex-1 flex-col overflow-y-auto">{children}</section>;
@@ -49,12 +50,50 @@ export function StepperDate({ children }: { children: string }) {
   return <p className="font-mono text-[10px] text-muted-foreground sm:text-xs">{children}</p>;
 }
 
-export function DayChoice({ children }: { children: ReactNode }) {
-  return <div className="flex justify-end px-3 pt-3 sm:px-6">{children}</div>;
+export function CompareActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-6">
+      {children}
+    </div>
+  );
 }
 
-export function CityRows({ children }: { children: ReactNode }) {
-  return <ul className="flex-1 space-y-4 p-3 sm:space-y-6 sm:p-6">{children}</ul>;
+/** An on / off button: its label stays the same, `aria-pressed` says which it is, and a check
+ * shows it on even where forced colours flatten the fill. Pressed in forced colours, only its
+ * contents opt out, as the backplate drawn behind text would hide it on the Highlight fill; the
+ * button itself keeps the system's focus outline. */
+export function CompactToggle({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant={pressed ? "secondary" : "outline"}
+      aria-pressed={pressed}
+      onClick={onClick}
+      className="forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:*:forced-color-adjust-none"
+    >
+      {pressed ? <Check aria-hidden="true" /> : <LayoutGrid aria-hidden="true" />}
+      <span>{children}</span>
+    </Button>
+  );
+}
+
+// `content-start` keeps the grid's rows their own height in a list stretched to fill the panel.
+const ROWS = {
+  full: "flex-1 space-y-4 p-3 sm:space-y-6 sm:p-6",
+  compact:
+    "grid flex-1 grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] content-start gap-3 p-3 sm:gap-4 sm:p-6",
+};
+
+export function CityRows({ compact, children }: { compact: boolean; children: ReactNode }) {
+  return <ul className={compact ? ROWS.compact : ROWS.full}>{children}</ul>;
 }
 
 export function NoCities({ children }: { children: string }) {
@@ -65,8 +104,10 @@ export function NoCities({ children }: { children: string }) {
   );
 }
 
-export function CityRowHeading({ children }: { children: ReactNode }) {
-  return (
+export function CityRowHeading({ compact, children }: { compact: boolean; children: ReactNode }) {
+  return compact ? (
+    <h3 className="mb-2 flex flex-wrap items-center gap-x-2 px-1">{children}</h3>
+  ) : (
     <h3 className="mb-2 flex items-center gap-2 px-1">
       <MapPin aria-hidden="true" className="size-4 text-muted-foreground" />
       {children}
@@ -74,13 +115,31 @@ export function CityRowHeading({ children }: { children: ReactNode }) {
   );
 }
 
+/** The name and country, kept on one line in a compact card: the country is cut short first,
+ * then the name. */
+export function CityRowTitle({ compact, children }: { compact: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={
+        compact
+          ? "flex max-w-full min-w-0 items-center gap-2 whitespace-nowrap"
+          : "flex items-center gap-2"
+      }
+    >
+      {children}
+    </span>
+  );
+}
+
 /** The place's name, which opens its forecast in a dialog. */
 export function CityNameButton({
   label,
+  compact,
   onOpen,
   children,
 }: {
   label: string;
+  compact: boolean;
   onOpen: (button: HTMLButtonElement) => void;
   children: string;
 }) {
@@ -90,19 +149,41 @@ export function CityNameButton({
       aria-label={label}
       aria-haspopup="dialog"
       onClick={(event) => onOpen(event.currentTarget)}
-      className="rounded-sm text-sm font-semibold tracking-tight underline-offset-4 hover:underline focus-visible:underline"
+      className={cn(
+        "rounded-sm text-sm font-semibold tracking-tight underline-offset-4 hover:underline focus-visible:underline",
+        compact && "min-w-0 truncate",
+      )}
     >
       {children}
     </button>
   );
 }
 
-export function CityRowCountry({ children }: { children: string }) {
-  return <span className="text-xs font-normal text-muted-foreground">{children}</span>;
+export function CityRowCountry({ compact, children }: { compact: boolean; children: string }) {
+  return (
+    <span
+      className={cn(
+        "text-xs font-normal text-muted-foreground",
+        compact && "min-w-0 shrink-[999] truncate",
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
-export function CityRowDay({ children }: { children: string }) {
-  return <span className="ml-auto font-mono text-xs text-muted-foreground">{children}</span>;
+/** The place's day of the trip: at the heading's end, or on its own line in a compact card. */
+export function CityRowDay({ compact, children }: { compact: boolean; children: string }) {
+  return (
+    <span
+      className={cn(
+        "font-mono text-xs text-muted-foreground",
+        compact ? "basis-full truncate" : "ml-auto",
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 /** A native select, which phones show as their own picker, named by its wrapping label. */

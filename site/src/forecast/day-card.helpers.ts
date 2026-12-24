@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import { hourOfDay, shortDate, shortWeekday } from "@/i18n/format";
-import { conditionKind, weatherTags } from "@/weather/conditions";
+import { conditionKind, FREEZING_CODES, HAIL_CODES, weatherTags } from "@/weather/conditions";
 import {
   type ConditionText,
   chanceMark,
@@ -10,6 +10,7 @@ import {
   temperatureMark,
   temperatureRange,
 } from "@/weather/describe";
+import { strongWind } from "@/weather/highlights";
 import { PERIOD_HOURS } from "@/weather/open-meteo.helpers";
 import type { DayForecast } from "@/weather/types";
 
@@ -19,12 +20,22 @@ export type DayCardText = ConditionText &
 /** One day's card; `marks` are the ready labels of the hours picked out on it. */
 export function dayCardView(day: DayForecast, t: DayCardText, marks: string[] = []) {
   const shown = day.periods.length ? day.periods : day.hours;
+  const codes = day.periods.map((period) => period.code);
+  // Every hour, so a short burst of ice, hail or wind between the five periods still counts.
+  const watched = day.hours.length ? day.hours : day.periods;
+  const watchedCodes = watched.map((hour) => hour.code);
   return {
     weekday: shortWeekday(day.date),
     date: shortDate(day.date),
     marks,
     marked: marks.length > 0,
-    tags: weatherTags(day.periods.map((period) => period.code)),
+    tags: {
+      ...weatherTags(codes),
+      // Ice and hail share rain's, drizzle's and storms' icons, and the compact card leaves wind out.
+      ice: watchedCodes.some((code) => FREEZING_CODES.includes(code)),
+      hail: watchedCodes.some((code) => HAIL_CODES.includes(code)),
+      wind: watched.some((hour) => strongWind(hour) !== null),
+    },
     ...temperatureRange(
       shown.map((hour) => hour.temperature),
       t,

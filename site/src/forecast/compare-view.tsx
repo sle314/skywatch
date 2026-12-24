@@ -8,8 +8,10 @@ import {
   CityRowDay,
   CityRowHeading,
   CityRows,
+  CityRowTitle,
+  CompactToggle,
+  CompareActions,
   ComparePanel,
-  DayChoice,
   DayStepper,
   NoCities,
   RowNote,
@@ -21,7 +23,7 @@ import {
   StepperWeekday,
   VisitDaySelect,
 } from "@/forecast/compare-view.style";
-import { DayCard } from "@/forecast/day-card";
+import { CompactDayCard, DayCard } from "@/forecast/day-card";
 import { TownDialog } from "@/forecast/town-dialog";
 import { useCityDay, useCompareView } from "@/forecast/use-compare-view";
 import { Button } from "@/shared/ui/button";
@@ -70,7 +72,10 @@ export function CompareView({
         <NoCities>{t("noCities")}</NoCities>
       ) : (
         <>
-          <DayChoice>
+          <CompareActions>
+            <CompactToggle pressed={view.compact} onClick={view.toggleCompact}>
+              {t("compactView")}
+            </CompactToggle>
             {view.showDays ? (
               <Button size="sm" variant="outline" onClick={view.sameDay}>
                 {t("sameDay")}
@@ -80,14 +85,15 @@ export function CompareView({
                 {t("chooseDays")}
               </Button>
             )}
-          </DayChoice>
-          <CityRows>
+          </CompareActions>
+          <CityRows compact={view.compact}>
             {cities.map((city) => (
               <CityDay
                 key={city.id}
                 city={city}
                 date={view.current}
                 showDays={view.showDays}
+                compact={view.compact}
                 onDayChange={onDayChange}
                 onOpenTown={view.openTown}
                 onOpenDay={view.openDay}
@@ -110,6 +116,7 @@ function CityDay({
   city,
   date,
   showDays,
+  compact,
   onDayChange,
   onOpenTown,
   onOpenDay,
@@ -117,6 +124,7 @@ function CityDay({
   city: ListCity;
   date: string;
   showDays: boolean;
+  compact: boolean;
   onDayChange: (id: string, day: number) => void;
   onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void;
   onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void;
@@ -125,12 +133,14 @@ function CityDay({
   const view = useCityDay(city, date, showDays, onDayChange, onOpenTown, onOpenDay, t);
   return (
     <li>
-      <CityRowHeading>
-        <CityNameButton label={view.townLabel} onOpen={view.openTown}>
-          {city.name}
-        </CityNameButton>
-        <CityRowCountry>{city.country}</CityRowCountry>
-        {view.heading && <CityRowDay>{view.heading}</CityRowDay>}
+      <CityRowHeading compact={compact}>
+        <CityRowTitle compact={compact}>
+          <CityNameButton label={view.townLabel} compact={compact} onOpen={view.openTown}>
+            {city.name}
+          </CityNameButton>
+          <CityRowCountry compact={compact}>{city.country}</CityRowCountry>
+        </CityRowTitle>
+        {view.heading && <CityRowDay compact={compact}>{view.heading}</CityRowDay>}
       </CityRowHeading>
       {showDays && (
         <VisitDaySelect
@@ -168,7 +178,12 @@ function CityDay({
           <RowText>{view.beyond}</RowText>
         </RowNote>
       )}
-      {view.day && <DayCard day={view.day} openLabel={view.openLabel} onOpen={view.openDay} />}
+      {view.day &&
+        (compact ? (
+          <CompactDayCard day={view.day} openLabel={view.openLabel} onOpen={view.openDay} />
+        ) : (
+          <DayCard day={view.day} openLabel={view.openLabel} onOpen={view.openDay} />
+        ))}
     </li>
   );
 }
