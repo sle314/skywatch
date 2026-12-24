@@ -93,6 +93,26 @@ describe("highlightsStore", () => {
     expect(store.getSnapshot()).toEqual(["rain", "ice"]);
   });
 
+  it("tells of another tab's change, but not of this page's own", () => {
+    const storage = memoryStorage();
+    const events = new EventTarget();
+    const store = createHighlightsStore(() => storage, events);
+    const outside = vi.fn();
+    const stop = store.onOutsideChange(outside);
+    store.subscribe(() => {});
+    store.toggle("rain");
+    store.set(["fog"]);
+    expect(outside).not.toHaveBeenCalled();
+
+    storage.items.set(KEY, "rain,ice");
+    events.dispatchEvent(new Event("storage"));
+    expect(outside).toHaveBeenCalledExactlyOnceWith(["rain", "ice"]);
+    stop();
+    storage.items.set(KEY, "ice");
+    events.dispatchEvent(new Event("storage"));
+    expect(outside).toHaveBeenCalledOnce();
+  });
+
   it("keeps the change for the page when storage refuses it, and warns", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const storage = {

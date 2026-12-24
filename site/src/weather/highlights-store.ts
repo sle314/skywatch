@@ -13,6 +13,9 @@ export interface HighlightsStore {
   getServerSnapshot: () => readonly Highlight[];
   toggle: (type: Highlight) => void;
   set: (list: readonly Highlight[]) => void;
+  /** Calls `onChange` with the ticks whenever another tab changed them, and answers the call that
+   * stops it. */
+  onOutsideChange: (onChange: (ticked: readonly Highlight[]) => void) => () => void;
 }
 
 // One constant list: React compares snapshots by identity and re-renders on every new one.
@@ -27,6 +30,7 @@ export function createHighlightsStore(
   events: Pick<EventTarget, "addEventListener" | "removeEventListener"> | null,
 ): HighlightsStore {
   const listeners = new Set<() => void>();
+  const outsideListeners = new Set<(ticked: readonly Highlight[]) => void>();
   let loaded = false;
   // The stored text the copy was read from or written as, so a `storage` event that leaves it
   // unchanged keeps the same list.
@@ -56,7 +60,9 @@ export function createHighlightsStore(
     for (const listener of listeners) listener();
   };
   const reload = () => {
-    if (load()) notify();
+    if (!load()) return;
+    for (const listener of outsideListeners) listener(ticked);
+    notify();
   };
 
   const set = (list: readonly Highlight[]) => {
@@ -105,6 +111,12 @@ export function createHighlightsStore(
       );
     },
     set,
+    onOutsideChange(onChange) {
+      outsideListeners.add(onChange);
+      return () => {
+        outsideListeners.delete(onChange);
+      };
+    },
   };
 }
 

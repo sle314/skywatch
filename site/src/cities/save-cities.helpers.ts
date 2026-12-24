@@ -34,7 +34,10 @@ export interface SourceChoice {
 /** The list the trip was tied to (`from`): by its id, else the only one holding what it held
  * then, as a move into the account may store a list held here under another id, or find it there.
  * Two lists holding the same leave it unknown, so Update never replaces one the trip isn't from. */
-function sourceList(lists: SavedCityList[], from: TripList): SavedCityList | undefined {
+export function sourceList(
+  lists: SavedCityList[],
+  from: Pick<TripList, "id" | "stamp">,
+): SavedCityList | undefined {
   const byId = lists.find((list) => list.id === from.id);
   if (byId) return byId;
   const alike = lists.filter((list) => listStamp(list) === from.stamp);

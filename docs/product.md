@@ -67,7 +67,15 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   The list also keeps the route's settings (the places to pass, nights, hours, departure, later
   days' leaving times, spacing, the route chosen and the weather ticked), so Open as route brings
   the same trip back; settings too long to keep (past 16,000 characters) are left out, the dialog
-  saying so, and the towns are saved.
+  saying so, and the towns are saved. For a route opened from a list (Open as route) or saved
+  as one in this tab, the dialog also offers Update "name" between the same ends, as Compare's
+  Save does, for a list that keeps route settings (one without, its towns chosen by hand, is
+  only saved as new), saying "Opened from name" when it was: "No changes" until something
+  changed (said to a screen reader as why Update is off, as is a wait while the lists are read
+  or saved, and lists held in this browser), a warning and a confirm when the list was
+  changed elsewhere since, and, while the route still leaves on the date it opened with, the
+  list's own first day kept (a date beyond the forecast isn't replaced by the forecast's last
+  day) and its ticks kept until they are changed. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Route graph** (in the route view, behind Whole route in the row beside the routes, closed until
   opened; it says when the forecast is still loading or holds none of the trip's days): above the stops,
@@ -233,7 +241,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   (its departure moved into the forecast: past its end, to the last day it reaches at that time
   of day; once it has gone, before the next full hour, to the next time that time of day comes,
   tomorrow for a time earlier today) and its ticked weather ticked (a list saved with none
-  leaves the ticks alone); once its places or days were edited, it
+  leaves the ticks alone; one updated with none unticks them); once its places or days were edited, it
   opens from its places as below, keeping the places to pass it still holds, the hours, leaving
   times, spacing and the departure's time of day. A list without settings (saved from Compare, or
   before routes kept them) opens the route view from its first place to its last, with no place to pass

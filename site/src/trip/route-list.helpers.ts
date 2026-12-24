@@ -138,7 +138,7 @@ export function routeListDraft(
  * namesake found by search, with slightly other coordinates. */
 const SAME_TOWN_KM = 5;
 
-function sameTown(a: City, b: City): boolean {
+export function sameTown(a: City, b: City): boolean {
   if (a.latitude === b.latitude && a.longitude === b.longitude) return true;
   const sameName = a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
   return sameName && haversineKm(a, b) <= SAME_TOWN_KM;
@@ -305,9 +305,15 @@ function keptQuery(list: SavedCityList, route: ListRoute, now: Date): string | n
 export function listRouteOpening(
   list: SavedCityList,
   now: Date,
-): { href: string; highlights: Highlight[] | null } | null {
+): { href: string; start: string | null; highlights: Highlight[] | null } | null {
   const query = list.route ? keptQuery(list, list.route, now) : inferredQuery(list, now);
-  return query === null ? null : { href: `/?${query}`, highlights: list.route?.highlights ?? null };
+  if (query === null) return null;
+  const depart = new URLSearchParams(query).get("depart");
+  return {
+    href: `/?${query}`,
+    start: depart && depart !== "none" ? depart.slice(0, "YYYY-MM-DD".length) : null,
+    highlights: list.route?.highlights ?? null,
+  };
 }
 
 /** The route view's address for a saved list (`listRouteOpening`). */

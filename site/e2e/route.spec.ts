@@ -1708,7 +1708,8 @@ test("ticks the weather a saved route was ticked with", async ({ page }) => {
   await box(trip.highlight.fog).uncheck();
   // Saved with none ticked: opening it leaves the ticks alone.
   await page.getByRole("button", { name: trip.saveList }).click();
-  await saveDialog(page).getByLabel(messages.savedLists.name).fill("No ticks");
+  // Tied to the list just saved, the field is "Save as new" now.
+  await saveDialog(page).getByRole("textbox").fill("No ticks");
   await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
   await expect(saveDialog(page).getByText("Saved No ticks")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -1751,6 +1752,129 @@ test("opens a saved route edited since from its places, keeping what doesn't dep
   expect(address.get("depart")).toBe("2026-12-21T10:00");
   // Its days now end where the edited list's do: the day before Lisbon's ends at a night.
   expect(address.getAll("night").length).toBeGreaterThan(0);
+});
+
+test.describe("updating the list a route came from", () => {
+  const routeTrip = `${sharedTrip}&depart=2026-12-21T10%3A00&drive=8`;
+  const update = (page: Page) =>
+    saveDialog(page).getByRole("button", { name: "Update “Zagreb → Lisbon”" });
+
+  async function changeHours(page: Page, hours: string) {
+    // Exact: the Lists page, kept hidden, has its own "Edit …" buttons.
+    await page.getByRole("button", { name: trip.editTrip, exact: true }).click();
+    const settings = page.getByRole("region", { name: trip.settings });
+    await settings.getByRole("textbox", { name: "Hours driven on day 1" }).fill(hours);
+    await expect(page).toHaveURL(new RegExp(`drive=${hours}(&|$)`));
+  }
+
+  test("updates the list a route was opened from with its new settings", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+    await fakeRouteApi(page);
+    await page.goto(routeTrip);
+    await expect(routeCards(page)).toHaveCount(2);
+    await saveRoute(page);
+    await page.keyboard.press("Escape");
+    await openListAsRoute(page, "Zagreb → Lisbon");
+    await page.getByRole("button", { name: trip.saveList }).click();
+    await expect(saveDialog(page).getByText("Opened from Zagreb → Lisbon")).toBeVisible();
+    await expect(update(page)).toBeDisabled();
+    await expect(update(page)).toHaveAccessibleDescription(
+      "No changes since Zagreb → Lisbon was saved",
+    );
+    await page.keyboard.press("Escape");
+
+    await changeHours(page, "4");
+    await page.getByRole("button", { name: trip.saveList }).click();
+    await expect(update(page)).not.toHaveAttribute("aria-describedby");
+    await update(page).click();
+    await expect(saveDialog(page).getByText("Updated Zagreb → Lisbon")).toBeVisible();
+    await expect(update(page)).toBeDisabled();
+    // Turned off while it saved and after, the button keeps the focus.
+    await expect(update(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    const address = await openListAsRoute(page, "Zagreb → Lisbon");
+    expect(address.get("drive")).toBe("4");
+
+    // New trip forgets the list the route came from.
+    await openSettings(page);
+    await page.getByRole("button", { name: trip.newTrip }).click();
+    await page.goto(`${sharedTrip}&drive=6`);
+    await page.getByRole("button", { name: trip.saveList }).click();
+    await expect(saveDialog(page).getByLabel(messages.savedLists.name)).toHaveValue(
+      "Zagreb → Lisbon",
+    );
+    await expect(update(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // Nor is a link to other places opened in this tab the list's route, between the same ends.
+    await openListAsRoute(page, "Zagreb → Lisbon");
+    await page.goto(`${sharedTrip}&via=Oslo%2CNorway%2C59.91273%2C10.74609`);
+    await expect(routeCards(page)).toHaveCount(1);
+    await page.getByRole("button", { name: trip.saveList }).click();
+    const save = saveDialog(page).getByRole("button", { name: messages.savedLists.save });
+    await expect(save).toBeEnabled();
+    await expect(update(page)).toHaveCount(0);
+  });
+
+  test("offers to update a route's list just saved", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+    await fakeRouteApi(page);
+    await page.goto(routeTrip);
+    await expect(routeCards(page)).toHaveCount(2);
+    await saveRoute(page);
+    await page.keyboard.press("Escape");
+    await changeHours(page, "4");
+    await page.getByRole("button", { name: trip.saveList }).click();
+    await expect(update(page)).toBeEnabled();
+  });
+
+  test("says why a list deleted elsewhere can't be updated, focus kept", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+    await fakeRouteApi(page);
+    await page.goto(routeTrip);
+    await expect(routeCards(page)).toHaveCount(2);
+    await saveRoute(page);
+    await page.keyboard.press("Escape");
+    await changeHours(page, "4");
+    await page.getByRole("button", { name: trip.saveList }).click();
+    await expect(update(page)).toBeEnabled();
+    // As another tab deleting it would.
+    await page.evaluate(() => localStorage.setItem("weather-saved-city-lists", "[]"));
+    await update(page).click();
+    await expect(update(page)).toBeDisabled();
+    await expect(update(page)).toHaveAccessibleDescription(messages.lists.gone);
+    await expect(update(page)).toBeFocused();
+  });
+
+  test("asks before replacing a change made to the list since", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+    await fakeRouteApi(page);
+    await page.goto(routeTrip);
+    await expect(routeCards(page)).toHaveCount(2);
+    await saveRoute(page);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: messages.views.lists }).click();
+    await page.getByRole("button", { name: "Edit Zagreb → Lisbon" }).click();
+    const lisbonDay = page.getByRole("combobox", { name: "Visit Lisbon on", exact: true });
+    await lisbonDay.selectOption("4");
+    await page.getByRole("button", { name: messages.lists.saveChanges }).click();
+    await expect(page).toHaveURL(/\/lists$/);
+
+    await page.getByRole("link", { name: messages.views.route }).click();
+    await changeHours(page, "4");
+    await page.getByRole("button", { name: trip.saveList }).click();
+    await expect(
+      saveDialog(page).getByText("Zagreb → Lisbon was changed since you opened it"),
+    ).toBeVisible();
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await update(page).click();
+    await expect(saveDialog(page).getByText("Updated Zagreb → Lisbon")).toHaveCount(0);
+    page.once("dialog", (dialog) => dialog.accept());
+    await update(page).click();
+    await expect(saveDialog(page).getByText("Updated Zagreb → Lisbon")).toBeVisible();
+  });
 });
 
 test("spreads the drive over days, with a night on the way at the end of each", async ({

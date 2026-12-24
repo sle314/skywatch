@@ -1,9 +1,10 @@
-import { ListPlus, Save, XIcon } from "lucide-react";
+import { ListPlus, RefreshCw, Save, XIcon } from "lucide-react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { DialogClose, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/utils";
+import type { UpdateOff } from "@/trip/save-route-list.helpers";
 
 /** `disabled` as `aria-disabled`, so a press while the stops reload keeps focus. */
 export function SaveListTrigger({ disabled, children }: { disabled: boolean; children: string }) {
@@ -71,9 +72,23 @@ export function NameInput({
   return <Input id="route-list-name" value={value} onChange={onChange} maxLength={maxLength} />;
 }
 
-export function SaveButton({ disabled, children }: { disabled: boolean; children: string }) {
+/** Outlined beside an Update, which is then the main action. */
+export function SaveButton({
+  outline,
+  disabled,
+  children,
+}: {
+  outline: boolean;
+  disabled: boolean;
+  children: string;
+}) {
   return (
-    <Button type="submit" className="w-full" disabled={disabled}>
+    <Button
+      type="submit"
+      variant={outline ? "outline" : "default"}
+      className="w-full"
+      disabled={disabled}
+    >
       <Save aria-hidden="true" />
       {children}
     </Button>
@@ -106,5 +121,81 @@ export function OpenInCompareButton({
     <Button variant="outline" className="w-full" onClick={onClick}>
       {children}
     </Button>
+  );
+}
+
+export function SourceBlock({ children }: { children: ReactNode }) {
+  return <div className="space-y-2 rounded-lg border p-3">{children}</div>;
+}
+
+export function SourceName({ children }: { children: string }) {
+  return <p className="text-sm font-medium break-words">{children}</p>;
+}
+
+const OFF_NOTES: Record<UpdateOff, string> = {
+  lost: "route-list-lost",
+  unchanged: "route-list-unchanged",
+  held: "route-list-held",
+  busy: "route-list-busy",
+};
+
+/** `disabled` as `aria-disabled`, so focus stays on it while an update is saved, with no hover or
+ * press look then; described by the note on each reason it is off (`offBecause`). Its label
+ * wraps, as a long list name would overflow a phone. */
+export function UpdateButton({
+  disabled,
+  offBecause,
+  onClick,
+  children,
+}: {
+  disabled: boolean;
+  offBecause: readonly UpdateOff[];
+  onClick: () => void;
+  children: string;
+}) {
+  const notes = offBecause.map((reason) => OFF_NOTES[reason]).join(" ");
+  return (
+    <Button
+      className="h-auto min-h-8 w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      aria-disabled={disabled}
+      aria-describedby={notes || undefined}
+      onClick={onClick}
+    >
+      <RefreshCw aria-hidden="true" />
+      <span className="min-w-0 break-words">{children}</span>
+    </Button>
+  );
+}
+
+export function UnchangedNote({ children }: { children: string }) {
+  return (
+    <p id={OFF_NOTES.unchanged} className="text-xs text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+export function LostNote({ children }: { children: string }) {
+  return (
+    <p id={OFF_NOTES.lost} role="alert" className="text-sm text-destructive">
+      {children}
+    </p>
+  );
+}
+
+export function HeldNote({ children }: { children: string }) {
+  return (
+    <p id={OFF_NOTES.held} role="alert" className="text-sm text-destructive">
+      {children}
+    </p>
+  );
+}
+
+/** Heard only, as the wait is short and its look is the button's. */
+export function UpdateWaitsNote({ children }: { children: string }) {
+  return (
+    <p id={OFF_NOTES.busy} className="sr-only">
+      {children}
+    </p>
   );
 }

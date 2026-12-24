@@ -236,9 +236,11 @@
     "openedFrom": "Opened from {name}",
     "updateNamed": "Update “{name}”",
     "unchanged": "No changes since {name} was saved",
+    "updateWaits": "Update waits until your lists are read or saved.",
     "changedSince": "{name} was changed since you opened it",
     "confirmReplace": "Replace the changes made to {name} since you opened it?",
     "cantReach": "Can't reach the list these cities came from; your account can't be reached.",
+    "noLongerFits": "{name} no longer starts and ends where this route does, or no longer keeps a route's settings, so it can't be updated from here. Save the route as a new list instead.",
     "saveAsNew": "Save as a new list",
     "seeAll": "See all lists",
     "moveHint": "Lists still in this browser can be moved to your account on the Lists page."

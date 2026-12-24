@@ -1,5 +1,9 @@
 import { tabStorage } from "@/shared/page-storage";
+import { type RouteListTie, retie, saveTie } from "@/trip/route-list-tie";
 import { savePicked } from "@/trip/trip-storage";
+import { highlightsStore } from "@/weather/highlights-store";
+
+highlightsStore.onOutsideChange((ticked) => retie(tabStorage(), ticked));
 
 let openings = 0;
 const listeners = new Set<() => void>();
@@ -16,9 +20,11 @@ export const routeOpenings = {
   },
   count: () => openings,
   /** Before going to the trip's address: also forgets the places kept for a route page Next has
-   * dropped from memory, which would otherwise come back over it. */
-  open() {
+   * dropped from memory, which would otherwise come back over it, and ties the route to the list
+   * it opens (`tie`), for its Save dialog to update. */
+  open(tie: RouteListTie) {
     savePicked(tabStorage(), null);
+    saveTie(tabStorage(), tie);
     openings += 1;
     for (const onChange of listeners) onChange();
   },

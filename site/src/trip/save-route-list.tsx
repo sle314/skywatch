@@ -6,6 +6,8 @@ import { MAX_LIST_NAME } from "@/cities/list-validation";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
   CloseButton,
+  HeldNote,
+  LostNote,
   NameInput,
   NameLabel,
   Note,
@@ -14,7 +16,12 @@ import {
   SaveListDialog,
   SaveListForm,
   SaveListTrigger,
+  SourceBlock,
+  SourceName,
   StatusMessage,
+  UnchangedNote,
+  UpdateButton,
+  UpdateWaitsNote,
 } from "@/trip/save-route-list.style";
 import { useSaveRouteList } from "@/trip/use-save-route-list";
 
@@ -24,6 +31,7 @@ import { useSaveRouteList } from "@/trip/use-save-route-list";
 export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
   const t = useTranslations();
   const save = useSaveRouteList(draft, t);
+  const { notes, source } = save;
   return (
     <Dialog open={save.open} onOpenChange={save.openChange}>
       <SaveListTrigger disabled={!save.ready}>{t("trip.saveList")}</SaveListTrigger>
@@ -33,22 +41,41 @@ export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
           <DialogDescription>{t("trip.saveListDescription")}</DialogDescription>
         </DialogHeader>
         <CloseButton label={t("savedLists.close")} />
-        {save.kept.failed ? (
-          <StatusMessage failed>{save.kept.text}</StatusMessage>
+        {notes.kept.failed ? (
+          <StatusMessage failed>{notes.kept.text}</StatusMessage>
         ) : (
-          <Note>{save.kept.text}</Note>
+          <Note>{notes.kept.text}</Note>
         )}
-        {save.expired && <StatusMessage failed>{t("savedLists.signedOut")}</StatusMessage>}
+        {notes.expired && <StatusMessage failed>{t("savedLists.signedOut")}</StatusMessage>}
+        {notes.held && <HeldNote>{notes.held}</HeldNote>}
         {save.countsDays && <Note>{t("trip.saveListDays")}</Note>}
         {save.keepsSettings && <Note>{t("trip.saveListSettings")}</Note>}
         {save.settingsTooLong && <Note>{t("trip.saveListSettingsTooLong")}</Note>}
+        {source && (
+          <SourceBlock>
+            {source.openedFrom && <SourceName>{source.openedFrom}</SourceName>}
+            {source.changedSince && <StatusMessage failed>{source.changedSince}</StatusMessage>}
+            {save.lostNote && <LostNote>{save.lostNote}</LostNote>}
+            <UpdateButton
+              disabled={!save.canUpdate}
+              offBecause={save.updateOff}
+              onClick={save.update}
+            >
+              {source.updateLabel}
+            </UpdateButton>
+            {source.unchanged && <UnchangedNote>{source.unchanged}</UnchangedNote>}
+            {save.updateWaits && <UpdateWaitsNote>{save.updateWaits}</UpdateWaitsNote>}
+          </SourceBlock>
+        )}
         <SaveListForm onSubmit={save.save}>
-          <NameLabel>{t("savedLists.name")}</NameLabel>
+          <NameLabel>{save.nameLabel}</NameLabel>
           <NameInput value={save.name} maxLength={MAX_LIST_NAME} onChange={save.changeName} />
-          <SaveButton disabled={!save.canSave}>{t("savedLists.save")}</SaveButton>
+          <SaveButton outline={source !== null} disabled={!save.canSave}>
+            {t("savedLists.save")}
+          </SaveButton>
         </SaveListForm>
-        {save.status && (
-          <StatusMessage failed={save.status.failed}>{save.status.text}</StatusMessage>
+        {notes.status && (
+          <StatusMessage failed={notes.status.failed}>{notes.status.text}</StatusMessage>
         )}
         {save.saved && (
           <OpenInCompareButton onClick={save.openInCompare}>

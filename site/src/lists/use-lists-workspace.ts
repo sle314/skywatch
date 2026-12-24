@@ -8,6 +8,7 @@ import { editHref } from "@/lists/list-editor.helpers";
 import { type ListsPageText, listsPageView } from "@/lists/lists-workspace.helpers";
 import { tabStorage } from "@/shared/page-storage";
 import { listRouteOpening } from "@/trip/route-list.helpers";
+import { tieTo } from "@/trip/route-list-tie";
 import { routeOpenings } from "@/trip/route-opening";
 import { highlightsStore } from "@/weather/highlights-store";
 
@@ -39,8 +40,9 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
     openRoute: (list: SavedCityList) => {
       const opening = listRouteOpening(list, new Date());
       if (opening === null) return;
-      routeOpenings.open();
       if (opening.highlights) highlightsStore.set(opening.highlights);
+      const trip = opening.href.slice("/?".length);
+      routeOpenings.open(tieTo(list, opening.start, highlightsStore.getSnapshot(), trip));
       router.push(opening.href);
     },
     edit: (list: SavedCityList) => router.push(editHref(list.id)),

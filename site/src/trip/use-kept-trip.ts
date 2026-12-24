@@ -2,6 +2,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { holdsRoutes } from "@/routing/route-api";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
+import { keepTieFor, saveTie } from "@/trip/route-list-tie";
 import {
   clearTrip,
   holdUnsearched,
@@ -76,10 +77,15 @@ export function useKeptTrip() {
       scroll: false,
     });
   });
+  // Before the trip shown is kept below, which `keepTieFor` compares with.
+  const checkTie = useEffectEvent(() =>
+    keepTieFor(tabStorage(), inAddress ? tripQuery(address) : null),
+  );
   // On opening or an Activity re-show (effects re-run then), not on later address changes, so a
   // departure change after New trip can't pull in a trip another tab kept.
   useEffect(() => {
     dropped.current = null;
+    checkTie();
     restoreKept();
   }, []);
 
@@ -109,6 +115,7 @@ export function useKeptTrip() {
     forget: () => {
       dropped.current = shownTrip(restored, address) ?? searchParams.toString();
       clearTrip(tripStores());
+      saveTie(tabStorage(), null);
       setRestored(null);
       setWaiting(null);
       router.replace(pathname, { scroll: false });
