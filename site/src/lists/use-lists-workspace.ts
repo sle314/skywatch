@@ -7,8 +7,9 @@ import { draftIds, keepDraft } from "@/lists/list-drafts";
 import { editHref } from "@/lists/list-editor.helpers";
 import { type ListsPageText, listsPageView } from "@/lists/lists-workspace.helpers";
 import { tabStorage } from "@/shared/page-storage";
-import { listRouteHref } from "@/trip/route-list.helpers";
+import { listRouteOpening } from "@/trip/route-list.helpers";
 import { routeOpenings } from "@/trip/route-opening";
+import { highlightsStore } from "@/weather/highlights-store";
 
 export type ListsWorkspaceText = ListLibraryText & ListsPageText;
 
@@ -33,12 +34,14 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
       citiesStore.set(trip);
       router.push(href);
     },
-    /** Replaces the route view's trip, and any places picked there, with the list's. */
+    /** Replaces the route view's trip, and any places picked there, with the list's, ticking
+     * the weather it was saved with. */
     openRoute: (list: SavedCityList) => {
-      const href = listRouteHref(list, new Date());
-      if (href === null) return;
+      const opening = listRouteOpening(list, new Date());
+      if (opening === null) return;
       routeOpenings.open();
-      router.push(href);
+      if (opening.highlights) highlightsStore.set(opening.highlights);
+      router.push(opening.href);
     },
     edit: (list: SavedCityList) => router.push(editHref(list.id)),
     remove: async (list: SavedCityList) => {

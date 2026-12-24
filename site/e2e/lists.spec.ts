@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import { placesStamp } from "../src/cities/working-trip";
 import { fakeOpenMeteo, lisbon, oslo } from "./open-meteo";
 import { stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
@@ -536,4 +537,63 @@ test("reads the list again on Update, asking before replacing a change made sinc
   await update.click();
   await expect(save(page).getByText(lists.gone)).toBeVisible();
   expect(await storedLists(page)).toEqual([]);
+});
+
+test("opens a list saved before routes kept their settings as it always did", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  const lyon = { id: "lyon", name: "Lyon", country: "France", latitude: 45.76, longitude: 4.83 };
+  const old = {
+    id: "old",
+    name: "Old",
+    cities: [lisbon, { ...lyon, day: 1 }, { ...oslo, day: 2 }],
+    start: "2026-12-21",
+  };
+  await withLists(page, [old]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Open Old as a route" }).click();
+  await expect(page).toHaveURL(/\/\?from=Lisbon/);
+  const address = new URL(page.url()).searchParams;
+  expect(address.get("via")).toBeNull();
+  expect(address.get("drive")).toBeNull();
+  // Its first day, at the hour the route leaves by default, its days ending at nights.
+  expect(address.get("depart")).toBe("2026-12-21T10:00");
+  expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(["Lyon"]);
+});
+
+test("keeps a list's route settings through an update from Compare cities", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  const lyon = { id: "lyon", name: "Lyon", country: "France", latitude: 45.76, longitude: 4.83 };
+  const places = { cities: [lisbon, lyon, { ...oslo, day: 2 }], start: "2026-12-21" };
+  const address = new URLSearchParams({
+    from: "Lisbon,Portugal,38.71667,-9.13333",
+    to: "Oslo,Norway,59.91273,10.74609",
+    depart: "2026-12-21T10:00",
+    drive: "8",
+  }).toString();
+  const routed = {
+    id: "routed",
+    name: "Routed",
+    ...places,
+    route: { address, stamp: placesStamp(places) },
+  };
+  await withLists(page, [routed]);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Open Routed in Compare cities" }).click();
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-21$/);
+  await page
+    .locator("aside")
+    .filter({ visible: true })
+    .getByRole("button", { name: "Remove Lyon" })
+    .click();
+  await saveButton(page).click();
+  await save(page).getByRole("button", { name: "Update “Routed”" }).click();
+  await expect(save(page).getByText("Updated Routed")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await nav(page).getByRole("link", { name: messages.views.lists }).click();
+  await page.getByRole("button", { name: "Open Routed as a route" }).click();
+  await expect(page).toHaveURL(/\/\?from=Lisbon/);
+  expect(new URL(page.url()).searchParams.get("drive")).toBe("8");
 });

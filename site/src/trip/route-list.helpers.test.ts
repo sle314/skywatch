@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ListTooLongError, saveCityList } from "@/cities/city-lists";
-import { MAX_LIST_CITIES } from "@/cities/list-validation";
+import { checkedList, MAX_LIST_CITIES, type SavedCityList } from "@/cities/list-validation";
+import { placesStamp } from "@/cities/working-trip";
 import { laterDate } from "@/i18n/format";
 import {
   calendarDays,
@@ -8,14 +9,24 @@ import {
   listDeparture,
   listNights,
   listRouteHref,
+  listRouteOf,
+  listRouteOpening,
   listRoutePlaces,
   routeListCities,
   routeListDraft,
+  savedDeparture,
 } from "@/trip/route-list.helpers";
 import type { Stop } from "@/trip/stops";
 import { everyStopBetween } from "@/trip/stops.fixture";
 import { dayTimeline } from "@/trip/timeline";
-import { departureInWindow, departureWindow, parseTrip } from "@/trip/trip-url";
+import {
+  departureInstant,
+  departureInWindow,
+  departureWindow,
+  parseTrip,
+  type TripSettings,
+  tripQuery,
+} from "@/trip/trip-url";
 
 const zagreb = {
   id: "45.81444-15.97798",
@@ -487,5 +498,293 @@ describe("opening a list as a route", () => {
     const cities = [zagreb, { ...lisbon, day: 1 }];
     const far = routeOf(listRouteHref({ id: "l", name: "T", cities, start: "2027-02-01" }, now));
     expect(far.depart).toBe(depart);
+  });
+});
+
+describe("a route's settings in its list", () => {
+  const lyon = { id: "lyon", name: "Lyon", country: "France", latitude: 45.76, longitude: 4.83 };
+  const madrid = { id: "m", name: "Madrid", country: "Spain", latitude: 40.42, longitude: -3.7 };
+  const nice = { id: "n", name: "Nice", country: "France", latitude: 43.7, longitude: 7.27 };
+  // 09:20 in the tests' own time zone: the route would leave at 10:00 by default.
+  const now = new Date(2026, 11, 19, 9, 20);
+  const routeOf = (href: string | null) => {
+    expect(href?.startsWith("/?")).toBe(true);
+    return parseTrip(new URLSearchParams(href?.slice("/?".length)));
+  };
+  const legsOf = (nights: { place: { name: string }; leg: number }[]) =>
+    nights.map((night) => [night.place.name, night.leg]);
+
+  const shown: TripSettings = {
+    from: zagreb,
+    vias: [milan, lyon],
+    to: lisbon,
+    timed: true,
+    depart: null,
+    spacing: 75,
+    route: 1,
+    drive: [4, 8],
+    nights: [
+      { place: milan, leg: 0 },
+      { place: lyon, leg: 1 },
+      { place: madrid, leg: 2 },
+    ],
+    leaveAt: [null, "07:00"],
+  };
+  const departure = departureInstant("2026-12-21T08:00") ?? 0;
+  const cities = [zagreb, milan, { ...lyon, day: 1 }, { ...madrid, day: 2 }, { ...lisbon, day: 3 }];
+  const places = { start: "2026-12-21", cities };
+  const saved = (list: Omit<SavedCityList, "id" | "name"> = places): SavedCityList => {
+    const route = listRouteOf(shown, departure, ["rain", "fog"], list);
+    if (!route) throw new Error("no settings");
+    const checked = checkedList({ ...list, id: "l", name: "Trip", route });
+    if (!checked.ok || !checked.list.route) throw new Error("not a list");
+    return { ...checked.list, route: checked.list.route };
+  };
+
+  describe("listRouteOf", () => {
+    it("keeps the trip as shown, leaving at the departure used, stamped with the list's places", () => {
+      const route = listRouteOf(shown, departure, ["fog", "rain"], places);
+      expect(route?.stamp).toBe(placesStamp(places));
+      expect(route?.highlights).toEqual(["rain", "fog"]);
+      expect(route?.address).toBe(tripQuery({ ...shown, depart: "2026-12-21T08:00" }));
+    });
+
+    it("keeps an untimed trip untimed, and no ticks when none are", () => {
+      const route = listRouteOf(shown, null, [], places);
+      expect(new URLSearchParams(route?.address).get("depart")).toBe("none");
+      expect(route && "highlights" in route).toBe(false);
+    });
+
+    it("keeps the route chosen as it is handed, the one the towns came from", () => {
+      const route = listRouteOf({ ...shown, route: 0 }, departure, [], places);
+      expect(new URLSearchParams(route?.address).has("route")).toBe(false);
+    });
+
+    it("keeps no settings too long to keep", () => {
+      const far = { ...lisbon, name: "語".repeat(2000) };
+      expect(listRouteOf({ ...shown, to: far }, departure, [], places)).toBeNull();
+    });
+
+    it("is added to a route's list, as null when too long", () => {
+      const stops = [
+        stop("start", "start", "Zagreb", "HR", 0),
+        stop("end", "end", "Lisbon", "PT", 2),
+      ];
+      const routePlaces = { from: zagreb, vias: [], to: lisbon };
+      const timeline = dayTimeline(stops, []);
+      const keep = { shown: { ...shown, vias: [], nights: [] }, ticked: [] };
+      const draft = routeListDraft(stops, routePlaces, timeline, departure, undefined, [], keep);
+      expect(draft.route?.stamp).toBe(placesStamp(draft));
+      expect(routeListDraft(stops, routePlaces, timeline, departure).route).toBeUndefined();
+      const far = { ...lisbon, name: "語".repeat(2000) };
+      const tooLong = { ...keep, shown: { ...keep.shown, to: far } };
+      expect(
+        routeListDraft(stops, routePlaces, timeline, departure, undefined, [], tooLong).route,
+      ).toBeNull();
+    });
+  });
+
+  describe("savedDeparture", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("keeps a departure within the forecast", () => {
+      expect(savedDeparture("2026-12-21T08:00", now)).toBe("2026-12-21T08:00");
+    });
+
+    it("moves one past the forecast to the last day it reaches at that time of day", () => {
+      const window = departureWindow(now);
+      const moved = savedDeparture("2027-02-01T06:00", now);
+      expect(departureInWindow(moved, window)).toBe(true);
+      expect(moved.slice(11)).toBe("06:00");
+      expect(`${laterDate(moved.slice(0, 10), 1)}T06:00` > window.max).toBe(true);
+    });
+
+    it("moves one whose date has gone to the next time that time of day comes", () => {
+      expect(savedDeparture("2026-12-01T06:00", now)).toBe("2026-12-20T06:00");
+      expect(savedDeparture("2026-12-01T22:00", now)).toBe("2026-12-19T22:00");
+    });
+
+    it("moves one earlier today, or before the next full hour, to that time tomorrow", () => {
+      const evening = new Date(2026, 11, 19, 20, 0);
+      expect(savedDeparture("2026-12-19T08:00", evening)).toBe("2026-12-20T08:00");
+      expect(savedDeparture("2026-12-19T20:30", evening)).toBe("2026-12-20T20:30");
+      expect(savedDeparture("2026-12-19T21:00", evening)).toBe("2026-12-19T21:00");
+    });
+
+    it("moves one from yesterday evening west of Greenwich, where the forecast still holds it", () => {
+      vi.stubEnv("TZ", "America/New_York");
+      const morning = new Date(2026, 11, 19, 9, 20);
+      expect(departureInWindow("2026-12-18T20:00", departureWindow(morning))).toBe(true);
+      expect(savedDeparture("2026-12-18T20:00", morning)).toBe("2026-12-19T20:00");
+      expect(savedDeparture("2026-12-18T08:00", morning)).toBe("2026-12-20T08:00");
+    });
+  });
+
+  describe("opening a list whose places are as saved", () => {
+    it("gives back every setting", () => {
+      const trip = routeOf(listRouteHref(saved(), now));
+      expect(trip.vias.map((via) => via.name)).toEqual(["Milan", "Lyon"]);
+      expect(legsOf(trip.nights)).toEqual([
+        ["Milan", 0],
+        ["Lyon", 1],
+        ["Madrid", 2],
+      ]);
+      expect(trip).toMatchObject({
+        depart: "2026-12-21T08:00",
+        spacing: 75,
+        route: 1,
+        drive: [4, 8],
+        leaveAt: [null, "07:00"],
+      });
+    });
+
+    it("keeps an untimed route untimed", () => {
+      const route = listRouteOf(shown, null, [], { cities });
+      const list = { id: "l", name: "Trip", cities, ...(route ? { route } : {}) };
+      expect(routeOf(listRouteHref(list, now)).timed).toBe(false);
+    });
+
+    it("ticks the weather it kept, and leaves the ticks alone for a list that kept none", () => {
+      expect(listRouteOpening(saved(), now)?.highlights).toEqual(["rain", "fog"]);
+      const route = listRouteOf(shown, departure, [], places);
+      const plain = { ...places, id: "l", name: "Trip", ...(route ? { route } : {}) };
+      expect(listRouteOpening(plain, now)?.highlights).toBeNull();
+      expect(listRouteOpening({ id: "l", name: "Trip", cities }, now)?.highlights).toBeNull();
+    });
+
+    it("ticks nothing for a list updated with nothing ticked", () => {
+      const route = listRouteOf(shown, departure, [], places);
+      if (!route) throw new Error("no settings");
+      const unticked = { ...places, id: "l", name: "Trip", route: { ...route, highlights: [] } };
+      expect(listRouteOpening(unticked, now)?.highlights).toEqual([]);
+    });
+  });
+
+  describe("opening a list edited since its route was saved", () => {
+    it("takes its places and days, the places to pass it still holds and the other settings", () => {
+      const list = {
+        ...saved(),
+        cities: [zagreb, milan, { ...madrid, day: 1 }, { ...lisbon, day: 2 }],
+      };
+      const trip = routeOf(listRouteHref(list, now));
+      expect(trip.vias.map((via) => via.name)).toEqual(["Milan"]);
+      expect(legsOf(trip.nights)).toEqual([
+        ["Milan", 0],
+        ["Madrid", 1],
+      ]);
+      expect(trip).toMatchObject({
+        depart: "2026-12-21T08:00",
+        spacing: 75,
+        route: 0,
+        drive: [4, 8],
+        leaveAt: [null, "07:00"],
+      });
+    });
+
+    it("puts a night after the second place to pass still held on the leg after it", () => {
+      const edited = [
+        zagreb,
+        milan,
+        { ...nice, day: 0 },
+        { ...lyon, day: 1 },
+        { ...madrid, day: 2 },
+      ];
+      const list = { ...saved(), cities: [...edited, { ...lisbon, day: 3 }] };
+      const trip = routeOf(listRouteHref(list, now));
+      expect(trip.vias.map((via) => via.name)).toEqual(["Milan", "Lyon"]);
+      expect(legsOf(trip.nights)).toEqual([
+        ["Nice", 1],
+        ["Lyon", 1],
+        ["Madrid", 2],
+      ]);
+    });
+
+    it("takes the fallback when only the first day changed, leaving on the new day", () => {
+      const trip = routeOf(listRouteHref({ ...saved(), start: "2026-12-22" }, now));
+      expect(trip.route).toBe(0);
+      expect(trip.depart).toBe("2026-12-22T08:00");
+    });
+
+    it("moves the departure into the forecast as a saved one is", () => {
+      const window = departureWindow(now);
+      const lastDay = window.max.slice(0, 10);
+      const late = { ...shown, vias: [] };
+      const route = listRouteOf(late, departureInstant("2026-12-21T23:30") ?? 0, [], places);
+      if (!route) throw new Error("no settings");
+      const edited = { id: "l", name: "T", cities: [zagreb, { ...lisbon, day: 1 }], route };
+      const atEnd = routeOf(listRouteHref({ ...edited, start: lastDay }, now)).depart;
+      expect(departureInWindow(atEnd, window)).toBe(true);
+      expect(atEnd?.slice(11)).toBe("23:30");
+      const gone = routeOf(listRouteHref({ ...edited, start: "2026-12-01" }, now)).depart;
+      expect(gone).toBe("2026-12-19T23:30");
+    });
+
+    it("opens an untimed route timed once the list was given a first day", () => {
+      const route = listRouteOf(shown, null, [], { cities });
+      const untimed = { id: "l", name: "Trip", cities, ...(route ? { route } : {}) };
+      expect(routeOf(listRouteHref({ ...untimed, start: "2026-12-22" }, now))).toMatchObject({
+        timed: true,
+        depart: "2026-12-22T10:00",
+      });
+      const edited = { ...untimed, cities: [zagreb, milan, { ...lisbon, day: 1 }] };
+      expect(routeOf(listRouteHref(edited, now)).timed).toBe(false);
+    });
+
+    it("guesses a round trip's turn when none of its places to pass is held", () => {
+      const loop = [zagreb, { ...lyon, day: 1 }, { ...zagreb, id: "z~2", day: 2 }];
+      const trip = routeOf(listRouteHref({ ...saved(), cities: loop }, now));
+      expect(trip.vias.map((via) => via.name)).toEqual(["Lyon"]);
+    });
+  });
+
+  describe("opening a list without settings", () => {
+    it("opens as lists always have", () => {
+      const lists = [
+        { id: "1", name: "Straight", cities: [zagreb, milan, lisbon] },
+        {
+          id: "2",
+          name: "Days",
+          cities: [zagreb, milan, { ...lyon, day: 1 }, { ...lisbon, day: 2 }],
+        },
+        {
+          id: "3",
+          name: "Round",
+          cities: [
+            zagreb,
+            milan,
+            { ...lyon, day: 1 },
+            { ...milan, id: "m~2", day: 1 },
+            { ...zagreb, id: "z~2", day: 2 },
+          ],
+        },
+        {
+          id: "4",
+          name: "Late",
+          cities: [zagreb, { ...milan, day: 1 }, { ...lisbon, day: 1 }],
+          start: "2026-12-19",
+        },
+        {
+          id: "5",
+          name: "Past",
+          cities: [zagreb, { ...lyon, day: 1 }, { ...lisbon, day: 2 }],
+          start: "2026-12-01",
+        },
+        {
+          id: "6",
+          name: "Ahead",
+          cities: [zagreb, { ...lyon, day: 1 }, { ...lisbon, day: 2 }],
+          start: "2026-12-23",
+        },
+      ];
+      // Recorded from the code before lists kept their route's settings.
+      expect(lists.map((list) => listRouteHref(list, now))).toEqual([
+        "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333",
+        "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333&night=Milan%2CItaly%2C45.46%2C9.19&night=Lyon%2CFrance%2C45.76%2C4.83",
+        "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&via=Lyon%2CFrance%2C45.76%2C4.83&to=Zagreb%2CCroatia%2C45.81444%2C15.97798&night=Milan%2CItaly%2C45.46%2C9.19&night=Milan%2CItaly%2C45.46%2C9.19%2C2",
+        "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333",
+        "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333&night=Lyon%2CFrance%2C45.76%2C4.83",
+        "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333&depart=2026-12-23T10%3A00&night=Lyon%2CFrance%2C45.76%2C4.83",
+      ]);
+    });
   });
 });

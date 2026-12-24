@@ -40,6 +40,8 @@ export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
         )}
         {save.expired && <StatusMessage failed>{t("savedLists.signedOut")}</StatusMessage>}
         {save.countsDays && <Note>{t("trip.saveListDays")}</Note>}
+        {save.keepsSettings && <Note>{t("trip.saveListSettings")}</Note>}
+        {save.settingsTooLong && <Note>{t("trip.saveListSettingsTooLong")}</Note>}
         <SaveListForm onSubmit={save.save}>
           <NameLabel>{t("savedLists.name")}</NameLabel>
           <NameInput value={save.name} maxLength={MAX_LIST_NAME} onChange={save.changeName} />

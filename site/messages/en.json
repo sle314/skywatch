@@ -456,6 +456,8 @@
     "saveListTitle": "Save the route as a city list",
     "saveListDescription": "The towns along the way, in order, become a list you can open in Compare cities. Km marks are left out.",
     "saveListDays": "Each place is set to the day you reach it, counted from the departure date.",
+    "saveListSettings": "It keeps the route's settings too: hours, nights, leaving times, places to pass and the weather ticked.",
+    "saveListSettingsTooLong": "This route's settings are too long to keep; the towns are saved.",
     "openInCompare": "Open in Compare cities",
     "graph": "Rain and temperature on the way",
     "wholeRoute": "Whole route",

@@ -522,6 +522,19 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
             timed ? departure : null,
             timeZone,
             leaveAt,
+            {
+              // The values the list's towns and days come from: the address's spacing and
+              // departure, the hours, nights and leaving times as shown, the route found.
+              shown: {
+                ...settings,
+                ...addressPlaces,
+                drive: shownDrive,
+                nights,
+                leaveAt,
+                route: selected,
+              },
+              ticked,
+            },
           )
         : null,
     },

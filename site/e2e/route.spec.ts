@@ -1625,53 +1625,132 @@ test("opens a route saved 12 days ahead on its departure date", async ({ page })
   await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Fri, Jan 1/ })).toBeVisible();
 });
 
-test("opens a saved route's list as a route, its days ending where the list's days do", async ({
-  page,
-}) => {
+/** The place each day section's night is at, in order. */
+async function nightNames(page: Page) {
+  const lines = await stopsRegion(page)
+    .getByText(/^Night in /)
+    .allTextContents();
+  return lines.map((line) => line.replace(/^Night in (.+?)(?: · leaves .*)?$/, "$1"));
+}
+
+async function openListAsRoute(page: Page, name: string) {
+  await page.getByRole("link", { name: messages.views.lists }).click();
+  await page.getByRole("button", { name: `Open ${name} as a route` }).click();
+  await expect(page).toHaveURL(/\/\?from=/);
+  return new URL(page.url()).searchParams;
+}
+
+test("opens a saved route's list as the same route", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
-  await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00&drive=8`);
-  await expect(daySections(page)).toHaveCount(4);
-  const nightOf = async (index: number) => {
-    const line =
-      (await daySections(page)
-        .nth(index)
-        .getByText(/^Night in /)
-        .textContent()) ?? "";
-    return line.replace(/^Night in (.+?)(?: · leaves .*)?$/, "$1");
-  };
-  const nights = [await nightOf(0), await nightOf(1), await nightOf(2)];
-  await saveRoute(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00&drive=8&leave=%2C07%3A00&spacing=75`);
+  await expect(summaryLine(page)).toContainText("a town every 75 km");
+  const nights = await nightNames(page);
+  expect(nights.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: trip.saveList }).click();
+  await expect(saveDialog(page).getByText(trip.saveListSettings)).toBeVisible();
+  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await expect(saveDialog(page).getByText("Saved Zagreb → Lisbon")).toBeVisible();
   await page.keyboard.press("Escape");
   // A destination picked but not searched is replaced too, though the list ends at Lisbon again.
   await openSettings(page);
   await page.getByRole("button", { name: "Clear Lisbon" }).click();
   await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
 
-  await page.getByRole("link", { name: messages.views.lists }).click();
-  await page.getByRole("button", { name: "Open Zagreb → Lisbon as a route" }).click();
-  await expect(page).toHaveURL(/\/\?from=Zagreb/);
-  const address = new URL(page.url()).searchParams;
+  const address = await openListAsRoute(page, "Zagreb → Lisbon");
   expect(address.get("to")).toMatch(/^Lisbon,/);
   expect(address.get("via")).toBeNull();
-  // Its first day, at the hour the route leaves by default; no hours, so the nights split it.
   expect(address.get("depart")).toBe("2026-12-21T10:00");
-  expect(address.get("drive")).toBeNull();
-  expect(address.getAll("night").map((night) => night.split(",")[0])).toEqual(nights);
-  await expect(daySections(page)).toHaveCount(4);
+  expect(address.get("drive")).toBe("8");
+  expect(address.get("leave")).toBe(",07:00");
+  expect(address.get("spacing")).toBe("75");
   // The trip opened folds once found, though the form was open over the same places.
   await expect(summaryLine(page)).toHaveText(
-    "Zagreb → Lisbon · Mon, Dec 21, 10:00 · 3 nights chosen, otherwise non-stop · a town every 50 km",
+    "Zagreb → Lisbon · Mon, Dec 21, 10:00 · 8 h a day · a town every 75 km",
   );
+  expect(await nightNames(page)).toEqual(nights);
   const settings = await openSettings(page);
   await expect(settings.getByText("Lisbon, Portugal")).toBeVisible();
   await expect(settings.getByText("Oslo, Norway")).toHaveCount(0);
-  expect([await nightOf(0), await nightOf(1), await nightOf(2)]).toEqual(nights);
-  await expect(
-    daySections(page)
-      .nth(3)
-      .getByText(/^Night in /),
-  ).toHaveCount(0);
+});
+
+test("keeps the places a saved route passes, and its nights after them", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(
+    `${sharedTrip}&depart=2026-12-21T10%3A00&via=Oslo%2CNorway%2C59.91273%2C10.74609&via=Lyon%2CFrance%2C45.74846%2C4.84671`,
+  );
+  await expect(routeCards(page)).toHaveCount(1);
+  // A night near the end: past both places to pass, on the third stretch.
+  await page.getByRole("button", { name: moon }).last().click();
+  await expect(page).toHaveURL(/night=[^&]*%2C3(&|$)/);
+  const nights = new URL(page.url()).searchParams.getAll("night");
+  await saveRoute(page);
+  await page.keyboard.press("Escape");
+  await page.goto("/compare");
+
+  const address = await openListAsRoute(page, "Zagreb → Lisbon");
+  expect(address.getAll("via").map((via) => via.split(",")[0])).toEqual(["Oslo", "Lyon"]);
+  expect(address.getAll("night")).toEqual(nights);
+});
+
+test("ticks the weather a saved route was ticked with", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
+  const highlights = page.getByRole("group", { name: trip.highlightLegend, exact: true });
+  const box = (name: string) => highlights.getByRole("checkbox", { name, exact: true });
+  await box(trip.highlight.rain).check();
+  await box(trip.highlight.fog).check();
+  await saveRoute(page);
+  await page.keyboard.press("Escape");
+  await box(trip.highlight.rain).uncheck();
+  await box(trip.highlight.fog).uncheck();
+  // Saved with none ticked: opening it leaves the ticks alone.
+  await page.getByRole("button", { name: trip.saveList }).click();
+  await saveDialog(page).getByLabel(messages.savedLists.name).fill("No ticks");
+  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await expect(saveDialog(page).getByText("Saved No ticks")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await openListAsRoute(page, "Zagreb → Lisbon");
+  await expect(box(trip.highlight.rain)).toBeChecked();
+  await expect(box(trip.highlight.fog)).toBeChecked();
+  await box(trip.highlight.fog).uncheck();
+  await openListAsRoute(page, "No ticks");
+  await expect(box(trip.highlight.rain)).toBeChecked();
+  await expect(box(trip.highlight.fog)).not.toBeChecked();
+});
+
+test("opens a saved route edited since from its places, keeping what doesn't depend on them", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(
+    `${sharedTrip}&depart=2026-12-21T10%3A00&drive=8&via=Oslo%2CNorway%2C59.91273%2C10.74609`,
+  );
+  await expect(routeCards(page)).toHaveCount(1);
+  await saveRoute(page);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("link", { name: messages.views.lists }).click();
+  await page.getByRole("button", { name: "Edit Zagreb → Lisbon" }).click();
+  const lisbonDay = page.getByRole("combobox", { name: "Visit Lisbon on", exact: true });
+  await expect(lisbonDay).toHaveValue("3");
+  await lisbonDay.selectOption("4");
+  await page.getByRole("button", { name: messages.lists.saveChanges }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+
+  await page.getByRole("button", { name: "Open Zagreb → Lisbon as a route" }).click();
+  await expect(page).toHaveURL(/\/\?from=Zagreb/);
+  const address = new URL(page.url()).searchParams;
+  expect(address.getAll("via").map((via) => via.split(",")[0])).toEqual(["Oslo"]);
+  expect(address.get("drive")).toBe("8");
+  expect(address.get("route")).toBeNull();
+  expect(address.get("depart")).toBe("2026-12-21T10:00");
+  // Its days now end where the edited list's do: the day before Lisbon's ends at a night.
+  expect(address.getAll("night").length).toBeGreaterThan(0);
 });
 
 test("spreads the drive over days, with a night on the way at the end of each", async ({

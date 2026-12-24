@@ -36,6 +36,8 @@ export function useSaveRouteList(draft: CityListDraft | null, t: SaveRouteListTe
       setOpen(next);
     },
     countsDays: draft?.start !== undefined,
+    keepsSettings: Boolean(draft?.route),
+    settingsTooLong: draft?.route === null,
     kept: keptNote(place, checkTimedOut, t),
     expired,
     name,
