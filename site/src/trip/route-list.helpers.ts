@@ -124,16 +124,31 @@ export function listRoutePlaces(cities: ListCity[]): Places | null {
   return via ? { from, vias: [via], to } : null;
 }
 
+/** Where each place to pass (`vias`) stands in `cities`, each found at its spot after the one
+ * before; none when one isn't found, as counting the rest would put every later night a leg
+ * early. */
+function viaIndexes(cities: ListCity[], vias: City[]): number[] {
+  const found: number[] = [];
+  for (const via of vias) {
+    const from = (found.at(-1) ?? -1) + 1;
+    const index = cities.findIndex((city, at) => at >= from && sameStoredSpot(city, via));
+    if (index < 0) return [];
+    found.push(index);
+  }
+  return found;
+}
+
 /** The nights a list's days stand for, the inverse of `routeListCities`: the last place (in the
- * list's order) of each day but its final one, in the list's order, those after the stop on the
- * way (`via`, one of `cities`) on leg 1, the way back. A place at the start or the destination, or met
- * again on the same way, ends no day of its own, so it is left out. */
-export function listNights(cities: ListCity[], via: City | null = null): TripNight[] {
+ * list's order) of each day but its final one, in the list's order, each on the leg after as many
+ * places to pass (`vias`) as come before it, so a night at one is on the leg
+ * that reaches it. A place at the start or the destination, or met again on the same leg, ends no
+ * day of its own, so it is left out. */
+export function listNights(cities: ListCity[], vias: City[] = []): TripNight[] {
   const start = cities[0];
   const end = cities.at(-1);
   if (!start || !end) return [];
   const final = lastDay(cities);
-  const turn = via ? cities.indexOf(via) : -1;
+  const turns = viaIndexes(cities, vias);
   const lastOfDay = new Map<number, number>();
   cities.forEach((city, index) => {
     lastOfDay.set(city.day ?? 0, index);
@@ -143,7 +158,7 @@ export function listNights(cities: ListCity[], via: City | null = null): TripNig
     const day = city.day ?? 0;
     if (day === final || lastOfDay.get(day) !== index) continue;
     if (sameTown(city, start) || sameTown(city, end)) continue;
-    const leg = turn >= 0 && index > turn ? 1 : 0;
+    const leg = turns.filter((turn) => turn < index).length;
     if (nights.some((night) => night.leg === leg && sameTown(night.place, city))) continue;
     nights.push({ place: city, leg });
   }
@@ -173,7 +188,7 @@ export function listRouteHref(list: SavedCityList, now: Date): string | null {
     ...parseTrip(new URLSearchParams()),
     ...places,
     depart: listDeparture(list.start, now),
-    nights: listNights(list.cities, places.vias[0] ?? null),
+    nights: listNights(list.cities, places.vias),
   });
   return `/?${query}`;
 }

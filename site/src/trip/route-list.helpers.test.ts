@@ -367,7 +367,7 @@ describe("opening a list as a route", () => {
 
     it("keeps a night at the place it turns back at, on the way out", () => {
       const cities = [zagreb, milan, lyon, again(milan, 1), again(zagreb, 2)];
-      expect(nightsOf(listNights(cities, lyon))).toEqual([
+      expect(nightsOf(listNights(cities, [lyon]))).toEqual([
         ["Lyon", 0],
         ["Milan", 1],
       ]);
@@ -386,6 +386,79 @@ describe("opening a list as a route", () => {
       const cities = [zagreb, again(zagreb, 1)];
       expect(listRoutePlaces(cities)).toBeNull();
       expect(listRouteHref({ id: "l", name: "Home", cities }, now)).toBeNull();
+    });
+  });
+
+  describe("through several places to pass", () => {
+    const town = (name: string, latitude: number, longitude: number, day = 0) => ({
+      id: name,
+      name,
+      country: "",
+      latitude,
+      longitude,
+      ...(day > 0 ? { day } : {}),
+    });
+    const legsOf = (nights: { place: { name: string }; leg: number }[]) =>
+      nights.map((night) => [night.place.name, night.leg]);
+
+    it("puts a night after each place to pass on the leg after it", () => {
+      const first = town("Ljubljana", 46.05, 14.51);
+      const second = town("Nice", 43.7, 7.27, 1);
+      const third = town("Barcelona", 41.39, 2.17, 2);
+      const cities = [
+        zagreb,
+        first,
+        town("Verona", 45.44, 10.99),
+        second,
+        town("Montpellier", 43.61, 3.88, 1),
+        third,
+        town("Zaragoza", 41.65, -0.89, 2),
+        { ...lisbon, day: 3 },
+      ];
+      expect(legsOf(listNights(cities, [first, second, third]))).toEqual([
+        ["Verona", 1],
+        ["Montpellier", 2],
+        ["Zaragoza", 3],
+      ]);
+    });
+
+    it("keeps a night at a place to pass on the leg that reaches it", () => {
+      const nice = town("Nice", 43.7, 7.27, 1);
+      const lyonDay2 = { ...lyon, day: 2 };
+      const cities = [zagreb, milan, nice, lyonDay2, { ...lisbon, day: 2 }];
+      expect(legsOf(listNights(cities, [milan, nice, lyonDay2]))).toEqual([
+        ["Milan", 0],
+        ["Nice", 1],
+      ]);
+    });
+
+    it("gives a place met on two legs a night on each", () => {
+      const turn = { ...lyon, day: 1 };
+      const cities = [
+        zagreb,
+        milan,
+        turn,
+        { ...milan, id: "milan~2", day: 2 },
+        { ...zagreb, id: "z~2", day: 3 },
+      ];
+      expect(legsOf(listNights(cities, [turn]))).toEqual([
+        ["Milan", 0],
+        ["Lyon", 0],
+        ["Milan", 1],
+      ]);
+    });
+
+    it("finds a place to pass by its spot, not as the list's own entry", () => {
+      const cities = [zagreb, lyon, { ...madrid, day: 0 }, { ...lisbon, day: 1 }];
+      expect(legsOf(listNights(cities, [{ ...lyon }]))).toEqual([["Madrid", 1]]);
+    });
+
+    it("counts no leg when a place to pass isn't held, or is held before the one before", () => {
+      const cities = [zagreb, lyon, { ...madrid, day: 0 }, { ...lisbon, day: 1 }];
+      expect(legsOf(listNights(cities, [town("Nice", 43.7, 7.27), lyon]))).toEqual([["Madrid", 0]]);
+      const lyonDay1 = { ...lyon, day: 1 };
+      const late = [zagreb, milan, lyonDay1, { ...lisbon, day: 1 }];
+      expect(legsOf(listNights(late, [lyonDay1, milan]))).toEqual([["Milan", 0]]);
     });
   });
 
