@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { freeName, listContent, mergeLists } from "@/accounts/merge-lists";
 import { checked } from "@/cities/checked-list.fixture";
 import type { SavedCityList } from "@/cities/list-validation";
-import { MAX_LIST_NAME } from "@/cities/list-validation";
+import { MAX_LIST_NAME, readList, storedList } from "@/cities/list-validation";
 
 const lisbon = { id: "1", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };
 const oslo = { id: "2", name: "Oslo", country: "Norway", latitude: 59.9, longitude: 10.7 };
@@ -87,7 +87,7 @@ describe("mergeLists", () => {
     const first = merge([trip], edited);
     if (first.moved) throw new Error("moved");
     expect(first.list).toMatchObject({ id: "new", name: "Trip (2)" });
-    expect(merge([trip, first.list], edited)).toEqual({ moved: true });
+    expect(merge([trip, storedList(first.list, undefined)], edited)).toEqual({ moved: true });
   });
 
   it("counts a list another id already holds, under any name, as moved", () => {
@@ -98,7 +98,7 @@ describe("mergeLists", () => {
     const first = merge([{ ...other, name: "Trip" }], trip);
     if (first.moved) throw new Error("moved");
     expect(first.list.name).toBe("Trip (2)");
-    const account = [{ ...other, name: "Trip" }, first.list];
+    const account = [{ ...other, name: "Trip" }, storedList(first.list, undefined)];
     expect(merge(account, trip)).toEqual({ moved: true });
   });
 });
@@ -124,5 +124,37 @@ describe("freeName", () => {
 
   it("leaves a free name alone", () => {
     expect(freeName([other], "Trip")).toBe("Trip");
+  });
+});
+
+const route = {
+  address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+  stamp: "abc",
+  highlights: ["rain" as const],
+};
+
+describe("a list's content with route settings", () => {
+  it("reads as it always did for a list without them", () => {
+    expect(listContent(trip)).toBe(
+      '["2027-03-28",[["1","Lisbon","Portugal",38.7,-9.1,0],["2","Oslo","Norway",59.9,10.7,2]]]',
+    );
+    expect(listContent({ ...trip, route: null })).toBe(listContent(trip));
+  });
+
+  it("tells two lists apart that differ only in their settings", () => {
+    expect(listContent({ ...trip, route })).not.toBe(listContent(trip));
+    expect(listContent({ ...trip, route })).not.toBe(
+      listContent({ ...trip, route: { ...route, highlights: [] } }),
+    );
+    const { highlights: _, ...unticked } = route;
+    expect(listContent({ ...trip, route: unticked })).not.toBe(
+      listContent({ ...trip, route: { ...route, highlights: [] } }),
+    );
+    expect(merge([trip], { ...trip, route })).toMatchObject({ moved: false });
+  });
+
+  it("moves a list whose stored settings no longer read without them, never refused", () => {
+    const read = readList({ ...trip, route: { ...route, address: "to=x" } });
+    expect(merge([], read)).toEqual({ moved: false, list: trip });
   });
 });

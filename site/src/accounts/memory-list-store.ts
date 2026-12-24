@@ -1,6 +1,6 @@
 import type { ListStore, ListsResult } from "@/accounts/list-store";
 import type { SavedCityList } from "@/cities/list-validation";
-import { checkedList, MAX_LISTS, nameKey } from "@/cities/list-validation";
+import { checkedList, MAX_LISTS, nameKey, storedList } from "@/cities/list-validation";
 
 /** An in-memory `ListStore` for tests, which can be made unreachable to test that path. */
 export interface MemoryListStore extends ListStore {
@@ -32,8 +32,11 @@ export function memoryListStore(): MemoryListStore {
       if (unavailable) return UNAVAILABLE;
       const checked = checkedList(input);
       if (!checked.ok) return { ok: false, error: "invalid" };
-      const { list } = checked;
       const lists = listsOf(owner);
+      const list = storedList(
+        checked.list,
+        lists.find((entry) => entry.id === checked.list.id)?.route,
+      );
       const key = nameKey(list.name);
       if (lists.some((entry) => entry.id !== list.id && nameKey(entry.name) === key)) {
         return { ok: false, error: "duplicate" };

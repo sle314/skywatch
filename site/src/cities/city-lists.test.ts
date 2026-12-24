@@ -20,6 +20,7 @@ import {
 } from "@/cities/city-lists";
 import type { ListCity } from "@/cities/list-validation";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
+import { updateDraft } from "@/cities/saved-lists.helpers";
 import type { City } from "@/weather/types";
 
 const cities: City[] = ["London", "Paris", "Rome"].map((name, i) => ({
@@ -360,5 +361,60 @@ describe("saved lists", () => {
   it("reports storage failures", () => {
     storage.full = true;
     expect(() => saveCityList(storage, { name: "Trip", cities })).toThrow("Full");
+  });
+});
+
+const route = {
+  address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+  stamp: "abc",
+  highlights: ["rain" as const],
+};
+
+describe("a saved list's route settings", () => {
+  let storage: ReturnType<typeof memoryStorage>;
+  beforeEach(() => {
+    storage = memoryStorage();
+  });
+
+  it("are stored with the list and read back", () => {
+    saveCityList(storage, { name: "Trip", cities, route }, "t");
+    expect(loadSavedCityLists(storage)?.[0]?.route).toEqual(route);
+  });
+
+  it("stay through an update built by updateDraft", () => {
+    const [saved] = saveCityList(storage, { name: "Trip", cities, route }, "t");
+    if (!saved) throw new Error("not saved");
+    saveCityList(storage, updateDraft(saved, reverseCities(cities)), "t");
+    expect(loadSavedCityLists(storage)?.[0]).toMatchObject({
+      cities: reverseCities(cities),
+      route,
+    });
+  });
+
+  it("stay through an update that doesn't mention them, or sets them to undefined", () => {
+    saveCityList(storage, { name: "Trip", cities, route }, "t");
+    saveCityList(storage, { name: "Trip", cities: [london] }, "t");
+    expect(loadSavedCityLists(storage)?.[0]?.route).toEqual(route);
+    saveCityList(storage, { name: "Trip", cities: [london], route: undefined }, "t");
+    expect(loadSavedCityLists(storage)?.[0]?.route).toEqual(route);
+  });
+
+  it("stay as stored through an update that doesn't mention them, when this version can't read them", () => {
+    const newer = { ...route, address: "", from: "a newer version" };
+    const entry = { id: "t", name: "Trip", cities, route: newer };
+    storage.setItem("weather-saved-city-lists", JSON.stringify([entry]));
+    expect(loadSavedCityLists(storage)?.[0]?.route).toBeUndefined();
+    const [list] = saveCityList(storage, { name: "Trip", cities: [london] }, "t");
+    expect(list && "route" in list).toBe(false);
+    const stored = JSON.parse(storage.items.get("weather-saved-city-lists") ?? "[]");
+    expect(stored).toEqual([{ id: "t", name: "Trip", cities: [london], route: newer }]);
+  });
+
+  it("are cleared by null, leaving no key behind", () => {
+    saveCityList(storage, { name: "Trip", cities, route }, "t");
+    const [list] = saveCityList(storage, { name: "Trip", cities, route: null }, "t");
+    expect(list && "route" in list).toBe(false);
+    expect(storage.items.get("weather-saved-city-lists")).not.toContain("route");
+    expect(loadSavedCityLists(storage)?.[0]?.route).toBeUndefined();
   });
 });

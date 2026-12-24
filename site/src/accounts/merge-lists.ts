@@ -1,4 +1,4 @@
-import type { CheckedList, SavedCityList } from "@/cities/list-validation";
+import type { CheckedList, SavedCityList, WrittenList } from "@/cities/list-validation";
 import { checkedList, MAX_LIST_NAME, nameKey } from "@/cities/list-validation";
 
 /** What moving a browser list into an account takes: nothing, as the account has it already,
@@ -6,9 +6,11 @@ import { checkedList, MAX_LIST_NAME, nameKey } from "@/cities/list-validation";
 export type MergeStep = { moved: true } | { moved: false; list: CheckedList };
 
 /** What a list holds beyond its id and name, in a form two copies can be compared by: a
- * database may give the places' fields back in another order, and day 0 back as no day. */
-export function listContent(list: Pick<SavedCityList, "start" | "cities">): string {
-  return JSON.stringify([
+ * database may give the places' fields back in another order, and day 0 back as no day. The
+ * route settings are added only when there are some, so a list without them reads as it always
+ * did, and stamps stored from it still match. */
+export function listContent(list: Pick<WrittenList, "start" | "cities" | "route">): string {
+  const content = [
     list.start ?? null,
     list.cities.map((city) => [
       city.id,
@@ -18,7 +20,10 @@ export function listContent(list: Pick<SavedCityList, "start" | "cities">): stri
       city.longitude,
       city.day ?? 0,
     ]),
-  ]);
+  ];
+  const { route } = list;
+  if (!route) return JSON.stringify(content);
+  return JSON.stringify([...content, [route.address, route.stamp, route.highlights ?? null]]);
 }
 
 /** `name`, or the first of "name (2)", "name (3)"… no list in `lists` has (in any case), cut

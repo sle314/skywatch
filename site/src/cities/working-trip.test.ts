@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   listStamp,
   loadedTrip,
+  placesStamp,
   steppedTrip,
   tripOf,
   tripSavedAs,
@@ -142,5 +143,24 @@ describe("tripSavedAs", () => {
 
   it("is null when the cities changed meanwhile", () => {
     expect(tripSavedAs({ cities: [lisbon] }, saved)).toBeNull();
+  });
+});
+
+const route = {
+  address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+  stamp: "abc",
+  highlights: ["rain" as const],
+};
+
+describe("stamps and route settings", () => {
+  it("keep a list's stamp without settings as it always was", () => {
+    expect(listStamp(list)).toBe("1sc85yo");
+  });
+
+  it("stamp a list's places apart from its settings", () => {
+    const routed = { ...list, route };
+    expect(placesStamp(routed)).toBe(listStamp(list));
+    expect(listStamp(routed)).not.toBe(listStamp(list));
+    expect(placesStamp({ ...list, start: "2026-12-26" })).not.toBe(placesStamp(list));
   });
 });

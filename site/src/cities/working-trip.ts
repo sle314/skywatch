@@ -1,6 +1,6 @@
 import { listContent } from "@/accounts/merge-lists";
 import { clearDays, hasDays, setCityDay } from "@/cities/city-lists";
-import type { ListCity, SavedCityList } from "@/cities/list-validation";
+import type { ListCity, SavedCityList, WrittenList } from "@/cities/list-validation";
 
 /** The saved list the cities were opened from or last saved as, and its `stamp` as it was
  * stored then, which tells whether it changed since. */
@@ -27,7 +27,7 @@ export interface WorkingTrip {
 
 /** A short hash of what a list holds beyond its name (`listContent`), so the working trip can
  * tell whether the list it came from changed without keeping a copy of it. */
-export function listStamp(list: Pick<SavedCityList, "start" | "cities">): string {
+export function listStamp(list: Pick<WrittenList, "start" | "cities" | "route">): string {
   // FNV-1a, 32 bits: no security rests on it, only telling two versions of a list apart.
   let hash = 0x811c9dc5;
   for (const char of listContent(list)) {
@@ -36,6 +36,11 @@ export function listStamp(list: Pick<SavedCityList, "start" | "cities">): string
   }
   return hash.toString(36);
 }
+
+/** The stamp of a list's first day, places and days alone, which its route settings keep to tell
+ * whether they still fit it: `listStamp` also hashes the settings, and so the stamp inside them. */
+export const placesStamp = (list: Pick<SavedCityList, "start" | "cities">): string =>
+  listStamp({ start: list.start, cities: list.cities });
 
 /** The trip of `cities` starting on `start`, which only a trip with days keeps, from the saved
  * `list`, which an empty trip drops. */

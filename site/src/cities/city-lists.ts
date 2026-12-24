@@ -10,19 +10,24 @@ import {
   readCity,
   readList,
   type SavedCityList,
+  storedList,
+  type WrittenList,
 } from "@/cities/list-validation";
 import type { TripList } from "@/cities/working-trip";
 import { isRecord, parseJson } from "@/shared/json";
+import type { ListRoute } from "@/trip/list-route";
 import type { City } from "@/weather/types";
 
 /** The parts of `localStorage` used here, so tests can hand in a fake. */
 export type CityStorage = Pick<Storage, "getItem" | "setItem">;
 
-/** What is saved as a list: its name, places and first day. */
+/** What is saved as a list: its name, places and first day, and the route settings it keeps
+ * (`null` clears those stored; left out, they stay). */
 export interface CityListDraft {
   name: string;
   cities: ListCity[];
   start?: string;
+  route?: ListRoute | null;
 }
 
 export const CITIES_KEY = "weather-cities";
@@ -117,10 +122,22 @@ function listsToChange(storage: CityStorage): { entries: unknown[]; lists: Saved
 const hasId = (entry: unknown, id: string) => isRecord(entry) && entry.id === id;
 
 /** `entries` with the one with `id` replaced by `list`, or `list` added at the end. */
-function withList<T>(entries: T[], list: SavedCityList): (T | SavedCityList)[] {
+function withList<T, L extends { id: string }>(entries: T[], list: L): (T | L)[] {
   return entries.some((entry) => hasId(entry, list.id))
     ? entries.map((entry) => (hasId(entry, list.id) ? list : entry))
     : [...entries, list];
+}
+
+/** `list` as written over its stored `entry`: a write that doesn't mention the route settings
+ * keeps the stored ones as stored, even ones this version can't read (from a newer version),
+ * which reading has dropped from `list`. */
+function overEntry(
+  list: SavedCityList,
+  written: WrittenList,
+  entry: unknown,
+): SavedCityList | (Omit<SavedCityList, "route"> & { route: unknown }) {
+  if (written.route !== undefined || !isRecord(entry) || entry.route === undefined) return list;
+  return { ...list, route: entry.route };
 }
 
 /** Whether another list has `list`'s name: by `nameKey` for a new list; for an update only by
@@ -143,17 +160,22 @@ function nameTaken(lists: SavedCityList[], list: SavedCityList, typed: string): 
  * `SavedListsUnreadableError`, or the browser's error when it refuses. */
 export function saveCityList(
   storage: CityStorage,
-  { name, cities, start }: CityListDraft,
+  { name, cities, start, route }: CityListDraft,
   id: string = crypto.randomUUID(),
 ): SavedCityList[] {
-  const checked = checkedList({ id, name, cities, start });
+  const checked = checkedList({ id, name, cities, start, route });
   if (!checked.ok) {
     throw checked.problem === "tooLong" ? new ListTooLongError() : new InvalidListError();
   }
-  const { list } = checked;
   const { entries, lists } = listsToChange(storage);
+  const list = storedList(checked.list, lists.find((entry) => entry.id === id)?.route);
   if (nameTaken(lists, list, name)) throw new DuplicateListNameError();
-  storage.setItem(LISTS_KEY, JSON.stringify(withList(entries, list)));
+  const stored = overEntry(
+    list,
+    checked.list,
+    entries.find((entry) => hasId(entry, id)),
+  );
+  storage.setItem(LISTS_KEY, JSON.stringify(withList(entries, stored)));
   return withList(lists, list);
 }
 

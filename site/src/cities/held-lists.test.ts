@@ -92,3 +92,41 @@ describe("held lists", () => {
     expect(heldLists(storage, "toString")).toEqual([]);
   });
 });
+
+const route = {
+  address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+  stamp: "abc",
+};
+
+describe("a held list's route settings", () => {
+  it("are kept with it", () => {
+    const storage = memoryStorage();
+    const routed = checked({ id: "r", name: "Routed", cities: [lisbon], route });
+    holdList(storage, "account-a", routed);
+    expect(heldLists(storage, "account-a")).toEqual([routed]);
+  });
+
+  it("stay as stored on the lists a change leaves, when this version can't read them", () => {
+    const storage = memoryStorage();
+    const newer = { ...route, address: "" };
+    const entry = { id: "r", name: "Routed", cities: [lisbon], route: newer };
+    storage.setItem(KEY, JSON.stringify({ "account-a": [entry] }));
+    expect(heldLists(storage, "account-a")).toEqual([
+      { id: "r", name: "Routed", cities: [lisbon] },
+    ]);
+    holdList(storage, "account-a", trip);
+    expect(JSON.parse(storage.getItem(KEY) ?? "{}")).toEqual({ "account-a": [entry, trip] });
+  });
+
+  it("set to null are stored as none", () => {
+    const storage = memoryStorage();
+    holdList(
+      storage,
+      "account-a",
+      checked({ id: "r", name: "Routed", cities: [lisbon], route: null }),
+    );
+    expect(heldLists(storage, "account-a")).toEqual([
+      { id: "r", name: "Routed", cities: [lisbon] },
+    ]);
+  });
+});

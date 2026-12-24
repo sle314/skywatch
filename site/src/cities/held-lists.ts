@@ -5,6 +5,7 @@ import {
   nameKey,
   readList,
   type SavedCityList,
+  storedList,
 } from "@/cities/list-validation";
 import { isRecord, parseJson } from "@/shared/json";
 
@@ -37,10 +38,15 @@ function readStore(storage: CityStorage): HeldStore {
   return {};
 }
 
-function listsIn(store: HeldStore, account: string): SavedCityList[] {
+/** The readable lists held for `account`, each beside its entry as stored. */
+function heldEntries(store: HeldStore, account: string) {
   const entries = Object.hasOwn(store, account) ? store[account] : [];
-  return Array.isArray(entries) ? entries.filter(isSavedList).map(readList) : [];
+  if (!Array.isArray(entries)) return [];
+  return entries.filter(isSavedList).map((entry) => ({ entry, list: readList(entry) }));
 }
+
+const listsIn = (store: HeldStore, account: string): SavedCityList[] =>
+  heldEntries(store, account).map(({ list }) => list);
 
 /** The lists held here for `account` (its fingerprint). */
 export function heldLists(storage: CityStorage, account: string): SavedCityList[] {
@@ -53,11 +59,15 @@ function changeHeld(
   change: (lists: SavedCityList[]) => SavedCityList[],
 ): SavedCityList[] {
   const store = readStore(storage);
-  const lists = change(listsIn(store, account));
+  const held = heldEntries(store, account);
+  const lists = change(held.map(({ list }) => list));
+  // A list the change left as it was is written back as stored, so settings reading dropped (from
+  // a newer version) stay.
+  const kept = lists.map((list) => held.find((each) => each.list === list)?.entry ?? list);
   const others = Object.fromEntries(Object.entries(store).filter(([key]) => key !== account));
   storage.setItem(
     HELD_KEY,
-    JSON.stringify(lists.length > 0 ? { ...others, [account]: lists } : others),
+    JSON.stringify(kept.length > 0 ? { ...others, [account]: kept } : others),
   );
   return lists;
 }
@@ -74,7 +84,7 @@ export function holdList(
     if (lists.some((held) => nameKey(held.name) === nameKey(list.name))) {
       throw new DuplicateListNameError();
     }
-    return [...lists, list];
+    return [...lists, storedList(list, undefined)];
   });
 }
 

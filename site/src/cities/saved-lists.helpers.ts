@@ -26,15 +26,25 @@ export function savedListsView(lists: SavedCityList[], t: SavedListsText) {
 
 /** The list to save, with the trip's first day when it has one, so loading it shows the same
  * days again. */
-export function listDraft(name: string, cities: ListCity[], start?: string): CityListDraft {
+export function listDraft(
+  name: string,
+  cities: ListCity[],
+  start?: string,
+): Omit<CityListDraft, "route"> {
   return start ? { name, cities, start } : { name, cities };
 }
 
 /** The draft that updates `list`. Without days the trip keeps no first day of its own, so the
  * list keeps the date it was saved with (a route reached within its departure day), which is
- * the day it opens on. */
-export const updateDraft = (list: SavedCityList, cities: ListCity[], start?: string) =>
-  listDraft(list.name, cities, start ?? (hasDays(cities) ? undefined : list.start));
+ * the day it opens on. It leaves the route settings out, so the stored ones stay, even when
+ * another tab or a newer version wrote them after this list was read. */
+export function updateDraft(
+  list: SavedCityList,
+  cities: ListCity[],
+  start?: string,
+): CityListDraft {
+  return listDraft(list.name, cities, start ?? (hasDays(cities) ? undefined : list.start));
+}
 
 export type ListErrorText = Translate<
   | "savedLists.duplicate"

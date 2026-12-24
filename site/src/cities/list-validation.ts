@@ -1,4 +1,5 @@
 import { isRecord } from "@/shared/json";
+import { checkedRoute, type ListRoute, readRoute } from "@/trip/list-route";
 import type { City } from "@/weather/types";
 
 /** A place in a list, with the day of the trip it is visited on: 0 (or absent) is the first. */
@@ -10,7 +11,13 @@ export interface SavedCityList {
   cities: ListCity[];
   /** The date of the trip's first day, `YYYY-MM-DD`, when the list has days. */
   start?: string;
+  /** The route settings it was saved with from the route view. */
+  route?: ListRoute;
 }
+
+/** A list as a save writes it: `route: null` clears the settings the stored list kept, while a
+ * list without `route` leaves them as they are. */
+export type WrittenList = Omit<SavedCityList, "route"> & { route?: ListRoute | null };
 
 export const MAX_LIST_NAME = 80;
 /** The last day a place can be set to, counted from 0; a slow trip can run past the forecast. */
@@ -30,7 +37,7 @@ export type ListProblem = "invalid" | "tooLong";
 declare const checked: unique symbol;
 /** A list `checkedList` passed, to show which lists are meant for a store. A hint, not a
  * guarantee: a spread copy (`{ ...list, name }`) keeps the brand, so every store checks again. */
-export type CheckedList = SavedCityList & { readonly [checked]: true };
+export type CheckedList = WrittenList & { readonly [checked]: true };
 
 export type ListCheck = { ok: true; list: CheckedList } | { ok: false; problem: ListProblem };
 
@@ -93,11 +100,23 @@ export function isSavedList(value: unknown): value is SavedCityList {
   );
 }
 
-/** A list read back, its bad days and bad first day dropped. */
+/** A list read back, its bad days, bad first day and settings no save would take dropped. */
 export function readList(list: SavedCityList): SavedCityList {
-  const { start, ...rest } = list;
+  const { start, route, ...rest } = list;
   const read = { ...rest, cities: list.cities.map(readCity) };
-  return isIsoDate(start) ? { ...read, start } : read;
+  const dated = isIsoDate(start) ? { ...read, start } : read;
+  const settings = readRoute(route);
+  return settings ? { ...dated, route: settings } : dated;
+}
+
+/** The list a store keeps for the written `list`: its settings cleared by `null`, and those
+ * already `stored` kept when it doesn't mention any. */
+export function storedList(
+  { route, ...list }: WrittenList,
+  stored: ListRoute | undefined,
+): SavedCityList {
+  const settings = route === undefined ? stored : (route ?? undefined);
+  return settings ? { ...list, route: settings } : list;
 }
 
 /** A surrogate not paired with its other half: with the `u` flag a pair reads as one code point,
@@ -128,12 +147,19 @@ function writtenCity(city: City & { day?: unknown }): ListCity {
   return readCity({ id, name, country, latitude, longitude, day });
 }
 
+/** The settings a list is written with: kept, cleared (`null`) or not mentioned (`undefined`, as
+ * a key set to undefined means nothing either); false when they can't be written. */
+function writtenRoute(route: unknown): ListRoute | null | undefined | false {
+  if (route === undefined || route === null) return route;
+  return checkedRoute(route) ?? false;
+}
+
 /** `value` as a list to write, within every limit, or why it can't be one. Older lists are
  * read with `isSavedList` alone, so one past a limit set later is never hidden. */
 export function checkedList(value: unknown): ListCheck {
   const invalid = { ok: false, problem: "invalid" } as const;
   if (!isRecord(value)) return invalid;
-  const { id, name, cities, start } = value;
+  const { id, name, cities, start, route } = value;
   if (!isListId(id)) return invalid;
   const trimmed = typeof name === "string" ? validName(name.normalize("NFC")) : null;
   if (trimmed === null || !writable(trimmed, MAX_LIST_NAME)) return invalid;
@@ -142,7 +168,10 @@ export function checkedList(value: unknown): ListCheck {
   if (cities.length > MAX_LIST_CITIES) return { ok: false, problem: "tooLong" };
   if (!cities.every(isWritableCity)) return invalid;
   if (start !== undefined && !isIsoDate(start)) return invalid;
+  const settings = writtenRoute(route);
+  if (settings === false) return invalid;
   const list = { id, name: trimmed, cities: cities.map(writtenCity) };
-  const written: SavedCityList = isIsoDate(start) ? { ...list, start } : list;
+  const dated: WrittenList = isIsoDate(start) ? { ...list, start } : list;
+  const written = settings === undefined ? dated : { ...dated, route: settings };
   return { ok: true, list: written as CheckedList };
 }

@@ -10,6 +10,8 @@ import {
   MAX_LIST_NAME,
   MAX_PLACE_TEXT,
   nameKey,
+  readList,
+  storedList,
 } from "@/cities/list-validation";
 
 const oslo = { id: "59.9-10.7", name: "Oslo", country: "Norway", latitude: 59.9, longitude: 10.7 };
@@ -152,5 +154,42 @@ describe("isListId", () => {
     for (const id of ["", "x".repeat(MAX_LIST_ID + 1), "a\0", "\uD800", 5]) {
       expect(isListId(id)).toBe(false);
     }
+  });
+});
+
+const route = {
+  address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+  stamp: "abc",
+  highlights: ["rain" as const],
+};
+
+describe("a list's route settings", () => {
+  it("are kept when they can be written, and make the list invalid when not", () => {
+    expect(checkedList({ ...trip, route })).toEqual({ ok: true, list: { ...trip, route } });
+    expect(problem({ ...trip, route: { ...route, stamp: "" } })).toBe("invalid");
+    expect(problem({ ...trip, route: "settings" })).toBe("invalid");
+  });
+
+  it("keep null, which clears them, and leave out a key set to undefined", () => {
+    expect(checkedList({ ...trip, route: null })).toEqual({
+      ok: true,
+      list: { ...trip, route: null },
+    });
+    const left = checkedList({ ...trip, route: undefined });
+    expect(left.ok && "route" in left.list).toBe(false);
+  });
+
+  it("are dropped on reading when no save would take them, never the list", () => {
+    expect(readList({ ...trip, route })).toEqual({ ...trip, route });
+    expect(readList({ ...trip, route: { ...route, address: "to=x" } })).toEqual(trip);
+    expect(isSavedList({ ...trip, route: "settings" })).toBe(true);
+  });
+
+  it("are stored as written: cleared by null, kept from the stored list when not mentioned", () => {
+    const other = { ...route, stamp: "def" };
+    expect(storedList({ ...trip, route: null }, route)).toEqual(trip);
+    expect(storedList(trip, route)).toEqual({ ...trip, route });
+    expect(storedList({ ...trip, route: other }, route)).toEqual({ ...trip, route: other });
+    expect(storedList(trip, undefined)).toEqual(trip);
   });
 });

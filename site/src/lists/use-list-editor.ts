@@ -39,6 +39,7 @@ import {
   LISTS_PAGE,
   mayWrite,
   placeAfterRemoving,
+  sentDraft,
 } from "@/lists/list-editor.helpers";
 import { pickerOpener } from "@/shared/open-picker";
 import { tabStorage } from "@/shared/page-storage";
@@ -168,7 +169,7 @@ export function useListEditor(
       if (!mayWrite(editor, await library.reread(), id)) return;
       const saving = editedDraft(editor.draft);
       const saved = await library.change(
-        () => listSource.update(saving, id),
+        () => listSource.update(sentDraft(saving), id),
         () => t("savedLists.updated", { name: saving.name }),
       );
       if (!saved) return;

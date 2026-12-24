@@ -177,3 +177,24 @@ describe("saveChoice", () => {
     expect(saveChoice(read(renamed), trip, t).source?.changedSince).toBeNull();
   });
 });
+
+describe("saveChoice with route settings", () => {
+  const route = { address: "from=a&to=b", stamp: "abc" };
+  const routed = { ...list, route };
+
+  it("updates the list leaving its stored settings as they are", () => {
+    const changed = tripWithCities(opened(routed), [lisbon], {
+      shown: "2026-12-21",
+      compare: true,
+    });
+    const source = saveChoice(read(routed), changed, t).source;
+    expect(source?.canUpdate).toBe(true);
+    expect(source && "route" in source.draft).toBe(false);
+  });
+
+  it("has nothing to update right after opening a list with settings", () => {
+    expect(saveChoice(read(routed), opened(routed), t).source?.unchanged).toBe(
+      "savedLists.unchanged Trip",
+    );
+  });
+});

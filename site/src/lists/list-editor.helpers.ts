@@ -27,8 +27,14 @@ export function placeAfterRemoving(ids: string[], removed: string): string | nul
 }
 
 /** A saved list as the editor's draft: what Save changes writes, without its id. */
-export function draftOf({ name, cities, start }: SavedCityList | CityListDraft): CityListDraft {
-  return start ? { name, cities, start } : { name, cities };
+export function draftOf({
+  name,
+  cities,
+  start,
+  route,
+}: SavedCityList | CityListDraft): CityListDraft {
+  const draft = start ? { name, cities, start } : { name, cities };
+  return route === undefined ? draft : { ...draft, route };
 }
 
 /** Whether two drafts hold the same name and content. */
@@ -101,6 +107,13 @@ export const editorOnSave = (
 export function editedDraft(draft: CityListDraft): CityListDraft {
   const name = validName(draft.name) ?? draft.name;
   return draftOf({ ...draft, name, start: isIsoDate(draft.start) ? draft.start : undefined });
+}
+
+/** The draft as Save changes sends it: without the route settings, which the editor never
+ * changes, so settings stored since (by another tab, or a newer version) stay. The draft keeps
+ * them only to tell such a change apart. */
+export function sentDraft({ name, cities, start }: CityListDraft): CityListDraft {
+  return start ? { name, cities, start } : { name, cities };
 }
 
 /** Whether the draft differs from the stored `list`: by its places and first day, or by its name,

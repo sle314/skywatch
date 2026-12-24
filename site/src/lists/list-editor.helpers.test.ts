@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LIST_CITIES } from "@/cities/list-validation";
+import { checkedList, MAX_LIST_CITIES, readList } from "@/cities/list-validation";
 import {
   dayChoices,
   draftOf,
@@ -16,6 +16,7 @@ import {
   isEditing,
   mayWrite,
   placeAfterRemoving,
+  sentDraft,
 } from "@/lists/list-editor.helpers";
 
 const t = (key: string, values?: Record<string, string | number>) =>
@@ -312,5 +313,30 @@ describe("placeAfterRemoving", () => {
     expect(placeAfterRemoving(["a", "b", "c"], "c")).toBe("b");
     expect(placeAfterRemoving(["a"], "a")).toBeNull();
     expect(placeAfterRemoving(["a"], "x")).toBeNull();
+  });
+});
+
+describe("an edited list's route settings", () => {
+  const route = {
+    address: "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13",
+    stamp: "abc",
+  };
+  const routed = { ...list, route };
+
+  it("are kept in the draft, which reads as unedited", () => {
+    expect(draftOf(routed).route).toBe(route);
+    expect("route" in draftOf(list)).toBe(false);
+    expect(isEdited(freshDraft(routed))).toBe(false);
+    expect(isDirty(draftOf(routed), routed)).toBe(false);
+  });
+
+  it("are left out of what Save changes sends, so the stored ones stay", () => {
+    const sent = sentDraft(draftOf({ ...routed, start: "2026-12-21" }));
+    expect(sent).toEqual({ name: list.name, cities: list.cities, start: "2026-12-21" });
+  });
+
+  it("make a list read back without them a list the editor saves", () => {
+    const read = readList({ ...list, route: { ...route, address: "to=x" } });
+    expect(checkedList({ ...draftOf(read), id: "l" }).ok).toBe(true);
   });
 });

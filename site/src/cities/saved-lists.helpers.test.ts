@@ -315,3 +315,21 @@ describe("whileBusy", () => {
     expect(states).toEqual([true, false, true, false]);
   });
 });
+
+describe("drafts and route settings", () => {
+  const lisbonCity = {
+    id: "a",
+    name: "Lisbon",
+    country: "Portugal",
+    latitude: 38.7,
+    longitude: -9.1,
+  };
+  const route = { address: "from=a&to=b", stamp: "abc" };
+  const saved = { id: "l", name: "Trip", cities: [lisbonCity], route };
+
+  it("leave the stored settings to stay, and put none into a new list", () => {
+    expect("route" in updateDraft(saved, [lisbonCity])).toBe(false);
+    expect("route" in updateDraft({ id: "l", name: "Trip", cities: [lisbonCity] }, [])).toBe(false);
+    expect("route" in listDraft("Trip", [lisbonCity])).toBe(false);
+  });
+});
