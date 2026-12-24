@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { SHUT_GRACE_MS } from "../src/shared/open-picker";
 import { allForecastDays, routePlacesPerRequest } from "../src/weather/open-meteo.helpers";
-import { expect, test } from "./csp";
+import { expect, flushAndClose, test } from "./csp";
 import { clearThenRain, fakeOpenMeteo, lisbon, withCities } from "./open-meteo";
 import { type PickerSupport, stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
@@ -881,7 +881,7 @@ test.describe("highlights", () => {
       highlightGroup(other).getByRole("checkbox", { name: trip.highlight.rain, exact: true }),
     ).toBeChecked();
     await expectRainHighlighted(other);
-    await other.close();
+    await flushAndClose(other);
 
     await rain.uncheck();
     await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(0);

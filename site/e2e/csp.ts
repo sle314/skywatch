@@ -1,4 +1,4 @@
-import { type BrowserContext, test as base, expect } from "@playwright/test";
+import { type BrowserContext, test as base, expect, type Page } from "@playwright/test";
 
 const BINDING = "__recordCspViolation";
 
@@ -19,10 +19,41 @@ export async function watchCspViolations(context: BrowserContext, violations: st
 
 /** Waits until every open page of `context` has reported the violations its last action caused:
  * the browser fires the event in a later task, and the report reaches the test asynchronously.
- * A message channel queues a task even under a test's paused fake clock, which setTimeout won't. */
+ * A message channel queues a task even under a test's paused fake clock, which setTimeout won't.
+ * Best-effort: a violation the browser reports more than a task later can slip past. */
 export async function flushCspViolations(context: BrowserContext) {
-  const openPages = context.pages().filter((page) => !page.isClosed());
-  await Promise.all(openPages.map((page) => page.evaluate(nextTask)));
+  await flushPages(context.pages());
+}
+
+/** Closes a page or context a test opened, once its violations are in: closed, it reports none. */
+export async function flushAndClose(target: Page | BrowserContext) {
+  await flushPages("pages" in target ? target.pages() : [target]);
+  await target.close();
+}
+
+async function flushPages(pages: Page[]) {
+  const results = await Promise.allSettled(pages.map((page) => flushPage(page)));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
+// A page navigating meanwhile (an aborted redirect, a reload) loses the script mid-flush; its next
+// document is retried once.
+async function flushPage(page: Page, retries = 1): Promise<void> {
+  try {
+    await page.waitForLoadState();
+    await page.evaluate(nextTask);
+  } catch (error) {
+    if (page.isClosed()) return;
+    if (retries === 0 || !isPageGone(error)) throw error;
+    await flushPage(page, retries - 1);
+  }
+}
+
+function isPageGone(error: unknown) {
+  return (
+    error instanceof Error && /Execution context was destroyed|has been closed/.test(error.message)
+  );
 }
 
 function nextTask() {
@@ -40,8 +71,11 @@ export const test = base.extend<{ cspViolations: string[] }>({
       const violations: string[] = [];
       await watchCspViolations(context, violations);
       await use(violations);
-      await flushCspViolations(context);
-      expect(violations, "content security policy violations").toEqual([]);
+      try {
+        await flushCspViolations(context);
+      } finally {
+        expect(violations, "content security policy violations").toEqual([]);
+      }
     },
     { auto: true },
   ],
