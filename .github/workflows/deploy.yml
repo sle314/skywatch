@@ -47,19 +47,28 @@ jobs:
         with:
           persist-credentials: false
       # Until the Vercel secrets are set (README "Deploy"), the checks still run and nothing deploys.
-      - name: Is this still the newest main, after waiting for the deploy before it?
-        id: head
+      # Some but not all is a mistake: with the token alone, `vercel deploy --yes` would link a
+      # project of its own.
+      - name: Are the Vercel secrets set?
+        id: secrets
         run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::No VERCEL_TOKEN in the production environment, so nothing was deployed"
-            echo "current=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ -z "$VERCEL_TOKEN$VERCEL_ORG_ID$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::No Vercel secrets are set, so nothing was deployed"
+            echo "set=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::Set all of VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as secrets, or none"
+            exit 1
+          else
+            echo "set=true" >> "$GITHUB_OUTPUT"
           fi
-          newest=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)
-          if [ "${newest%%[[:space:]]*}" = "$GITHUB_SHA" ]; then current=true; else current=false; fi
-          echo "current=$current" >> "$GITHUB_OUTPUT"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Is this still the newest main, after waiting for the deploy before it?
+        id: head
+        if: steps.secrets.outputs.set == 'true'
+        run: *is-newest-main
       - if: steps.head.outputs.current == 'true'
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
@@ -135,5 +144,5 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      - if: steps.built.outputs.current != 'true'
+      - if: steps.secrets.outputs.set == 'true' && steps.built.outputs.current != 'true'
         run: echo "::notice::main has moved past this commit; its own run deploys it"

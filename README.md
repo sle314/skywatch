@@ -198,6 +198,7 @@ off (`site/vercel.json`), so nothing unchecked deploys. Once:
 1. `cd site && npx vercel link` (creates the Vercel project; set its root directory to `site`).
 2. In GitHub, add an environment `production` with the secrets `VERCEL_TOKEN`,
    `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the last two are in `site/.vercel/project.json`).
+   Set all three or none: with only some, the deploy stops with an error.
    With accounts, add `MIGRATE_DATABASE_URL` there too (the migrator's login, Accounts
    database, step 7); without it the deploy skips the migrations with a notice.
 3. In the Vercel project's settings, add `GRAPHHOPPER_API_KEY` as an environment variable for
