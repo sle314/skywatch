@@ -611,13 +611,81 @@ test.describe("the route's map", () => {
         ).size,
     );
     await expect(watched).toHaveCount(towns);
-    // What a driver looks for first shows however far out the map is.
-    for (const pin of await watched.all()) await expect(pin).toBeVisible();
+    // Zoomed out, some of them show, standing apart rather than in a pile.
+    const shownWatched = await watched.evaluateAll((pins) =>
+      pins
+        .map((pin) => pin.getBoundingClientRect())
+        .filter((box) => box.width > 0)
+        .map(({ x, y, width }) => ({ x, y, width })),
+    );
+    expect(shownWatched.length).toBeGreaterThan(0);
+    expect(shownWatched.length).toBeLessThan(towns);
+    for (const [index, box] of shownWatched.entries()) {
+      for (const other of shownWatched.slice(index + 1)) {
+        expect(Math.hypot(box.x - other.x, box.y - other.y)).toBeGreaterThanOrEqual(box.width - 1);
+      }
+    }
     await expect(legend).toContainText(trip.mapLegend.watch.replace("{kinds}", "rain"));
 
     await rain.uncheck();
     await expect(watched).toHaveCount(0);
     await expect(legend).not.toContainText("Watch for:");
+  });
+
+  test("keeps a focused pin shown as the map zooms out", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await openMap(page);
+    await zoomInOn(page, "City 4");
+    const pin = pinOf(page, "City 4");
+    await pin.focus();
+    for (let step = 0; step < 3; step++) {
+      await page.keyboard.press("NumpadSubtract");
+      await zoomEnded(page);
+    }
+    await expect(pin).toBeVisible();
+    await expect(pin).toBeFocused();
+    // Its forecast hands the focus back to it on closing.
+    await page.keyboard.press("Enter");
+    await expect(townDialog(page, "City 4")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(pin).toBeFocused();
+    await entryGone(page);
+    // Once the focus moves on, it hides with its neighbours.
+    await page.keyboard.press("Tab");
+    await expect(pin).toBeHidden();
+  });
+
+  test("lets a kept pin hide once the page's background is pressed", async ({ page }) => {
+    await fakeOpenMeteo(page);
+    await fakeRouteApi(page);
+    await openMap(page);
+    await zoomInOn(page, "City 4");
+    const pin = pinOf(page, "City 4");
+    await pin.focus();
+    for (let step = 0; step < 3; step++) {
+      await page.keyboard.press("NumpadSubtract");
+      await zoomEnded(page);
+    }
+    await expect(pin).toBeVisible();
+    await page.getByRole("heading", { name: trip.title, level: 1 }).click();
+    await expect(pin).toBeHidden();
+  });
+
+  test("opens the forecast of a pin shown only because it has focus", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    await openMap(page);
+    await zoomInOn(page, "City 4");
+    const pin = pinOf(page, "City 4");
+    await pin.focus();
+    for (let step = 0; step < 3; step++) {
+      await page.keyboard.press("NumpadSubtract");
+      await zoomEnded(page);
+    }
+    await pin.click();
+    await expect(townDialog(page, "City 4")).toBeVisible();
   });
 
   test("leaves the page's keys alone once a focused pin goes with its stop", async ({ page }) => {

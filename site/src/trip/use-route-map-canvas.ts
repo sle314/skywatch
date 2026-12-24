@@ -9,12 +9,12 @@ import {
   withOutcome,
 } from "@/map/osm-tiles.helpers";
 import {
-  type MapPin,
   PIN_PIXELS,
   pinSize,
   type RouteMapView,
   routeBounds,
   routeLines,
+  type ShownPin,
 } from "@/trip/route-map.helpers";
 import { ROUTE_LINE_LOOKS } from "@/trip/route-map-looks";
 import { stopRowId } from "@/trip/trip-workspace.helpers";
@@ -38,7 +38,7 @@ export type MapCanvasText = Translate<"trip.mapZoomIn" | "trip.mapZoomOut"> & {
  * opening and on a new search only, so a viewer's pan and zoom stay, and an empty marker per
  * stop for its pin to be drawn into. Tells `onLoad` it is drawn. */
 export function useRouteMapCanvas(
-  { found, selected, stops, pins, watchKey, thinBelow }: RouteMapView,
+  { found, selected, stops, pins, watchKey, openTown }: RouteMapView,
   onLoad: (outcome: Exclude<MapLoad, "loading">) => void,
   t: MapCanvasText,
 ) {
@@ -55,8 +55,13 @@ export function useRouteMapCanvas(
   // view it had then is put back, unless the routes changed meanwhile.
   const framed = useRef<Bounds>(null);
   const keptView = useRef<{ bounds: Bounds; center: L.LatLng; zoom: number } | null>(null);
+  // The pin whose forecast it opened, which gets the focus back once the forecast closes.
+  const openedFrom = useRef<string | null>(null);
   const [health, setHealth] = useState<TileHealth>("fine");
   const [zoom, setZoom] = useState<number | null>(null);
+  // The pin with the focus, or whose forecast it went into, shows at any zoom: hidden, it would
+  // drop the focus, and the forecast couldn't hand it back on closing.
+  const [keptId, setKeptId] = useState<string | null>(null);
   // Each stop's marker by its pin's id, with the element the pin's portal renders into.
   const [markers, setMarkers] = useState<
     ReadonlyMap<string, { marker: L.Marker; element: HTMLElement }>
@@ -131,9 +136,13 @@ export function useRouteMapCanvas(
     container.addEventListener("scroll", unscroll);
     // Leaflet focuses the map on mousedown and then restores only the window's scroll, but the
     // page scrolls in its own container: focused first without scrolling, Leaflet leaves it.
-    // A touch fires mousedown only for a tap, never for a swipe, so a swipe scrolling the page
-    // past the map leaves it unfocused.
-    const focusFirst = () => container.focus({ preventScroll: true });
+    // A press on a pin is left alone: moving the focus off a pin shown only for having it would
+    // hide the pin before the click lands. A touch fires mousedown only for a tap, never for a
+    // swipe, so a swipe scrolling the page past the map leaves it unfocused.
+    const focusFirst = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-pin]")) return;
+      container.focus({ preventScroll: true });
+    };
     container.addEventListener("mousedown", focusFirst, { capture: true });
     // The panel opens and the window resizes without Leaflet knowing its box changed.
     const resize = new ResizeObserver(() => map.invalidateSize());
@@ -255,20 +264,37 @@ export function useRouteMapCanvas(
   return {
     containerRef,
     tilesFailed: health === "failed",
-    thin: zoom !== null && zoom < thinBelow,
     pins: pins.flatMap((pin) => {
       const element = markers.get(pin.id)?.element;
-      return element ? [{ pin, element }] : [];
+      // Zoomed out too far for it to stand apart from its neighbours.
+      const hidden = pin.id !== keptId && (zoom === null ? pin.showFrom > 0 : zoom < pin.showFrom);
+      return element ? [{ pin, element, hidden }] : [];
     }),
-    /** Brings a pin reached from the keyboard into view, at once: the browser scrolls a focused
-     * element into view right after this, and the pin must be inside the map by then. A mouse
-     * press focuses too, but panning then would move the pin from under the pointer. */
-    focusPin: (event: FocusEvent<HTMLElement>, pin: MapPin) => {
+    /** Keeps a focused pin shown, and brings one reached from the keyboard into view, at once:
+     * the browser scrolls a focused element into view right after this, and the pin must be
+     * inside the map by then. A mouse press focuses too, but panning then would move the pin
+     * from under the pointer. */
+    focusPin: (event: FocusEvent<HTMLElement>, pin: ShownPin) => {
+      setKeptId(pin.id);
+      openedFrom.current = null;
       if (!event.currentTarget.matches(":focus-visible")) return;
       mapRef.current?.panInside([pin.latitude, pin.longitude], {
         padding: FOCUS_PADDING,
         animate: false,
       });
+    },
+    /** Lets a pin hide again once the focus has moved on, a press on the page's background
+     * included; focus going into a dialog (its forecast), or out of the window, comes back to it. */
+    blurPin: (event: FocusEvent<HTMLElement>, pin: ShownPin) => {
+      const next = event.relatedTarget;
+      if (next instanceof Element && next.closest('[role="dialog"]')) return;
+      if (next === null && (openedFrom.current === pin.id || !document.hasFocus())) return;
+      setKeptId(null);
+    },
+    /** Opens a pin's forecast, which hands the focus back to it on closing. */
+    openPin: (pin: ShownPin, opener: HTMLElement) => {
+      openedFrom.current = pin.id;
+      openTown(pin.index, opener);
     },
   };
 }

@@ -86,9 +86,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   departure or before the forecast is in, a plain dot), the start, places passed and destination
   bigger with a ring, nights with a moon, and a stop meeting weather ticked under Highlight (on
   arrival, or at a night's stop on leaving the next morning) ringed red with a warning badge,
-  raised over its neighbours and shown however far out the map is; under the map a legend names
-  only the marks it shows, and only the ticked weather some stop meets ("Watch for: rain"). Its
-  name and time show on hover or keyboard focus, and
+  raised over its neighbours and shown further out than other towns, as many as stand apart;
+  under the map a legend names
+  only the marks it shows, and only the ticked weather some stop meets ("Watch for: rain"). Its name and time show on hover or keyboard focus, and
   pressing it opens the stop's forecast as its name in the list does, focus coming back to it.
   Zoomed out too far for the towns to stand apart, only the start, places passed, nights and
   destination show; zooming in brings the towns and km marks back. Tab goes through the shown

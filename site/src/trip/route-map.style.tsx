@@ -129,7 +129,7 @@ const LEGEND_MARKS: Record<LegendMark, ReactNode> = {
     </span>
   ),
   beyond: (
-    <span className="size-4 rounded-full border-2 border-dashed border-muted-foreground bg-card/70" />
+    <span className="block size-4 rounded-full border-2 border-dashed border-muted-foreground bg-card/70" />
   ),
   night: (
     <span className="flex size-4 items-center justify-center rounded-full bg-card ring-1 ring-foreground/20">
@@ -142,7 +142,9 @@ const LEGEND_MARKS: Record<LegendMark, ReactNode> = {
 export function LegendItem({ mark, children }: { mark: LegendMark; children: string }) {
   return (
     <li className="flex items-center gap-1.5">
-      <span aria-hidden="true">{LEGEND_MARKS[mark]}</span>
+      <span aria-hidden="true" className="flex shrink-0">
+        {LEGEND_MARKS[mark]}
+      </span>
       {children}
     </li>
   );

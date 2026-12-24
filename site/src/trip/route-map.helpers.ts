@@ -1,5 +1,6 @@
 import { locale, type Translate } from "@/i18n";
 import { listText } from "@/i18n/format";
+import { haversineKm } from "@/routing/geometry";
 import type { Route } from "@/routing/types";
 import type { Stop } from "@/trip/stops";
 import type { StopRow } from "@/trip/trip-workspace.helpers";
@@ -89,8 +90,6 @@ export interface MapPin {
   /** The kinds of ticked weather behind `watch`. */
   watchKinds: Highlight[];
   watched: boolean;
-  /** Hidden while the map is zoomed out too far for the pins to stand apart. */
-  thinnable: boolean;
   /** Its button's name, starting as the stop list's button does. */
   label: string;
   hover: { name: string; time: string | null };
@@ -141,8 +140,6 @@ export function mapPins(
         watch,
         watchKinds: HIGHLIGHTS.filter((type) => kinds.includes(type)),
         watched: watch.length > 0,
-        // What a driver looks for first always shows.
-        thinnable: size !== "end" && !night && watch.length === 0,
         label:
           details.length > 0
             ? t("trip.mapPin", { place: row.townLabel, details: details.join(", ") })
@@ -195,24 +192,57 @@ export function mapLegend(
 /** Pin discs need this many pixels between neighbours to stand apart. */
 const PIN_ROOM_PX = 28;
 
-/** The lowest zoom at which stops `spacingKm` apart sit a pin's width apart, at `latitude`
- * (Web Mercator: 156,543.03 m a pixel at zoom 0 on the equator, halving each zoom). */
+/** Web Mercator's metres a pixel at zoom 0 at `latitude`, halving with each zoom. */
+const metresPerPixelAtZero = (latitude: number) =>
+  156_543.03 * Math.cos((latitude * Math.PI) / 180);
+
+/** The lowest zoom at which stops `spacingKm` apart sit a pin's width apart, at `latitude`. */
 export function thinBelowZoom(spacingKm: number, latitude: number): number {
-  const metresPerPixelAtZero = 156_543.03 * Math.cos((latitude * Math.PI) / 180);
-  return Math.ceil(Math.log2((PIN_ROOM_PX * metresPerPixelAtZero) / (spacingKm * 1000)));
+  return Math.ceil(Math.log2((PIN_ROOM_PX * metresPerPixelAtZero(latitude)) / (spacingKm * 1000)));
+}
+
+/** A pin with the lowest zoom it shows at: zoomed further out, pins would pile into a blob. */
+export type ShownPin = MapPin & { showFrom: number };
+
+/** Each pin's lowest zoom: the start, places passed, destination and nights at every zoom; town
+ * and km-mark pins from the zoom where one spacing spans a pin (`thinBelowZoom`); a pin with
+ * ticked weather, what a driver looks for next, from the lowest zoom where it stands a pin's
+ * width from every pin shown before it, taken in route order, so a wet stretch shows a few of
+ * its pins rather than a blob. Distances are as the crow flies, at the routes' `latitude`. */
+export function withShowFrom(
+  pins: readonly MapPin[],
+  spacingKm: number,
+  latitude: number,
+): ShownPin[] {
+  const towns = thinBelowZoom(spacingKm, latitude);
+  const showFrom: (number | null)[] = pins.map((pin) => {
+    if (pin.size === "end" || pin.night) return 0;
+    return pin.watched ? null : towns;
+  });
+  for (let zoom = 0; zoom < towns; zoom++) {
+    const roomKm = (PIN_ROOM_PX * metresPerPixelAtZero(latitude)) / 2 ** zoom / 1000;
+    const shown = pins.filter((_, index) => (showFrom[index] ?? Infinity) <= zoom);
+    pins.forEach((pin, index) => {
+      if (showFrom[index] !== null) return;
+      if (shown.every((other) => haversineKm(other, pin) >= roomKm)) {
+        showFrom[index] = zoom;
+        shown.push(pin);
+      }
+    });
+  }
+  return pins.map((pin, index) => ({ ...pin, showFrom: showFrom[index] ?? towns }));
 }
 
 /** What the route map is handed: every route found (one array per answer, so the map refits only
  * on a new search), the one chosen and its stops (kept while they are), for the map's effects;
- * and, worked out each render, the pins, which of them to raise, the zoom below which towns
- * hide, the legend and the opener of a stop's forecast. */
+ * and, worked out each render, the pins with the zoom each shows from, which of them to raise,
+ * the legend and the opener of a stop's forecast. */
 export interface RouteMapView {
   found: readonly Route[];
   selected: number;
   stops: readonly Stop[] | null;
-  pins: MapPin[];
+  pins: ShownPin[];
   watchKey: string;
-  thinBelow: number;
   legend: { mark: LegendMark; text: string }[];
   /** The forecast failed, so the pins show no weather. */
   forecastFailed: boolean;
@@ -245,14 +275,13 @@ export function routeMapView(
   const bounds = found && routeBounds(found);
   if (!found || !bounds) return null;
   const middle = (bounds[0][0] + bounds[1][0]) / 2;
-  const pins = stops ? mapPins(stops, rows, overnights, t) : [];
+  const pins = stops ? withShowFrom(mapPins(stops, rows, overnights, t), spacingKm, middle) : [];
   return {
     found,
     selected,
     stops,
     pins,
     watchKey: watchKey(pins),
-    thinBelow: thinBelowZoom(spacingKm, middle),
     legend: mapLegend(pins, t),
     forecastFailed,
     openTown,

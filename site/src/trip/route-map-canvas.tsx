@@ -2,7 +2,7 @@ import "leaflet/dist/leaflet.css";
 import { useTranslations } from "next-intl";
 import type { FocusEvent, MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import type { MapPin, RouteMapView } from "@/trip/route-map.helpers";
+import type { RouteMapView, ShownPin } from "@/trip/route-map.helpers";
 import {
   MapCanvas,
   NightBadge,
@@ -29,13 +29,15 @@ export function RouteMapCanvas({ map, onLoad }: RouteMapCanvasProps) {
   const canvas = useRouteMapCanvas(map, onLoad, t);
   return (
     <>
-      <MapCanvas ref={canvas.containerRef} label={t("trip.mapKeys")} thin={canvas.thin} />
-      {canvas.pins.map(({ pin, element }) =>
+      <MapCanvas ref={canvas.containerRef} label={t("trip.mapKeys")} />
+      {canvas.pins.map(({ pin, element, hidden }) =>
         createPortal(
           <StopPin
             pin={pin}
-            onClick={(event) => map.openTown(pin.index, event.currentTarget)}
+            hidden={hidden}
+            onClick={(event) => canvas.openPin(pin, event.currentTarget)}
             onFocus={(event) => canvas.focusPin(event, pin)}
+            onBlur={(event) => canvas.blurPin(event, pin)}
           />,
           element,
           pin.id,
@@ -48,23 +50,28 @@ export function RouteMapCanvas({ map, onLoad }: RouteMapCanvasProps) {
 
 function StopPin({
   pin,
+  hidden,
   onClick,
   onFocus,
+  onBlur,
 }: {
-  pin: MapPin;
+  pin: ShownPin;
+  hidden: boolean;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onFocus: (event: FocusEvent<HTMLButtonElement>) => void;
+  onBlur: (event: FocusEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <PinButton
       label={pin.label}
       face={pin.face}
       size={pin.size}
-      thinnable={pin.thinnable}
+      hidden={hidden}
       night={pin.night}
       watch={pin.watched}
       onClick={onClick}
       onFocus={onFocus}
+      onBlur={onBlur}
     >
       {pin.condition && <PinWeather kind={pin.condition} />}
       {pin.dot && <PinDot />}

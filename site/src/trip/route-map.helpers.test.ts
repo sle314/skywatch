@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Route, RoutePoint } from "@/routing/types";
 import {
+  type MapPin,
   mapLegend,
   mapPins,
   routeBounds,
@@ -10,6 +11,7 @@ import {
   routeMapView,
   thinBelowZoom,
   watchKey,
+  withShowFrom,
 } from "@/trip/route-map.helpers";
 import type { Stop } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
@@ -182,12 +184,9 @@ describe("mapPins", () => {
     expect(mapPins(via, stopRows(via, null, null, t), [], t)[0]?.size).toBe("end");
   });
 
-  it("marks the nights, and hides only towns and km marks when zoomed out", () => {
+  it("marks the nights", () => {
     const pins = mapPins(stops, rows, [3], t);
     expect(pins.map((pin) => pin.night)).toEqual([false, false, false, true, false]);
-    expect(pins.map((pin) => pin.thinnable)).toEqual([false, true, true, false, false]);
-    const asTown = mapPins(stops, rows, [1], t);
-    expect(asTown[1]?.thinnable).toBe(false);
   });
 
   it("names each pin as the list's button, then what its row says", () => {
@@ -274,11 +273,6 @@ describe("watch-for on the map", () => {
     expect(lyon?.label).toMatch(/, Moderate rain, 8°, Rain, Fog on leaving, night here$/);
   });
 
-  it("keeps a watched town shown when zoomed out", () => {
-    expect(pinsFor(["rain"])[1]?.thinnable).toBe(false);
-    expect(pinsFor([])[1]?.thinnable).toBe(true);
-  });
-
   it("lists only the watched pins in the key, the same for the same pins", () => {
     const pins = pinsFor(["rain"]);
     expect(watchKey(pins)).toBe([pins[1]?.id, pins[3]?.id].join(" "));
@@ -312,6 +306,47 @@ describe("mapLegend", () => {
   });
 });
 
+describe("withShowFrom", () => {
+  /** A town `km` east along the 45th parallel, watched or not. */
+  const town = (km: number, watched = false): MapPin => ({
+    id: `town-${km}`,
+    index: km,
+    latitude: 45,
+    longitude: 15 + km / (111.195 * Math.cos(Math.PI / 4)),
+    face: "plain",
+    condition: null,
+    dot: true,
+    size: "town",
+    night: false,
+    watch: watched ? ["Rain"] : [],
+    watchKinds: watched ? ["rain"] : [],
+    watched,
+    label: "",
+    hover: { name: "", time: null },
+  });
+  const zooms = (pins: MapPin[]) => withShowFrom(pins, 25, 45).map((pin) => pin.showFrom);
+
+  it("shows the trip's own places and nights at every zoom, towns once a spacing spans a pin", () => {
+    const pins = [
+      { ...town(0), size: "end" as const },
+      town(25),
+      { ...town(50), night: true },
+      { ...town(75), size: "mark" as const },
+    ];
+    expect(zooms(pins)).toEqual([0, 7, 0, 7]);
+  });
+
+  it("shows watched pins further out, as far apart as a pin's width", () => {
+    // A pin's width is 25 km at zoom 7, about 48 km at 6 and 97 km at 5.
+    const wet = [0, 25, 50, 75, 100].map((km) => town(km, true));
+    expect(zooms(wet)).toEqual([0, 7, 6, 7, 5]);
+  });
+
+  it("shows a watched pin beside an end with the towns, when there is no room before", () => {
+    expect(zooms([{ ...town(0), size: "end" }, town(10, true)])).toEqual([0, 7]);
+  });
+});
+
 describe("routeMapView", () => {
   const found = [route("a", [point(44, 1), point(46, 3)])];
   const openTown = () => {};
@@ -337,7 +372,9 @@ describe("routeMapView", () => {
     expect(shown?.stops).toBe(stops);
     expect(shown?.selected).toBe(0);
     expect(shown?.pins).toHaveLength(stops.length);
-    expect(shown?.thinBelow).toBe(thinBelowZoom(25, 45));
+    expect(shown?.pins.map((pin) => pin.showFrom)).toEqual(
+      withShowFrom(mapPins(stops, rows, [], t), 25, 45).map((pin) => pin.showFrom),
+    );
     expect(shown?.openTown).toBe(openTown);
     expect(shown?.watchKey).toBe("");
     expect(shown?.legend.map((line) => line.mark)).toEqual(["weather", "beyond"]);

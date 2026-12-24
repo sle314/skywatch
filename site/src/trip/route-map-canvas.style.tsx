@@ -7,18 +7,15 @@ import { ConditionIcon } from "@/weather/weather-marks";
 
 /** Leaflet's container. `isolate` keeps its panes and controls (z-index up to 1000) under the
  * page's dialogs; in dark, only the tiles are inverted, so the line and pins keep their colours.
- * Its class never changes: React would rewrite it, wiping the classes Leaflet adds; `thin` (towns
- * hidden, zoomed out) is an attribute instead. A hovered or focused pin rises over its
- * neighbours, whose order Leaflet sets inline. */
+ * Its props never change: React would rewrite its class, wiping the classes Leaflet adds. A
+ * hovered or focused pin rises over its neighbours, whose order Leaflet sets inline. */
 export function MapCanvas({
   ref,
   label,
-  thin,
   children,
 }: {
   ref: Ref<HTMLDivElement>;
   label: string;
-  thin: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -27,8 +24,7 @@ export function MapCanvas({
       ref={ref}
       role="group"
       aria-label={label}
-      data-thin={thin || undefined}
-      className="isolate data-thin:[&_[data-thinnable]]:hidden [&_.leaflet-marker-icon:has(:hover,:focus-visible)]:z-[10000]! h-72 w-full rounded-xl bg-muted! ring-1 ring-foreground/10 sm:h-96 lg:h-[28rem] dark:[&_.leaflet-tile-pane]:[filter:invert(1)_hue-rotate(180deg)_brightness(0.9)_contrast(0.9)]"
+      className="isolate [&_.leaflet-marker-icon:has(:hover,:focus-visible)]:z-[10000]! h-72 w-full rounded-xl bg-muted! ring-1 ring-foreground/10 sm:h-96 lg:h-[28rem] dark:[&_.leaflet-tile-pane]:[filter:invert(1)_hue-rotate(180deg)_brightness(0.9)_contrast(0.9)]"
     >
       {children}
     </div>
@@ -56,22 +52,25 @@ export function PinButton({
   label,
   face,
   size,
-  thinnable,
+  hidden,
   night,
   watch,
   onClick,
   onFocus,
+  onBlur,
   children,
 }: {
   label: string;
   face: PinFace;
   size: PinSize;
-  thinnable: boolean;
+  /** Zoomed out too far: out of sight, the tab order and the accessibility tree. */
+  hidden: boolean;
   night: boolean;
   /** Ticked weather met here: a ring in the highlight colour, beside the badge's shape. */
   watch: boolean;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onFocus: (event: FocusEvent<HTMLButtonElement>) => void;
+  onBlur: (event: FocusEvent<HTMLButtonElement>) => void;
   children: ReactNode;
 }) {
   return (
@@ -79,16 +78,17 @@ export function PinButton({
       type="button"
       aria-label={label}
       data-pin=""
-      data-thinnable={thinnable || undefined}
       data-night={night || undefined}
       data-watch={watch || undefined}
       onClick={onClick}
       onFocus={onFocus}
+      onBlur={onBlur}
       className={cn(
         "group pointer-events-auto relative flex size-full cursor-pointer items-center justify-center rounded-full shadow",
         PIN_FACES[face],
         size === "end" && "ring-2 ring-primary",
         watch && "ring-2 ring-highlight",
+        hidden && "hidden",
       )}
     >
       {children}
