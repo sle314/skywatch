@@ -5,9 +5,9 @@ for many cities side by side, five times a day, from Open-Meteo's free forecast.
 browser: the cities live in its `localStorage`, and so do saved city lists, except for a visitor
 signed in with Google, whose lists are kept in a Postgres database (Neon). The only server code is two
 route handlers that call the routing and place services for the route forecast, Google sign-in
-(Auth.js at `/api/auth`) and the saved-list Server Actions (`accounts/list-actions.ts`), both
-working only when the account keys are set (see Accounts below). What
-it is for is in `docs/product.md`, how to run it in `README.md`, ideas for later in
+(Auth.js at `/api/auth`), the saved-list Server Actions (`accounts/list-actions.ts`) and the
+route draft's (`accounts/route-draft-actions.ts`), all working only when the account keys are
+set (see Accounts below). What it is for is in `docs/product.md`, how to run it in `README.md`, ideas for later in
 `docs/ideas.md`.
 
 | Part    | What    | Stack                                                            |
@@ -152,8 +152,33 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   fingerprint of the account the page shows and answer `{ signedIn: false }`, touching nothing,
   when it isn't the signed-in one's (signed in to another account in another tab). A move is `all`, `mergeLists`, then
   `save`, one list per call (an action's body is capped at 1 MB). The store comes from
-  `serverListStore()` (`server-list-store.ts`, null with accounts off). Add an action there
-  only with the same checks: `list-actions.test.ts` calls every export signed out.
+  `serverListStore()` (`server-list-store.ts`, null with accounts off). The checks every action
+  shares (owner first, the page's fingerprint on a write, the store, the per-owner limit, no
+  throw) live in `accounts/owner-action.ts` (`ownerActions`, `server-only`, deliberately not a
+  `"use server"` file so nothing in it is an endpoint), each family passing its own log event
+  names. Add an action only through it: each actions file's test calls every export signed out.
+- Route draft actions: `site/src/accounts/route-draft-actions.ts` (`"use server"`) exports only
+  `accountRouteDraft` (a read, no fingerprint) and `saveAccountRouteDraft(address, account,
+  basedOn)` (null deletes the draft, for New trip; else the address is checked with `checkedDraft` in
+  `trip/trip-draft.ts`: the route view's address query naming a place, within
+  `MAX_ROUTE_ADDRESS` as given and once normalised by `tripQuery`, the normalised form stored).
+  `basedOn` (`DraftBasis`, checked by `basisOf` in `accounts/route-draft.ts`, after the address)
+  is the revision of the draft the browser last had from the account (`{ revision }`, a uuid, or
+  null when it held none) or `"replace"` for a trip just chosen. A write based on a revision
+  lands only while the account still holds it (one statement: `update … where revision`,
+  `insert … on conflict do nothing` for none, `delete … where revision`); otherwise nothing is
+  written and the draft is read again in a statement of its own and answered as a clash
+  (`{ ok: false, error: "clash", draft }`, the draft held now or null), so of two saves at once on
+  the same revision one lands. A delete finding nothing stored is done, not a clash; `"replace"`
+  upserts (or deletes) whatever is held. One draft per account, in `route_drafts`
+  (`owner`, `address`, `revision` uuid made new on every write, `updated_at`), through
+  `RouteDraftStore` (`accounts/route-draft-store.ts`, SQL in `route-draft-sql.ts`,
+  `serverRouteDraftStore()` null with accounts off, behaviour shared in
+  `route-draft-store.contract.ts`); a stored address that no longer reads as a draft is
+  answered as none: the next save based on none replaces it, and any delete removes it. Their own limits, 300 reads and 600 writes an
+  hour per owner (`ROUTE_DRAFT_LIMITS`, apart from the lists'), and a typed `RouteDraftAnswer`
+  (`accounts/route-draft.ts`): the draft (`{ address, revision }` or null), a clash or a reason,
+  with the account's fingerprint; never the address in a log.
 - The browser learns who is signed in from the header: `AccountMenu` renders `AccountState` (it
   shows nothing) in every case, with the account's fingerprint or null (always null with
   accounts off), which publishes into `accounts/signed-in-store.ts` (`unknown` until then).
@@ -181,7 +206,7 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   tag each answer with the place and account it came from (`listSource.where()`) and drop it
   when either changed. Unit tests hand `createListSource` fake actions; the action tests mock
   `accounts/session.ts` and `accounts/server-list-store.ts` with the memory store.
-- Database (Neon Postgres, for account lists): server only, through
+- Database (Neon Postgres, for account lists and route drafts): server only, through
   `@neondatabase/serverless`'s HTTP driver behind the small `Db` port in
   `site/src/accounts/db.ts` (`neon-db.ts` builds it, an 8 s timeout per call). Stores
   implement `ListStore` (`accounts/list-store.ts`), run `checkedList` in `save` and answer
