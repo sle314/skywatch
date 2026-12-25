@@ -189,9 +189,9 @@ export function Stops({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** A row of the stop list; without a departure there is no time column. A `highlighted` row,
- * bringing weather ticked to watch for, gets a bar down its left edge, a shape beside the
- * colour. */
+/** A row of the stop list; without a departure there is no time column, and on a card narrower
+ * than any phone's at a normal font the time sits over the rest. A `highlighted` row, bringing
+ * weather ticked to watch for, gets a bar down its left edge, a shape beside the colour. */
 export function StopItem({
   chosen,
   timed,
@@ -210,7 +210,7 @@ export function StopItem({
       className={cn(
         "grid items-center gap-x-3 gap-y-1.5 px-3 py-2.5 @md:px-4",
         timed
-          ? "grid-cols-[3.5rem_minmax(0,1fr)] @xl:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)]"
+          ? "grid-cols-[3.5rem_minmax(0,1fr)] @max-[16rem]:grid-cols-[minmax(0,1fr)] @xl:grid-cols-[4rem_minmax(0,14rem)_minmax(0,1fr)]"
           : "grid-cols-[minmax(0,1fr)]",
         chosen && "bg-secondary/50",
         highlighted && "shadow-[inset_3px_0_0_var(--color-highlight)]",
@@ -270,15 +270,20 @@ export function StopKm({ children }: { children: string }) {
   return <span className="font-mono text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-/** A stop's km and height, kept on one line, so a wrap never starts a line with the dot. */
+/** A stop's km and height, kept on one line, so a wrap never starts a line with the dot; a card
+ * too narrow for both, as at a large font, wraps them without it. */
 export function StopFigures({ children }: { children: ReactNode }) {
-  return <span className="flex items-baseline gap-x-2 whitespace-nowrap">{children}</span>;
+  return (
+    <span className="flex items-baseline gap-x-2 whitespace-nowrap @max-[16rem]:flex-wrap">
+      {children}
+    </span>
+  );
 }
 
 /** A stop's height, after its km; its visible text abbreviated, `label` read out in full. */
 export function StopAltitude({ label, children }: { label: string; children: string }) {
   return (
-    <span className="font-mono text-xs text-muted-foreground tabular-nums before:content-['·_']">
+    <span className="font-mono text-xs text-muted-foreground tabular-nums before:content-['·_'] @max-[16rem]:before:content-none">
       <span aria-hidden="true">{children}</span>
       <span className="sr-only">{label}</span>
     </span>
@@ -287,7 +292,7 @@ export function StopAltitude({ label, children }: { label: string; children: str
 
 export function StopWeather({ children }: { children: ReactNode }) {
   return (
-    <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs @xl:col-start-3">
+    <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs @max-[16rem]:col-start-1 @xl:col-start-3">
       {children}
     </span>
   );
@@ -306,7 +311,7 @@ export function StopHighlight({ lead, children }: { lead: string; children: stri
   return (
     <span
       data-highlight
-      className="col-start-2 flex items-center gap-1 text-xs font-medium text-highlight @xl:col-start-3"
+      className="col-start-2 flex items-center gap-1 text-xs font-medium text-highlight @max-[16rem]:col-start-1 @xl:col-start-3"
     >
       <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="sr-only">{lead}</span>
@@ -317,7 +322,7 @@ export function StopHighlight({ lead, children }: { lead: string; children: stri
 
 export function StopNote({ children }: { children: string }) {
   return (
-    <span className="col-start-2 text-xs text-muted-foreground italic @xl:col-start-3">
+    <span className="col-start-2 text-xs text-muted-foreground italic @max-[16rem]:col-start-1 @xl:col-start-3">
       {children}
     </span>
   );

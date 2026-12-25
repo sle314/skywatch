@@ -24,14 +24,17 @@ const ICONS: Record<Highlight, { icon: LucideIcon; color: string }> = {
   heat: { icon: ThermometerSun, color: "text-orange-500" },
 };
 
-/** The checkboxes as one group, named by `legend`, wrapping on a narrow screen. */
+/** The checkboxes as one group, named by `legend`, wrapping on a narrow screen. Kept at least
+ * 6rem wide, so where that won't fit beside the legend, as at a large font, they go under it. */
 export function HighlightGroup({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset className="min-w-0 px-1">
       <legend className="float-left mr-3 py-0.5 text-xs font-medium text-muted-foreground">
         {legend}
       </legend>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">{children}</div>
+      <div className="flex min-w-[min(6rem,100%)] flex-wrap items-center gap-x-4 gap-y-1.5">
+        {children}
+      </div>
     </fieldset>
   );
 }

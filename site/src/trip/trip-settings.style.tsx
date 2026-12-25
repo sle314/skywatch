@@ -16,7 +16,8 @@ export function SettingsArea({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-3">{children}</div>;
 }
 
-/** The trip searched, in one line, with the button that opens its settings under it. */
+/** The trip searched, in one line, with the button that opens its settings beside it, or under
+ * it once the line would be too narrow to read, as at a large font. */
 export function SettingsSummary({
   ref,
   children,
@@ -27,7 +28,7 @@ export function SettingsSummary({
   return (
     <div
       ref={ref}
-      className="flex items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10"
+      className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10"
     >
       {children}
     </div>
@@ -35,7 +36,7 @@ export function SettingsSummary({
 }
 
 export function TripSummaryLine({ children }: { children: string }) {
-  return <p className="min-w-0 flex-1 text-sm font-medium">{children}</p>;
+  return <p className="min-w-0 flex-1 basis-40 text-sm font-medium">{children}</p>;
 }
 
 export function EditButton({

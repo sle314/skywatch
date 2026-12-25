@@ -3,6 +3,7 @@ import messages from "../messages/en.json" with { type: "json" };
 import { SHUT_GRACE_MS } from "../src/shared/open-picker";
 import { allForecastDays, routePlacesPerRequest } from "../src/weather/open-meteo.helpers";
 import { expect, flushAndClose, test } from "./csp";
+import { expectFitsCards, useLargeFont } from "./large-font";
 import { clearThenRain, fakeOpenMeteo, lisbon, withCities } from "./open-meteo";
 import { type PickerSupport, stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
@@ -170,6 +171,19 @@ test("folds the settings into one line once routes are found", async ({ page }) 
   await page.getByRole("button", { name: trip.find }).click();
   await expect(settings).toHaveCount(0);
   await expect(edit).toBeFocused();
+});
+
+test("fits the folded settings and the stops on a 360 px phone set to a large font", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await useLargeFont(page);
+  await expect(stops(page).first()).toBeVisible();
+  const summary = page.getByRole("button", { name: trip.editTrip }).locator("..");
+  await expectFitsCards(page, summary.or(stopsRegion(page)));
 });
 
 test("keeps places chosen but not searched in an open form across a reload", async ({ page }) => {
