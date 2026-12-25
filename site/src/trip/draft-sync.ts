@@ -106,15 +106,21 @@ export function createDraftSync(
     }
   }
 
-  function copyBrowserRecord(): void {
-    const { tab, browser } = stores();
-    const record = inStep(browser);
+  /** Writes `record` beside the trip in `storage`, null removing it; a failure is only logged. */
+  function writeRecord(storage: TripStorage | null, record: InStep | null): void {
     try {
-      if (record === null) tab?.removeItem(IN_STEP_KEY);
-      else tab?.setItem(IN_STEP_KEY, JSON.stringify(record));
+      if (record === null) storage?.removeItem(IN_STEP_KEY);
+      else storage?.setItem(IN_STEP_KEY, JSON.stringify(record));
     } catch (error) {
       console.warn("route_draft_storage_failed", { error: message(error) });
     }
+  }
+
+  /** Writes `record` beside both kept trips, so one storage failing still leaves the other written. */
+  function writeRecords(record: InStep | null): void {
+    const { tab, browser } = stores();
+    writeRecord(tab, record);
+    writeRecord(browser, record);
   }
 
   /** The revision the last opening read, for a write on a trip with no record of this account. */
@@ -134,15 +140,7 @@ export function createDraftSync(
   /** Records that the trip kept in this tab and browser, `query`, is the account's draft `draft`. */
   function confirmed(account: string, draft: RouteDraft | null, query: string | null): void {
     override = null;
-    const value: InStep = { account, revision: draft?.revision ?? null, query };
-    const { tab, browser } = stores();
-    for (const storage of [tab, browser]) {
-      try {
-        storage?.setItem(IN_STEP_KEY, JSON.stringify(value));
-      } catch (error) {
-        console.warn("route_draft_storage_failed", { error: message(error) });
-      }
-    }
+    writeRecords({ account, revision: draft?.revision ?? null, query });
   }
 
   const signedOut = () => {
@@ -150,23 +148,12 @@ export function createDraftSync(
     return state === "signedOut" || state === "expired";
   };
 
-  function dropRecords(): void {
-    const { tab, browser } = stores();
-    for (const storage of [tab, browser]) {
-      try {
-        storage?.removeItem(IN_STEP_KEY);
-      } catch (error) {
-        console.warn("route_draft_storage_failed", { error: message(error) });
-      }
-    }
-  }
-
   /** Drops the records once signed out, so a change made from then on (by anyone using this
    * browser) is never sent to the account that was signed in, and the mark of a Sign in that was
    * cancelled or failed. */
   function forgetWhenSignedOut(): void {
     if (!signedOut()) return;
-    dropRecords();
+    writeRecords(null);
     takeSignInTab(stores().tab);
     seen = null;
     override = null;
@@ -312,7 +299,10 @@ export function createDraftSync(
      * (`fromTab`) or brought from the browser's, its record with it. */
     session(chosen: boolean, baseline: string | null, fromTab: boolean) {
       // The tab now keeps the browser's trip, so it keeps that trip's record too.
-      if (!fromTab) copyBrowserRecord();
+      if (!fromTab) {
+        const { tab, browser } = stores();
+        writeRecord(tab, inStep(browser));
+      }
       let justChosen = chosen;
       let lastNoted = baseline === null ? null : keptForm(baseline);
       let changes = 0;
@@ -321,6 +311,16 @@ export function createDraftSync(
       // Whether the trip on screen is this account's: sent, confirmed or adopted in this view.
       let ours = false;
       const record = () => inStep(stores().tab);
+
+      /** Shows the account's draft in `view`, or clears it when there is none. */
+      function take(view: DraftView, account: string, draft: RouteDraft | null): void {
+        if (draft) lastNoted = keptForm(view.adopt(draft.address));
+        else {
+          lastNoted = null;
+          view.clear();
+        }
+        confirmed(account, draft, lastNoted);
+      }
 
       /** Once per view, when signed in: reads the account's draft and adopts, clears, sends or
        * leaves the trip on screen. A failed read, or a view hidden meanwhile, decides nothing:
@@ -359,14 +359,8 @@ export function createDraftSync(
         if (step === "send") queue(account, shown, chosen);
         else if (step === "clash") setClash({ account, draft });
         else if (step === "confirm") confirmed(account, draft, shown);
-        else if (step === "adopt" && draft) {
-          lastNoted = keptForm(view.adopt(draft.address));
-          confirmed(account, draft, lastNoted);
-        } else if (step === "clear") {
-          lastNoted = null;
-          view.clear();
-          confirmed(account, null, null);
-        }
+        else if (step === "adopt" && draft) take(view, account, draft);
+        else if (step === "clear") take(view, account, null);
       }
 
       return {
@@ -427,14 +421,7 @@ export function createDraftSync(
           if (unsent?.account === held.account) unsent = null;
           if (current() !== held.account || !lastView) return;
           ours = true;
-          if (held.draft) {
-            lastNoted = keptForm(lastView.adopt(held.draft.address));
-            confirmed(held.account, held.draft, lastNoted);
-          } else {
-            lastNoted = null;
-            lastView.clear();
-            confirmed(held.account, null, null);
-          }
+          take(lastView, held.account, held.draft);
         },
       };
     },
@@ -451,7 +438,7 @@ export function createDraftSync(
     /** The kept trip was just saved or cleared: with nobody signed in, the records no longer stand
      * for it (another tab may have written them since this page saw it was signed out). */
     tripKept(): void {
-      if (signedOut()) dropRecords();
+      if (signedOut()) writeRecords(null);
     },
   };
 }

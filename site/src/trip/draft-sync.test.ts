@@ -243,6 +243,24 @@ describe("changes while signed in", () => {
     expect(inStep()).toEqual({ account: A, revision: "r1", query: third });
   });
 
+  it("goes on when the browser's storage refuses the record", async () => {
+    browser.setItem = () => {
+      throw new Error("quota");
+    };
+    const session = makeSync().session(false, trip, true);
+    session.note(other);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(console.warn).toHaveBeenCalledWith("route_draft_storage_failed", { error: "quota" });
+    session.note(third);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(account.saved).toEqual([other, third]);
+    expect(JSON.parse(tab.items.get(IN_STEP_KEY) ?? "null")).toEqual({
+      account: A,
+      revision: "r2",
+      query: third,
+    });
+  });
+
   it("sends nothing for the kept query it opened on, nor a null passing by", async () => {
     const session = makeSync().session(false, trip, true);
     session.note(`to=${LISBON}&from=${ZAGREB}&zoom=3`);
