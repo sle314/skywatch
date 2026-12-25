@@ -14,6 +14,7 @@ import {
   type WorkingTrip,
 } from "@/cities/working-trip";
 import { compareViewView } from "@/forecast/compare-view.helpers";
+import { daysStore } from "@/forecast/days-store";
 import {
   askedDate,
   DEFAULT_DAYS,
@@ -44,7 +45,14 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   const { cities } = trip;
   const compare = view === "compare";
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [days, setDays] = useState(DEFAULT_DAYS);
+  const chosenDays = useSyncExternalStore(
+    daysStore.subscribe,
+    daysStore.getSnapshot,
+    daysStore.getServerSnapshot,
+  );
+  // Days raised to reach a far date are held for this visit only, never stored as the choice.
+  const [heldDays, setHeldDays] = useState<number | null>(null);
+  const days = heldDays ?? chosenDays;
   const today = useClock("day");
   const param = searchParams.get("date");
   const date = askedDate(view, param, trip);
@@ -54,7 +62,7 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
 
   // A change made here keeps the days shown, so stepping back from a far date asked for doesn't
   // shrink them as that date stops holding them up.
-  const holdDays = () => setDays(shownDays);
+  const holdDays = () => setHeldDays(shownDays > chosenDays ? shownDays : null);
   const goTo = (picked: string | null) => {
     holdDays();
     router.replace(dateHref(pathname, picked), { scroll: false });
@@ -101,8 +109,10 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
     city,
     days: shownDays,
     dates,
-    changeDays: (value: number | readonly number[]) =>
-      setDays(Math.max(least, sliderValue(value, DEFAULT_DAYS))),
+    changeDays: (value: number | readonly number[]) => {
+      setHeldDays(null);
+      daysStore.set(sliderValue(value, DEFAULT_DAYS));
+    },
     date,
     selectDate: (picked: string | null) => {
       // Stepping the comparison moves a trip with days along with it.

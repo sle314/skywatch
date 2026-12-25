@@ -12,6 +12,12 @@ export type ForecastView = Exclude<SiteView, "route" | "lists">;
 
 export const DEFAULT_DAYS = 10;
 
+/** A number of days as text ("7"), or `DEFAULT_DAYS` for anything not a whole 1 to 16. */
+export function parseDays(text: string | null): number {
+  const days = Number(text);
+  return Number.isInteger(days) && days >= 1 && days <= MAX_FORECAST_DAYS ? days : DEFAULT_DAYS;
+}
+
 export type HeadingText = Translate<
   | "forecast.compareTitle"
   | "forecast.compareSubtitle"

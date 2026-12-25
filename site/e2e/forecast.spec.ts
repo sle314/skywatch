@@ -809,6 +809,23 @@ test("keeps a date in the address reached after Days is lowered", async ({ page 
   await expect(daysShown).toBeVisible();
 });
 
+test("keeps the chosen days between visits, not days raised by a date", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon]);
+  await page.goto("/city");
+  const slider = page.getByRole("slider").filter({ visible: true });
+  await expect(page.getByText("10d", { exact: true })).toBeVisible();
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("8d", { exact: true })).toBeVisible();
+
+  await page.goto("/compare?date=2026-12-31");
+  await expect(page.getByText("13d", { exact: true })).toBeVisible();
+  await page.goto("/compare");
+  await expect(page.getByText("8d", { exact: true })).toBeVisible();
+});
+
 test("shows the same cities in every view", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withCities(page, [lisbon]);

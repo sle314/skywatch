@@ -291,5 +291,6 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   change. Lists held for an account out of reach can't be edited. Signed in, Move to my account and
   the notes on lists held or moved for the account are here too. The page reads the lists again
   each time it shows, so a list saved elsewhere appears on coming back.
-- **Days**: 1 to 16 (Open-Meteo's limit), 10 by default.
+- **Days**: 1 to 16 (Open-Meteo's limit), 10 by default; the choice is kept in this browser (a
+  date further out raising it does so for that visit only).
 - Works on phones (the city panel slides in from the side), in light and dark themes.
