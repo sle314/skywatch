@@ -1,6 +1,5 @@
 import { usePathname, useRouter } from "next/navigation";
 import {
-  type ChangeEvent,
   startTransition,
   use,
   useMemo,
@@ -13,10 +12,8 @@ import { browser } from "react-dom";
 import { useTownOpener } from "@/forecast/use-town-dialog";
 import { ferrySpans } from "@/routing/geometry";
 import { hourStart } from "@/shared/clock";
-import { type PickerOpener, pickerOpener } from "@/shared/open-picker";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
-import { useLoaded } from "@/shared/use-loaded";
 import { isChosenNight } from "@/trip/day-ends";
 import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
@@ -28,7 +25,6 @@ import {
   sleepElsewhereKind,
   sleepElsewhereTrip,
 } from "@/trip/sleep-elsewhere.helpers";
-import { hoursByStop, stopsWithin, tripSpan } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
 import { placesQuery } from "@/trip/trip-storage";
@@ -37,7 +33,6 @@ import {
   DRIVE_HOURS,
   departureInstant,
   departureInWindow,
-  departureWindow,
   holdsTrip,
   nextFullHour,
   type TripNight,
@@ -47,14 +42,7 @@ import {
 } from "@/trip/trip-url";
 import {
   canHighlight,
-  type DepartureField,
   dayOneDeparture,
-  departureHint,
-  departureOnAddress,
-  departureOnLeave,
-  departureReasonDropped,
-  departureToKeep,
-  departureTyped,
   departureWindowText,
   driveNote,
   highlightOptions,
@@ -73,31 +61,18 @@ import {
   stopRows,
   TOWNS_CREDITS,
   townOpening,
-  UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
+import { useDepartureField } from "@/trip/use-departure-field";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import { useKeptTrip } from "@/trip/use-kept-trip";
 import { useNightFocus } from "@/trip/use-night-focus";
+import { useRouteForecast } from "@/trip/use-route-forecast";
 import { useRouteStops } from "@/trip/use-route-stops";
 import { useSettingsFold } from "@/trip/use-settings-fold";
 import type { SleepElsewhereActions } from "@/trip/use-sleep-elsewhere";
 import { useTripPlaces } from "@/trip/use-trip-places";
-import { loadRouteForecast } from "@/weather/forecast-store";
 import { highlightsStore } from "@/weather/highlights-store";
-import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
-import type { City, TimedWeather } from "@/weather/types";
-
-/** The departure field: what it shows, the times it takes, why what was left in it was put back
- * (null once a time is taken), and its handlers. */
-export interface DepartureFieldView {
-  value: string;
-  min: string;
-  max: string;
-  hint: string | null;
-  change: (event: ChangeEvent<HTMLInputElement>) => void;
-  leave: () => void;
-  picker: PickerOpener;
-}
+import type { City } from "@/weather/types";
 
 export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
@@ -110,8 +85,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   // the places keep their identity for the memos below.
   const { settings, waiting, forget, clash } = useKeptTrip();
   const depart = settings.depart ?? nextFullHour(now);
-  // Built from the hourly clock, so it moves on with the default departure.
-  const departWindow = useMemo(() => departureWindow(now), [now]);
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
   const addressPlaces = placesOf(settings);
@@ -137,24 +110,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const [nights, showNights] = useOptimistic(settings.nights);
   // And each day's leaving time.
   const [leaveAt, showLeave] = useOptimistic(settings.leaveAt);
-
-  // The departure field shows the address's, or what is typed until the address has it.
-  const [departField, setDepartField] = useState<DepartureField>(UNTOUCHED);
-  const [followedDepart, setFollowedDepart] = useState(depart);
-  if (followedDepart !== depart) {
-    setFollowedDepart(depart);
-    setDepartField(departureOnAddress(departField, depart));
-  }
-  // What every change is written onto, so none puts back a value still on its way.
-  const current = {
-    ...settings,
-    spacing,
-    timed: shownTimed,
-    drive: shownDrive,
-    nights,
-    leaveAt,
-    depart: departureToKeep(departField, settings.depart, departWindow),
-  };
 
   /** Writes `next` to the address, in place, or as a new page (`push`) where Back should bring
    * the trip before it back. */
@@ -184,35 +139,9 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     [timed, timeline, departure, leaveAt],
   );
   const thisHour = hourStart(now);
-  const arrivals = times?.arrivals ?? stops?.map(() => thisHour) ?? [];
   // Times are the viewer's clock, wherever the stops are.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const days = stops
-    ? forecastDays(
-        times ? tripSpan(departure, arrivals) : { from: thisHour, to: thisHour },
-        now.getTime(),
-      )
-    : null;
-  // Stops reached before or beyond the forecast's days say so without being asked about.
-  const asked = stops && days ? stopsWithin(stops, arrivals, days) : [];
-  const forecastKey = days ? routeForecastKey(asked, days) : null;
-  const forecast = useLoaded<TimedWeather[][], "unavailable">(forecastKey, async (signal) => {
-    const result = days ? await loadRouteForecast(asked, days, { signal }) : null;
-    return result?.ok ? result : { ok: false, error: "unavailable" };
-  });
-  // Each stop's hours once the forecast is in, for the rows and the graph alike.
-  const weather =
-    forecast.status === "done" && days
-      ? { days, hours: hoursByStop(arrivals, days, forecast.value) }
-      : null;
-  // Leaving at a time the advice offers sets the departure, ticking it on if it was off.
-  const leave = (at: number) => {
-    setDepartField(UNTOUCHED);
-    startTransition(() => {
-      showTimed(true);
-      go({ ...current, timed: true, depart: wallTime(new Date(at)) });
-    });
-  };
+  const { forecast, weather } = useRouteForecast(stops, times, departure, now);
   const nightNames = placed
     ? placed.nights.flatMap((index) => {
         const stop = placed.stops[index];
@@ -242,35 +171,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
         road ?? [],
       )
     : [];
-  const changeDrive = (drive: number[]) =>
-    startTransition(() => {
-      showDrive(drive);
-      go({ ...current, drive });
-    });
-  // Day 1's time moves the departure within its date, as the departure field would take it.
-  const changeLeave = (day: number, time: string | null): string | null => {
-    if (day === 1) {
-      if (time === null) return null;
-      const next = dayOneDeparture(time, current.depart, depart);
-      if (next === null) return null;
-      if (!departureInWindow(next, departWindow)) {
-        return t("trip.departureOutside", departureWindowText(departWindow));
-      }
-      // Written as the field writes a time, so a change made before the address has it (a later
-      // day's time) keeps this departure rather than the address's.
-      setDepartField(departureTyped(UNTOUCHED, next, departWindow));
-      go({ ...current, depart: next });
-      return null;
-    }
-    const stored = current.timed ? current.depart : null;
-    const next = leaveAtWith(leaveAt, day, time, stored, drivingDays.length);
-    if (JSON.stringify(next) === JSON.stringify(leaveAt)) return null;
-    startTransition(() => {
-      showLeave(next);
-      go({ ...current, leaveAt: next });
-    });
-    return null;
-  };
   const changeNights = (next: TripNight[]) =>
     startTransition(() => {
       showNights(next);
@@ -361,13 +261,52 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     places: placesQuery(addressPlaces),
     changed,
   });
-  // A departure put back says why until the settings fold or open again (a search, Edit), as the
-  // departure itself may not change and so wouldn't clear it.
-  const [followedOpen, setFollowedOpen] = useState(fold.open);
-  if (followedOpen !== fold.open) {
-    setFollowedOpen(fold.open);
-    setDepartField(departureReasonDropped);
-  }
+  const departField = useDepartureField(depart, settings.depart, now, fold.open);
+  // What every change is written onto, so none puts back a value still on its way.
+  const current = {
+    ...settings,
+    spacing,
+    timed: shownTimed,
+    drive: shownDrive,
+    nights,
+    leaveAt,
+    depart: departField.toKeep,
+  };
+  // Leaving at a time the advice offers sets the departure, ticking it on if it was off.
+  const leave = (at: number) => {
+    departField.reset();
+    startTransition(() => {
+      showTimed(true);
+      go({ ...current, timed: true, depart: wallTime(new Date(at)) });
+    });
+  };
+  const changeDrive = (drive: number[]) =>
+    startTransition(() => {
+      showDrive(drive);
+      go({ ...current, drive });
+    });
+  // Day 1's time moves the departure within its date, as the departure field would take it.
+  const changeLeave = (day: number, time: string | null): string | null => {
+    if (day === 1) {
+      if (time === null) return null;
+      const next = dayOneDeparture(time, current.depart, depart);
+      if (next === null) return null;
+      if (!departureInWindow(next, departField.window)) {
+        return t("trip.departureOutside", departureWindowText(departField.window));
+      }
+      departField.typed(next);
+      go({ ...current, depart: next });
+      return null;
+    }
+    const stored = current.timed ? current.depart : null;
+    const next = leaveAtWith(leaveAt, day, time, stored, drivingDays.length);
+    if (JSON.stringify(next) === JSON.stringify(leaveAt)) return null;
+    startTransition(() => {
+      showLeave(next);
+      go({ ...current, leaveAt: next });
+    });
+    return null;
+  };
   // The summary and the tools beside the routes go when the routes do (searching again), the
   // form opening in the summary's place: focus goes to the routes, or the Start field.
   const routesGoneRef = useFocusHandoff(() => routesRef.current ?? fold.start());
@@ -409,26 +348,14 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       timed: shownTimed,
       changeTimed: (checked: boolean) => {
         // Ticking again starts from the next hour, not a time typed before unticking.
-        setDepartField(UNTOUCHED);
+        departField.reset();
         // The router's own transition joins this one, so the click shows until the address lands.
         startTransition(() => {
           showTimed(checked);
           go({ ...current, timed: checked, depart: null });
         });
       },
-      depart: {
-        value: departField.draft ?? depart,
-        min: departWindow.min,
-        max: departWindow.max,
-        hint: departureHint(departField, departWindow, t),
-        change: (event: ChangeEvent<HTMLInputElement>) => {
-          const typed = event.target.value;
-          setDepartField((field) => departureTyped(field, typed, departWindow));
-          if (departureInWindow(typed, departWindow)) go({ ...current, depart: typed });
-        },
-        leave: () => setDepartField((field) => departureOnLeave(field, departWindow)),
-        picker: pickerOpener,
-      } satisfies DepartureFieldView,
+      depart: departField.fieldView(go, current, t),
       drive: {
         drive: shownDrive,
         daysNeeded: (timeline.at(-1)?.day ?? 0) + 1,
@@ -446,7 +373,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       startOver: () => {
         forget();
         places.clear();
-        setDepartField(UNTOUCHED);
+        departField.reset();
         fold.onStartOver();
       },
       // Finding the same places again only retries a failed search.

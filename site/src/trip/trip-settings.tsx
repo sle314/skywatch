@@ -25,7 +25,7 @@ import {
   TripSummaryLine,
 } from "@/trip/trip-settings.style";
 import { SPACING_KM } from "@/trip/trip-url";
-import type { DepartureFieldView } from "@/trip/use-trip-workspace";
+import type { DepartureFieldView } from "@/trip/use-departure-field";
 import { ViaList } from "@/trip/via-list";
 import type { City } from "@/weather/types";
 
