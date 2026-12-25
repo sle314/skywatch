@@ -89,16 +89,16 @@ export function useKeptTrip() {
   const keepShownOnHide = useEffectEvent(() => {
     const shown = shownTrip(restored, address);
     if (shown === null) return setRestored(null);
-    const kept = holdUnsearched(shown, holdsRoutes);
-    setRestored(kept.query);
+    const toRestore = holdUnsearched(shown, holdsRoutes);
+    setRestored(toRestore.query);
     // Places already waiting stay so: the trip shown has none to hold out.
-    setWaiting((held) => kept.waiting ?? held);
+    setWaiting((held) => toRestore.waiting ?? held);
   });
-  useLayoutEffect(() => () => keepShownOnHide(), []);
   const visible = useRef(false);
   useLayoutEffect(() => {
     visible.current = true;
     return () => {
+      keepShownOnHide();
       visible.current = false;
     };
   }, []);
@@ -107,20 +107,28 @@ export function useKeptTrip() {
   // after the press mustn't save it, nor the press itself bring the kept trip back.
   const dropped = useRef<string | null>(null);
 
-  const restoreKept = useEffectEvent(() => {
-    const kept = keptToShow(searchParams);
-    if (kept === null) return;
-    sync.rebase(keptQueryOf(kept));
-    setRestored(kept.query);
-    setWaiting(kept.waiting);
-    router.replace(restoredAddress(pathname, kept.query, new URLSearchParams(searchParams)), {
+  function showRestore(restore: Restore) {
+    setRestored(restore.query);
+    setWaiting(restore.waiting);
+    router.replace(restoredAddress(pathname, restore.query, new URLSearchParams(searchParams)), {
       scroll: false,
     });
+  }
+
+  const restoreKept = useEffectEvent(() => {
+    const toShow = keptToShow(searchParams);
+    if (toShow === null) return;
+    sync.rebase(keptQueryOf(toShow));
+    showRestore(toShow);
   });
   // Before the trip shown is kept below, which `keepTieFor` compares with.
   const checkTie = useEffectEvent(() =>
     keepTieFor(tabStorage(), inAddress ? tripQuery(address) : null),
   );
+  // Whatever the address shows is kept, so a shared link just opened wins over an older trip; while
+  // places wait for Find routes, they and their route are kept with it.
+  const kept = inAddress ? address : waiting && { ...settings, ...waiting };
+  const query = kept ? tripQuery(kept) : null;
   // On a re-show the view opened long ago: a trip chosen since (a list, a link) is still just
   // chosen, sent over whatever the account holds.
   const chooseIfChosen = useEffectEvent(() => {
@@ -146,10 +154,6 @@ export function useKeptTrip() {
     if (returns) restoreKept();
   }, [named]);
 
-  // Whatever the address shows is kept, so a shared link just opened wins over an older trip; while
-  // places wait for Find routes, they and their route are kept with it.
-  const kept = inAddress ? address : waiting && { ...settings, ...waiting };
-  const query = kept ? tripQuery(kept) : null;
   // The kept query as the view opened, the restore's even before its address commits: only a
   // change from it is a change to send.
   const [baseline] = useState(() => (initial ? keptQueryOf(initial) : query));
@@ -186,11 +190,7 @@ export function useKeptTrip() {
     keepTieFor(tabStorage(), keptQueryOf(restore));
     const from = [tripQuery(address), restored].filter((trip) => trip !== null);
     setAdopting({ query: restore.query, from });
-    setRestored(restore.query);
-    setWaiting(restore.waiting);
-    router.replace(restoredAddress(pathname, restore.query, new URLSearchParams(searchParams)), {
-      scroll: false,
-    });
+    showRestore(restore);
     return keptQueryOf(restore);
   });
   const clearShown = useEffectEvent(() => drop());
