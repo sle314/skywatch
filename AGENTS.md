@@ -63,92 +63,30 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 - Outside services go through one small client module per service (timeouts, errors turned
   into typed results), never `fetch` scattered through components. Tests never call real
   services.
-- Open-Meteo (forecast, geocoding and elevation): free, no API key, called from the browser only
-  through `site/src/weather/open-meteo.ts`, at most 3 requests at a time across the page, a
-  city search going ahead of waiting forecast batches (URLs and parsing in `open-meteo.helpers.ts`;
-  `forecast-store.ts` shares one request per place, asks for the places asked at the same time
-  (a comparison's rows) together, 20 places a request; `route-forecast-store.ts` caches a route's
-  forecast per place and UTC day, so a change to the departure or the hours asks only the
-  place-days not yet held, and asks the places lacking the same days together, as many
-  a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a few days, 33
-  over all 16), for a route only the trip's whole UTC days and the
-  stops reached within them (without a departure, today's UTC day for every stop, for the
-  graph's weather now), and the whole 16 days only when advice on when to leave is asked,
-  since each place counts against the viewer's free limit; a stop opened from the route asks
-  that place's whole forecast, as a city does; a route's or a place's forecast is called off
-  once no view still waits for it, through `useLoaded`'s signal, a request shared by several
-  places only once none of them is; the road's heights, for the stops' altitude and a day's
-  highest point, come from the Elevation API, 100 points a request, asked only for the chosen
-  route, once per route for the session (`trip/route-heights.ts`), at the route's points
-  `heightSamples` keeps, one every 3 km (spread so a route never asks more than 300 points,
-  3 requests), a failed request asked once more and its points' heights otherwise unknown, the
-  points between interpolated by `withHeights`). Unit tests use fixtures or fakes;
-  e2e serves `site/e2e/fixtures` with `page.route` (`e2e/open-meteo.ts`) and never reaches the
-  network.
-- Routing and towns for the route forecast go through the server only, behind provider-neutral
-  interfaces in `site/src/routing/provider.ts`: `RoutingProvider.findRoutes` and
-  `PlaceFinder.nearestTowns`, answering the app's own types (`routing/types.ts`). Each service
-  is one server-only adapter in `routing/providers/` (its request and answer shapes stay in
-  there, with its limits); `provider.ts` picks one from `ROUTING_PROVIDER` / `PLACE_FINDER`. To
-  add one: write the adapter (and its `.helpers.ts` and tests with a fake `fetch`), register it
-  in `provider.ts`, and add a recorded answer to `provider.test.ts`, whose contract test checks
-  every registered adapter's output. Today: GraphHopper (key `GRAPHHOPPER_API_KEY`, never sent
-  to the browser or logged; every search costs credits, so routes are only fetched on "Find
-  routes" or a shared link; a search through more points than `GRAPHHOPPER_MAX_POINTS` (the
-  plan's points per request, 5 by default) goes in legs, each starting where the last ended,
-  the first alone and then 3 at a time under one 50 s deadline, stitched into one route by
-  `graphhopper-legs.helpers.ts`, a leg costing 1 credit up to 10 points (more: points / 10,
-  rounded up), and a first leg refused for too many points teaches the adapter the plan's number
-  for the instance's lifetime once a search with it goes through, logged as `routing_plan_limit_lower`; `/api/routes` allows each
-  IP 40 credits an hour, a search charged what `RoutingProvider.credits` says it costs (2
-  between two places, as they ask for alternatives), refused uncharged past it (and always when
-  it costs more than the whole 40); before a retry with the plan's smaller legs the adapter asks
-  the handler's `canSpend` for what it would spend beyond that price, answering `tooMany` when
-  the hour can't pay for it, and the handler charges afterwards what the search reports it spent
-  (every leg asked) beyond what it was charged; the request's signal calls the remaining legs off once the visitor
-  leaves; counted in
-  memory per server instance, not globally; GraphHopper's own daily limit (answered as
-  `quotaExceeded`) holds beyond it, and a firewall rule at the host can limit on top (its own 429 page reads in the browser as
-  `tooMany`); the IP
-  comes from `x-real-ip` / `x-forwarded-for`, which Vercel sets and a client can fake on a host
-  without such a proxy) for routes, never asked for elevation (the heights come from
-  Open-Meteo); for towns, GeoNames by default: no service, a list of
-  the world's places of 5,000 people or more bundled at `routing/data/towns.tsv` (CC BY 4.0,
-  credited under the stop list, as Overpass's OpenStreetMap data is when chosen: each adapter
-  names its `source`; `scripts/towns-data.py` rebuilds it, see README) and read once per server
-  instance. OpenStreetMap Overpass stays selectable with `PLACE_FINDER=overpass` (free, no key,
-  fair use: one request per route and spacing, a generic User-Agent, at most one retry; routes
-  up to about 1,250 km at 25 km spacing, as one query holds at most 200 samples, taken every
-  quarter of the spacing, while GeoNames has no such limit). The browser reaches them through
-  `/api/routes` and `/api/towns` (the latter allows each IP 120 lookups an hour, counted the
-  same way; POST, never cached on the server; `routing/route-api.ts` keeps answers for the
-  session). Tests never call them: unit
-  tests fake `fetch`, e2e answers the browser's calls to `/api/*` with `page.route`
-  (`e2e/routes-api.ts`).
-- OpenStreetMap tiles (the route's map): free, no key, under its tile usage policy. Loaded by
-  Leaflet in the browser only from `site/src/map/osm-tiles.ts`'s one URL; Leaflet is imported
-  only by `trip/route-map-canvas.tsx` and its hook, reached through `next/dynamic` with
-  `ssr: false` in `route-map.tsx` (it reads `window` as it loads; `leaflet-imports.test.ts`
-  checks), its tile layer's health a typed result judged by the latest tiles answered
-  (`osm-tiles.helpers.ts`). The attribution, OpenStreetMap's alone (Leaflet's English prefix is
-  off), stays visible on the map; the map is mounted only once Map is pressed, and nothing prefetches
-  tiles, raises `keepBuffer` or caches them for offline use. The Referrer-Policy must keep
-  sending the origin (the policy asks for a Referer); the content security policy allows the
-  tile host and `data:` in `img-src` (Leaflet blanks a cancelled tile with a data: image) and
-  Leaflet's inline styles. e2e answers the tile host with
-  `e2e/fixtures/tile.png` in `fakeRouteApi` and never reaches it.
-- The content security policy in `site/next.config.ts` lets the browser load only from this
-  site, Open-Meteo's two hosts (`connect-src`), OpenStreetMap's tiles and Google's account
-  pictures (`lh3` to `lh6.googleusercontent.com`, named one by one as other
-  `googleusercontent.com` hosts serve what users upload, `img-src`), and lets a
-  form post lead only here: an outside host the browser must reach goes into the matching
-  directive. Every e2e test fails on a violation on any of its pages
-  (`site/e2e/csp.ts`; import `test` from there; a browser context a test makes itself needs
-  `watchCspViolations`, and a page or context it closes itself `flushAndClose`), as
-  `page.route` answers only after the policy allows a request.
-  Scripts are allowed `'unsafe-inline'` (prerendered pages can't carry a nonce), so the policy
-  limits where content loads from but doesn't stop an injected inline script: escaping still
-  has to.
+- Open-Meteo (forecast, city search, elevation; detail in `docs/open-meteo.md`): called
+  from the browser only through `site/src/weather/open-meteo.ts`, at most 3 requests at a time
+  across the page. Each place counts against the viewer's free limit, so ask only what is shown:
+  for a route only the trip's whole UTC days and the stops reached within them, all 16 days only
+  when advice on when to leave is asked; the route's forecast is cached per place and UTC day
+  (`route-forecast-store.ts`). A forecast is called off once no view waits for it (`useLoaded`'s
+  signal). e2e serves `site/e2e/fixtures` (`e2e/open-meteo.ts`) and never reaches the network.
+- Routing and towns (detail in `docs/routing.md`): through the server only, behind
+  `site/src/routing/provider.ts`. To add a service: a server-only adapter in
+  `routing/providers/` (its `.helpers.ts`, tests with a fake `fetch`), registered in
+  `provider.ts`, and a recorded answer in `provider.test.ts`. Never send `GRAPHHOPPER_API_KEY`
+  to the browser or log it, and never ask GraphHopper for elevation (heights come from
+  Open-Meteo). Every search costs credits, so fetch routes only on "Find routes" or a shared
+  link; `/api/routes` and `/api/towns` keep their per-IP hourly limits. Tests fake `fetch`; e2e
+  answers `/api/*` with `page.route` (`e2e/routes-api.ts`).
+- OpenStreetMap tiles (detail in `docs/map.md`): only from `site/src/map/osm-tiles.ts`'s one
+  URL, and the map mounts only once Map is pressed; Leaflet only through `next/dynamic` with
+  `ssr: false` (`trip/leaflet-imports.test.ts` checks). Keep the attribution visible and the
+  Referrer-Policy sending the origin; never prefetch tiles, raise `keepBuffer` or cache them
+  offline. e2e answers the tile host with `e2e/fixtures/tile.png`.
+- Content security policy in `site/next.config.ts` (detail in `docs/security.md`): an outside
+  host the browser must reach goes into the matching directive. e2e tests import `test` from
+  `site/e2e/csp.ts` (a context a test makes needs `watchCspViolations`, a page or context it
+  closes `flushAndClose`). Inline scripts are allowed, so escaping still matters.
 - Ask before adding a dependency.
 
 ## Accounts

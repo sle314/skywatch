@@ -1,0 +1,51 @@
+# Open-Meteo: the forecasts, the city search and the road's heights
+
+Open-Meteo serves the forecast, the city search (geocoding) and the road's heights (elevation).
+It is free and needs no API key, but each place asked counts against the viewer's free limit, so
+the site asks only for what it shows. The rules an agent must follow are in `AGENTS.md` (Code);
+this is the detail behind them. Paths are under `site/src/` unless they say otherwise.
+
+## One client, three at a time
+
+- Called from the browser only, through `site/src/weather/open-meteo.ts`; URLs and parsing live
+  in `open-meteo.helpers.ts`.
+- At most 3 requests at a time across the page, a city search going ahead of waiting forecast
+  batches.
+
+## City forecasts
+
+- `forecast-store.ts` shares one request per place, and asks for the places asked at the same
+  time (a comparison's rows) together, 20 places a request.
+- A stop opened from the route asks that place's whole forecast, as a city does.
+
+## The route's forecast
+
+- `route-forecast-store.ts` caches a route's forecast per place and UTC day, so a change to the
+  departure or the hours asks only the place-days not yet held, and asks the places lacking the
+  same days together.
+- As many places a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a
+  few days, 33 over all 16).
+- For a route, only the trip's whole UTC days and the stops reached within them. Without a
+  departure, today's UTC day for every stop, for the graph's weather now.
+- The whole 16 days only when advice on when to leave is asked.
+
+## Calling off
+
+A route's or a place's forecast is called off once no view still waits for it, through
+`useLoaded`'s signal (`site/src/shared/use-loaded.ts`); a request shared by several places only
+once none of them is.
+
+## The road's heights
+
+- The stops' altitude and a day's highest point come from the Elevation API, 100 points a
+  request, asked only for the chosen route, once per route for the session
+  (`trip/route-heights.ts`).
+- Asked at the route's points `heightSamples` keeps, one every 3 km, spread so a route never asks
+  more than 300 points (3 requests).
+- A failed request is asked once more, and its points' heights are otherwise unknown; the points
+  between are interpolated by `withHeights`.
+
+## Tests
+
+Unit tests use fixtures or fakes. e2e serves `site/e2e/fixtures` with `page.route`
+(`site/e2e/open-meteo.ts`) and never reaches the network.
