@@ -8,7 +8,7 @@ export function ViewNav({ label, children }: { label: string; children: ReactNod
   return (
     <nav
       aria-label={label}
-      className="grid grid-cols-2 gap-2 rounded-xl border bg-secondary/50 p-1.5 sm:flex sm:w-fit"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(7rem,calc((100%_-_0.5rem)/2_-_1px))),1fr))] gap-2 rounded-xl border bg-secondary/50 p-1.5 sm:flex sm:w-fit"
     >
       {children}
     </nav>
@@ -37,7 +37,7 @@ export function ViewLink({
       href={href}
       aria-current={current ? "page" : undefined}
       className={cn(
-        "flex h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-medium whitespace-nowrap transition-colors sm:px-3 sm:text-sm lg:px-5",
+        "flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-center text-xs font-medium transition-colors sm:px-3 sm:text-sm sm:whitespace-nowrap lg:px-5",
         current
           ? "bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-secondary hover:text-foreground",

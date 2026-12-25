@@ -9,7 +9,7 @@ export function ComparePanel({ children }: { children: ReactNode }) {
 
 export function DayStepper({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center justify-center gap-1.5 border-b bg-card px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+    <div className="@container sticky top-0 z-10 flex items-center justify-center gap-1.5 border-b bg-card px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
       {children}
     </div>
   );
@@ -36,14 +36,22 @@ export function StepButton({
 
 export function StepperDay({ children }: { children: ReactNode }) {
   return (
-    <div aria-live="polite" className="min-w-32 text-center sm:min-w-44">
+    <div aria-live="polite" className="w-32 min-w-0 text-center sm:w-auto sm:min-w-44">
       {children}
     </div>
   );
 }
 
-export function StepperWeekday({ children }: { children: string }) {
-  return <h2 className="text-xs font-semibold tracking-tight sm:text-sm">{children}</h2>;
+/** `short` where a large font leaves no room for "Wednesday"; screen readers hear it in full. */
+export function StepperWeekday({ short, children }: { short: string; children: string }) {
+  return (
+    <h2 className="text-xs font-semibold tracking-tight sm:text-sm">
+      <span className="@max-[10.5rem]:sr-only">{children}</span>
+      <span aria-hidden="true" className="hidden @max-[10.5rem]:inline">
+        {short}
+      </span>
+    </h2>
+  );
 }
 
 export function StepperDate({ children }: { children: string }) {

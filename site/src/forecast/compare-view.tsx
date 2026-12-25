@@ -58,7 +58,7 @@ export function CompareView({
           onClick={view.goPrevious}
         />
         <StepperDay>
-          <StepperWeekday>{view.weekday}</StepperWeekday>
+          <StepperWeekday short={view.shortWeekday}>{view.weekday}</StepperWeekday>
           <StepperDate>{view.date}</StepperDate>
         </StepperDay>
         <StepButton

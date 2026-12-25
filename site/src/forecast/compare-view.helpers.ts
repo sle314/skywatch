@@ -2,7 +2,7 @@ import { hasDays } from "@/cities/city-lists";
 import { type ListCity, MAX_DAY } from "@/cities/list-validation";
 import type { TownOpening } from "@/forecast/town-dialog.helpers";
 import type { Translate } from "@/i18n";
-import { laterDate, mediumDay, weekday, weekdayDate } from "@/i18n/format";
+import { laterDate, mediumDay, shortWeekday, weekday, weekdayDate } from "@/i18n/format";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 import type { DayForecast } from "@/weather/types";
 import type { ForecastState } from "@/weather/use-forecast";
@@ -23,6 +23,7 @@ export function compareViewView(dates: string[], chosen: string | null) {
   return {
     current,
     weekday: current && weekday(current),
+    shortWeekday: current && shortWeekday(current),
     date: current && mediumDay(current),
     previous: dates[index - 1] ?? null,
     next: dates[index + 1] ?? null,

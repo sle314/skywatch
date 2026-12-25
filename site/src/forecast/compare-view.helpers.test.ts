@@ -14,6 +14,7 @@ describe("compareViewView", () => {
     expect(compareViewView(dates, null)).toEqual({
       current: "2026-12-19",
       weekday: "Saturday",
+      shortWeekday: "Sat",
       date: "Dec 19, 2026",
       previous: null,
       next: "2026-12-20",

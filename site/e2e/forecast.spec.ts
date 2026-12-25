@@ -661,7 +661,9 @@ test.describe("in the compact view", () => {
   test.describe("on a 360 px phone set to a large font", () => {
     test.use({ viewport: { width: 360, height: 800 } });
 
-    test("narrows its one column and its cards' lines to fit the list", async ({ page }) => {
+    test("fits its column, cards, date bar, tabs and days slider in the phone's width", async ({
+      page,
+    }) => {
       await fakeOpenMeteo(page);
       await withCities(page, [lisbon, oslo]);
       await page.goto("/compare");
@@ -683,6 +685,32 @@ test.describe("in the compact view", () => {
           }).length,
       );
       expect(overflowing).toBe(0);
+
+      // Nothing scrolls sideways: not the panel under the date bar, nor a tab's label.
+      const [panelScroll, panelClient] = await list.evaluate((element) => {
+        const panel = element.closest("section");
+        return [panel?.scrollWidth, panel?.clientWidth];
+      });
+      expect(panelScroll).toBe(panelClient);
+      const tabs = page.getByRole("navigation", { name: messages.views.label }).getByRole("link");
+      const cutTabs = await tabs.evaluateAll(
+        (links) => links.filter((link) => link.scrollWidth > link.clientWidth).length,
+      );
+      expect(cutTabs).toBe(0);
+      const slider = page.getByRole("slider", { name: messages.forecast.days });
+      const sliderEnd = await slider.evaluate(
+        (input) => input.closest('[data-slot="slider"]')?.getBoundingClientRect().right ?? Infinity,
+      );
+      expect(sliderEnd).toBeLessThanOrEqual(360);
+
+      // The date bar shows the short weekday on one line rather than break the full one.
+      const weekday = page.getByRole("heading", { name: "Saturday" });
+      await expect(weekday.locator("[aria-hidden]")).toHaveText("Sat");
+      await expect(weekday.locator("[aria-hidden]")).toBeVisible();
+      const lines = await weekday.evaluate(
+        (element) => element.clientHeight / Number.parseFloat(getComputedStyle(element).fontSize),
+      );
+      expect(lines).toBeLessThan(2);
     });
   });
 });

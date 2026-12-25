@@ -30,7 +30,7 @@ export function ControlsRow({ children }: { children: ReactNode }) {
 }
 
 export function DaysControl({ children }: { children: ReactNode }) {
-  return <div className="flex items-center gap-2 sm:gap-3">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-3">{children}</div>;
 }
 
 export function DaysLabel({ id, children }: { id: string; children: string }) {
@@ -59,7 +59,7 @@ export function DaysSlider({
 }) {
   // Sized from this wrapper: a width class on the slider loses to its own w-full.
   return (
-    <span className="w-24 shrink-0 sm:w-36">
+    <span className="w-24 min-w-0 sm:w-36">
       <Slider
         value={[value]}
         min={min}
