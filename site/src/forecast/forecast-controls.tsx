@@ -27,6 +27,7 @@ export function ForecastControls({
   subtitle,
   days,
   onDaysChange,
+  shared,
   menu,
 }: {
   view: ForecastView;
@@ -34,6 +35,8 @@ export function ForecastControls({
   subtitle: string;
   days: number;
   onDaysChange: (value: number | readonly number[]) => void;
+  /** The address state the other forecast view's link carries. */
+  shared: string;
   /** Shown before the title: the city panel's button on phones. */
   menu: ReactNode;
 }) {
@@ -48,7 +51,7 @@ export function ForecastControls({
         </TitleBlock>
       </TitleRow>
       <ControlsRow>
-        <ViewSwitcher view={view} />
+        <ViewSwitcher view={view} shared={shared} />
         <DaysControl>
           <DaysLabel id={DAYS_LABEL}>{t("forecast.days")}</DaysLabel>
           <DaysSlider

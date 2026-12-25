@@ -3,9 +3,10 @@ import { listStamp } from "@/cities/working-trip";
 import {
   askedDate,
   compareOpening,
-  dateHref,
   dateToKeep,
   daysToReach,
+  forecastHref,
+  forecastQuery,
   leastDays,
   selectedCity,
   workspaceHeading,
@@ -142,9 +143,12 @@ describe("dateToKeep", () => {
   });
 });
 
-describe("dateHref", () => {
-  it("opens the page on the date, or as it is without one", () => {
-    expect(dateHref("/", "2026-12-20")).toBe("/?date=2026-12-20");
-    expect(dateHref("/city", null)).toBe("/city");
+describe("forecastQuery and forecastHref", () => {
+  it("reads and writes the day, the days and the city, leaving out what isn't set", () => {
+    const query = forecastQuery(new URLSearchParams("date=2026-12-20&days=7&city=a-1"));
+    expect(query).toEqual({ date: "2026-12-20", days: 7, city: "a-1" });
+    expect(forecastHref("/city", query)).toBe("/city?date=2026-12-20&days=7&city=a-1");
+    expect(forecastHref("/city", { date: null })).toBe("/city");
+    expect(forecastQuery(new URLSearchParams("days=40")).days).toBeNull();
   });
 });

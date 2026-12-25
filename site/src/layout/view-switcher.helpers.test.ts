@@ -18,6 +18,12 @@ describe("viewSwitcherView", () => {
       "/city",
       "/lists",
     ]);
+    expect(viewSwitcherView("city", t, "?days=7").map((link) => link.href)).toEqual([
+      "/",
+      "/compare?days=7",
+      "/city?days=7",
+      "/lists",
+    ]);
     expect(viewSwitcherView("lists", t).at(-1)).toMatchObject({
       label: "views.lists",
       current: true,

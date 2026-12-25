@@ -24,6 +24,7 @@ export function ForecastWorkspace({ view }: { view: ForecastView }) {
           subtitle={workspace.heading.subtitle}
           days={workspace.days}
           onDaysChange={workspace.changeDays}
+          shared={workspace.shared}
           menu={<MobileCitySidebar {...workspace.panel} />}
         />
         {workspace.compare ? (

@@ -237,6 +237,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   this browser.
 - **Single city** (`/city`): one city's days as cards with five periods each (06:00, 10:00,
   14:00, 18:00, 22:00), tagged as in Compare cities; a card opens the day's 24 hours with totals.
+  Compare cities and Single city share their address state: the day (`date=`), the number of
+  days once chosen or linked (`days=`, over this browser's choice) and the city shown alone
+  (`city=`, the one picked or last added), and the link from one to the other carries them.
 - **Cities**: search to add, drag (or keyboard) to reorder, reverse the order (for a return
   trip; days are mirrored so the return trip runs forward), remove. The cities are the same
   in every view (and stay in this browser). Save, on the city panel, updates the list the cities were opened from or last saved as

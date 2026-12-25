@@ -45,9 +45,33 @@ export function leastDays(view: ForecastView, today: Date, trip: WorkingTrip, da
   return Math.max(daysToReach(dates, date), daysToReach(dates, start));
 }
 
-/** The page at `path`, opened on `date` when there is one. */
-export const dateHref = (path: string, date: string | null) =>
-  date ? `${path}?date=${date}` : path;
+/** What Compare cities and Single city share in the address: the day, how many days, and the
+ * city shown alone; each null when not set there. */
+export interface ForecastQuery {
+  date: string | null;
+  days: number | null;
+  city: string | null;
+}
+
+/** The address's shared state; `days` only when a whole 1 to 16. */
+export function forecastQuery(params: Pick<URLSearchParams, "get">): ForecastQuery {
+  const days = params.get("days");
+  return {
+    date: params.get("date"),
+    days: days !== null && parseDays(days) === Number(days) ? Number(days) : null,
+    city: params.get("city"),
+  };
+}
+
+/** The page at `path` with what of `query` is set. */
+export function forecastHref(path: string, query: Partial<ForecastQuery>): string {
+  const params = new URLSearchParams();
+  if (query.date) params.set("date", query.date);
+  if (query.days) params.set("days", String(query.days));
+  if (query.city) params.set("city", query.city);
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
+}
 
 /** A saved list opened in Compare cities from another page: the trip it becomes (a copy, so
  * changing it never changes the list), from that list as it was read, and the address to go to,
@@ -58,7 +82,7 @@ export function compareOpening(list: SavedCityList, today: Date) {
   return {
     trip: tripOf(opened.cities, opened.start, tieTo(list, opened.start)),
     // Kept for a list without days too, where it is only the day to show.
-    href: dateHref("/compare", loadedStart(list, reachable) ?? null),
+    href: forecastHref("/compare", { date: loadedStart(list, reachable) }),
   };
 }
 

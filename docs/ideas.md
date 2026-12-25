@@ -2,8 +2,6 @@
 
 Things to maybe do later.
 
-- Let the comparison and single-city views share one URL state for the city and days, not just
-  the date.
 
 ## Route forecast
 

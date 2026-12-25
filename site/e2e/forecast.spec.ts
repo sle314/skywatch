@@ -30,14 +30,15 @@ test("compares added cities day by day", async ({ page }) => {
 
   await page.getByRole("button", { name: messages.forecast.nextDay }).click();
   await expect(page.getByRole("heading", { name: "Sunday" })).toBeVisible();
-  await expect(page).toHaveURL(/\/compare\?date=2026-12-20$/);
+  // Oslo, added last, is also the city Single city would show.
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-20&city=59\.91273-10\.74609$/);
   await expect(rows.filter({ hasText: "Lisbon" }).getByText("Slight rain").first()).toBeVisible();
 
   // The fixtures hold four days, so the fifth has no forecast yet.
   // Each step counts on from the address's date, so wait for it before the next.
   for (const date of ["2026-12-21", "2026-12-22", "2026-12-23"]) {
     await page.getByRole("button", { name: messages.forecast.nextDay }).click();
-    await expect(page).toHaveURL(new RegExp(`\\/compare\\?date=${date}$`));
+    await expect(page).toHaveURL(new RegExp(`\\/compare\\?date=${date}&`));
   }
   await expect(page.getByText("No forecast yet for Wed, Dec 23")).toHaveCount(2);
 
@@ -394,7 +395,7 @@ test("visits each place on its own day of the trip", async ({ page }) => {
   // Updated from the single city's page, the list keeps the trip's first day, which the
   // comparison shows again on coming back.
   await page.getByRole("link", { name: messages.views.city }).click();
-  await expect(page).toHaveURL(/\/city$/);
+  await expect(page).toHaveURL(/\/city\?date=2026-12-21$/);
   await openSave(page);
   await expect(dialog.getByRole("button", { name: "Update “Days”" })).toBeDisabled();
   await dialog.getByRole("button", { name: messages.savedLists.close }).click();
@@ -804,7 +805,7 @@ test("keeps a date in the address reached after Days is lowered", async ({ page 
   await page.getByRole("link", { name: messages.views.city }).click();
   await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/compare\?date=2026-12-31$/);
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-31&days=1$/);
   await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
   await expect(daysShown).toBeVisible();
 });
@@ -863,7 +864,9 @@ test("shows the same cities in every view", async ({ page }) => {
   await expect(page.getByText("2 locations on the same day")).toBeVisible();
 
   await page.getByRole("link", { name: messages.views.city }).click();
-  await expect(page).toHaveURL(/\/city$/);
+  // The city just added is the one shown alone.
+  await expect(page).toHaveURL(/\/city\?city=59\.91273-10\.74609$/);
+  await expect(page.getByRole("heading", { name: "Oslo", level: 1 })).toBeVisible();
   await expect(desktop(page).getByRole("button", { name: /^Oslo/ })).toBeVisible();
   await expect(desktop(page).getByText("2 locations")).toBeVisible();
 
@@ -878,6 +881,25 @@ test("shows the same cities in every view", async ({ page }) => {
       .getByText("Slight snow")
       .first(),
   ).toBeVisible();
+});
+
+test("carries the day, the days and the city between Compare and Single city", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon, oslo]);
+  await page.goto("/compare?date=2026-12-20&days=5");
+  await expect(page.getByRole("heading", { name: "Sunday" })).toBeVisible();
+  await expect(page.getByText("5d", { exact: true })).toBeVisible();
+  await desktop(page).getByRole("button", { name: /^Oslo/ }).click();
+  await expect(page).toHaveURL(/city=59\.91273-10\.74609/);
+
+  await page.getByRole("link", { name: messages.views.city }).click();
+  await expect(page).toHaveURL(/\/city\?date=2026-12-20&days=5&city=59\.91273-10\.74609$/);
+  await expect(page.getByRole("heading", { name: "Oslo", level: 1 })).toBeVisible();
+  await expect(page.getByText("5d", { exact: true }).filter({ visible: true })).toBeVisible();
+
+  await page.getByRole("link", { name: messages.views.compare }).click();
+  await expect(page).toHaveURL(/\/compare\?date=2026-12-20&days=5&city=59\.91273-10\.74609$/);
+  await expect(page.getByRole("heading", { name: "Sunday" })).toBeVisible();
 });
 
 test("offers a retry when the forecast fails", async ({ page }) => {

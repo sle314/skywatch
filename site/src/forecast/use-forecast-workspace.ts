@@ -1,4 +1,4 @@
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { use, useState, useSyncExternalStore } from "react";
 import { browser } from "react-dom";
 import { citiesStore } from "@/cities/cities-store";
@@ -18,9 +18,11 @@ import { daysStore } from "@/forecast/days-store";
 import {
   askedDate,
   DEFAULT_DAYS,
-  dateHref,
   dateToKeep,
+  type ForecastQuery,
   type ForecastView,
+  forecastHref,
+  forecastQuery,
   type HeadingText,
   leastDays,
   selectedCity,
@@ -34,7 +36,6 @@ import type { City } from "@/weather/types";
 export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   // The cities live in this browser's storage, so the server only renders the fallback.
   use(browser("Cities are kept in this browser's storage."));
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const trip = useSyncExternalStore(
@@ -44,28 +45,30 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   );
   const { cities } = trip;
   const compare = view === "compare";
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const query = forecastQuery(searchParams);
   const chosenDays = useSyncExternalStore(
     daysStore.subscribe,
     daysStore.getSnapshot,
     daysStore.getServerSnapshot,
   );
-  // Days raised to reach a far date are held for this visit only, never stored as the choice.
-  const [heldDays, setHeldDays] = useState<number | null>(null);
-  const days = heldDays ?? chosenDays;
+  // The days a link asks for win over this browser's choice; days raised to reach a far date
+  // are held for this visit only.
+  const [heldDays, setHeldDays] = useState(0);
+  const days = Math.max(query.days ?? chosenDays, heldDays);
   const today = useClock("day");
-  const param = searchParams.get("date");
-  const date = askedDate(view, param, trip);
+  const date = askedDate(view, query.date, trip);
 
   const least = leastDays(view, today, trip, date);
   const shownDays = Math.max(days, least);
 
   // A change made here keeps the days shown, so stepping back from a far date asked for doesn't
   // shrink them as that date stops holding them up.
-  const holdDays = () => setHeldDays(shownDays > chosenDays ? shownDays : null);
-  const goTo = (picked: string | null) => {
+  const holdDays = () => setHeldDays(shownDays);
+  // Built on the address as it is now, not as last rendered, so two changes in a row both stay.
+  const navigate = (changes: Partial<ForecastQuery>) => {
     holdDays();
-    router.replace(dateHref(pathname, picked), { scroll: false });
+    const current = forecastQuery(new URLSearchParams(window.location.search));
+    window.history.replaceState(null, "", forecastHref(pathname, { ...current, ...changes }));
   };
   const setTrip = (next: WorkingTrip) => {
     holdDays();
@@ -74,25 +77,24 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   const dates = daysFrom(today, shownDays);
   const shown = compareViewView(dates, date).current;
   const tripView = { shown, compare };
-  const keepTrip = (next: WorkingTrip) => {
+  const keepTrip = (next: WorkingTrip, changes: Partial<ForecastQuery> = {}) => {
     setTrip(next);
-    const kept = dateToKeep(view, param, trip, next, shown);
-    if (kept) goTo(kept);
+    const kept = dateToKeep(view, query.date, trip, next, shown);
+    const update = kept ? { date: kept, ...changes } : changes;
+    if (Object.keys(update).length > 0) navigate(update);
   };
-  const keepCities = (next: ListCity[]) => keepTrip(tripWithCities(trip, next, tripView));
+  const keepCities = (next: ListCity[], changes?: Partial<ForecastQuery>) =>
+    keepTrip(tripWithCities(trip, next, tripView), changes);
 
-  const city = selectedCity(cities, selectedId);
+  const city = selectedCity(cities, query.city);
   const panel = {
     cities,
     start: tripStart(trip, tripView),
     selectedId: city?.id ?? null,
-    onSelect: (picked: City) => setSelectedId(picked.id),
-    onAdd: (added: City) => {
-      keepCities(addCity<ListCity>(cities, added));
-      setSelectedId(added.id);
-    },
+    onSelect: (picked: City) => navigate({ city: picked.id }),
+    onAdd: (added: City) => keepCities(addCity<ListCity>(cities, added), { city: added.id }),
     onRemove: (id: string) => keepCities(removeCity(cities, id)),
-    onReorder: keepCities,
+    onReorder: (next: ListCity[]) => keepCities(next),
     trip,
     // Read when the answer lands, up to seconds later: this or another tab may have changed the
     // cities meanwhile, and only a trip that is still the saved list is tied to it.
@@ -110,14 +112,17 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
     days: shownDays,
     dates,
     changeDays: (value: number | readonly number[]) => {
-      setHeldDays(null);
-      daysStore.set(sliderValue(value, DEFAULT_DAYS));
+      const picked = sliderValue(value, DEFAULT_DAYS);
+      daysStore.set(picked);
+      navigate({ days: picked });
+      setHeldDays(0);
     },
+    shared: forecastHref("", query),
     date,
     selectDate: (picked: string | null) => {
       // Stepping the comparison moves a trip with days along with it.
       if (compare && picked) setTrip(steppedTrip(trip, picked));
-      goTo(picked);
+      navigate({ date: picked });
     },
     setCityDay: (id: string, day: number) => keepTrip(tripWithDay(trip, id, day, shown)),
     clearDays: () => keepTrip(tripWithoutDays(trip)),
