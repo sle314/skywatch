@@ -469,6 +469,28 @@ test("switches to a compact view and keeps it", async ({ page }) => {
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
 });
 
+test("draws the days slider's track and fill in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon]);
+  await page.goto("/compare");
+  const slider = page.getByRole("slider", { name: messages.forecast.days });
+  await expect(slider).toBeAttached();
+  const drawn = await slider.evaluate((input) => {
+    const root = input.closest('[data-slot="slider"]');
+    const track = root?.querySelector('[data-slot="slider-track"]');
+    const fill = root?.querySelector('[data-slot="slider-range"]');
+    return {
+      outline: track ? getComputedStyle(track).outlineStyle : null,
+      fill: fill ? getComputedStyle(fill).backgroundColor : null,
+      page: getComputedStyle(document.body).backgroundColor,
+    };
+  });
+  expect(drawn.outline).toBe("solid");
+  expect(drawn.fill).not.toBeNull();
+  expect(drawn.fill).not.toBe(drawn.page);
+});
+
 test("keeps the compact toggle's focus outline in forced colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await fakeOpenMeteo(page);
