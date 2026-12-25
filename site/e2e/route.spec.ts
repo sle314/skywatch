@@ -542,9 +542,9 @@ test("advises when to leave only when asked, and leaves then", async ({ page }) 
   const end = stops(page).last();
   await expect(end).toContainText("11:40");
   await expect(end).toContainText("Clear");
-  // The trip's own days are asked for again; the advice's forecast is kept.
+  // The advice's forecast holds the trip's new days, so nothing is asked again.
   const leftRequests = openMeteo.forecasts;
-  expect(leftRequests).toBe(tripRequests + adviceRequests + 1);
+  expect(leftRequests).toBe(tripRequests + adviceRequests);
 
   await advise.click();
   await expect(
@@ -2190,6 +2190,65 @@ test("writes the hours driven each day to the address, and drives without stops 
   await expect(page).not.toHaveURL(/drive=/);
   await expect(daySections(page)).toHaveCount(0);
   await expect(page.getByText(trip.nonStop)).toBeVisible();
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Each place and UTC day the route forecast requests asked, as "latitude,longitude@date". */
+function placeDays(urls: URL[]): Set<string> {
+  const asked = new Set<string>();
+  for (const url of urls) {
+    const longitudes = (url.searchParams.get("longitude") ?? "").split(",");
+    const start = Date.parse(url.searchParams.get("start_date") ?? "");
+    const end = Date.parse(url.searchParams.get("end_date") ?? "");
+    const dates = Array.from({ length: (end - start) / DAY_MS + 1 }, (_, day) =>
+      new Date(start + day * DAY_MS).toISOString().slice(0, 10),
+    );
+    (url.searchParams.get("latitude") ?? "").split(",").forEach((latitude, index) => {
+      for (const date of dates) asked.add(`${latitude},${longitudes[index]}@${date}`);
+    });
+  }
+  return asked;
+}
+
+test("asks nothing again for hours per day seen before, nor the advice for the trip's days", async ({
+  page,
+}) => {
+  const openMeteo = await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  const loading = stopsRegion(page).getByText(trip.loadingForecast);
+  await expect(stops(page).first()).toContainText("Clear");
+  const settings = await openSettings(page);
+  const day1 = settings.getByRole("textbox", { name: "Hours driven on day 1" });
+  const held = placeDays(openMeteo.routeForecasts);
+  const heldRequests = openMeteo.routeForecasts.length;
+  await day1.fill("9");
+  await expect(page).toHaveURL(/drive=9(&|$)/);
+  await expect(loading).toHaveCount(0);
+  // The stops the two days' plans share are not asked again.
+  const askedAgain = [...placeDays(openMeteo.routeForecasts.slice(heldRequests))];
+  expect(askedAgain.length).toBeGreaterThan(0);
+  expect(askedAgain.filter((placeDay) => held.has(placeDay))).toEqual([]);
+  const asked = openMeteo.forecasts;
+  await day1.fill("8");
+  await expect(page).toHaveURL(/drive=8(&|$)/);
+  await expect(loading).toHaveCount(0);
+  await expect(stops(page).first()).toContainText("Clear");
+  expect(openMeteo.forecasts).toBe(asked);
+
+  const dateOf = (url: URL, param: string) => Date.parse(url.searchParams.get(param) ?? "");
+  const tripEnd = Math.max(...openMeteo.routeForecasts.map((url) => dateOf(url, "end_date")));
+  const tripRequests = openMeteo.routeForecasts.length;
+  await page.getByRole("button", { name: trip.adviseButton }).click();
+  await expect(
+    page.getByRole("region", { name: trip.advice }).getByText(/gives the best weather/),
+  ).toBeVisible();
+  const advice = openMeteo.routeForecasts.slice(tripRequests);
+  expect(advice.length).toBeGreaterThan(0);
+  for (const url of advice) {
+    expect(dateOf(url, "start_date")).toBeGreaterThan(tripEnd);
+  }
 });
 
 test("moves the nights as hours are typed, without leaving the field or searching again", async ({

@@ -2,8 +2,8 @@ import { hourStart } from "@/shared/clock";
 import { useLoaded } from "@/shared/use-loaded";
 import { hoursByStop, type Stop, stopsWithin, tripSpan } from "@/trip/stops";
 import type { StopTimes } from "@/trip/timeline";
-import { loadRouteForecast } from "@/weather/forecast-store";
 import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
+import { loadRouteForecast } from "@/weather/route-forecast-store";
 import type { TimedWeather } from "@/weather/types";
 
 /** The route's forecast for the stops reached within the forecast's days, and each stop's hours. */

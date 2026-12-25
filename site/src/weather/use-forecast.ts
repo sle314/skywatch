@@ -1,6 +1,7 @@
 import type { Loaded } from "@/shared/loaded.helpers";
 import { useLoaded } from "@/shared/use-loaded";
-import { FRESH_MS, loadForecast } from "@/weather/forecast-store";
+import { loadForecast } from "@/weather/forecast-store";
+import { FRESH_MS } from "@/weather/shared-request";
 import type { City, PlaceForecast } from "@/weather/types";
 
 export type ForecastState = Loaded<PlaceForecast, "unavailable">;

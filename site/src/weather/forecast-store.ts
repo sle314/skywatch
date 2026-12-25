@@ -1,107 +1,60 @@
-import { FAILED, type Fetched, fetchForecasts, fetchRouteForecast } from "@/weather/open-meteo";
-import { placeKey, routeForecastKey, type Span } from "@/weather/open-meteo.helpers";
-import type { City, PlaceForecast, TimedWeather } from "@/weather/types";
+import { FAILED, type Fetched, fetchForecasts } from "@/weather/open-meteo";
+import { placeKey } from "@/weather/open-meteo.helpers";
+import {
+  FRESH_MS,
+  makeRoom,
+  newRequest,
+  type Request,
+  settleAnswer,
+  want,
+} from "@/weather/shared-request";
+import type { City, PlaceForecast } from "@/weather/types";
 
-/** How long a fetched forecast is reused; Open-Meteo updates its models about hourly. */
-export const FRESH_MS = 10 * 60 * 1000;
-
-/** A forecast being fetched or fetched, with how many callers still want it while it is on its
- * way: called off once none does. */
-type Entry<T> = {
-  at: number;
-  forecast: Promise<Fetched<T>>;
-  wanted: number;
-  settled: boolean;
-  calledOff: AbortController;
-};
-
-/** How many route forecasts are kept: each holds every stop's hours, up to 16 days of them. */
-export const ROUTES_KEPT = 8;
+/** A place's forecast being fetched or fetched. */
+type Entry = { at: number; forecast: Promise<Fetched<PlaceForecast>>; request: Request };
 
 // Each place is asked once however many views show it; failures are forgotten so a retry asks.
-const cache = new Map<string, Entry<PlaceForecast>>();
-const routeCache = new Map<string, Entry<TimedWeather[][]>>();
+const cache = new Map<string, Entry>();
 
-function whileFresh<T>(
-  entries: Map<string, Entry<T>>,
+function whileFresh(
   key: string,
   now: number,
-  fetch: (signal: AbortSignal) => Promise<Fetched<T>>,
-  { signal, kept = Number.POSITIVE_INFINITY }: { signal?: AbortSignal; kept?: number } = {},
-): Promise<Fetched<T>> {
-  const cached = entries.get(key);
-  let entry: Entry<T>;
+  fetch: (signal: AbortSignal) => Promise<Fetched<PlaceForecast>>,
+  signal?: AbortSignal,
+): Promise<Fetched<PlaceForecast>> {
+  const cached = cache.get(key);
+  let entry: Entry;
   if (cached && now - cached.at < FRESH_MS) {
     // Map order is use order, so the least recently used come first when making room.
-    entries.delete(key);
-    entries.set(key, cached);
+    cache.delete(key);
+    cache.set(key, cached);
     entry = cached;
   } else {
-    makeRoom(entries, now, kept - 1);
-    entry = fetchInto(entries, key, now, fetch);
+    makeRoom(cache, now, Number.POSITIVE_INFINITY);
+    entry = fetchInto(key, now, fetch);
   }
-  want(entries, key, entry, signal);
+  want(entry.request, signal, () => {
+    if (cache.get(key) === entry) cache.delete(key);
+  });
   return entry.forecast;
 }
 
-/** Drops answered forecasts gone stale, then the least recently used answered ones beyond
- * `room`; one still on its way has callers waiting for it, so it stays. */
-function makeRoom<T>(entries: Map<string, Entry<T>>, now: number, room: number) {
-  for (const [key, entry] of entries) {
-    if (entry.settled && now - entry.at >= FRESH_MS) entries.delete(key);
-  }
-  let excess = entries.size - room;
-  for (const [key, entry] of entries) {
-    if (excess <= 0) return;
-    if (!entry.settled) continue;
-    entries.delete(key);
-    excess--;
-  }
-}
-
-function fetchInto<T>(
-  entries: Map<string, Entry<T>>,
+function fetchInto(
   key: string,
   now: number,
-  fetch: (signal: AbortSignal) => Promise<Fetched<T>>,
-): Entry<T> {
-  const calledOff = new AbortController();
+  fetch: (signal: AbortSignal) => Promise<Fetched<PlaceForecast>>,
+): Entry {
+  const request = newRequest();
   // A stale request failing late must not drop the fresher one that replaced it.
-  const settle = (result: Fetched<T>) => {
-    entry.settled = true;
-    if (!result.ok && entries.get(key) === entry) entries.delete(key);
+  const settle = (result: Fetched<PlaceForecast>) => {
+    request.settled = true;
+    if (!result.ok && cache.get(key) === entry) cache.delete(key);
     return result;
   };
-  const forecast = fetch(calledOff.signal).then(settle, (error: unknown) => {
-    console.error("forecast_load_threw", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return settle(FAILED);
-  });
-  const entry: Entry<T> = { at: now, forecast, wanted: 0, settled: false, calledOff };
-  entries.set(key, entry);
+  const forecast = settleAnswer(fetch(request.calledOff.signal), settle);
+  const entry: Entry = { at: now, forecast, request };
+  cache.set(key, entry);
   return entry;
-}
-
-/** Counts a caller in until its `signal` aborts (a caller without one wants it for good); the
- * last to leave before the answer calls the request off, freeing its slots, and drops it at once
- * so the next caller asks afresh. */
-function want<T>(
-  entries: Map<string, Entry<T>>,
-  key: string,
-  entry: Entry<T>,
-  signal?: AbortSignal,
-) {
-  if (entry.settled) return;
-  entry.wanted++;
-  const leave = () => {
-    entry.wanted--;
-    if (entry.wanted > 0 || entry.settled) return;
-    if (entries.get(key) === entry) entries.delete(key);
-    entry.calledOff.abort();
-  };
-  if (signal?.aborted) leave();
-  else signal?.addEventListener("abort", leave, { once: true });
 }
 
 type Place = Pick<City, "latitude" | "longitude">;
@@ -148,23 +101,5 @@ export function loadForecast(
   place: Place,
   { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
 ): Promise<Fetched<PlaceForecast>> {
-  return whileFresh(cache, placeKey(place), now, (calledOff) => gathered(place, calledOff), {
-    signal,
-  });
-}
-
-/** The hourly forecast at the places along a route, shared and refreshed like a city's; called
- * off once every caller still waiting for it has aborted its `signal`. */
-export function loadRouteForecast(
-  places: Place[],
-  days: Span,
-  { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
-): Promise<Fetched<TimedWeather[][]>> {
-  return whileFresh(
-    routeCache,
-    routeForecastKey(places, days),
-    now,
-    (calledOff) => fetchRouteForecast(places, days, calledOff),
-    { signal, kept: ROUTES_KEPT },
-  );
+  return whileFresh(placeKey(place), now, (calledOff) => gathered(place, calledOff), signal);
 }

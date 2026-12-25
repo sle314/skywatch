@@ -100,7 +100,7 @@ function elevations(url: URL) {
  * `anyForecast` fixture when one is named, else its whole request fails, as the app asks for
  * places shown together in one request; `routeWeather` gives the route forecast's hours, the
  * same at every place. Heights come from `route-heights`, or fail with `failElevation`. Answers
- * how many forecast and elevation requests it has served. */
+ * how many forecast and elevation requests it has served, and the route forecast's URLs. */
 export async function fakeOpenMeteo(
   page: Page,
   {
@@ -110,12 +110,13 @@ export async function fakeOpenMeteo(
     routeWeather = clearThenRain as (hour: number) => RouteHour,
   } = {},
 ) {
-  const calls = { forecasts: 0, elevations: 0 };
+  const calls = { forecasts: 0, elevations: 0, routeForecasts: [] as URL[] };
   await page.clock.setFixedTime(new Date("2026-12-19T08:00:00Z"));
   await page.route("https://*.open-meteo.com/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/v1/forecast") calls.forecasts++;
     if (url.pathname === "/v1/forecast" && url.searchParams.get("timeformat") === "unixtime") {
+      calls.routeForecasts.push(url);
       const count = (url.searchParams.get("latitude") ?? "").split(",").length;
       const places = Array.from({ length: count }, () => routeForecast(routeWeather));
       return route.fulfill({ json: count === 1 ? places[0] : places });

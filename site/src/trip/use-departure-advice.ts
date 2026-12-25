@@ -3,8 +3,8 @@ import { useLoaded } from "@/shared/use-loaded";
 import { type AdviceText, adviceView, departureAdvice } from "@/trip/departure-advice.helpers";
 import type { Stop } from "@/trip/stops";
 import type { TimelineStop } from "@/trip/timeline";
-import { loadRouteForecast } from "@/weather/forecast-store";
 import { allForecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
+import { loadRouteForecast } from "@/weather/route-forecast-store";
 import type { TimedWeather } from "@/weather/types";
 
 /** The trip the advice is for. */
