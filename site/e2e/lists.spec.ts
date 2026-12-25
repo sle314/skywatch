@@ -192,34 +192,35 @@ test("keeps a long name clear of its card's buttons on a wide screen", async ({ 
   await expectCardButtons(cards(page).first(), name);
 });
 
-for (const width of [640, 768, 1024]) {
-  test(`keeps the nav in one row at ${width} px`, async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/lists");
-    await expectOneRow(page);
-    // Compare cities puts the nav beside the cities from 768 px.
-    await page.goto("/compare");
-    await expectOneRow(page);
-  });
-}
+test("keeps the nav in one row from 640 px, and Compare's Days slider whole", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  for (const width of [640, 768, 1024]) {
+    await test.step(`at ${width} px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/lists");
+      await expectOneRow(page);
+      // Compare cities puts the nav beside the cities from 768 px.
+      await page.goto("/compare");
+      await expectOneRow(page);
+    });
+  }
 
-for (const [width, beside] of [
-  [1024, false],
-  [1280, true],
-] as const) {
-  test(`keeps Compare's Days slider whole at ${width} px`, async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/compare");
-    const slider = page.getByRole("slider").filter({ visible: true });
-    const bar = nav(page).locator("xpath=../..");
-    await expectInside(slider, bar);
-    const [navBox, sliderBox] = await Promise.all([box(nav(page)), box(slider)]);
-    if (beside) expect(sliderBox.y).toBeLessThan(navBox.y + navBox.height);
-    else expect(sliderBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
-  });
-}
+  for (const [width, beside] of [
+    [1024, false],
+    [1280, true],
+  ] as const) {
+    await test.step(`at ${width} px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/compare");
+      const slider = page.getByRole("slider").filter({ visible: true });
+      const bar = nav(page).locator("xpath=../..");
+      await expectInside(slider, bar);
+      const [navBox, sliderBox] = await Promise.all([box(nav(page)), box(slider)]);
+      if (beside) expect(sliderBox.y).toBeLessThan(navBox.y + navBox.height);
+      else expect(sliderBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
+    });
+  }
+});
 
 const editor = (page: Page) => page.getByRole("form", { name: /^Edit / });
 const nameField = (page: Page) => editor(page).getByLabel(lists.name);
