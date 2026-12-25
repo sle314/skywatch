@@ -2,30 +2,6 @@ import { LoaderCircle, Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
-export function ListsLayout({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>;
-}
-
-export function ListsHeader({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3 border-b bg-card px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-      {children}
-    </div>
-  );
-}
-
-export function ListsTitleBlock({ children }: { children: ReactNode }) {
-  return <div className="min-w-0">{children}</div>;
-}
-
-export function ListsTitle({ children }: { children: string }) {
-  return <h1 className="truncate text-base font-semibold tracking-tight sm:text-xl">{children}</h1>;
-}
-
-export function ListsSubtitle({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
 export function ListsBody({ children }: { children: ReactNode }) {
   return <div className="flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6">{children}</div>;
 }

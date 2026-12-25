@@ -2,20 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { TownDialog } from "@/forecast/town-dialog";
-import { ViewSwitcher } from "@/layout/view-switcher";
+import { WorkspacePage } from "@/layout/workspace-page";
 import { DraftClash } from "@/trip/draft-clash";
 import { RouteTools } from "@/trip/route-tools";
 import { StopList } from "@/trip/stop-list";
 import { TripSettingsForm } from "@/trip/trip-settings";
-import {
-  TripBody,
-  TripHeader,
-  TripLayout,
-  TripResults,
-  TripSubtitle,
-  TripTitle,
-  TripTitleBlock,
-} from "@/trip/trip-workspace.style";
+import { TripBody, TripResults } from "@/trip/trip-workspace.style";
 import { useTripWorkspace } from "@/trip/use-trip-workspace";
 
 /** A trip's settings, its routes, and the weather at each town along the chosen one. Renders in
@@ -24,14 +16,7 @@ export function TripWorkspace() {
   const t = useTranslations();
   const trip = useTripWorkspace(t);
   return (
-    <TripLayout>
-      <TripHeader>
-        <TripTitleBlock>
-          <TripTitle>{trip.heading.title}</TripTitle>
-          <TripSubtitle>{trip.heading.subtitle}</TripSubtitle>
-        </TripTitleBlock>
-        <ViewSwitcher view="route" />
-      </TripHeader>
+    <WorkspacePage view="route" title={trip.heading.title} subtitle={trip.heading.subtitle}>
       <TripBody>
         {trip.clash && <DraftClash {...trip.clash} />}
         <TripSettingsForm {...trip.settings} />
@@ -41,6 +26,6 @@ export function TripWorkspace() {
         </TripResults>
       </TripBody>
       <TownDialog {...trip.town} />
-    </TripLayout>
+    </WorkspacePage>
   );
 }

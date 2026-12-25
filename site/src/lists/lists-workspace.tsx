@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ViewSwitcher } from "@/layout/view-switcher";
+import { WorkspacePage } from "@/layout/workspace-page";
 import { ListEditor } from "@/lists/list-editor";
 import { ListNotes } from "@/lists/list-notes";
 import {
@@ -17,11 +17,6 @@ import {
   ListName,
   ListSummary,
   ListsBody,
-  ListsHeader,
-  ListsLayout,
-  ListsSubtitle,
-  ListsTitle,
-  ListsTitleBlock,
   ListUnsaved,
   LoadingLists,
   OpenNote,
@@ -35,14 +30,7 @@ export function ListsWorkspace() {
   const t = useTranslations();
   const page = useListsWorkspace(t);
   return (
-    <ListsLayout>
-      <ListsHeader>
-        <ListsTitleBlock>
-          <ListsTitle>{t("lists.title")}</ListsTitle>
-          <ListsSubtitle>{t("lists.subtitle")}</ListsSubtitle>
-        </ListsTitleBlock>
-        <ViewSwitcher view="lists" />
-      </ListsHeader>
+    <WorkspacePage view="lists" title={t("lists.title")} subtitle={t("lists.subtitle")}>
       <ListsBody>
         <ListNotes {...page.notes} />
         {page.editing ? (
@@ -101,6 +89,6 @@ export function ListsWorkspace() {
           </>
         )}
       </ListsBody>
-    </ListsLayout>
+    </WorkspacePage>
   );
 }
