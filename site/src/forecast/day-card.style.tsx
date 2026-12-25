@@ -66,7 +66,7 @@ export function DayCardHeader({
       className={
         compact
           ? "flex min-h-14 flex-wrap content-start items-center gap-x-1.5 gap-y-1 border-b px-2 py-1.5"
-          : "flex items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4 sm:py-3"
+          : "flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 sm:px-4 sm:py-3"
       }
     >
       {children}
@@ -74,8 +74,7 @@ export function DayCardHeader({
   );
 }
 
-/** Min / max kept together, so the tags after them are what wraps on a narrow card. */
-/** A day's low and high, kept on one line however the tags beside them wrap. */
+/** Min / max kept together, so the tags before them are what wraps on a narrow card. */
 export function DayRange({ children }: { children: ReactNode }) {
   return <span className="flex items-center gap-1.5 whitespace-nowrap">{children}</span>;
 }
@@ -92,9 +91,12 @@ export function DayDate({ children }: { children: string }) {
   return <span className="font-mono text-xs text-muted-foreground">{children}</span>;
 }
 
+/** Moves under the date once its widest tag won't fit beside it, the low and high still last. */
 export function DaySummary({ children }: { children: ReactNode }) {
   return (
-    <span className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">{children}</span>
+    <span className="flex min-w-min grow basis-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+      {children}
+    </span>
   );
 }
 
