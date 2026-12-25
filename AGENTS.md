@@ -173,6 +173,14 @@ rest is left to review.
   for variable names. Ask before changing a real `.env` file.
 - Keep personal details (names, emails, accounts) out of code, docs and commits.
 
+## The template
+
+skywatch shares its setup with `app-template` (locally `~/dev/app-template`), which new apps
+start from. When something learned here would help any app (a fix to the tooling, hooks,
+checks, deploy, security headers or sign-in, or a rule or pattern worth reusing), carry it over
+to `app-template` as well: its own commit there, without this app's features, following that
+repo's AGENTS.md. Say in your report what was carried over, or why it wasn't.
+
 ## Git
 
 - Work on `main`, one logical commit at a time, with a message that says what and why.
