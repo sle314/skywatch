@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { placesStamp } from "../src/cities/working-trip";
 import { expect, test } from "./csp";
+import { expectFitsCards, useLargeFont } from "./large-font";
 import { fakeOpenMeteo, lisbon, oslo } from "./open-meteo";
 import { stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
@@ -122,6 +123,14 @@ test("shows each saved list, opens one in Compare cities and deletes one", async
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete Trip" }).click();
   await expect(page.getByText(lists.empty)).toBeVisible();
+});
+
+test("fits each list's card on a 360 px phone set to a large font", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await withLists(page, [trip, home]);
+  await page.goto("/lists");
+  await useLargeFont(page);
+  await expectFitsCards(page, cards(page));
 });
 
 test("opens a list without days on Compare's own day", async ({ page }) => {

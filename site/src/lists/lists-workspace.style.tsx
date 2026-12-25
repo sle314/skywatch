@@ -26,9 +26,13 @@ export function EmptyLists({ children }: { children: string }) {
   return <p className="py-8 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+/** The cards' container, as one on each card would draw its round corners a shade differently. */
 export function ListCards({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="grid gap-3 sm:grid-cols-2">
+    <ul
+      aria-label={label}
+      className="@container grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2"
+    >
       {children}
     </ul>
   );
@@ -38,9 +42,12 @@ export function ListCard({ children }: { children: ReactNode }) {
   return <li className="flex flex-col rounded-xl border bg-card p-4">{children}</li>;
 }
 
-/** The list's name, with Edit and Delete at the far end, apart from the ways to open it. */
+/** The list's name, with Edit and Delete at the far end, apart from the ways to open it; in a
+ * list narrower than any phone's at a normal font, they go under the name rather than break it. */
 export function ListHead({ children }: { children: ReactNode }) {
-  return <div className="flex items-start justify-between gap-3">{children}</div>;
+  return (
+    <div className="flex items-start justify-between gap-3 @max-[16rem]:flex-wrap">{children}</div>
+  );
 }
 
 export function ListName({ children }: { children: string }) {
@@ -63,10 +70,42 @@ export function CardActions({ children }: { children: ReactNode }) {
   return <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">{children}</div>;
 }
 
+// A narrow list, as at a large font, wraps a button's words rather than run it off the edge.
+const NARROW_OPEN =
+  "@max-[16rem]:h-auto @max-[16rem]:min-h-7 @max-[16rem]:shrink @max-[16rem]:py-1 @max-[16rem]:whitespace-normal";
+
+export function OpenButton({
+  secondary = false,
+  label,
+  onClick,
+  children,
+}: {
+  secondary?: boolean;
+  label: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant={secondary ? "secondary" : "default"}
+      aria-label={label}
+      onClick={onClick}
+      className={NARROW_OPEN}
+    >
+      {children}
+    </Button>
+  );
+}
+
 /** Pulled into the card's corner by the ghost buttons' own padding, so their icons line up with
  * the card's text. */
 export function CardChanges({ children }: { children: ReactNode }) {
-  return <div className="-me-2 -mt-1 flex shrink-0 items-center gap-2">{children}</div>;
+  return (
+    <div className="-me-2 -mt-1 flex shrink-0 items-center gap-2 @max-[16rem]:-ms-2">
+      {children}
+    </div>
+  );
 }
 
 export function EditButton({

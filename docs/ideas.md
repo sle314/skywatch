@@ -7,9 +7,6 @@ Things to maybe do later.
   day out from the viewer's today.
 - Let the comparison and single-city views share one URL state for the city and days, not just
   the date.
-- Give the route and Lists pages a layout pass at a large browser font (40 px on a phone): the
-  folded settings line wraps a word a line beside Edit, the highlight choices and stop rows run
-  past the card, and a list card's buttons and summary run off its edge.
 
 ## Route forecast
 

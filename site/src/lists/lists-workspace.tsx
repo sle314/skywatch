@@ -19,10 +19,10 @@ import {
   ListsBody,
   ListUnsaved,
   LoadingLists,
+  OpenButton,
   OpenNote,
 } from "@/lists/lists-workspace.style";
 import { useListsWorkspace } from "@/lists/use-lists-workspace";
-import { Button } from "@/shared/ui/button";
 
 /** Every saved city list, to open in Compare cities or as a route, edit or delete; or one list's
  * editor. */
@@ -65,22 +65,17 @@ export function ListsWorkspace() {
                   {row.firstDay && <ListFirstDay>{row.firstDay}</ListFirstDay>}
                   {row.unsaved && <ListUnsaved>{row.unsaved}</ListUnsaved>}
                   <CardActions>
-                    <Button
-                      size="sm"
-                      aria-label={row.openLabel}
-                      onClick={() => page.open(row.list)}
-                    >
+                    <OpenButton label={row.openLabel} onClick={() => page.open(row.list)}>
                       {t("lists.openInCompare")}
-                    </Button>
+                    </OpenButton>
                     {row.routeLabel && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={row.routeLabel}
+                      <OpenButton
+                        secondary
+                        label={row.routeLabel}
                         onClick={() => page.openRoute(row.list)}
                       >
                         {t("lists.openAsRoute")}
-                      </Button>
+                      </OpenButton>
                     )}
                   </CardActions>
                 </ListCard>
