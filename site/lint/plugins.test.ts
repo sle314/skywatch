@@ -12,6 +12,7 @@ const HOOK_IN_STYLE = "Hooks go in the component's use-<name>.ts";
 const DIRECTIVE_IN_STYLE = "Keep use client on the component, not its style file";
 const LOADING_IN_STYLE = "Load data in the component, not its style file";
 const CLASS_NAME_PROP = "Style components take variant props, not className";
+const PX_TEXT = "Size text in rem so it follows the browser's font setting";
 const HOOK_IN_COMPONENT = "Move state and effects into use-<name>.ts";
 const STYLING_IN_COMPONENT = "Classes and styles go in <name>.style.tsx";
 const INTERFACE_TEXT = "Put interface text in messages/en.json";
@@ -58,6 +59,12 @@ const reported: Record<string, [message: string, source: string]> = {
     `
     import type { ComponentProps } from "react";
     export function Row({ className, ...rest }: ComponentProps<"div">) { return <div {...rest} />; }`,
+  ],
+  "src/px-text.style.tsx": [
+    PX_TEXT,
+    `
+    import { cn } from "@/shared/utils";
+    export function Caption({ wide }: { wide: boolean }) { return <span className={cn("text-xs", wide && "@md:text-[10px]")} />; }`,
   ],
   "src/state.tsx": [
     HOOK_IN_COMPONENT,

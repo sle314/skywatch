@@ -113,7 +113,7 @@ export function WeatherTag({ tag, children }: { tag: keyof typeof TAGS; children
   return (
     <span
       className={cn(
-        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wider whitespace-nowrap uppercase",
+        "rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wider whitespace-nowrap uppercase",
         TAGS[tag],
       )}
     >
@@ -125,14 +125,14 @@ export function WeatherTag({ tag, children }: { tag: keyof typeof TAGS; children
 /** An hour picked out on the day, such as when a trip gets there. */
 export function MarkTag({ children }: { children: string }) {
   return (
-    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-primary-foreground">
+    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold whitespace-nowrap text-primary-foreground">
       {children}
     </span>
   );
 }
 
 export function RangeSeparator() {
-  return <span className="text-[10px] text-muted-foreground">/</span>;
+  return <span className="text-2xs text-muted-foreground">/</span>;
 }
 
 /** Five equal columns, all in view even on a phone's card: a narrow card's cells pad less and,
@@ -193,7 +193,7 @@ export function CompactCondition({ children }: { children: string }) {
 /** The chance of rain at the line's end, named for screen readers as the full card's is. */
 export function CompactChance({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <span className="ml-auto flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground">
+    <span className="ml-auto flex items-center gap-0.5 font-mono text-2xs text-muted-foreground">
       <Droplets aria-hidden="true" className="size-3 shrink-0" />
       <span className="sr-only">{label}</span>
       {children}
@@ -207,7 +207,7 @@ export function EmptyPeriod() {
 
 export function PeriodName({ children }: { children: string }) {
   return (
-    <span className="mb-1 block truncate text-[9px] font-medium text-muted-foreground uppercase @[22rem]:text-[10px] @md:tracking-wider">
+    <span className="mb-1 block truncate text-3xs font-medium text-muted-foreground uppercase @[22rem]:text-2xs @md:tracking-wider">
       {children}
     </span>
   );
@@ -223,16 +223,14 @@ export function PeriodTemperature({ children }: { children: ReactNode }) {
 
 export function PeriodCondition({ children }: { children: string }) {
   return (
-    <span className="mb-2 block min-h-[2em] text-[9px] leading-tight break-words hyphens-auto text-muted-foreground @[22rem]:text-[10px]">
+    <span className="mb-2 block min-h-[2em] text-3xs leading-tight break-words hyphens-auto text-muted-foreground @[22rem]:text-2xs">
       {children}
     </span>
   );
 }
 
 export function PeriodFacts({ children }: { children: ReactNode }) {
-  return (
-    <span className="block space-y-1 font-mono text-[9px] @[22rem]:text-[10px]">{children}</span>
-  );
+  return <span className="block space-y-1 font-mono text-3xs @[22rem]:text-2xs">{children}</span>;
 }
 
 const FACT_ICONS = { chance: Droplets, wind: Wind, humidity: Thermometer };

@@ -224,7 +224,7 @@ export function StopItem({
 /** The date over a row reached on another date than the row before it. */
 export function StopRowDate({ children }: { children: string }) {
   return (
-    <p className="col-span-full pt-1 text-[10px] font-semibold tracking-wider text-primary uppercase @md:text-xs">
+    <p className="col-span-full pt-1 text-2xs font-semibold tracking-wider text-primary uppercase @md:text-xs">
       {children}
     </p>
   );

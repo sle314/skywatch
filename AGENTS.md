@@ -57,6 +57,9 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   so that rule never checks the primitives: move a new primitive's literal texts (such as a
   screen-reader-only "Close") to messages by hand.
 - Light and dark themes; pages work on phones; loading states for anything fetched.
+- Text sizes, line heights and letter spacing in rem or em, never px, so text follows the
+  browser's font setting (`text-2xs` and `text-3xs` in `globals.css` for the smallest;
+  `style-file.grit` checks).
 - Outside services go through one small client module per service (timeouts, errors turned
   into typed results), never `fetch` scattered through components. Tests never call real
   services.

@@ -38,5 +38,13 @@ or {
   } where {
     $name <: r"className",
     register_diagnostic(span=$name, message="Style components take variant props, not className")
+  },
+  or {
+    JsStringLiteralExpression(),
+    JsxString(),
+    JsTemplateChunkElement()
+  } as $classes where {
+    $classes <: r"(?s).*\b(?:text|leading|tracking)-\[[0-9.]+px\].*",
+    register_diagnostic(span=$classes, message="Size text in rem so it follows the browser's font setting")
   }
 }

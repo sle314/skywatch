@@ -55,7 +55,7 @@ export function StepperWeekday({ short, children }: { short: string; children: s
 }
 
 export function StepperDate({ children }: { children: string }) {
-  return <p className="font-mono text-[10px] text-muted-foreground sm:text-xs">{children}</p>;
+  return <p className="font-mono text-2xs text-muted-foreground sm:text-xs">{children}</p>;
 }
 
 export function CompareActions({ children }: { children: ReactNode }) {

@@ -149,7 +149,7 @@ export function SettingRow({ children }: { children: ReactNode }) {
 }
 
 const LABEL =
-  "w-full text-[10px] font-medium tracking-wider text-muted-foreground uppercase sm:text-xs";
+  "w-full text-2xs font-medium tracking-wider text-muted-foreground uppercase sm:text-xs";
 
 export function SettingLabel({
   id,

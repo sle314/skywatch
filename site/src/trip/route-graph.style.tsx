@@ -51,7 +51,9 @@ export function GraphFrame({
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label={label}
-      className="block h-auto w-full max-w-4xl min-w-[40rem] text-[10px] select-none"
+      // Drawing units, as CHAR_WIDTH assumes; the rem minimum width grows it with the font.
+      fontSize={10}
+      className="block h-auto w-full max-w-4xl min-w-[40rem] select-none"
     >
       {children}
     </svg>

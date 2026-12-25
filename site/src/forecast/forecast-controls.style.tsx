@@ -37,7 +37,7 @@ export function DaysLabel({ id, children }: { id: string; children: string }) {
   return (
     <span
       id={id}
-      className="text-[10px] font-medium tracking-wider whitespace-nowrap text-muted-foreground uppercase sm:text-xs"
+      className="text-2xs font-medium tracking-wider whitespace-nowrap text-muted-foreground uppercase sm:text-xs"
     >
       {children}
     </span>

@@ -15,7 +15,7 @@ export function DriveFieldset({
 }) {
   return (
     <fieldset ref={ref} onBlur={onBlur} className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
+      <legend className="mb-1.5 text-2xs font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
         {legend}
       </legend>
       {children}

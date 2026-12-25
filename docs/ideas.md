@@ -7,9 +7,9 @@ Things to maybe do later.
   day out from the viewer's today.
 - Let the comparison and single-city views share one URL state for the city and days, not just
   the date.
-- Size the small text in rem rather than px (24 `text-[Npx]` in 10 style files, such as the
-  date under Compare's weekday and the forecast days' label), so it follows the browser's font
-  setting; at a large font the route page's rows may then need their own layout pass.
+- Give the route and Lists pages a layout pass at a large browser font (40 px on a phone): the
+  folded settings line wraps a word a line beside Edit, the highlight choices and stop rows run
+  past the card, and a list card's buttons and summary run off its edge.
 - Go through the code for reuse and repetition: components, style components and helpers that
   do the same job in several places (or nearly), and could be one shared piece, without
   merging things that only look alike.

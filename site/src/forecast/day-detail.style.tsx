@@ -57,7 +57,7 @@ export function DetailTitle({ children }: { children: string }) {
 }
 
 export function DetailDate({ children }: { children: string }) {
-  return <p className="font-mono text-[10px] text-muted-foreground sm:text-xs">{children}</p>;
+  return <p className="font-mono text-2xs text-muted-foreground sm:text-xs">{children}</p>;
 }
 
 export function DetailRange({ children }: { children: ReactNode }) {
@@ -113,7 +113,7 @@ export function SummaryCard({
           aria-hidden="true"
           className={cn("size-3.5", highlight ? "text-blue-500" : "text-muted-foreground")}
         />
-        <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <span className="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
           {label}
         </span>
       </div>
@@ -166,7 +166,7 @@ export function HourItem({
 /** An hour picked out on the day, such as when a trip gets there; drawn as the day card's. */
 export function HourMarkTag({ children }: { children: string }) {
   return (
-    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-primary-foreground">
+    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold whitespace-nowrap text-primary-foreground">
       {children}
     </span>
   );
@@ -178,7 +178,7 @@ export function HourMarkTag({ children }: { children: string }) {
 export function HourMarkLine({ children }: { children: string }) {
   return (
     <div className="mt-1.5">
-      <span className="inline-block rounded-[0.6rem] bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground">
+      <span className="inline-block rounded-[0.6rem] bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold text-primary-foreground">
         {children}
       </span>
     </div>
@@ -195,13 +195,13 @@ export function HourTime({ children }: { children: string }) {
 
 export function HourCondition({ children }: { children: string }) {
   return (
-    <span className="ml-auto max-w-28 truncate text-[10px] text-muted-foreground">{children}</span>
+    <span className="ml-auto max-w-28 truncate text-2xs text-muted-foreground">{children}</span>
   );
 }
 
 export function HourFacts({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-3 pl-12 text-[10px] text-muted-foreground">
+    <div className="mt-1.5 flex flex-wrap items-center gap-3 pl-12 text-2xs text-muted-foreground">
       {children}
     </div>
   );

@@ -8,7 +8,7 @@ export function PlaceFieldRoot({ children }: { children: ReactNode }) {
 
 export function PlaceCaption({ children }: { children: string }) {
   return (
-    <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
+    <span className="text-2xs font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
       {children}
     </span>
   );
