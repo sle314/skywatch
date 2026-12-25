@@ -1,14 +1,14 @@
 # Working on skywatch
 
-Skywatch shows the weather along a driving route (its start page) and the coming days' weather
-for many cities side by side, five times a day, from Open-Meteo's free forecast. It runs in the
-browser: the cities live in its `localStorage`, and so do saved city lists, except for a visitor
-signed in with Google, whose lists are kept in a Postgres database (Neon). The only server code is two
-route handlers that call the routing and place services for the route forecast, Google sign-in
-(Auth.js at `/api/auth`), the saved-list Server Actions (`accounts/list-actions.ts`) and the
-route draft's (`accounts/route-draft-actions.ts`), all working only when the account keys are
-set (see Accounts below). What it is for is in `docs/product.md`, how to run it in `README.md`, ideas for later in
-`docs/ideas.md`.
+Skywatch shows the weather along a driving route (its start page) and the coming days' weather for
+many cities side by side, five times a day, from Open-Meteo's free forecast. It runs in the browser:
+the cities live in its `localStorage`, and so do saved city lists, except for a visitor signed in
+with Google, whose lists are kept in a Postgres database (Neon). The only server code is two route
+handlers that call the routing and place services for the route forecast, Google sign-in (Better
+Auth at `/api/auth`, serving only Google's sign-in, callback and sign-out), the saved-list Server
+Actions (`accounts/list-actions.ts`) and the route draft's (`accounts/route-draft-actions.ts`), all
+working only when the account keys are set (see Accounts below). What it is for is in
+`docs/product.md`, how to run it in `README.md`, ideas for later in `docs/ideas.md`.
 
 | Part    | What    | Stack                                                            |
 | ------- | ------- | ---------------------------------------------------------------- |
@@ -141,8 +141,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   site, Open-Meteo's two hosts (`connect-src`), OpenStreetMap's tiles and Google's account
   pictures (`lh3` to `lh6.googleusercontent.com`, named one by one as other
   `googleusercontent.com` hosts serve what users upload, `img-src`), and lets a
-  form post lead only here or to Google's sign-in: an outside host the browser must reach goes
-  into the matching directive. Every e2e test fails on a violation on any of its pages
+  form post lead only here: an outside host the browser must reach goes into the matching
+  directive. Every e2e test fails on a violation on any of its pages
   (`site/e2e/csp.ts`; import `test` from there; a browser context a test makes itself needs
   `watchCspViolations`, and a page or context it closes itself `flushAndClose`), as
   `page.route` answers only after the policy allows a request.
@@ -154,9 +154,10 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 ## Accounts
 
 Signed-in visitors' saved city lists live in their account; everyone else's, and everyone's
-working cities, stay in the browser. Everything here is off (no sign-in button, `/api/auth`
-404, lists in the browser) unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and
-`DATABASE_URL` are all set.
+working cities, stay in the browser. Everything here is off (no sign-in button, every `/api/auth`
+route 404, lists in the browser) unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and
+`DATABASE_URL` are all set; sign-in also needs the site's address in production
+(`accountSettings`).
 
 - List actions: `site/src/accounts/list-actions.ts` (`"use server"`) exports only
   `accountLists`, `saveAccountList`, `deleteAccountList` and `moveBrowserList`, as every
@@ -259,7 +260,7 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   in first (`mergeLists` and all, reporting each move and any new name, e.g. "Trip (2)"; a
   refused list stays held, with its reason and a Remove button (`removeHeld`), for the next
   read), and so does `moveHeldOnLoad`, which `use-account-state.ts` calls once per page load
-  beside the session refresh (no call when nothing is held); `listSource` keeps a move's report
+  (no call when nothing is held); `listSource` keeps a move's report
   until the Lists page's next `read({ withReport: true })` takes it (a plain read, such as the
   Save dialog's, leaves it). A held-lists value that can't be read is set aside under
   `…-held-unreadable` (the latest only, logged `held_lists_unreadable`) and the store starts
@@ -301,24 +302,31 @@ working cities, stay in the browser. Everything here is off (no sign-in button, 
   a throwaway Postgres, checking what each login must not do: run it after changing SQL, a
   migration or the logins. `migrate` applies each file under a transaction-scoped advisory lock, checking
   again under it, so two runs at once take turns, also through Neon's pooled URL.
-- Google sign-in: Auth.js (`next-auth` v5), wired in
-  `site/src/accounts/auth.ts` (server only, JWT sessions in an encrypted cookie, no database
-  adapter, scopes `openid profile`; a session lasts 30 days from the last visit, as
-  `AccountState` reads `/api/auth/session` once per page load while signed in
-  (`session-refresh.ts`) and Auth.js re-signs the cookie on that read, which a Server Component
-  can't); its callbacks are pure functions in `auth.helpers.ts`,
-  tested without loading Auth.js. The owner id is `google:<Google's sub>`, from
-  `account.providerAccountId`, never `token.sub` (a new random id at each sign-in without an
-  adapter). The `session` callback answers only the expiry, as `/api/auth/session` serves it to
-  the browser; on the server `auth()` hands back the token as `user` (`sessionToken`). Server
-  code asks `currentOwner()` / `accountState()` (`accounts/session.ts`), which
-  answer null / off without calling `auth()` unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`,
-  `AUTH_GOOGLE_SECRET` and `DATABASE_URL` are all set, and signed out (logged as
-  `session_read_failed`) when `auth()` throws; tests mock `accounts/auth.ts`. Reading
-  the session is request-time: keep it behind `connection()` and a `<Suspense>` boundary, as
-  the header's `AccountMenu` does. Auth.js's own unstyled pages are never shown: `pages` sends
-  them to `/`, where a failed or cancelled sign-in's `?error=` shows a dismissible notice beside
-  the sign-in button. e2e runs with the four variables empty.
+- Google sign-in: Better Auth with no database (`site/src/accounts/create-auth.ts`), built
+  once by `siteAuth()` (`accounts/auth.ts`, server only) from `accountSettings`
+  (`auth.helpers.ts`: the three keys and the base URL, from `SITE_URL`, else Vercel's production
+  domain, `BETTER_AUTH_URL`, or `localhost:3000` in dev; else off, logged
+  `sign_in_off_site_url_missing`, so Google's callback never comes from a Host header). The owner
+  id `google:<Google's sub>` lives in the user field `owner`, set by `mapProfileToUser`; never key
+  by Better Auth's `user.id`, which is new at each sign-in. The session is an encrypted (`jwe`)
+  cookie holding the owner, name and picture, with no email, IP or browser; it lasts 30 days from
+  sign-in, and nothing extends it. `answer` serves only `POST /sign-in/social`, `POST /sign-out`
+  and `GET /callback/google` (no `/get-session`: the browser never gets the owner id); add a
+  route only with a test that it can't set `owner`. Sign-in and sign-out run in the browser
+  through Better Auth's client (`auth-client.ts`, loaded on press by the buttons' hooks), so
+  Better Auth checks the Origin and both callback URLs against the base URL and rate-limits
+  sign-in; never start a sign-in with `auth.api.signInSocial` from server code, as an `auth.api`
+  call skips those checks. `disableOriginCheck: false` stays explicit, as Better Auth turns the
+  checks off under `NODE_ENV=test`, and a `before` hook adds its form CSRF check to
+  `/sign-in/social`, which it otherwise checks only for a request with cookies. A posted ID token
+  is refused. A failed or cancelled sign-in comes back to the page (or `/`) with
+  `?signInFailed=1`, the only thing the dismissible notice beside the button reads. Server code
+  asks `currentOwner()` / `accountState()` (`accounts/session.ts`), which answer null / off
+  without reading a session when `siteAuth()` is null, and signed out (logged as
+  `session_read_failed`) when the read throws; reading the session is request-time: keep it
+  behind `connection()` and a `<Suspense>` boundary, as the header's `AccountMenu` does. Tests
+  sign in through Better Auth's API (`create-auth.test.ts`; callers mock `accounts/auth.ts` or
+  `accounts/session.ts`). e2e runs with the four variables empty.
 
 ## Site components
 

@@ -157,17 +157,27 @@ drop).
 
 ### Google sign-in
 
-The header offers "Sign in with Google" ([Auth.js](https://authjs.dev/), `next-auth` v5) once
-all four account variables are set; with any one missing there is no sign-in and `/api/auth`
-answers 404. Sessions live in an encrypted cookie only (no database tables), for 30 days from
-the last visit: each page load while signed in renews it. Google is asked for `openid profile` only: the account is known by Google's own id
-for the person, and no email address is received.
+The header offers "Sign in with Google" ([Better Auth](https://www.better-auth.com/), with no
+database) once all four account variables are set; with any one missing there is no sign-in and
+`/api/auth` answers 404. Sessions live in an encrypted cookie only (no auth tables), for 30 days
+from sign-in; nothing extends them. Changing `AUTH_SECRET` signs everyone out: with no session
+store, it is the only way to end a session other than that browser's own Sign out. Google is
+asked for `openid profile` only: the account is known by Google's own id for the person, and no
+email address is received. Moving from Auth.js signed everyone out once; lists and trips are
+kept, and signing in again finds them. `AUTH_TRUST_HOST` is no longer read: delete it wherever
+it is set.
 
 | Variable | Does |
 |---|---|
-| `AUTH_SECRET` | encrypts the session cookie; `npx auth secret` or `openssl rand -base64 33` |
+| `AUTH_SECRET` | signs and encrypts the session cookie; `openssl rand -base64 33` |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | the Google OAuth client |
-| `AUTH_TRUST_HOST` | `true` for a local `pnpm start` with the keys set; `pnpm dev` and Vercel need none |
+| `SITE_URL` | optional: the site's address, which Google's callback is built on; on Vercel production the project's production domain is used |
+| `BETTER_AUTH_URL` | `http://localhost:3000` for a local `pnpm start` with the keys set; `pnpm dev` and Vercel need none |
+
+Sign-in works on one address only, the one Google's callback is built on: `SITE_URL` if set,
+else the production domain, else `BETTER_AUTH_URL`, else `localhost:3000` in dev. A press of Sign in on any other host (a
+deployment's own `*.vercel.app` URL) shows the failure notice at once. Without an address in
+production, sign-in stays off and the logs say `sign_in_off_site_url_missing`.
 
 Once:
 
@@ -179,11 +189,15 @@ Once:
    verification by Google).
 2. Create an OAuth client of type Web application with the redirect URIs
    `http://localhost:3000/api/auth/callback/google` and
-   `https://<vercel domain>/api/auth/callback/google`. Google takes no wildcards, so a Preview
-   deployment can sign in only on a fixed preview domain added there too.
+   `https://<site address>/api/auth/callback/google`, the address sign-in is built on (above:
+   `SITE_URL` if set, else the production domain). Auth.js used the same path, so a client set
+   up for it needs no change. Google takes no wildcards, and there are no preview deployments:
+   sign-in works on that address and `localhost:3000` only.
 3. Put `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (with `DATABASE_URL`, above) in
    `site/.env.local` and in the Vercel project's environment variables for Production, then
    redeploy.
+4. Check it: with `pnpm dev`, sign in on `localhost:3000`, see your name in the header, reload,
+   and sign out. Then do the same on the site address.
 
 The e2e tests always run with the four variables empty (`playwright.config.ts`), so they check
 the site without sign-in even where `.env.local` holds the keys.

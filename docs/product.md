@@ -254,7 +254,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   Lists page says how many, and names one the account already used the name of ("Trip is now in your
   account as Trip (2)"); one it refuses (full, say) stays held, with the reason and a button
   to remove it, and is tried again. A move made on page load is told the next time the Lists page
-  shows. A sign-in lasts 30 days from the last visit. Sign-in is offered only when the site is set up for it. A
+  shows. A sign-in lasts 30 days, however often the site is visited. Sign-in is offered only when the site is set up for it. A
   list keeps each place's day and, when it has days, the trip's first day
   (the day it was loaded on, or the day Compare shows whenever its days or places change
   there, moved by stepping), which loading in Compare selects again (a past one opens on
