@@ -15,7 +15,13 @@ import { nightStay, sleepLinks } from "@/trip/sleep-links.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
-import { durationText, type StopRow, stopName, type TripText } from "@/trip/trip-workspace.helpers";
+import {
+  durationText,
+  localTimeText,
+  type StopRow,
+  stopName,
+  type TripText,
+} from "@/trip/trip-workspace.helpers";
 import { HIGHLIGHTS } from "@/weather/highlights";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its
@@ -266,6 +272,7 @@ export function tripDays(
         ? {
             ...row,
             time: leaves == null ? null : clockTime(leaves, timeZone),
+            localTime: leaves == null ? null : localTimeText(leaves, row.zone, t, timeZone),
             weather: null,
             note: null,
             highlight: row.leavingHighlight,

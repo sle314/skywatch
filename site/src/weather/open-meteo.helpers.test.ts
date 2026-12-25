@@ -8,6 +8,7 @@ import {
   forecastUrl,
   inRequests,
   lastForecastHour,
+  localDatesCovering,
   MAX_FORECAST_DAYS,
   PERIOD_HOURS,
   parseCitySearch,
@@ -250,8 +251,21 @@ describe("lastForecastHour", () => {
   });
 });
 
+describe("localDatesCovering", () => {
+  it("adds a day either side of the UTC days, but never past the forecast's last", () => {
+    const now = Date.parse("2026-12-19T09:00Z");
+    expect(
+      localDatesCovering(
+        { from: Date.parse("2026-12-20T00:00Z"), to: Date.parse("2026-12-21T23:00Z") },
+        now,
+      ),
+    ).toEqual({ from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-22T23:00Z") });
+    expect(localDatesCovering(allForecastDays(now), now).to).toBe(lastForecastHour(now));
+  });
+});
+
 describe("routeForecastUrl", () => {
-  it("asks for every place at once, in UTC instants, over the trip's days only", () => {
+  it("asks for every place at once, in instants and each place's zone, over the dates given", () => {
     const url = new URL(
       routeForecastUrl(
         [
@@ -266,7 +280,7 @@ describe("routeForecastUrl", () => {
     expect(url.searchParams.get("start_date")).toBe("2026-12-19");
     expect(url.searchParams.get("end_date")).toBe("2026-12-20");
     expect(url.searchParams.has("forecast_days")).toBe(false);
-    expect(url.searchParams.get("timezone")).toBe("UTC");
+    expect(url.searchParams.get("timezone")).toBe("auto");
     expect(url.searchParams.get("timeformat")).toBe("unixtime");
     expect(url.searchParams.get("hourly")?.split(",")).toEqual([
       "temperature_2m",
@@ -346,9 +360,13 @@ describe("parseRouteForecast", () => {
     },
   });
 
-  it("reads each place's hours as instants, in order", () => {
-    const hours = parseRouteForecast([location([4.4, 5.6]), location([null, 1])], 2);
-    expect(hours?.[0]).toEqual([
+  it("reads each place's hours as instants, in order, with its zone", () => {
+    const places = parseRouteForecast(
+      [{ ...location([4.4, 5.6]), timezone: "Europe/Lisbon" }, location([null, 1])],
+      2,
+    );
+    expect(places?.map((place) => place.timeZone)).toEqual(["Europe/Lisbon", null]);
+    expect(places?.[0]?.hours).toEqual([
       {
         time: 1_766_102_400_000,
         temperature: 4,
@@ -369,12 +387,12 @@ describe("parseRouteForecast", () => {
       },
     ]);
     // An hour without a temperature is left out.
-    expect(hours?.[1]).toHaveLength(1);
+    expect(places?.[1]?.hours).toHaveLength(1);
   });
 
   it("keeps an hour without its rain, the rain unknown rather than dry", () => {
     expect(
-      parseRouteForecast(location([4.4, 5.6], [null, 0]), 1)?.[0]?.map(
+      parseRouteForecast(location([4.4, 5.6], [null, 0]), 1)?.[0]?.hours.map(
         (hour) => hour.precipitation,
       ),
     ).toEqual([null, 0]);
@@ -383,7 +401,7 @@ describe("parseRouteForecast", () => {
   it("leaves the gusts unknown when the answer has none, or one past any measured", () => {
     const { wind_gusts_10m: _, ...withoutGusts } = location([4.4, 5.6]).hourly;
     const gusts = (json: unknown) =>
-      parseRouteForecast(json, 1)?.[0]?.map((hour) => hour.windGusts);
+      parseRouteForecast(json, 1)?.[0]?.hours.map((hour) => hour.windGusts);
     expect(gusts({ hourly: withoutGusts })).toEqual([null, null]);
     expect(
       gusts({ hourly: { ...location([4.4, 5.6]).hourly, wind_gusts_10m: [1e300, -5] } }),

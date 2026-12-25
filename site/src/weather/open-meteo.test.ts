@@ -48,7 +48,7 @@ describe("fetchRouteForecast", () => {
     vi.stubGlobal("fetch", fetch);
     const result = await fetchRouteForecast(places, days);
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(result.ok && result.value.map((hours) => hours[0]?.temperature)).toEqual(
+    expect(result.ok && result.value.map((place) => place.hours[0]?.temperature)).toEqual(
       places.map((place) => place.latitude),
     );
   });
@@ -56,9 +56,14 @@ describe("fetchRouteForecast", () => {
   it("asks fewer places a request over more days", async () => {
     const fetch = fakeOpenMeteo();
     vi.stubGlobal("fetch", fetch);
-    const result = await fetchRouteForecast(places, allForecastDays(days.from));
+    const result = await fetchRouteForecast(
+      places,
+      allForecastDays(days.from),
+      undefined,
+      days.from,
+    );
     expect(fetch).toHaveBeenCalledTimes(7);
-    expect(result.ok && result.value.map((hours) => hours[0]?.temperature)).toEqual(
+    expect(result.ok && result.value.map((place) => place.hours[0]?.temperature)).toEqual(
       places.map((place) => place.latitude),
     );
   });

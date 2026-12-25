@@ -412,17 +412,13 @@ export function stopsWithin(stops: Stop[], arrivals: number[], days: Span): Stop
   return stops.filter((_, index) => arrivesWithin(arrivals[index], days));
 }
 
-/** Every stop's hours, from those fetched for `stopsWithin` in its order; none for the rest. */
-export function hoursByStop(
-  arrivals: number[],
-  days: Span,
-  fetched: TimedWeather[][],
-): TimedWeather[][] {
+/** Every stop's entry, from those fetched for `stopsWithin` in its order; `none` for the rest. */
+export function byStop<T>(arrivals: number[], days: Span, fetched: T[], none: T): T[] {
   let next = 0;
   return arrivals.map((arrival) => {
-    if (!arrivesWithin(arrival, days)) return [];
-    const hours = fetched[next] ?? [];
+    if (!arrivesWithin(arrival, days)) return none;
+    const entry = fetched[next] ?? none;
     next += 1;
-    return hours;
+    return entry;
   });
 }

@@ -4,8 +4,7 @@ import { type AdviceText, adviceView, departureAdvice } from "@/trip/departure-a
 import type { Stop } from "@/trip/stops";
 import type { TimelineStop } from "@/trip/timeline";
 import { allForecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
-import { loadRouteForecast } from "@/weather/route-forecast-store";
-import type { TimedWeather } from "@/weather/types";
+import { loadRouteForecast, type RouteForecast } from "@/weather/route-forecast-store";
 
 /** The trip the advice is for. */
 export interface DepartureAdviceTrip {
@@ -39,12 +38,12 @@ export function useDepartureAdvice(trip: DepartureAdviceTrip | null, t: AdviceTe
   // even on coming back to this one.
   if (asked !== null && asked.key !== key) setAsked(null);
   const shownKey = key !== null && asked?.key === key ? key : null;
-  const forecast = useLoaded<TimedWeather[][], "unavailable">(shownKey, async (signal) => {
+  const forecast = useLoaded<RouteForecast, "unavailable">(shownKey, async (signal) => {
     const result = trip && days ? await loadRouteForecast(trip.stops, days, { signal }) : null;
     return result?.ok ? result : { ok: false, error: "unavailable" };
   });
 
-  const hours = forecast.status === "done" ? forecast.value : null;
+  const hours = forecast.status === "done" ? forecast.value.hours : null;
   const timeline = trip?.timeline ?? null;
   const departure = trip?.departure ?? null;
   const leaveAt = trip?.leaveAt ?? NO_LEAVE;

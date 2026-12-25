@@ -5,8 +5,8 @@ import { projectOnRoute } from "@/routing/geometry";
 import type { Route, RoutePoint, Town } from "@/routing/types";
 import { planStops } from "@/trip/day-ends";
 import {
+  byStop,
   countryAt,
-  hoursByStop,
   nightOnRoute,
   placedTowns,
   type Stop,
@@ -613,7 +613,7 @@ describe("weatherAt", () => {
   });
 });
 
-describe("stopsWithin and hoursByStop", () => {
+describe("stopsWithin and byStop", () => {
   // Leaving at 00:00 UTC, the stops are reached at 00:00, 01:40, 03:20, 05:00 and 06:40.
   const points = [0, 150, 300, 450, 600].map(sample);
   const stops = planStops(points, points, [], {
@@ -644,7 +644,7 @@ describe("stopsWithin and hoursByStop", () => {
         windGusts: null,
       },
     ]);
-    expect(hoursByStop(arrivals, days, fetched).map((hours) => hours[0]?.time ?? null)).toEqual([
+    expect(byStop(arrivals, days, fetched, []).map((hours) => hours[0]?.time ?? null)).toEqual([
       null,
       150,
       300,

@@ -1,5 +1,5 @@
 import { FAILED, type Fetched, fetchRouteForecast } from "@/weather/open-meteo";
-import { placeKey, type Span, utcDays } from "@/weather/open-meteo.helpers";
+import { type PlaceHours, placeKey, type Span, utcDays } from "@/weather/open-meteo.helpers";
 import { dayHours, type MissingRequest, missingRequests } from "@/weather/route-forecast.helpers";
 import {
   FRESH_MS,
@@ -14,8 +14,14 @@ import type { City, TimedWeather } from "@/weather/types";
 /** Room for two very long trips' 16 days each; about 13 MB of hours at worst. */
 export const PLACE_DAYS_KEPT = 6_000;
 
-/** One place's hours over one UTC day, being fetched or fetched by `request`. */
-type Slot = { at: number; hours: Promise<Fetched<TimedWeather[]>>; request: Request };
+/** One place's hours over one UTC day, with its zone, being fetched or fetched by `request`. */
+type Slot = { at: number; hours: Promise<Fetched<PlaceHours>>; request: Request };
+
+/** A route's forecast: each place's hours over the days asked, and its zone where known. */
+export interface RouteForecast {
+  hours: TimedWeather[][];
+  zones: (string | null)[];
+}
 
 type Place = Pick<City, "latitude" | "longitude">;
 
@@ -34,14 +40,14 @@ function dropSlotsOf(request: Request) {
  * and the cache at once, so a load arriving meanwhile shares the request. */
 function ask(group: MissingRequest<Place>, now: number, held: Map<string, Slot>) {
   const request = newRequest();
-  const settle = (result: Fetched<TimedWeather[][]>) => {
+  const settle = (result: Fetched<PlaceHours[]>) => {
     request.settled = true;
     // Never kept as empty days, so a retry asks.
     if (!result.ok) dropSlotsOf(request);
     return result;
   };
   const answer = settleAnswer(
-    fetchRouteForecast(group.places, group.days, request.calledOff.signal),
+    fetchRouteForecast(group.places, group.days, request.calledOff.signal, now),
     settle,
   );
   const days = utcDays(group.days);
@@ -50,10 +56,15 @@ function ask(group: MissingRequest<Place>, now: number, held: Map<string, Slot>)
       const key = slotKey(placeKey(place), day);
       // A day held between the first and last missing ones keeps its slot.
       if (held.has(key)) continue;
-      const hours = answer.then(
-        (result): Fetched<TimedWeather[]> =>
-          result.ok ? { ok: true, value: dayHours(result.value[index] ?? [], day) } : result,
-      );
+      const hours = answer.then((result): Fetched<PlaceHours> => {
+        if (!result.ok) return result;
+        const place = result.value[index];
+        const value = {
+          hours: dayHours(place?.hours ?? [], day),
+          timeZone: place?.timeZone ?? null,
+        };
+        return { ok: true, value };
+      });
       const slot: Slot = { at: now, hours, request };
       // Deleted first, as setting a held key keeps its old place in the use order.
       slots.delete(key);
@@ -63,14 +74,14 @@ function ask(group: MissingRequest<Place>, now: number, held: Map<string, Slot>)
   });
 }
 
-/** The hourly forecast at the places along a route over `days`, one array per place in order,
+/** The hourly forecast at the places along a route over `days`, one entry per place in order,
  * cached per place and UTC day so only the place-days not yet held are asked; called off once
  * every caller still waiting for a request has aborted its `signal`. */
 export async function loadRouteForecast(
   places: Place[],
   days: Span,
   { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
-): Promise<Fetched<TimedWeather[][]>> {
+): Promise<Fetched<RouteForecast>> {
   const dayList = utcDays(days);
   // The slots this load answers from, kept here so an eviction later never takes their hours.
   const held = new Map<string, Slot>();
@@ -103,8 +114,12 @@ export async function loadRouteForecast(
   const fetched = answers.flat();
   if (fetched.some((result) => !result.ok && !result.aborted)) return FAILED;
   if (fetched.some((result) => !result.ok)) return { ok: false, aborted: true };
+  const byPlace = answers.map((days) => days.flatMap((day) => (day.ok ? [day.value] : [])));
   return {
     ok: true,
-    value: answers.map((placeDays) => placeDays.flatMap((day) => (day.ok ? day.value : []))),
+    value: {
+      hours: byPlace.map((days) => days.flatMap((day) => day.hours)),
+      zones: byPlace.map((days) => days.find((day) => day.timeZone)?.timeZone ?? null),
+    },
   };
 }

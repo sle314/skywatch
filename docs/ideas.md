@@ -13,6 +13,5 @@ The list of towns with their arrival weather, a graph of it, and advice on when 
 built (see `docs/product.md`).
 Still to do:
 
-- Show each stop's local time.
 - Drop `towns` from the `/api/towns` answer once no open page can still be running the
   script from before `candidates` (one release after it).

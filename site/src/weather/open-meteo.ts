@@ -6,7 +6,9 @@ import {
   FORECAST_PLACES_PER_REQUEST,
   forecastUrl,
   inRequests,
+  localDatesCovering,
   MIN_SEARCH_LENGTH,
+  type PlaceHours,
   parseCitySearch,
   parseElevations,
   parseForecasts,
@@ -16,7 +18,7 @@ import {
   type Span,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
-import type { City, PlaceForecast, TimedWeather } from "@/weather/types";
+import type { City, PlaceForecast } from "@/weather/types";
 
 // Open-Meteo is free and needs no key; this module is the only place that calls it.
 
@@ -203,10 +205,10 @@ export async function fetchElevations(
 
 async function fetchRouteBatch(
   places: Pick<City, "latitude" | "longitude">[],
-  days: Span,
+  dates: Span,
   signal?: AbortSignal,
-): Promise<Fetched<TimedWeather[][]>> {
-  const url = routeForecastUrl(places, days);
+): Promise<Fetched<PlaceHours[]>> {
+  const url = routeForecastUrl(places, dates);
   const fetched = await getJson(url, "route_forecast_fetch_failed", { signal });
   if (!fetched.ok) return notFetched(fetched);
   const forecast = parseRouteForecast(fetched.value, places.length);
@@ -215,17 +217,19 @@ async function fetchRouteBatch(
   return FAILED;
 }
 
-/** The hourly forecast at many places over `days`, in the order given, asked
- * `routePlacesPerRequest(days)` places a request; it fails if any batch does, and `signal` calls
- * off every batch not yet answered. */
+/** The hourly forecast at many places over at least the UTC `days`, in the order given, with
+ * each place's zone, asked `routePlacesPerRequest` places a request; it fails if any batch does,
+ * and `signal` calls off every batch not yet answered. */
 export async function fetchRouteForecast(
   places: Pick<City, "latitude" | "longitude">[],
   days: Span,
   signal?: AbortSignal,
-): Promise<Fetched<TimedWeather[][]>> {
+  now = Date.now(),
+): Promise<Fetched<PlaceHours[]>> {
+  const dates = localDatesCovering(days, now);
   const requests = askEach(
-    inRequests(places, routePlacesPerRequest(days)),
-    (batch) => fetchRouteBatch(batch, days, signal),
+    inRequests(places, routePlacesPerRequest(dates)),
+    (batch) => fetchRouteBatch(batch, dates, signal),
     { event: "route_forecast_fetch_threw", failed: () => FAILED },
   );
   return allAnswered(requests);

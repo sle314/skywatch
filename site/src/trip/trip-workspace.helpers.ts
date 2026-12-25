@@ -63,6 +63,7 @@ export type TripText = ConditionText &
     | "trip.stopsSummary"
     | "trip.kmMark"
     | "town.forecastFor"
+    | "town.localTime"
     | "trip.kmFromStart"
     | "trip.beyond"
     | "trip.past"
@@ -446,6 +447,19 @@ export const highlightOptions = (ticked: readonly Highlight[], t: TripText) =>
 export const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
+/** "15:30 local" for an instant at a stop in `zone`, or null when its clock reads the same as
+ * `timeZone`'s (the times shown) or its zone isn't known. */
+export function localTimeText(
+  at: number,
+  zone: string | null,
+  t: TripText,
+  timeZone?: string,
+): string | null {
+  if (zone === null) return null;
+  const local = clockTime(at, zone);
+  return local === clockTime(at, timeZone) ? null : t("town.localTime", { time: local });
+}
+
 /** A stop's row's id, kept while the stop stays where it is though the stops before it change
  * (a night dropped plans them again): a town the route comes back past is listed again, further
  * on, so its id alone isn't unique. */
@@ -454,20 +468,23 @@ export const stopRowId = (stop: Stop) => `${stop.id}@${stop.km}`;
 /**
  * The list of stops: where, how far, when the car gets there and the weather then. `times`
  * holds the instants, null without a departure, when the rows are the places alone. `forecast`
- * holds each stop's hours and the days they were asked over, or null while loading. A row's
+ * holds each stop's hours and the days they were asked over, or null while loading, and each
+ * stop's zone, so a row whose clock reads otherwise than `timeZone`'s also gives its own. A row's
  * `highlight` tells the `ticked` weather at its arrival; a night's stop's `leavingHighlight`,
  * the weather when it is left the next morning, which belongs to the next day.
  */
 export function stopRows(
   stops: Stop[],
   times: StopTimes | null,
-  forecast: { days: Span; hours: TimedWeather[][] } | null,
+  forecast: { days: Span; hours: TimedWeather[][]; zones?: (string | null)[] } | null,
   t: TripText,
   timeZone?: string,
   ticked: readonly Highlight[] = [],
 ) {
   return stops.map((stop, index) => {
     const name = stopName(stop, t);
+    const zone = forecast?.zones?.[index] ?? null;
+    const arrival = times?.arrivals[index];
     const place = {
       id: stopRowId(stop),
       index,
@@ -480,6 +497,8 @@ export function stopRows(
       townLabel: t("town.forecastFor", { place: name }),
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
+      zone,
+      localTime: arrival === undefined ? null : localTimeText(arrival, zone, t, timeZone),
       altitude:
         stop.altitude === null
           ? null
@@ -488,7 +507,6 @@ export function stopRows(
               label: t("trip.altitudeLabel", { metres: stop.altitude }),
             },
     };
-    const arrival = times?.arrivals[index];
     if (arrival === undefined) {
       return { ...place, time: null, weather: null, note: null, ...UNJUDGED };
     }

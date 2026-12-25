@@ -61,11 +61,15 @@ export const clearThenRain = (hour: number): RouteHour =>
     ? { temperature: 8.2, code: 63, precipitation: 2.4, chance: 85 }
     : { temperature: 12.6, code: 0, precipitation: 0, chance: 5 };
 
+/** Portugal's spots on the fake route, which keep Lisbon's clock, an hour behind the rest. */
+const zoneAt = (longitude: number) => (longitude < -6.9 ? "Europe/Lisbon" : "Europe/Zagreb");
+
 /** One place's hours for the route forecast, four days from 2026-12-19 (UTC) as the fixtures,
- * each hour's weather from `weather`. The same four days whatever range is asked. */
-function routeForecast(weather: (hour: number) => RouteHour) {
+ * each hour's weather from `weather`, and its zone. The same four days whatever range is asked. */
+function routeForecast(weather: (hour: number) => RouteHour, longitude: number) {
   const hours = Array.from({ length: HOURS }, (_, hour) => weather(hour));
   return {
+    timezone: zoneAt(longitude),
     hourly: {
       time: hours.map((_, hour) => FIRST_HOUR + hour * 3600),
       temperature_2m: hours.map((hour) => hour.temperature),
@@ -117,9 +121,9 @@ export async function fakeOpenMeteo(
     if (url.pathname === "/v1/forecast") calls.forecasts++;
     if (url.pathname === "/v1/forecast" && url.searchParams.get("timeformat") === "unixtime") {
       calls.routeForecasts.push(url);
-      const count = (url.searchParams.get("latitude") ?? "").split(",").length;
-      const places = Array.from({ length: count }, () => routeForecast(routeWeather));
-      return route.fulfill({ json: count === 1 ? places[0] : places });
+      const longitudes = (url.searchParams.get("longitude") ?? "").split(",").map(Number);
+      const places = longitudes.map((longitude) => routeForecast(routeWeather, longitude));
+      return route.fulfill({ json: places.length === 1 ? places[0] : places });
     }
     if (url.pathname === "/v1/forecast") {
       const latitudes = (url.searchParams.get("latitude") ?? "").split(",");

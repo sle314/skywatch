@@ -230,8 +230,17 @@ export function StopRowDate({ children }: { children: string }) {
   );
 }
 
+/** The row's time, with the stop's own clock under it when that reads differently. */
+export function StopTimes({ children }: { children: ReactNode }) {
+  return <span className="flex flex-col font-mono tabular-nums">{children}</span>;
+}
+
 export function StopTime({ children }: { children: string }) {
-  return <span className="font-mono text-sm font-semibold tabular-nums">{children}</span>;
+  return <span className="text-sm font-semibold">{children}</span>;
+}
+
+export function StopLocalTime({ children }: { children: string }) {
+  return <span className="text-2xs text-muted-foreground">{children}</span>;
 }
 
 export function StopPlace({ children }: { children: ReactNode }) {

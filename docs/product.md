@@ -28,7 +28,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   place passed, each night and the end (each within 25% of N from its even spot, a bigger town a
   little further preferred over a small one on it, a km mark where none is near; never closer
   than a third of N to the next of those) with the time the car gets
-  there and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
+  there (in the viewer's clock, the stop's own under it where that reads differently, once its
+  forecast is in) and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
   or the chance left out where the forecast gives none). Each stop's name opens its forecast in
   a dialog, the Single city view with the hour the car gets there marked (and the next
   morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in

@@ -39,6 +39,7 @@ import {
   StopHighlight,
   StopItem,
   StopKm,
+  StopLocalTime,
   StopNote,
   StopPlace,
   StopRowDate,
@@ -50,6 +51,7 @@ import {
   StopsSummary,
   StopsTitle,
   StopTime,
+  StopTimes,
   StopWeather,
   TownButton,
   TownsCredit,
@@ -230,7 +232,12 @@ export function StopList({
                   highlighted={row.highlighted}
                 >
                   {row.heading && <StopRowDate>{row.heading}</StopRowDate>}
-                  {row.time && <StopTime>{row.time}</StopTime>}
+                  {row.time && (
+                    <StopTimes>
+                      <StopTime>{row.time}</StopTime>
+                      {row.localTime && <StopLocalTime>{row.localTime}</StopLocalTime>}
+                    </StopTimes>
+                  )}
                   <StopPlace>
                     <TownButton
                       label={row.townLabel}

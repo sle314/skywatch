@@ -24,9 +24,15 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   departure or the hours asks only the place-days not yet held, and asks the places lacking the
   same days together.
 - As many places a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a
-  few days, 33 over all 16).
+  few days, 31 over all 16 and the day before).
 - For a route, only the trip's whole UTC days and the stops reached within them. Without a
   departure, today's UTC day for every stop, for the graph's weather now.
+- Each request is asked in its places' own time zones (`timezone=auto`), so the answer names each
+  stop's zone for its local time. Open-Meteo then reads the dates as each place's own, so a
+  request asks a local day either side of the UTC days it fills (`localDatesCovering`; never past
+  the forecast's last day, which it refuses), still cached per UTC day. Those two days cost
+  nothing extra for a trip of up to 12 days (Open-Meteo weighs a place by 14-day spans), and a
+  fourteenth of a call more for the 16-day advice.
 - The whole 16 days only when advice on when to leave is asked.
 
 ## Calling off

@@ -66,7 +66,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 - Open-Meteo (forecast, city search, elevation; detail in `docs/open-meteo.md`): called
   from the browser only through `site/src/weather/open-meteo.ts`, at most 3 requests at a time
   across the page. Each place counts against the viewer's free limit, so ask only what is shown:
-  for a route only the trip's whole UTC days and the stops reached within them, all 16 days only
+  for a route only the trip's whole UTC days (asked with a local day either side, for each
+  stop's zone) and the stops reached within them, all 16 days only
   when advice on when to leave is asked; the route's forecast is cached per place and UTC day
   (`route-forecast-store.ts`). A forecast is called off once no view waits for it (`useLoaded`'s
   signal). e2e serves `site/e2e/fixtures` (`e2e/open-meteo.ts`) and never reaches the network.

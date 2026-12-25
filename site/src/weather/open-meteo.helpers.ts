@@ -237,10 +237,10 @@ const ROUTE_PLACE_DAY_BYTES = 880;
  * 1.1 Mbit/s, as `FORECAST_PLACES_PER_REQUEST`'s do. */
 const ROUTE_REQUEST_BYTES = 470_000;
 
-/** Places per route forecast request over `days`: 33 over all 16, up to
+/** Places per route forecast request over `dates`: 31 over all 16 and the day before, up to
  * `ROUTE_PLACES_PER_REQUEST` over a few. */
-export function routePlacesPerRequest(days: Span): number {
-  const fitting = Math.floor(ROUTE_REQUEST_BYTES / (utcDays(days).length * ROUTE_PLACE_DAY_BYTES));
+export function routePlacesPerRequest(dates: Span): number {
+  const fitting = Math.floor(ROUTE_REQUEST_BYTES / (utcDays(dates).length * ROUTE_PLACE_DAY_BYTES));
   return Math.min(ROUTE_PLACES_PER_REQUEST, fitting);
 }
 
@@ -268,18 +268,28 @@ export function parseForecasts(json: unknown, count: number): (PlaceForecast | n
   return locationsOf(json, count)?.map((location) => parseForecast(location)) ?? null;
 }
 
-/** One request for the hourly forecast at up to `routePlacesPerRequest(days)` places over `days`,
- * timed in UTC so every place's hours line up with instants along a trip. */
+/**
+ * The dates a route request asks so its hours cover the UTC `days` wherever its places are:
+ * asked in each place's own zone, Open-Meteo reads the dates as that zone's, and every zone is
+ * within a day of UTC. Never past the forecast's last day, which it refuses.
+ */
+export function localDatesCovering(days: Span, now: number): Span {
+  return { from: days.from - DAY_MS, to: Math.min(days.to + DAY_MS, lastForecastHour(now)) };
+}
+
+/** One request for the hourly forecast at up to `routePlacesPerRequest(dates)` places over
+ * `dates` (`localDatesCovering`), timed as instants so every place's hours line up along a
+ * trip, in each place's own zone so the answer names it. */
 export function routeForecastUrl(
   places: Pick<City, "latitude" | "longitude">[],
-  days: Span,
+  dates: Span,
 ): string {
   const params = new URLSearchParams({
     ...coordinateParams(places),
     hourly: ROUTE_HOURLY.join(","),
-    start_date: utcDate(days.from),
-    end_date: utcDate(days.to),
-    timezone: "UTC",
+    start_date: utcDate(dates.from),
+    end_date: utcDate(dates.to),
+    timezone: "auto",
     timeformat: "unixtime",
   });
   return `https://api.open-meteo.com/v1/forecast?${params}`;
@@ -315,10 +325,21 @@ function timedHours(location: unknown): TimedWeather[] | null {
   });
 }
 
+/** One place's hours along a route, with its time zone when the answer names one the browser
+ * knows. */
+export interface PlaceHours {
+  hours: TimedWeather[];
+  timeZone: string | null;
+}
+
 /** Each place's hours, in the order asked, or null when the answer doesn't hold `count` places. */
-export function parseRouteForecast(json: unknown, count: number): TimedWeather[][] | null {
-  const hours = locationsOf(json, count)?.map(timedHours);
-  return hours?.every((entry) => entry !== null) ? hours : null;
+export function parseRouteForecast(json: unknown, count: number): PlaceHours[] | null {
+  const places = locationsOf(json, count)?.map((location) => {
+    const hours = timedHours(location);
+    const timeZone = isRecord(location) ? knownTimeZone(location.timezone) : null;
+    return hours && { hours, timeZone };
+  });
+  return places?.every((place) => place !== null) ? places : null;
 }
 
 /** Names one route forecast, its places and days, for sharing and caching it. */

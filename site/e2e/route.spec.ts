@@ -100,6 +100,9 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   const end = stops(page).last();
   await expect(end).toContainText("11:40");
   await expect(end).toContainText("Lisbon");
+  // Portugal keeps an hour behind the departure's clock, so its stops also give their own.
+  await expect(end).toContainText("10:40 local");
+  await expect(start).not.toContainText("local");
   await expect(end).toContainText("2,693 km");
   await expect(page.getByRole("link", { name: "GeoNames" })).toHaveAttribute(
     "href",
@@ -2153,13 +2156,19 @@ test("writes the hours driven each day to the address, and drives without stops 
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Each place and UTC day the route forecast requests asked, as "latitude,longitude@date". */
+/** The first and last UTC day a route forecast request fills: it asks a local day either side,
+ * to cover them in any time zone. */
+const filledDays = (url: URL) => ({
+  start: Date.parse(url.searchParams.get("start_date") ?? "") + DAY_MS,
+  end: Date.parse(url.searchParams.get("end_date") ?? "") - DAY_MS,
+});
+
+/** Each place and UTC day the route forecast requests filled, as "latitude,longitude@date". */
 function placeDays(urls: URL[]): Set<string> {
   const asked = new Set<string>();
   for (const url of urls) {
     const longitudes = (url.searchParams.get("longitude") ?? "").split(",");
-    const start = Date.parse(url.searchParams.get("start_date") ?? "");
-    const end = Date.parse(url.searchParams.get("end_date") ?? "");
+    const { start, end } = filledDays(url);
     const dates = Array.from({ length: (end - start) / DAY_MS + 1 }, (_, day) =>
       new Date(start + day * DAY_MS).toISOString().slice(0, 10),
     );
@@ -2196,8 +2205,7 @@ test("asks nothing again for hours per day seen before, nor the advice for the t
   await expect(stops(page).first()).toContainText("Clear");
   expect(openMeteo.forecasts).toBe(asked);
 
-  const dateOf = (url: URL, param: string) => Date.parse(url.searchParams.get(param) ?? "");
-  const tripEnd = Math.max(...openMeteo.routeForecasts.map((url) => dateOf(url, "end_date")));
+  const tripEnd = Math.max(...openMeteo.routeForecasts.map((url) => filledDays(url).end));
   const tripRequests = openMeteo.routeForecasts.length;
   await page.getByRole("button", { name: trip.adviseButton }).click();
   await expect(
@@ -2206,7 +2214,7 @@ test("asks nothing again for hours per day seen before, nor the advice for the t
   const advice = openMeteo.routeForecasts.slice(tripRequests);
   expect(advice.length).toBeGreaterThan(0);
   for (const url of advice) {
-    expect(dateOf(url, "start_date")).toBeGreaterThan(tripEnd);
+    expect(filledDays(url).start).toBeGreaterThan(tripEnd);
   }
 });
 

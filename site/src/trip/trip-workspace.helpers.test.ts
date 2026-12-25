@@ -479,6 +479,13 @@ describe("stopRows", () => {
     windGusts: null,
   });
 
+  it("gives a stop's own clock beside the arrival only where it reads differently", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-20T23:00Z") };
+    const zones = ["Europe/Zagreb", null, "Europe/Lisbon"];
+    const rows = stopRows(stops, times, { days, hours: [[], [], []], zones }, t, "Europe/Zagreb");
+    expect(rows.map((row) => row.localTime)).toEqual([null, null, "00:00 local"]);
+  });
+
   it("gives each stop its arrival and the weather then", () => {
     const forecast = [
       [weather(departure)],

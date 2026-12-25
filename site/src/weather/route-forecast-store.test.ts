@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOUR_MS } from "@/shared/clock";
 import { FAILED, type Fetched, fetchRouteForecast } from "@/weather/open-meteo";
-import { allForecastDays, type Span } from "@/weather/open-meteo.helpers";
+import { allForecastDays, type PlaceHours, type Span } from "@/weather/open-meteo.helpers";
 import { loadRouteForecast, PLACE_DAYS_KEPT } from "@/weather/route-forecast-store";
 import { FRESH_MS } from "@/weather/shared-request";
 import type { City, TimedWeather } from "@/weather/types";
@@ -40,11 +40,19 @@ function hoursOver(
 const hoursAt = (place: Place, days: Span, until?: number) =>
   hoursOver(days, { until, temperature: place.latitude });
 
+const ZONE = "Europe/Zagreb";
+
+/** A place's hours as the fakes answer them, with the zone they name. */
+const answered = (hours: TimedWeather[]) => ({ hours, timeZone: ZONE });
+
+/** The forecast loaded from the places' `hours`, each in the fakes' zone. */
+const loaded = (...hours: TimedWeather[][]) => ({ hours, zones: hours.map(() => ZONE) });
+
 /** Answers every place asked its hours over the days asked, none from `until` on. */
 function answerAsked(until = Number.POSITIVE_INFINITY) {
   vi.mocked(fetchRouteForecast).mockImplementation(async (places, days) => ({
     ok: true,
-    value: places.map((place) => hoursAt(place, days, until)),
+    value: places.map((place) => answered(hoursAt(place, days, until))),
   }));
 }
 
@@ -53,10 +61,10 @@ function answerLater() {
   const pending = { answer: () => {}, signal: undefined as AbortSignal | undefined };
   vi.mocked(fetchRouteForecast).mockImplementationOnce(
     (places, days, signal) =>
-      new Promise<Fetched<TimedWeather[][]>>((resolve) => {
+      new Promise<Fetched<PlaceHours[]>>((resolve) => {
         pending.signal = signal;
         pending.answer = () =>
-          resolve({ ok: true, value: places.map((place) => hoursAt(place, days)) });
+          resolve({ ok: true, value: places.map((place) => answered(hoursAt(place, days))) });
         signal?.addEventListener("abort", () => resolve({ ok: false, aborted: true }));
       }),
   );
@@ -88,13 +96,17 @@ describe("loadRouteForecast", () => {
     const until = at("2026-12-23T00:00Z");
     expect(advice).toEqual({
       ok: true,
-      value: [hoursAt(zagreb, all, until), hoursAt(vienna, all, until), hoursAt(graz, all, until)],
+      value: loaded(
+        hoursAt(zagreb, all, until),
+        hoursAt(vienna, all, until),
+        hoursAt(graz, all, until),
+      ),
     });
 
     vi.mocked(fetchRouteForecast).mockClear();
     expect(await loadRouteForecast([zagreb, graz], trip, { now })).toEqual({
       ok: true,
-      value: [hoursAt(zagreb, trip), hoursAt(graz, trip)],
+      value: loaded(hoursAt(zagreb, trip), hoursAt(graz, trip)),
     });
     // The days the answer held no hours for are held as empty days.
     await loadRouteForecast([zagreb, vienna, graz], all, { now });
@@ -121,7 +133,7 @@ describe("loadRouteForecast", () => {
     answerAsked();
     expect(await loadRouteForecast(along, days, { now: 1 })).toEqual({
       ok: true,
-      value: [hoursAt(place, days)],
+      value: loaded(hoursAt(place, days)),
     });
     expect(fetchRouteForecast).toHaveBeenCalledTimes(2);
   });
