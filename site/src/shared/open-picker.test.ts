@@ -130,7 +130,7 @@ describe("openPicker", () => {
   });
 
   describe("a click on the field while its picker is open", () => {
-    it("shuts it, though the browser shut it before the press reached the page", () => {
+    it("shuts it, though the browser shut it before the press reached the page, and opens it on the next click", () => {
       const field = fakeField();
       field.click();
       vi.advanceTimersByTime(300);
@@ -138,6 +138,9 @@ describe("openPicker", () => {
       field.state.open = false;
       field.click();
       expect(field.asked).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(SHUT_GRACE_MS + FRAME_MS);
+      field.click();
+      expect(field.asked).toHaveBeenCalledTimes(2);
     });
 
     it("shuts it however long the press is held", () => {
@@ -162,17 +165,6 @@ describe("openPicker", () => {
       field.state.open = false;
       field.click();
       expect(field.asked).not.toHaveBeenCalled();
-    });
-
-    it("opens it on the next click after the one that shut it", () => {
-      const field = fakeField();
-      field.click();
-      vi.advanceTimersByTime(300);
-      field.state.open = false;
-      field.click();
-      vi.advanceTimersByTime(SHUT_GRACE_MS + FRAME_MS);
-      field.click();
-      expect(field.asked).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -224,7 +216,7 @@ describe("openPicker", () => {
     expect(field.asked).toHaveBeenCalledOnce();
   });
 
-  it("stops watching once the field loses focus", () => {
+  it("stops watching once the field or the window loses focus, and starts again with the field's focus", () => {
     const field = fakeField();
     field.focus();
     watchPicker(field);
@@ -233,11 +225,8 @@ describe("openPicker", () => {
     vi.advanceTimersByTime(FRAME_MS);
     expect(field.page.listening).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("stops watching once the window loses focus, and starts again with the field's focus", () => {
-    const field = fakeField();
     field.focus();
+    expect(field.page.listening).toBe(1);
     field.page.windowFocused = false;
     vi.advanceTimersByTime(FRAME_MS);
     expect(field.page.listening).toBe(0);

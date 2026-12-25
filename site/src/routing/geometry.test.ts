@@ -47,9 +47,11 @@ describe("nearestInOrder", () => {
   // A path east to 30, back west to 0, then east to 20: it passes most spots three times.
   const line = [0, 10, 20, 30, 20, 10, 0, 10, 20].map(spot);
 
-  it("never goes back along the route", () => {
+  it("never goes back along the route, and places nothing on an empty one", () => {
     const indices = nearestInOrder(line, [spot(30), spot(0), spot(20)]);
     expect(indices).toEqual([3, 6, 8]);
+    expect(nearestInOrder([], [spot(0)])).toEqual([]);
+    expect(nearestInOrder(line, [])).toEqual([]);
   });
 
   it("gives each pass of a spot met twice to its own stop, A → B → A", () => {
@@ -67,11 +69,6 @@ describe("nearestInOrder", () => {
     const twice = [0, 10, 20, 10, 0].map(spot);
     expect(nearestInOrder(twice, [spot(10)])).toEqual([3]);
     expect(nearestInOrder(twice, [spot(10), spot(10)])).toEqual([1, 3]);
-  });
-
-  it("places nothing on an empty route", () => {
-    expect(nearestInOrder([], [spot(0)])).toEqual([]);
-    expect(nearestInOrder(line, [])).toEqual([]);
   });
 });
 
@@ -129,14 +126,11 @@ describe("routeBetween", () => {
 });
 
 describe("thinPoints", () => {
-  it("keeps a point per step, and always the first and last", () => {
+  it("keeps a point per step, and always the first and last, leaving short lines alone", () => {
     const points = [0, 0.3, 0.6, 1.1, 1.4, 2.2, 2.3].map((km) => point(km));
     expect(thinPoints(points, 1).map((p) => p.km)).toEqual([0, 1.1, 2.2, 2.3]);
-  });
-
-  it("leaves short lines alone", () => {
-    const points = [point(0), point(0.2)];
-    expect(thinPoints(points, 1)).toBe(points);
+    const short = [point(0), point(0.2)];
+    expect(thinPoints(short, 1)).toBe(short);
   });
 });
 
@@ -169,13 +163,10 @@ describe("highestBetween", () => {
   const high = (km: number, altitude: number): RoutePoint => ({ ...point(km), altitude });
   const points = [high(0, 100), high(10, 1370), high(20, 300), high(30, 900)];
 
-  it("finds the highest point between two stops, with its km", () => {
+  it("finds the highest point between two stops, with its km, or none without altitudes", () => {
     expect(highestBetween(points, 0, 30)).toEqual({ altitude: 1370, km: 10 });
     // From halfway down the pass: that end, interpolated, is the highest.
     expect(highestBetween(points, 15, 25)).toEqual({ altitude: 835, km: 15 });
-  });
-
-  it("is null without altitudes", () => {
     expect(highestBetween([point(0), point(10)], 0, 10)).toBeNull();
   });
 });
@@ -280,17 +271,14 @@ describe("pointAtKm", () => {
 describe("sampleRoute", () => {
   const points = Array.from({ length: 121 }, (_, km) => point(km));
 
-  it("samples every spacing km, with the end always last", () => {
+  it("samples every spacing km, with the end always last, short and empty routes included", () => {
     expect(sampleRoute(points, 50).map((p) => p.km)).toEqual([0, 50, 100, 120]);
+    expect(sampleRoute(points.slice(0, 11), 50).map((p) => p.km)).toEqual([0, 10]);
+    expect(sampleRoute([point(0)], 50)).toHaveLength(1);
+    expect(sampleRoute([], 50)).toEqual([]);
   });
 
   it("drops a sample too close to the end", () => {
     expect(sampleRoute(points.slice(0, 111), 50).map((p) => p.km)).toEqual([0, 50, 110]);
-  });
-
-  it("handles short and empty routes", () => {
-    expect(sampleRoute(points.slice(0, 11), 50).map((p) => p.km)).toEqual([0, 10]);
-    expect(sampleRoute([point(0)], 50)).toHaveLength(1);
-    expect(sampleRoute([], 50)).toEqual([]);
   });
 });

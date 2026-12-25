@@ -89,9 +89,6 @@ describe("isDialogEntry", () => {
     expect(isDialogEntry({ __NA: true })).toBe(false);
     expect(isDialogEntry(null)).toBe(false);
     expect(isDialogEntry("townDialog")).toBe(false);
-  });
-
-  it("hands out a new state each time, as the router writes into it", () => {
     expect(dialogEntry()).not.toBe(dialogEntry());
   });
 });
@@ -103,15 +100,12 @@ describe("townDays", () => {
     expect(townDays(days, [], [null, null])).toBe(10);
   });
 
-  it("stretches to reach an asked or marked day", () => {
+  it("stretches to reach an asked or marked day, still the opening day once it is closed", () => {
     expect(townDays(days, [], ["2026-12-30"])).toBe(12);
     expect(
       townDays(days, [{ date: "2027-01-01", hour: 10, label: "Arrive", tag: "Arrive" }], [null]),
     ).toBe(14);
     expect(townDays(days, [], ["2026-12-20"])).toBe(10);
-  });
-
-  it("keeps reaching the day it opened on once that day is closed", () => {
     expect(townDays(days, [], ["2027-01-01", null])).toBe(14);
   });
 
@@ -147,25 +141,12 @@ describe("townDialogView", () => {
     ]);
   });
 
-  it("marks the arrival and says one before the forecast's first day", () => {
-    const newYork = labelled(-18000, forecastDays(16).slice(1));
-    const before = { ...opening, marks: [{ kind: "arrive" as const, at: Date.UTC(2026, 11, 20) }] };
-    const view = townDialogView(before, newYork, viewer(3600, "Europe/Zagreb"), t);
-    expect(view.marks).toEqual([]);
-    expect(view.lines).toEqual([
-      "town.beforeForecast:town.arriveOn:Sun, Dec 20|town.withLocal:01:00|19:00",
-    ]);
-  });
-
-  it("notes the town's clock only when it differs from the viewer's", () => {
+  it("notes the town's clock when it differs from the viewer's, or a mark is past its change", () => {
     expect(townDialogView(opening, forecast(0), viewer(3600), t).hoursNote).toBe(
       "town.hoursIn:UTC",
     );
     expect(townDialogView(opening, forecast(3600), viewer(3600), t).hoursNote).toBeNull();
     expect(townDialogView(opening, forecast(null), viewer(3600), t).hoursNote).toBeNull();
-  });
-
-  it("notes the rows' clock when a marked time is past a change of the town's clock", () => {
     // Asked in Berlin's winter time (UTC+1), arriving after clocks go forward on Mar 28, 2027.
     const days = forecastDays(16).map((day, index) => ({
       ...day,
@@ -180,7 +161,7 @@ describe("townDialogView", () => {
     expect(townDialogView({ ...opening, marks: at(27) }, asked, berliner, t).hoursNote).toBeNull();
   });
 
-  it("says the day of a placed mark", () => {
+  it("marks a placed arrival and says its day, or that it is before the forecast", () => {
     const marks = [{ kind: "arrive" as const, at: Date.UTC(2026, 11, 19, 9, 40) }];
     const december = labelled(3600, forecastDays(16));
     const view = townDialogView({ ...opening, marks }, december, viewer(3600, "Europe/Zagreb"), t);
@@ -188,6 +169,13 @@ describe("townDialogView", () => {
       { date: "2026-12-19", hour: 11, label: "town.arrive:10:40", tag: "town.arrive:10:40" },
     ]);
     expect(view.lines).toEqual(["town.arriveOn:Sat, Dec 19|10:40"]);
+    const newYork = labelled(-18000, forecastDays(16).slice(1));
+    const before = { ...opening, marks: [{ kind: "arrive" as const, at: Date.UTC(2026, 11, 20) }] };
+    const early = townDialogView(before, newYork, viewer(3600, "Europe/Zagreb"), t);
+    expect(early.marks).toEqual([]);
+    expect(early.lines).toEqual([
+      "town.beforeForecast:town.arriveOn:Sun, Dec 20|town.withLocal:01:00|19:00",
+    ]);
   });
 });
 
@@ -213,7 +201,7 @@ describe("hourMarks", () => {
     ]);
   });
 
-  it("tags a card in the town's clock when its day is not the viewer's", () => {
+  it("puts a mark on the town's day, tagged in its clock, when that day is not the viewer's", () => {
     // 23:30 Saturday in Zagreb (UTC+1) is 01:30 Sunday in Istanbul (UTC+3): Sunday's card.
     const [place] = hourMarks(
       arrive(Date.UTC(2026, 11, 19, 22, 30)),
@@ -227,6 +215,14 @@ describe("hourMarks", () => {
       label: "town.arrive:town.withLocal:23:30|01:30",
       tag: "town.arrive:town.localTime:01:30",
     });
+    // 00:10 Sunday in Zagreb is 23:10 Saturday in Lisbon.
+    const [late] = hourMarks(
+      arrive(Date.UTC(2026, 11, 19, 23, 10)),
+      labelled(0, december),
+      t,
+      zagreb,
+    );
+    expect(late?.mark).toMatchObject({ date: "2026-12-19", hour: 23 });
   });
 
   it("leaves out the town's clock when it reads the same", () => {
@@ -237,17 +233,6 @@ describe("hourMarks", () => {
       label: "town.arrive:10:40",
       tag: "town.arrive:10:40",
     });
-  });
-
-  it("puts a mark past the viewer's midnight on the town's day", () => {
-    // 00:10 Sunday in Zagreb is 23:10 Saturday in Lisbon.
-    const [late] = hourMarks(
-      arrive(Date.UTC(2026, 11, 19, 23, 10)),
-      labelled(0, december),
-      t,
-      zagreb,
-    );
-    expect(late?.mark).toMatchObject({ date: "2026-12-19", hour: 23 });
   });
 
   it("keeps a mark near the town's midnight on its own day's last hour", () => {
@@ -278,7 +263,7 @@ describe("hourMarks", () => {
     const spring = from("2027-03-20");
     const autumn = from("2027-10-25");
 
-    it("picks the row by the forecast's fixed offset, read in the town's own clock", () => {
+    it("picks the row by the forecast's fixed offset, read in the town's own clock either way", () => {
       // 10:40 in Berlin (UTC+2) on Mar 29 is 09:40 in the forecast's UTC+1 labels.
       const asked = labelled(3600, spring, berlin);
       const [place] = hourMarks(arrive(Date.UTC(2027, 2, 29, 8, 40)), asked, t, berlin);
@@ -288,13 +273,14 @@ describe("hourMarks", () => {
         label: "town.arrive:10:40",
         tag: "town.arrive:10:40",
       });
-    });
-
-    it("leaves out the town's clock when it and the viewer's read the same after falling back", () => {
       // 10:40 in Berlin (UTC+1) on Nov 1 is 11:40 in the forecast's UTC+2 labels.
-      const asked = labelled(7200, autumn, berlin);
-      const [place] = hourMarks(arrive(Date.UTC(2027, 10, 1, 9, 40)), asked, t, berlin);
-      expect(place?.mark).toEqual({
+      const [fallen] = hourMarks(
+        arrive(Date.UTC(2027, 10, 1, 9, 40)),
+        labelled(7200, autumn, berlin),
+        t,
+        berlin,
+      );
+      expect(fallen?.mark).toEqual({
         date: "2027-11-01",
         hour: 12,
         label: "town.arrive:10:40",

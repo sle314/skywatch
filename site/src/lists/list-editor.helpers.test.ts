@@ -32,16 +32,17 @@ describe("isDirty", () => {
     expect(isDirty({ ...draftOf(list), name: "  Trip " }, list)).toBe(false);
   });
 
-  it("is true for a rename alone, a first day and a place's day", () => {
+  it("is true for a rename alone, a first day, a place's day and the places' order", () => {
     expect(isDirty({ ...draftOf(list), name: "Holiday" }, list)).toBe(true);
     expect(isDirty({ ...draftOf(list), start: "2026-12-22" }, list)).toBe(true);
     expect(isDirty({ name: "Trip", cities: list.cities }, list)).toBe(true);
     expect(isDirty({ ...draftOf(list), cities: [lisbon, oslo] }, list)).toBe(true);
+    expect(isDirty({ ...draftOf(list), cities: [{ ...oslo, day: 2 }, lisbon] }, list)).toBe(true);
   });
 });
 
 describe("editorView", () => {
-  it("turns Save off while nothing changed, the name is empty or a change is running", () => {
+  it("turns Save off while nothing changed, the name is empty, no place is left or a change is running", () => {
     const editor = freshDraft(list);
     expect(editorView(editor, found, false, t).canSave).toBe(false);
     const renamed = { ...editor, draft: { ...editor.draft, name: "Holiday" } };
@@ -49,6 +50,11 @@ describe("editorView", () => {
     expect(editorView(renamed, found, true, t).canSave).toBe(false);
     const blank = { ...editor, draft: { ...editor.draft, name: "  " } };
     expect(editorView(blank, found, false, t).canSave).toBe(false);
+    const placeless = { ...editor, draft: { ...editor.draft, cities: [] } };
+    expect(editorView(placeless, found, false, t)).toMatchObject({
+      canSave: false,
+      needsPlace: "lists.needsPlace",
+    });
   });
 
   it("keeps the draft but Save off while the account can't be reached", () => {
@@ -67,12 +73,16 @@ describe("editorView", () => {
     expect(editorView(again, found, false, t).changedElsewhere).toBe("lists.changedAgain");
   });
 
-  it("shows the first day, or a hint without one", () => {
+  it("shows the first day, or a hint without one, and Same day for all only when a place has a day", () => {
     expect(editorView(freshDraft(list), found, false, t)).toMatchObject({
       start: "2026-12-21",
       hasStart: true,
       startHint: null,
+      hasDays: true,
     });
+    expect(editorView(freshDraft({ ...list, cities: [lisbon] }), found, false, t).hasDays).toBe(
+      false,
+    );
     const undated = freshDraft({ ...list, start: undefined });
     expect(editorView(undated, found, false, t)).toMatchObject({
       start: "",
@@ -185,15 +195,12 @@ describe("mayWrite", () => {
 describe("editorRead", () => {
   const read = { loading: false, failure: null, holding: false, lists: [list] };
 
-  it("waits for the lists, and shows a failed read as such, not as gone", () => {
+  it("waits for the lists, finds the list or says it is gone, and shows a failed read as such", () => {
     expect(editorRead("l", { ...read, loading: true })).toEqual({ kind: "loading" });
     expect(editorRead("l", { ...read, failure: "Can't read" })).toEqual({
       kind: "failed",
       text: "Can't read",
     });
-  });
-
-  it("finds the list, or says it is gone", () => {
     expect(editorRead("l", read)).toEqual(found);
     expect(editorRead("x", read)).toEqual({ kind: "gone" });
   });
@@ -220,22 +227,6 @@ describe("editorNotice", () => {
 });
 
 describe("the editor's places", () => {
-  it("are dirty by a place's day and by their order", () => {
-    expect(
-      isDirty(
-        {
-          ...draftOf(list),
-          cities: [
-            { ...lisbon, day: 1 },
-            { ...oslo, day: 2 },
-          ],
-        },
-        list,
-      ),
-    ).toBe(true);
-    expect(isDirty({ ...draftOf(list), cities: [{ ...oslo, day: 2 }, lisbon] }, list)).toBe(true);
-  });
-
   it("name the place in each of its controls' labels", () => {
     const [first] = editorView(freshDraft(list), found, false, t).places;
     expect(first).toMatchObject({
@@ -245,23 +236,13 @@ describe("the editor's places", () => {
     });
   });
 
-  it("turn Save off with no place left, and say so", () => {
-    const editor = { ...freshDraft(list), draft: { ...draftOf(list), cities: [] } };
-    const view = editorView(editor, found, false, t);
-    expect(view.canSave).toBe(false);
-    expect(view.needsPlace).toBe("lists.needsPlace");
-  });
-
-  it("offer days to one past the last, dated only with a first day", () => {
+  it("offer days to one past the last, dated only with a first day, and keep one past the forecast", () => {
     const far = { name: "Far", cities: [{ ...lisbon, day: 30 }], start: "2026-12-19" };
     const choices = dayChoices(far, 30, t);
     expect(choices).toHaveLength(32);
     expect(choices.at(-1)?.label).toBe("forecast.dayLabel 32|Tue, Jan 19");
     expect(dayChoices({ ...far, start: undefined }, 30, t)[0]?.label).toBe("forecast.dayNumber 1");
     expect(dayChoices({ name: "Last", cities: [{ ...lisbon, day: 99 }] }, 99, t)).toHaveLength(100);
-  });
-
-  it("keep a day past the forecast as it is", () => {
     const view = editorView(
       freshDraft({ ...list, cities: [{ ...lisbon, day: 20 }] }),
       found,
@@ -281,13 +262,6 @@ describe("the editor's places", () => {
     expect(view.canAdd).toBe(false);
     expect(view.limit).toBe(`lists.limit ${MAX_LIST_CITIES}`);
   });
-
-  it("offer Same day for all only when a place has a day", () => {
-    expect(editorView(freshDraft(list), found, false, t).hasDays).toBe(true);
-    expect(editorView(freshDraft({ ...list, cities: [lisbon] }), found, false, t).hasDays).toBe(
-      false,
-    );
-  });
 });
 
 describe("isEditing", () => {
@@ -299,9 +273,6 @@ describe("isEditing", () => {
     expect(isEditing(at("/lists"), "trip")).toBe(false);
     expect(isEditing(at("/lists?edit=home"), "trip")).toBe(false);
     expect(isEditing(at("/?edit=trip"), "trip")).toBe(false);
-  });
-
-  it("holds at the editor's own address", () => {
     expect(isEditing(at(editHref("a b/c")), "a b/c")).toBe(true);
   });
 });

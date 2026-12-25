@@ -23,7 +23,7 @@ describe("savedListsView", () => {
   const t = (key: string, values?: Record<string, string | number>) =>
     `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
 
-  it("sums up each list's route in order", () => {
+  it("sums up each list's route in order, with how many days a list with days runs over", () => {
     const cities = ["Lisbon", "Porto"].map((name, i) => ({
       id: String(i),
       name,
@@ -33,19 +33,9 @@ describe("savedListsView", () => {
     }));
     const [row] = savedListsView([{ id: "a", name: "Trip", cities }], t);
     expect(row?.summary).toBe('savedLists.summary {"count":2,"days":1,"route":"Lisbon → Porto"}');
-  });
-
-  it("says how many days a list with days runs over", () => {
-    const cities = ["Lisbon", "Porto"].map((name, i) => ({
-      id: String(i),
-      name,
-      country: "",
-      latitude: 0,
-      longitude: 0,
-      day: i * 2,
-    }));
-    const [row] = savedListsView([{ id: "a", name: "Trip", cities }], t);
-    expect(row?.summary).toBe(
+    const withDays = cities.map((city, i) => ({ ...city, day: i * 2 }));
+    const [dated] = savedListsView([{ id: "a", name: "Trip", cities: withDays }], t);
+    expect(dated?.summary).toBe(
       'savedLists.summaryDays {"count":2,"days":3,"route":"Lisbon → Porto"}',
     );
   });
@@ -105,7 +95,7 @@ describe("listErrorText", () => {
 describe("keptNote", () => {
   const t = (key: string) => key;
 
-  it("says where the lists are, or that it isn't known yet", () => {
+  it("says where the lists are, or that it isn't known yet, failing once that check takes too long", () => {
     expect(keptNote("account", false, t)).toEqual({
       text: "savedLists.keptInAccount",
       failed: false,
@@ -118,9 +108,6 @@ describe("keptNote", () => {
       text: "savedLists.keptNowhereYet",
       failed: false,
     });
-  });
-
-  it("fails once the check has taken too long, and only while it is still unknown", () => {
     expect(keptNote("unknown", true, t)).toEqual({
       text: "savedLists.keptCheckFailed",
       failed: true,
@@ -137,9 +124,11 @@ describe("answers from where lists were kept", () => {
   const browser = { place: "browser" as const, account: null };
   const fromAccount = { ...accountA, answer: { ok: true as const, lists: [] } };
 
-  it("drops an answer from before the place changed: a move or slow read the session expired in", () => {
+  it("drops an answer from before the place changed, showing it as still loading", () => {
     expect(isFromHere(fromAccount, browser)).toBe(false);
     expect(isFromHere({ place: "unknown", account: null }, accountA)).toBe(false);
+    expect(answerHere(fromAccount, browser)).toBeNull();
+    expect(answerHere(null, accountA)).toBeNull();
   });
 
   it("drops an answer from another account, so its lists are never copied into this one", () => {
@@ -150,11 +139,6 @@ describe("answers from where lists were kept", () => {
   it("keeps an answer from where lists are still kept", () => {
     expect(isFromHere(fromAccount, accountA)).toBe(true);
     expect(answerHere(fromAccount, accountA)).toBe(fromAccount.answer);
-  });
-
-  it("shows an answer from elsewhere as still loading", () => {
-    expect(answerHere(fromAccount, browser)).toBeNull();
-    expect(answerHere(null, accountA)).toBeNull();
   });
 
   it("gives a change the read made again, failed or not, only while lists stay where it was viewed", () => {
@@ -203,12 +187,9 @@ describe("browserListsNote", () => {
     });
   });
 
-  it("says nothing when the lists shown are this browser's, or where they are kept isn't known", () => {
+  it("says nothing when the lists shown are this browser's, held here, or where they are kept isn't known", () => {
     expect(browserListsNote("browser", null, false, t)).toEqual({ move: null, unreadable: null });
     expect(browserListsNote("unknown", saved, false, t)).toEqual({ move: null, unreadable: null });
-  });
-
-  it("offers nothing while the account can't be reached, as the lists shown are these", () => {
     expect(browserListsNote("account", saved, true, t)).toEqual({ move: null, unreadable: null });
   });
 });
@@ -218,11 +199,15 @@ describe("lists held in this browser", () => {
     `${key}${values ? ` ${JSON.stringify(values)}` : ""}`;
   const lists = [{ ...listDraft("Coast", []), id: "a" }];
 
-  it("are named as this browser's while the account can't be reached", () => {
+  it("are named and shown as this browser's, turning off Update, only for an answer held here", () => {
     expect(heldNote({ ok: true, lists, heldHere: true }, t)).toBe("savedLists.heldHere");
     expect(heldNote({ ok: true, lists }, t)).toBeNull();
     expect(heldNote({ ok: false, error: "unavailable" }, t)).toBeNull();
     expect(heldNote(null, t)).toBeNull();
+    expect(showsHeld({ ok: true, lists, heldHere: true })).toBe(true);
+    expect(showsHeld({ ok: true, lists })).toBe(false);
+    expect(showsHeld({ ok: false, error: "unavailable" })).toBe(false);
+    expect(showsHeld(null)).toBe(false);
   });
 
   it("are counted once moved, naming any renamed, and offered for removal while still held", () => {
@@ -275,29 +260,11 @@ describe("lists held in this browser", () => {
     expect(withoutHeld(failed, "alps", [])).toBe(failed);
   });
 
-  it("are shown only for an answer held here, which turns off Update", () => {
-    expect(showsHeld({ ok: true, lists, heldHere: true })).toBe(true);
-    expect(showsHeld({ ok: true, lists })).toBe(false);
-    expect(showsHeld({ ok: false, error: "unavailable" })).toBe(false);
-    expect(showsHeld(null)).toBe(false);
-  });
-
   it("say a new list was kept here when the account couldn't take it", () => {
     expect(savedText({ ok: true, lists, heldHere: true }, "Coast", t)).toBe(
       'savedLists.savedHere {"name":"Coast"}',
     );
     expect(savedText({ ok: true, lists }, "Coast", t)).toBe('savedLists.saved {"name":"Coast"}');
-  });
-});
-
-describe("a save answered from elsewhere", () => {
-  it("is dropped, a session found expired included, so the route dialog shows nothing of it", () => {
-    const fromAccount = {
-      place: "account" as const,
-      account: "account-a",
-      answer: { ok: false as const, error: "signedOut" as const },
-    };
-    expect(answerHere(fromAccount, { place: "browser", account: null })).toBeNull();
   });
 });
 
