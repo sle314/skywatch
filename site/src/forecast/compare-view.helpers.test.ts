@@ -90,7 +90,7 @@ describe("cityDayView", () => {
       townLabel: 'town.forecastFor {"place":"A"}',
       fullName: "A",
     });
-    expect(cityDayView(done, city, "2026-12-19", false, t).openLabel).toBe("");
+    expect(cityDayView(done, city, "2026-12-21", false, t).openLabel).toBe("");
     expect(cityDayView(done, { ...city, country: "B" }, "2026-12-20", false, t).fullName).toBe(
       'forecast.placeInFull {"name":"A","country":"B"}',
     );
@@ -98,7 +98,9 @@ describe("cityDayView", () => {
 
   it("finds the day, or says it is missing", () => {
     expect(cityDayView(done, city, "2026-12-20", false, t).day).toBe(day);
-    expect(cityDayView(done, city, "2026-12-19", false, t)).toMatchObject({
+    const later = { date: "2026-12-22", periods: [], hours: [] };
+    const gap = { status: "done" as const, value: { ...done.value, days: [day, later] } };
+    expect(cityDayView(gap, city, "2026-12-21", false, t)).toMatchObject({
       missing: true,
       beyond: null,
     });
@@ -107,6 +109,12 @@ describe("cityDayView", () => {
       missing: false,
       beyond: null,
     });
+  });
+
+  it("shows the place's own today for a day already over there, saying so", () => {
+    const view = cityDayView(done, city, "2026-12-19", false, t);
+    expect(view.day).toBe(day);
+    expect(view.heading).toBe('forecast.todayThere {"date":"Sun, Dec 20"}');
   });
 
   it("shows the place's own day, counted from the stepper's", () => {

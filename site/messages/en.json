@@ -63,6 +63,7 @@
     "dayLabel": "Day {number} · {date}",
     "dayNumber": "Day {number}",
     "dayBeyond": "No forecast yet for {date}",
+    "todayThere": "Already {date} there",
     "openCityDay": "Details for {city} on {day}"
   },
   "town": {

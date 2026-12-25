@@ -19,9 +19,19 @@ export const oslo = {
   longitude: 10.74609,
 };
 
+/** A day ahead of Zagreb from 11:00 there; its fixture starts on its own 2026-12-20. */
+export const auckland = {
+  id: "-36.84853-174.76349",
+  name: "Auckland",
+  country: "New Zealand",
+  latitude: -36.84853,
+  longitude: 174.76349,
+};
+
 /** The geocoding answer by what a search starts with; Oslo for anything else. */
 const SEARCHES: [prefix: string, fixture: string][] = [
   ["lis", "search-lisbon"],
+  ["auc", "search-auckland"],
   ["zag", "search-zagreb"],
   ["lyo", "search-lyon"],
   ["mil", "search-milan"],
@@ -36,6 +46,7 @@ const SEARCHES: [prefix: string, fixture: string][] = [
 const FORECASTS: Record<string, string> = {
   [lisbon.latitude.toFixed(4)]: "forecast-lisbon",
   [oslo.latitude.toFixed(4)]: "forecast-oslo",
+  [auckland.latitude.toFixed(4)]: "forecast-auckland",
 };
 
 const FIRST_HOUR = Date.parse("2026-12-19T00:00:00Z") / 1000;

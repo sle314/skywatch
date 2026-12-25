@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
 import { expectFitsCards, useLargeFont } from "./large-font";
-import { fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
+import { auckland, fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
 
 // Pages visited before stay in the document, hidden, so only the shown one's panel counts.
 const desktop = (page: Page) => page.locator("aside").filter({ visible: true });
@@ -807,6 +807,29 @@ test("keeps a date in the address reached after Days is lowered", async ({ page 
   await expect(page).toHaveURL(/\/compare\?date=2026-12-31$/);
   await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
   await expect(daysShown).toBeVisible();
+});
+
+test("compares each city on its own calendar, a city already on tomorrow on its today", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  // 13:00 in Zagreb, already 01:00 the next day in Auckland.
+  await page.clock.setFixedTime(new Date("2026-12-19T12:00:00Z"));
+  await withCities(page, [lisbon, auckland]);
+  await page.goto("/compare");
+  await expect(page.getByRole("heading", { name: "Saturday" })).toBeVisible();
+  const row = (name: string) =>
+    page.getByRole("main").getByRole("listitem").filter({ hasText: name });
+  await expect(row("Auckland").getByText("Already Sun, Dec 20 there")).toBeVisible();
+  await expect(row("Auckland").getByRole("button", { name: /Dec 20, 2026/ })).toBeVisible();
+  await expect(row("Lisbon").getByRole("button", { name: /Dec 19, 2026/ })).toBeVisible();
+
+  // The next day is the same date in both, as a link to it reads for anyone.
+  await page.getByRole("button", { name: messages.forecast.nextDay }).click();
+  await expect(page).toHaveURL(/date=2026-12-20/);
+  await expect(row("Auckland").getByText("Already Sun, Dec 20 there")).toHaveCount(0);
+  await expect(row("Auckland").getByRole("button", { name: /Dec 20, 2026/ })).toBeVisible();
+  await expect(row("Lisbon").getByRole("button", { name: /Dec 20, 2026/ })).toBeVisible();
 });
 
 test("keeps the chosen days between visits, not days raised by a date", async ({ page }) => {

@@ -217,7 +217,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   so is one off the route when the trip already passes 48 places. Back, Close and Escape never
   search.
 - **Compare cities** (`/compare`; the start page before the route view, so an old link with a
-  day opens it): every city's forecast for the same day, stepping a day at a time, each day's
+  day opens it): every city's forecast for the same day, stepping a day at a time (the same date
+  on each city's own calendar, so a link means the same day to anyone; a city already a day
+  ahead, where the viewer's today is over, shows its own today, saying "Already Sun, Dec 20
+  there"), each day's
   card tagged for rain, snow, storms, ice (freezing rain or drizzle), hail and strong wind (gusts
   or the wind itself over 50 km/h), the first three by its five times, ice, hail and wind by any
   of its 24 hours, as in the Single city view. The day is
