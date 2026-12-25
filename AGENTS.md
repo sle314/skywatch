@@ -146,7 +146,9 @@ folder. For `panel-details.tsx`:
   classes on one element. Differences are props (`<Bar empty />`, `<Swatch series={2} />`,
   with the class lookup in the style file), never a `className` passed in. No hooks,
   `"use client"`, `await` or data loading. Only its own `panel-details.tsx` imports it; a
-  route's style file only that route's files.
+  route's style file only that route's files. A look several features share is a component
+  with its own style file that any file may import (`weather/weather-marks`, `shared/notes`,
+  `layout/workspace-page`): reuse one before copying classes.
 - `use-panel-details.ts` holds the state, effects, refs, router calls and anything worked
   out from them, and returns named values and handlers (`{ isOpen, open, close }`). A
   file with several components has one hook or view function per component, all in its

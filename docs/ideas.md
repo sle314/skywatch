@@ -10,9 +10,6 @@ Things to maybe do later.
 - Give the route and Lists pages a layout pass at a large browser font (40 px on a phone): the
   folded settings line wraps a word a line beside Edit, the highlight choices and stop rows run
   past the card, and a list card's buttons and summary run off its edge.
-- Go through the code for reuse and repetition: components, style components and helpers that
-  do the same job in several places (or nearly), and could be one shared piece, without
-  merging things that only look alike.
 
 ## Route forecast
 
