@@ -5,12 +5,13 @@ import { ferrySpans } from "@/routing/geometry";
 import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
-import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
+import type { StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
 import { type MapText, routeMapView } from "@/trip/route-map.helpers";
+import { stopDaysView } from "@/trip/stop-list.helpers";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
-import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
+import { chosenDayRows, setAsideNotes } from "@/trip/trip-days.helpers";
 import { placesQuery } from "@/trip/trip-storage";
 import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summary.helpers";
 import {
@@ -34,7 +35,6 @@ import {
   routeOnFind,
   samePlaces,
   stopName,
-  stopRows,
   TOWNS_CREDITS,
   townOpening,
 } from "@/trip/trip-workspace.helpers";
@@ -107,22 +107,22 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     highlightsStore.getSnapshot,
     highlightsStore.getServerSnapshot,
   );
-  const rows = stops ? stopRows(stops, times, weather, t, timeZone, ticked) : [];
-  // The days of driving the stops are listed in.
-  const drivingDays = stops
-    ? tripDays(
-        stops,
-        timeline,
-        times,
-        rows,
-        shownDrive,
-        { nights: placed?.nights ?? [], canChoose: canAddNight },
-        t,
-        timeZone,
-        leaveAt,
-        road ?? [],
-      )
-    : [];
+  const { rows, days } = stopDaysView(
+    {
+      stops,
+      timeline,
+      times,
+      weather,
+      drive: shownDrive,
+      nightStops: placed?.nights ?? [],
+      canAddNight,
+      leaveAt,
+      road: road ?? [],
+      ticked,
+      timeZone,
+    },
+    t,
+  );
   const routesRef = useRef<HTMLElement>(null);
   const town = useTownOpener();
   // The stop list's buttons and the map's pins open the same forecast.
@@ -159,27 +159,17 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     routesFailed: routes.status === "failed",
     routesRef,
   });
-  // Each day's strip, in the same order as the days; a trip without a departure has none, as its
-  // rows show no weather.
-  const strips =
-    stops && times && weather ? dayStrips(stops, timeline, times, weather, t, ticked) : null;
-  // A day the forecast doesn't reach keeps a strip's place, saying so, in line with its neighbours.
-  const stripsMissing =
-    strips && times && weather ? missingStrips(strips, timeline, times, weather.days, t) : null;
-  const stripLoading = timed && forecast.status === "loading";
   // Each day ending at a chosen night drops it from its foot.
-  const listedDays = drivingDays.map((day, index) => {
+  const listedDays = days.map((day) => {
     const end = day.removeNight;
     return {
       ...day,
+      stripLoading: timed && forecast.status === "loading",
       removeNight: end && { ...end, remove: () => tripNights.toggleListedNight(end.index) },
-      strip: strips?.[index] ?? null,
-      stripMissing: stripsMissing?.[index] ?? null,
-      stripLoading,
     };
   });
   // The settings' rows of days ending at a chosen night say so.
-  const chosenDays = chosenDayRows(drivingDays, t).map((row) =>
+  const chosenDays = chosenDayRows(days, t).map((row) =>
     row ? { ...row, remove: () => tripNights.toggleNight(row.index) } : null,
   );
   // Leaving at a time the advice offers sets the departure, ticking it on if it was off.
@@ -209,7 +199,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       return null;
     }
     const stored = current.timed ? current.depart : null;
-    const next = leaveAtWith(leaveAt, day, time, stored, drivingDays.length);
+    const next = leaveAtWith(leaveAt, day, time, stored, days.length);
     if (JSON.stringify(next) === JSON.stringify(leaveAt)) return null;
     startTransition(() => {
       address.show.leaveAt(next);
@@ -390,7 +380,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
       days: listedDays,
-      oneDay: drivingDays.length <= 1,
+      oneDay: days.length <= 1,
       timed,
       // Only a timed trip's rows show weather to colour.
       highlights:
