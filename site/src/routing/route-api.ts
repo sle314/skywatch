@@ -11,7 +11,15 @@ const TIMEOUT_MS = 100_000;
 const routesCache = new Map<string, Promise<RoutingResult>>();
 const townsCache = new Map<string, Promise<TownsResult>>();
 
-async function post<T extends { ok: boolean }>(path: string, body: object, failed: T): Promise<T> {
+// What the host's firewall means by its own 429 page, which isn't the app's answer.
+const TOO_MANY = { ok: false, error: "tooMany" } as const;
+
+async function post<T extends { ok: boolean }>(
+  path: string,
+  body: object,
+  failed: T,
+  limited: T,
+): Promise<T> {
   try {
     const response = await fetch(path, {
       method: "POST",
@@ -19,8 +27,9 @@ async function post<T extends { ok: boolean }>(path: string, body: object, faile
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const json: unknown = await response.json();
+    const json: unknown = await response.json().catch(() => null);
     if (isRecord(json) && "ok" in json) return json as T;
+    if (response.status === 429) return limited;
     console.warn("api_answer_malformed", { path, status: response.status });
     return failed;
   } catch (error) {
@@ -59,10 +68,12 @@ export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
   const body = routesBody(points);
   const key = JSON.stringify(body);
   return cached(routesCache, key, async () => {
-    const result = await post<RoutingResult>("/api/routes", body, {
-      ok: false,
-      error: "unavailable",
-    });
+    const result = await post<RoutingResult>(
+      "/api/routes",
+      body,
+      { ok: false, error: "unavailable" },
+      TOO_MANY,
+    );
     if (!result.ok) return result;
     routesFound.add(key);
     return { ok: true, routes: result.routes.map(normalised) };
@@ -88,7 +99,12 @@ export function holdsRoutes(points: LatLon[]): boolean {
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
   const body = { samples: samples.map(bareLatLon), radiusKm };
   return cached(townsCache, JSON.stringify(body), async () => {
-    const result = await post<TownsResult>("/api/towns", body, { ok: false, error: "unavailable" });
+    const result = await post<TownsResult>(
+      "/api/towns",
+      body,
+      { ok: false, error: "unavailable" },
+      TOO_MANY,
+    );
     // A server from before `candidates` answers only `towns`, which this page can't place.
     if (!result.ok || Array.isArray(result.candidates)) return result;
     console.warn("api_answer_malformed", { path: "/api/towns" });

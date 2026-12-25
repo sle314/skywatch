@@ -106,7 +106,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   (every leg asked) beyond what it was charged; the request's signal calls the remaining legs off once the visitor
   leaves; counted in
   memory per server instance, not globally; GraphHopper's own daily limit (answered as
-  `quotaExceeded`) holds beyond it, and a firewall rule at the host can limit on top; the IP
+  `quotaExceeded`) holds beyond it, and a firewall rule at the host can limit on top (its own 429 page reads in the browser as
+  `tooMany`); the IP
   comes from `x-real-ip` / `x-forwarded-for`, which Vercel sets and a client can fake on a host
   without such a proxy) for routes, never asked for elevation (the heights come from
   Open-Meteo); for towns, GeoNames by default: no service, a list of

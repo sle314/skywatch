@@ -100,6 +100,14 @@ describe("loadRoutes", () => {
     expect(holdsRoutes([paris, lisbon])).toBe(false);
   });
 
+  it("says too many when the host's firewall refuses the search", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>Too Many Requests</html>", { status: 429 })),
+    );
+    expect(await loadRoutes([lisbon, zagreb])).toEqual({ ok: false, error: "tooMany" });
+  });
+
   it("is unavailable when the app can't be reached", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal(
