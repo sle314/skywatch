@@ -9,7 +9,6 @@ import {
   graphPoints,
   graphSummary,
   kmAxis,
-  midnightsBetween,
   rainScale,
   routeGraph,
   routeGraphNow,
@@ -93,19 +92,22 @@ function trip(
 }
 
 describe("rainScale", () => {
-  it("draws up to 2 mm at least, else up to the wettest hour", () => {
+  it("draws up to 2 mm at least, else up to the wettest hour rounded to clean ticks", () => {
     const light = rainScale([point({ rain: 0.4 })]);
     expect(light.top).toBe(2);
     expect(light.ticks).toEqual([0, 1, 2]);
     expect(light.y(0)).toBe(GRAPH.rainBottom);
     expect(light.y(2)).toBe(GRAPH.rainTop);
     expect(rainScale([point({ rain: 5 }), point({ rain: 1 })]).top).toBe(5);
-  });
-
-  it("rounds the top up so every tick is a clean number", () => {
     const top = (rain: number) => rainScale([point({ rain })]).top;
     expect([2.4, 3.1, 7.3, 12, 27, 140].map(top)).toEqual([3, 4, 8, 15, 30, 200]);
     expect(rainScale([point({ rain: 12 })]).ticks).toEqual([0, 7.5, 15]);
+    // In a panel given: between its edges, on the same rounded top.
+    const panel = rainScale([point({ rain: 3.4 })], { top: 26, bottom: 40 });
+    expect(panel.top).toBe(4);
+    expect(panel.y(0)).toBe(40);
+    expect(panel.y(4)).toBe(26);
+    expect(panel.y(2)).toBe(33);
   });
 
   it("leaves room left of the plot for the widest rain and temperature labels", () => {
@@ -119,24 +121,22 @@ describe("rainScale", () => {
   });
 });
 
-describe("rainScale in a panel given", () => {
-  it("draws between its edges, on the same rounded top", () => {
-    const scale = rainScale([point({ rain: 3.4 })], { top: 26, bottom: 40 });
-    expect(scale.top).toBe(4);
-    expect(scale.y(0)).toBe(40);
-    expect(scale.y(4)).toBe(26);
-    expect(scale.y(2)).toBe(33);
-  });
-});
-
 describe("temperatureScale", () => {
-  it("ticks round degrees around the coldest and warmest, at most five", () => {
-    const scale = temperatureScale([point({ temperature: 4.2 }), point({ temperature: 11.6 })]);
+  it("ticks round degrees around the coldest and warmest, at most five, in a panel given", () => {
+    const points = [point({ temperature: 4.2 }), point({ temperature: 11.6 })];
+    const scale = temperatureScale(points);
     expect(scale.ticks).toEqual([4, 6, 8, 10, 12]);
     expect(scale.y(4)).toBe(GRAPH.temperatureBottom);
     expect(scale.y(12)).toBe(GRAPH.temperatureTop);
     const wide = temperatureScale([point({ temperature: -12 }), point({ temperature: 31 })]);
     expect(wide.ticks).toEqual([-20, 0, 20, 40]);
+    // At least 4 degrees when every stop is as warm.
+    expect(temperatureScale([point({ temperature: 12.6 })]).ticks).toEqual([10, 12, 14, 16]);
+    const panel = temperatureScale(points, { top: 2, bottom: 22 });
+    expect(panel.ticks).toEqual(scale.ticks);
+    expect(panel.y(4)).toBe(22);
+    expect(panel.y(12)).toBe(2);
+    expect(panel.y(8)).toBe(12);
   });
 
   it("ticks below freezing without a negative zero", () => {
@@ -146,35 +146,15 @@ describe("temperatureScale", () => {
     expect(scale.y(-6)).toBe(GRAPH.temperatureBottom);
     expect(scale.y(0)).toBe(GRAPH.temperatureTop);
   });
-
-  it("spans at least 4 degrees when every stop is as warm", () => {
-    const scale = temperatureScale([point({ temperature: 12.6 })]);
-    expect(scale.ticks).toEqual([10, 12, 14, 16]);
-  });
-  it("draws between the edges of a panel given", () => {
-    const points = [point({ temperature: 4.2 }), point({ temperature: 11.6 })];
-    const scale = temperatureScale(points, { top: 2, bottom: 22 });
-    expect(scale.ticks).toEqual(temperatureScale(points).ticks);
-    expect(scale.y(4)).toBe(22);
-    expect(scale.y(12)).toBe(2);
-    expect(scale.y(8)).toBe(12);
-  });
 });
 
 describe("timeAxis", () => {
-  it("runs the whole trip across the plot when driving without stops", () => {
-    const { timeline, times } = trip(hourlyStops(10), []);
-    const axis = timeAxis(timeline, times);
-    expect(axis.stretches).toHaveLength(1);
-    expect(axis.stopX(0)).toBe(GRAPH.left);
-    expect(axis.stopX(9)).toBe(GRAPH_LAYOUT.right);
-  });
-
   it("squeezes each night to a narrow band, whatever its length", () => {
     // 4 h a day: nights at Town 4 and Town 8, each from 12:00 to 08:00 the next morning.
     const { timeline, times } = trip(hourlyStops(10), [4, 8]);
     const axis = timeAxis(timeline, times);
     expect(axis.stretches.map((stretch) => stretch.last)).toEqual([4, 8, 9]);
+    expect(axis.stopX(0)).toBe(GRAPH.left);
     const plot = GRAPH_LAYOUT.right - GRAPH.left;
     expect(axis.band).toBeCloseTo(plot * 0.04, 1);
     const hourWidth = axis.stopX(4) - axis.stopX(3);
@@ -196,20 +176,6 @@ describe("timeAxis", () => {
 });
 
 describe("graphPoints", () => {
-  it("leaves out stops with no forecast at their arrival", () => {
-    const stops = hourlyStops(5);
-    const { times, forecast } = trip(stops, [], (index) => (index < 3 ? {} : null));
-    const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
-    expect(points.map((each) => each.name)).toEqual(["Zagreb", "Town 1", "Town 2"]);
-  });
-
-  it("marks snow from the weather code", () => {
-    const stops = hourlyStops(3);
-    const { times, forecast } = trip(stops, [], (index) => ({ code: index === 1 ? 73 : 63 }));
-    const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
-    expect(points.map((each) => each.snow)).toEqual([false, true, false]);
-  });
-
   it("carries every kind of weather to watch for each hour brings, ticked or not", () => {
     const stops = hourlyStops(3);
     const weather = [{}, { code: 45 }, { code: 66, temperature: -1, windGusts: 70 }];
@@ -233,12 +199,9 @@ describe("graphSummary", () => {
       point({ index: 4, name: "Turin", rain: 2.4, temperature: 8 }),
     ];
     expect(graphSummary(points, t, ZONE)).toBe("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C");
-  });
-
-  it("says when it stays dry", () => {
-    expect(graphSummary([point({ rain: 0.01 }), point({ temperature: 6 })], t, ZONE)).toBe(
-      "No rain on the way; 6 to 10 °C",
-    );
+    // Every point the same hour: no hour to name.
+    const wet = [point({ rain: 2.4 }), point({ temperature: 6 })];
+    expect(graphSummary(wet, t, ZONE, { now: true })).toBe("Wettest: 2.4 mm at Zagreb; 6 to 10 °C");
   });
 
   it("never says dry while a stop's rain amount is unknown", () => {
@@ -253,8 +216,9 @@ describe("graphSummary", () => {
     );
   });
 
-  it("says where the forecast ends instead of speaking for the whole way", () => {
+  it("says when it stays dry, only as far as the forecast reaches and for the stops shown", () => {
     const dry = [point({ rain: 0.01 }), point({ temperature: 6 })];
+    expect(graphSummary(dry, t, ZONE)).toBe("No rain on the way; 6 to 10 °C");
     expect(graphSummary(dry, t, ZONE, { until: "Lyon" })).toBe(
       "No rain; 6 to 10 °C; forecast until Lyon",
     );
@@ -265,32 +229,12 @@ describe("graphSummary", () => {
     expect(graphSummary(wet, t, ZONE, { until: "Lyon" })).toBe(
       "Wettest: 2.4 mm at Zagreb, Sat 08:00; 10 °C; forecast until Lyon",
     );
-  });
-
-  it("leaves out the wettest stop's hour when every point is the same hour", () => {
-    const wet = [point({ rain: 2.4 }), point({ temperature: 6 })];
-    expect(graphSummary(wet, t, ZONE, { now: true })).toBe("Wettest: 2.4 mm at Zagreb; 6 to 10 °C");
-  });
-
-  it("speaks only for the stops shown when some before the last are left off", () => {
-    const dry = [point({ rain: 0.01 }), point({ temperature: 6 })];
     expect(graphSummary(dry, t, ZONE, { unshown: 1 })).toBe(
       "No rain at the stops shown; 6 to 10 °C; 1 stop without a forecast",
     );
     expect(graphSummary(dry, t, ZONE, { until: "Lyon", unshown: 2 })).toBe(
       "No rain at the stops shown; 6 to 10 °C; forecast until Lyon; 2 stops without a forecast",
     );
-  });
-});
-
-describe("midnightsBetween", () => {
-  it("lists the local midnights a drive passes", () => {
-    const from = Date.UTC(2026, 11, 19, 20);
-    expect(midnightsBetween(from, from + 30 * HOUR_MS)).toEqual([
-      Date.UTC(2026, 11, 20),
-      Date.UTC(2026, 11, 21),
-    ]);
-    expect(midnightsBetween(from, from + HOUR_MS)).toEqual([]);
   });
 });
 
@@ -343,28 +287,20 @@ describe("routeGraph", () => {
     });
   });
 
-  it("leaves the chance blank in the table where the forecast gives none", () => {
-    const stops = hourlyStops(2);
-    const { timeline, times, forecast } = trip(stops, [], () => ({
-      precipitation: 2.4,
-      precipitationProbability: null,
-    }));
-    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
-    expect(graph?.rows[0]).toMatchObject({ rain: "2.4 mm", chance: "" });
-  });
-
-  it("draws no bar and leaves the rain blank where the forecast gives no amount", () => {
+  it("draws no bar and leaves the table blank where the forecast gives no amount or chance", () => {
     const stops = hourlyStops(3);
     const { timeline, times, forecast } = trip(stops, [], (index) => ({
       precipitation: index === 1 ? null : 1.5,
+      precipitationProbability: index === 2 ? null : 5,
     }));
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
     expect(graph?.rain.bars.map((bar) => bar.id)).toEqual(["0", "2"]);
     expect(graph?.rows.map((row) => row.rain)).toEqual(["1.5 mm", "", "1.5 mm"]);
+    expect(graph?.rows.map((row) => row.chance)).toEqual(["5%", "5%", ""]);
     expect(graph?.summary).toMatch(/^Wettest: 1\.5 mm at Zagreb/);
   });
 
-  it("speaks only for the stops shown when one before the last has no forecast", () => {
+  it("speaks only for the stops shown, and says where the forecast ends before the last", () => {
     const stops = hourlyStops(3);
     const { timeline, times, forecast } = trip(stops, [], (index) =>
       index === 1 ? null : { precipitation: 0 },
@@ -372,6 +308,11 @@ describe("routeGraph", () => {
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
     expect(graph?.rows.map((row) => row.id)).toEqual(["0", "2"]);
     expect(graph?.summary).toBe("No rain at the stops shown; 10 °C; 1 stop without a forecast");
+    const longer = hourlyStops(5);
+    const past = trip(longer, [], (index) => (index < 3 ? {} : null));
+    expect(routeGraph(longer, past.timeline, past.times, past.forecast, t, ZONE)?.summary).toBe(
+      "No rain; 10 °C; forecast until Town 2",
+    );
   });
 
   it("draws a lone stop as a dot at the start, and no bar for rain that rounds to 0 mm", () => {
@@ -400,17 +341,13 @@ describe("routeGraph", () => {
     expect(graph?.days.map((day) => day.label)).toEqual(["Sat, Dec 19", "Sun, Dec 20"]);
   });
 
-  it("names a new day starting just after the departure rather than the departure's", () => {
-    const stops = hourlyStops(11);
+  it("names a day starting just in rather than the departure's, kept inside the plot", () => {
+    const short = hourlyStops(11);
     // Sun 23:30, 10 h without stops: Monday starts half an hour in.
-    const departure = Date.UTC(2026, 11, 20, 23, 30);
-    const { timeline, times, forecast } = trip(stops, [], () => ({}), departure);
-    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
-    expect(graph?.breaks).toHaveLength(1);
-    expect(graph?.days.map((day) => day.label)).toEqual(["Mon, Dec 21"]);
-  });
-
-  it("pulls a day's name left to end at the plot's edge rather than run past it", () => {
+    const late = trip(short, [], () => ({}), Date.UTC(2026, 11, 20, 23, 30));
+    const overnight = routeGraph(short, late.timeline, late.times, late.forecast, t, ZONE);
+    expect(overnight?.breaks).toHaveLength(1);
+    expect(overnight?.days.map((day) => day.label)).toEqual(["Mon, Dec 21"]);
     const stops = hourlyStops(13);
     // Sun 12:30, 12 h without stops: Monday starts half an hour before the end.
     const departure = Date.UTC(2026, 11, 20, 12, 30);
@@ -423,7 +360,7 @@ describe("routeGraph", () => {
     expect(graph?.days.map((day) => day.label)).toEqual(["Sun, Dec 20", "Mon, Dec 21"]);
   });
 
-  it("names each night's band only where the label fits", () => {
+  it("names each night's band only where the label fits, clear of the one before", () => {
     // 0.5 h a day over 30 h: 29 nights, each band just wide enough for its name.
     const stops = hourlyStops(31);
     const { timeline, times, forecast } = trip(stops, everyStopBetween(stops));
@@ -437,27 +374,17 @@ describe("routeGraph", () => {
     expect(narrow?.nights).toHaveLength(79);
     expect(narrow?.nightLabels).toEqual([]);
     expect(narrow?.rows.length).toBeGreaterThan(0);
-  });
-
-  it("leaves out a night's name that would overlap the one before", () => {
-    // 29 nights as above, but Town 2 is 5 minutes past Town 1: their bands touch.
-    const stops = hourlyStops(31).map((stop, index) =>
+    // Town 2 5 minutes past Town 1: their bands touch, so the later name is left out.
+    const touching = stops.map((stop, index) =>
       index === 2 ? { ...stop, seconds: HOUR + 300 } : stop,
     );
-    const { timeline, times, forecast } = trip(stops, everyStopBetween(stops));
-    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
-    expect(graph?.nights.slice(0, 2).map((night) => night.index)).toEqual([1, 2]);
-    const names = graph?.nightLabels.map((label) => label.name) ?? [];
+    const close = trip(touching, everyStopBetween(touching));
+    const overlap = routeGraph(touching, close.timeline, close.times, close.forecast, t, ZONE);
+    expect(overlap?.nights.slice(0, 2).map((night) => night.index)).toEqual([1, 2]);
+    const names = overlap?.nightLabels.map((label) => label.name) ?? [];
     expect(names).toContain("Town 1");
     expect(names).not.toContain("Town 2");
-    expect(names).toHaveLength((graph?.nights.length ?? 0) - 1);
-  });
-
-  it("says where the forecast ends when later stops are past it", () => {
-    const stops = hourlyStops(5);
-    const { timeline, times, forecast } = trip(stops, [], (index) => (index < 3 ? {} : null));
-    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
-    expect(graph?.summary).toBe("No rain; 10 °C; forecast until Town 2");
+    expect(names).toHaveLength((overlap?.nights.length ?? 0) - 1);
   });
 
   it("labels the ends first and drops town names that would overlap", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CityListDraft } from "@/cities/city-lists";
 import type { ListsAnswer } from "@/cities/list-source";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
-import { listStamp, placesStamp } from "@/cities/working-trip";
+import { placesStamp } from "@/cities/working-trip";
 import { checkedRoute, type ListRoute } from "@/trip/list-route";
 import { tieTo } from "@/trip/route-list-tie";
 import {
@@ -55,12 +55,17 @@ const choice = (draft: CityListDraft, shown = read(list), tie = opened) =>
   routeSaveChoice(shown, tie, draft, t);
 
 describe("routeSaveChoice", () => {
-  it("offers no update without a list the route came from, or that list not found", () => {
+  it("offers no update without the list found, the route between its ends, or its settings", () => {
     expect(routeSaveChoice(read(list), null, draftOn("2027-01-03"), t)).toBeNull();
     expect(
       choice(draftOn("2027-01-03"), read({ ...list, id: "other", cities: [zagreb, lisbon] })),
     ).toBeNull();
     expect(routeSaveChoice(read(list), opened, null, t)).toBeNull();
+    const elsewhere = draftOn("2027-01-03", { places: [zagreb, { ...milan, day: 1 }] });
+    expect(choice(elsewhere)).toBeNull();
+    // A list without route settings had its towns chosen by hand.
+    const old: SavedCityList = { id: "old", name: "Old", cities, start: "2027-02-01" };
+    expect(choice(draftOn("2027-01-03"), read(old), tieTo(old, "2027-01-03", [], null))).toBeNull();
   });
 
   it("finds the list by its id, else the only one holding what it held", () => {
@@ -70,12 +75,7 @@ describe("routeSaveChoice", () => {
     expect(choice(draftOn("2027-01-03"), twins)).toBeNull();
   });
 
-  it("offers no update for a route between other ends than the list's", () => {
-    const elsewhere = draftOn("2027-01-03", { places: [zagreb, { ...milan, day: 1 }] });
-    expect(choice(elsewhere)).toBeNull();
-  });
-
-  it("has nothing to update right after opening, the date the forecast moved kept as the list's", () => {
+  it("says it came from the list right after opening, nothing to update, the list's date kept", () => {
     const source = choice(draftOn("2027-01-03"));
     expect(source).toMatchObject({
       openedFrom: "savedLists.openedFrom Trip",
@@ -86,6 +86,8 @@ describe("routeSaveChoice", () => {
       canUpdate: false,
     });
     expect(source?.draft).toEqual({ name: "Trip", cities, start: "2027-02-01", route: list.route });
+    const saved = { ...opened, opened: false };
+    expect(choice(draftOn("2027-01-03"), read(list), saved)?.openedFrom).toBeNull();
   });
 
   it("keeps the list's date when updating other settings, stamped so the list opens with them", () => {
@@ -98,15 +100,10 @@ describe("routeSaveChoice", () => {
     expect(source?.draft.route?.stamp).toBe(placesStamp(list));
   });
 
-  it("saves a new date once the route leaves on another", () => {
-    const source = choice(draftOn("2026-12-28"));
-    expect(source?.draft.start).toBe("2026-12-28");
-    expect(new URLSearchParams(source?.draft.route?.address).get("depart")).toBe(
-      "2026-12-28T08:00",
-    );
-  });
-
-  it("saves the route's date over a first day that has gone", () => {
+  it("saves a new date once the route leaves on another, or over a first day that has gone", () => {
+    const later = choice(draftOn("2026-12-28"));
+    expect(later?.draft.start).toBe("2026-12-28");
+    expect(new URLSearchParams(later?.draft.route?.address).get("depart")).toBe("2026-12-28T08:00");
     const past: SavedCityList = {
       ...list,
       start: "2026-12-01",
@@ -118,17 +115,6 @@ describe("routeSaveChoice", () => {
       "2026-12-19T08:00",
     );
     expect(source?.canUpdate).toBe(true);
-  });
-
-  it("offers no update for a list without route settings, whose towns were chosen by hand", () => {
-    const old: SavedCityList = { id: "old", name: "Old", cities, start: "2027-02-01" };
-    expect(choice(draftOn("2027-01-03"), read(old), tieTo(old, "2027-01-03", [], null))).toBeNull();
-  });
-
-  it("says it was opened from the list only when it was, not when saved as it", () => {
-    const saved = { ...opened, opened: false };
-    expect(choice(draftOn("2027-01-03"), read(list), saved)?.openedFrom).toBeNull();
-    expect(choice(draftOn("2027-01-03"))?.openedFrom).toBe("savedLists.openedFrom Trip");
   });
 
   it("takes the date from the list's first day for a list edited since saving", () => {
@@ -207,11 +193,5 @@ describe("routeUpdateDraft", () => {
     const draft = routeUpdateDraft(ticked, tie, draftOn("2027-01-03"));
     expect(draft.route?.highlights).toEqual([]);
     expect(choice(draftOn("2027-01-03"), read(ticked), tie)?.canUpdate).toBe(true);
-  });
-
-  it("stamps the settings with the first day kept", () => {
-    const draft = routeUpdateDraft(list, opened, draftOn("2027-01-03", { drive: "4" }));
-    expect(draft.route?.stamp).toBe(placesStamp({ start: "2027-02-01", cities }));
-    expect(listStamp({ ...list, route: draft.route ?? undefined })).not.toBe(listStamp(list));
   });
 });

@@ -38,20 +38,18 @@ const route = (id: string, points: RoutePoint[]): Route => ({
 });
 
 describe("routeLines", () => {
-  it("draws one route, selected", () => {
-    expect(routeLines([route("a", [point(45, 15), point(46, 16)])], 0)).toEqual([
+  it("draws each route's points in order as [lat, lng], the selected one last, over the others", () => {
+    expect(routeLines([route("a", [point(45, 15), point(44, 14), point(43, 13)])], 0)).toEqual([
       {
         id: "a",
         points: [
           [45, 15],
-          [46, 16],
+          [44, 14],
+          [43, 13],
         ],
         selected: true,
       },
     ]);
-  });
-
-  it("puts the selected route last, over the others", () => {
     const lines = routeLines(
       [route("a", [point(1, 1)]), route("b", [point(2, 2)]), route("c", [point(3, 3)])],
       1,
@@ -62,26 +60,14 @@ describe("routeLines", () => {
       ["b", true],
     ]);
   });
-
-  it("keeps the points in order as [lat, lng]", () => {
-    const [line] = routeLines([route("a", [point(45, 15), point(44, 14), point(43, 13)])], 0);
-    expect(line?.points).toEqual([
-      [45, 15],
-      [44, 14],
-      [43, 13],
-    ]);
-  });
 });
 
 describe("routeBounds", () => {
-  it("frames one route", () => {
+  it("frames every route together", () => {
     expect(routeBounds([route("a", [point(45, 15), point(38, -9), point(44, 2)])])).toEqual([
       [38, -9],
       [45, 15],
     ]);
-  });
-
-  it("frames every route together", () => {
     const bounds = routeBounds([
       route("a", [point(45, 15), point(40, 0)]),
       route("b", [point(47, 10), point(39, 5)]),
@@ -151,10 +137,11 @@ const hours = [
 const rows = stopRows(stops, times, { days, hours }, t, "UTC");
 
 describe("mapPins", () => {
-  it("gives one pin per stop, in stop order", () => {
+  it("gives one pin per stop, in stop order, marking the nights", () => {
     const pins = mapPins(stops, rows, [3], t);
     expect(pins.map((pin) => [pin.id, pin.index])).toEqual(rows.map((row) => [row.id, row.index]));
     expect(pins[1]).toMatchObject({ latitude: 46.4, longitude: 13.6 });
+    expect(pins.map((pin) => pin.night)).toEqual([false, false, false, true, false]);
   });
 
   it("shows the weather on arrival, past the forecast hollow, and plain without either", () => {
@@ -184,33 +171,21 @@ describe("mapPins", () => {
     expect(mapPins(via, stopRows(via, null, null, t), [], t)[0]?.size).toBe("end");
   });
 
-  it("marks the nights", () => {
-    const pins = mapPins(stops, rows, [3], t);
-    expect(pins.map((pin) => pin.night)).toEqual([false, false, false, true, false]);
-  });
-
-  it("names each pin as the list's button, then what its row says", () => {
+  it("names each pin as the list's button, then what its row says, with its name and time on hover", () => {
     const pins = mapPins(stops, rows, [3], t);
     expect(pins[1]?.label).toBe("Forecast for Ljubljana, 11:23, Moderate rain, 8°");
     expect(pins[3]?.label).toBe("Forecast for Lyon, 13:00, Moderate rain, 8°, night here");
     expect(pins[4]?.label).toBe("Forecast for Lisbon, 14:00, No forecast yet");
     const untimed = mapPins(stops, stopRows(stops, null, null, t), [], t);
     expect(untimed[0]?.label).toBe("Forecast for Zagreb");
-  });
-
-  it("shows the name and time on hover", () => {
-    const pins = mapPins(stops, rows, [], t);
     expect(pins[2]?.hover).toEqual({ name: "Km 200", time: "12:00" });
   });
 });
 
 describe("thinBelowZoom", () => {
-  it("is the zoom at which one spacing spans a pin", () => {
+  it("is the zoom at which one spacing spans a pin, lower for a wider one or further north", () => {
     // At zoom 6, 25 km is about 14 px at latitude 45; at 7, about 28.
     expect(thinBelowZoom(25, 45)).toBe(7);
-  });
-
-  it("is lower for a wider spacing or further from the equator", () => {
     expect(thinBelowZoom(100, 45)).toBeLessThan(thinBelowZoom(25, 45));
     expect(thinBelowZoom(25, 70)).toBeLessThan(thinBelowZoom(25, 45));
   });
@@ -246,14 +221,12 @@ describe("watch-for on the map", () => {
       t,
     );
 
-  it("takes the arrival's ticked weather, and a night's next morning", () => {
+  it("takes the arrival's ticked weather, and a night's next morning, keeping their kinds", () => {
     expect(pinsFor(["rain"]).map((pin) => pin.watch)).toEqual([[], ["Rain"], [], ["Rain"], []]);
     expect(pinsFor(["fog"])[3]?.watch).toEqual(["Fog on leaving"]);
     expect(pinsFor(["rain", "fog"])[3]?.watch).toEqual(["Rain", "Fog on leaving"]);
     expect(pinsFor([]).every((pin) => pin.watch.length === 0 && !pin.watched)).toBe(true);
-  });
-
-  it("keeps the kinds met, a night's morning included, in the Highlight order", () => {
+    // The kinds met, a night's morning included, in the Highlight order.
     expect(pinsFor(["rain", "fog"]).map((pin) => pin.watchKinds)).toEqual([
       [],
       ["rain"],
@@ -366,7 +339,7 @@ describe("routeMapView", () => {
       t,
     );
 
-  it("hands the routes and stops through as they are, with the pins", () => {
+  it("hands the routes, stops and forecast failure through as they are, with the pins", () => {
     const shown = view();
     expect(shown?.found).toBe(found);
     expect(shown?.stops).toBe(stops);
@@ -378,18 +351,12 @@ describe("routeMapView", () => {
     expect(shown?.openTown).toBe(openTown);
     expect(shown?.watchKey).toBe("");
     expect(shown?.legend.map((line) => line.mark)).toEqual(["weather", "beyond"]);
-  });
-
-  it("tells the map when the forecast failed", () => {
-    expect(view()?.forecastFailed).toBe(false);
+    expect(shown?.forecastFailed).toBe(false);
     expect(view({ forecastFailed: true })?.forecastFailed).toBe(true);
   });
 
-  it("draws the route without pins while the stops are on their way", () => {
+  it("draws no pins while the stops are on their way, and no map before routes are found", () => {
     expect(view({ stops: null, rows: [] })?.pins).toEqual([]);
-  });
-
-  it("has no map before routes are found", () => {
     expect(view({ found: null })).toBeNull();
     expect(view({ found: [] })).toBeNull();
   });

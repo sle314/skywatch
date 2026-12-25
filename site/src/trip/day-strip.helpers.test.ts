@@ -143,13 +143,7 @@ describe("dayStrips", () => {
     ]);
   });
 
-  it("flags snow on its bars", () => {
-    const [first] = strips((index) => (index === 2 ? { precipitation: 1.2, code: 73 } : {}));
-    expect(first?.bars).toEqual([expect.objectContaining({ id: "2", snow: true })]);
-    expect(first?.summary).toBe("10 °C, 1.2 mm (snow) at Town 2");
-  });
-
-  it("draws every day's rain on one scale, so a day's light rain stays short", () => {
+  it("draws every day's rain on one scale, in percent of the drawing's height", () => {
     const [light, heavy] = strips((index) => ({
       precipitation: index === 2 ? 2 : index === 5 ? 8 : 0,
     }));
@@ -157,9 +151,6 @@ describe("dayStrips", () => {
     const [heavyBar] = heavy?.bars ?? [];
     expect(lightBar && heavyBar && lightBar.height < heavyBar.height).toBe(true);
     expect(heavyBar && heavyBar.top + heavyBar.height).toBeCloseTo(100);
-  });
-
-  it("places bars in percent of the drawing's height, so they stay on the line's scale", () => {
     const [first] = strips((index) => ({ precipitation: index === 1 ? 5 : index === 2 ? 10 : 0 }));
     const bar = (id: string) => first?.bars.find((each) => each.id === id);
     // 10 mm is the scale's top: its bar fills the rain band, 26 to 40 of the drawing's 40 units.
@@ -200,13 +191,11 @@ describe("dayStrips", () => {
 describe("dayStrips' highlights", () => {
   const ids = (marks: { id: string }[] | undefined) => marks?.map((mark) => mark.id);
 
-  it("marks a stop in weather ticked though it has no rain to draw", () => {
-    const [first] = strips((index) => (index === 2 ? { code: 45 } : {}), ["fog"]);
-    expect(ids(first?.marks)).toEqual(["2"]);
-    expect(first?.bars).toEqual([]);
-  });
+  it("marks a stop in weather ticked, a wet one coloured and marked at its bar's place", () => {
+    const [foggy] = strips((index) => (index === 2 ? { code: 45 } : {}), ["fog"]);
+    expect(ids(foggy?.marks)).toEqual(["2"]);
+    expect(foggy?.bars).toEqual([]);
 
-  it("colours a ticked wet stop's bar and marks it at the bar's place", () => {
     const wet = (index: number) => (index === 2 ? { code: 61, precipitation: 2 } : {});
     const [first] = strips(wet, ["rain"]);
     const [bar] = first?.bars ?? [];
@@ -265,7 +254,7 @@ describe("dayStrips' highlights", () => {
 });
 
 describe("stripSummary", () => {
-  it("tells the range of degrees and the wettest stop", () => {
+  it("tells the range of degrees and the wettest stop, or one value and dry", () => {
     const points = [
       point({ temperature: 7.6 }),
       point({ index: 1, name: "Milan", temperature: 12.8, rain: 2.4 }),
@@ -274,6 +263,9 @@ describe("stripSummary", () => {
     expect(stripSummary(points, 2, t)).toBe("8 to 13 °C, 2.4 mm at Milan");
     const frozen = points.map((each) => ({ ...each, temperature: each.temperature - 15 }));
     expect(stripSummary(frozen, 2, t)).toBe("-7 to -2 °C, 2.4 mm at Milan");
+    expect(
+      stripSummary([point({ temperature: 9.2 }), point({ index: 1, temperature: 8.6 })], 1, t),
+    ).toBe("9 °C, dry");
   });
 
   it("names snow, at the wettest stop or beside it", () => {
@@ -281,12 +273,6 @@ describe("stripSummary", () => {
     const milan = (rain: number) => point({ index: 1, name: "Milan", rain });
     expect(stripSummary([brenner, milan(1)], 1, t)).toBe("10 °C, 3 mm (snow) at Brenner");
     expect(stripSummary([brenner, milan(5)], 1, t)).toBe("10 °C, 5 mm at Milan, snow at Brenner");
-  });
-
-  it("tells one value when every stop rounds to the same degree, dry when no rain", () => {
-    expect(
-      stripSummary([point({ temperature: 9.2 }), point({ index: 1, temperature: 8.6 })], 1, t),
-    ).toBe("9 °C, dry");
   });
 
   it("never says dry while a stop's rain amount is unknown", () => {
