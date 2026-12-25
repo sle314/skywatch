@@ -730,6 +730,39 @@ test.describe("in the compact view", () => {
         (element) => element.clientHeight / Number.parseFloat(getComputedStyle(element).fontSize),
       );
       expect(lines).toBeLessThan(2);
+
+      // A full card's hour columns wrap rather than run their times and temperatures together.
+      // The controls fill the screen at this size and cover the toggle, so press it by keyboard.
+      const toggle = page.getByRole("button", { name: messages.forecast.compactView });
+      await toggle.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      const card = page.getByRole("main").getByRole("article").first();
+      const [columnCount, overlaps] = await card.evaluate((article) => {
+        const columns = [...(article.children[1]?.children ?? [])].map((column) => {
+          const boxes = [...column.querySelectorAll("*")]
+            .map((each) => each.getBoundingClientRect())
+            .filter((box) => box.width > 0 && box.height > 0);
+          return {
+            left: Math.min(...boxes.map((box) => box.left)),
+            right: Math.max(...boxes.map((box) => box.right)),
+            top: Math.min(...boxes.map((box) => box.top)),
+            bottom: Math.max(...boxes.map((box) => box.bottom)),
+          };
+        });
+        const overlapping = columns.filter((a, i) =>
+          columns.some(
+            (b, j) =>
+              i !== j &&
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom,
+          ),
+        ).length;
+        return [columns.length, overlapping];
+      });
+      expect(columnCount).toBe(5);
+      expect(overlaps).toBe(0);
     });
   });
 });

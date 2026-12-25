@@ -135,14 +135,26 @@ export function RangeSeparator() {
 
 /** Five equal columns, all in view even on a phone's card: a narrow card's cells pad less and,
  * narrower still, its names and conditions are a size smaller, so "Afternoon" and
- * "Thunderstorm" fit a fifth of a 360 px phone. */
+ * "Thunderstorm" fit a fifth of a 360 px phone. Where a large font makes a fifth narrower than
+ * a column's 3rem of time and temperature, fewer columns fit a row and the rest wrap below. */
 export function PeriodRow({ children }: { children: ReactNode }) {
-  return <span className="grid grid-cols-5 divide-x">{children}</span>;
+  return (
+    <span className="grid grid-cols-[repeat(auto-fit,minmax(max(calc(20%_-_1px),3rem),1fr))] overflow-hidden">
+      {children}
+    </span>
+  );
 }
 
+// Each cell draws its left and top line over its neighbour's and the row clips those on its
+// edges, so the lines read as one grid however many columns fit, never doubling the header's.
 export function PeriodCell({ kind, children }: { kind?: ConditionKind; children: ReactNode }) {
   return (
-    <span className={cn("block min-w-0 px-0.5 py-3 text-center @md:px-2", kind && washOf(kind))}>
+    <span
+      className={cn(
+        "-mt-px -ml-px block min-w-0 border-t border-l px-0.5 py-3 text-center @md:px-2",
+        kind && washOf(kind),
+      )}
+    >
       {children}
     </span>
   );
