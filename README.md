@@ -204,3 +204,9 @@ off (`site/vercel.json`), so nothing unchecked deploys. Once:
 3. In the Vercel project's settings, add `GRAPHHOPPER_API_KEY` as an environment variable for
    Production (and Preview if wanted). It is read at request time, so it needs no rebuild of
    the code, only a redeploy to take effect.
+
+## Licence
+
+The code is under the MIT licence (`LICENSE`). It covers the code only, not the data it
+shows: forecasts from Open-Meteo, map tiles and data from OpenStreetMap, and town names from
+GeoNames (CC BY 4.0), each under its own terms and credited in the app.
