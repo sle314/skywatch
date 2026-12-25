@@ -129,10 +129,11 @@ export function RangeSeparator() {
 /** Five equal columns, all in view even on a phone's card: a narrow card's cells pad less and,
  * narrower still, its names and conditions are a size smaller, so "Afternoon" and
  * "Thunderstorm" fit a fifth of a 360 px phone. Where a large font makes a fifth narrower than
- * a column's 3rem of time and temperature, fewer columns fit a row and the rest wrap below. */
+ * a column's 3rem of time and temperature, fewer columns fit a row and the rest wrap below; on a
+ * card narrower than any phone's at a normal font, each column is wide enough for those words. */
 export function PeriodRow({ children }: { children: ReactNode }) {
   return (
-    <span className="grid grid-cols-[repeat(auto-fit,minmax(max(calc(20%_-_1px),3rem),1fr))] overflow-hidden">
+    <span className="grid grid-cols-[repeat(auto-fit,minmax(max(calc(20%_-_1px),3rem),1fr))] overflow-hidden @max-[17rem]:grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]">
       {children}
     </span>
   );

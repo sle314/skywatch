@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
+import { expectFitsCards, useLargeFont } from "./large-font";
 import { fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
 
 // Pages visited before stay in the document, hidden, so only the shown one's panel counts.
@@ -765,6 +766,15 @@ test.describe("in the compact view", () => {
       expect(overlaps).toBe(0);
     });
   });
+});
+
+test("fits a city's days on a 360 px phone set to a large font", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await fakeOpenMeteo(page);
+  await withCities(page, [lisbon]);
+  await page.goto("/city");
+  await useLargeFont(page);
+  await expectFitsCards(page, page.getByRole("main").getByRole("article"));
 });
 
 test("raises the forecast days to reach a date in the address", async ({ page }) => {
