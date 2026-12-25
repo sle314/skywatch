@@ -19,6 +19,10 @@ export function ToolsRow({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-start gap-x-4 gap-y-3">{children}</div>;
 }
 
+// A button wider than the row, as at a large font on a phone, wraps its words rather than run
+// off the edge; one that fits keeps to one line as before.
+const WRAPPING_BUTTONS = "*:h-auto *:min-h-7 *:max-w-full *:shrink *:whitespace-normal";
+
 export function ToolsActions({
   ref,
   children,
@@ -27,7 +31,7 @@ export function ToolsActions({
   children: ReactNode;
 }) {
   return (
-    <div ref={ref} className="flex flex-wrap items-center gap-2">
+    <div ref={ref} className={cn("flex flex-wrap items-center gap-2", WRAPPING_BUTTONS)}>
       {children}
     </div>
   );

@@ -14,10 +14,29 @@ export async function expectFitsCards(page: Page, cards: Locator) {
   const width = page.viewportSize()?.width;
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   const panelsScrolling = await cards.first().evaluate((card) => {
+    const describe = (each: Element) =>
+      [
+        each.tagName,
+        each.getAttribute("role"),
+        `"${each.textContent?.trim().slice(0, 30)}"`,
+        each.getAttribute("class")?.slice(0, 60),
+      ]
+        .filter(Boolean)
+        .join(" ");
     const scrolling = [];
     for (let each = card.parentElement; each; each = each.parentElement) {
-      if (each.scrollWidth > each.clientWidth && getComputedStyle(each).overflowX !== "visible")
-        scrolling.push(each.tagName);
+      if (each.scrollWidth > each.clientWidth && getComputedStyle(each).overflowX !== "visible") {
+        const edge = each.getBoundingClientRect().left + each.clientLeft + each.clientWidth;
+        const past = [...each.querySelectorAll("*")].filter(
+          (inner) => inner.getBoundingClientRect().right > edge + 0.5,
+        );
+        const innermost =
+          past.find((inner) => !past.some((other) => inner.contains(other) && other !== inner)) ??
+          each;
+        scrolling.push(
+          `${describe(each)}: scrolls ${each.scrollWidth - each.clientWidth}px, as ${describe(innermost)} ends ${(innermost.getBoundingClientRect().right - edge).toFixed(1)}px past its edge`,
+        );
+      }
     }
     return scrolling;
   });
