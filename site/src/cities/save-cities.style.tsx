@@ -1,10 +1,9 @@
-import { List, LoaderCircle, RefreshCw, Save, XIcon } from "lucide-react";
+import { List, LoaderCircle, RefreshCw, Save } from "lucide-react";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
-import { DialogClose, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
+import { DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
-import { cn } from "@/shared/utils";
 
 export function SaveTrigger({ disabled, children }: { disabled: boolean; children: string }) {
   return (
@@ -23,32 +22,6 @@ export function SaveDialog({ children }: { children: ReactNode }) {
     <DialogContent showCloseButton={false} className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
       {children}
     </DialogContent>
-  );
-}
-
-export function CloseButton({ label }: { label: string }) {
-  return (
-    <DialogClose
-      aria-label={label}
-      render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" />}
-    >
-      <XIcon aria-hidden="true" />
-    </DialogClose>
-  );
-}
-
-export function Note({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
-export function StatusMessage({ failed, children }: { failed: boolean; children: string }) {
-  return (
-    <p
-      role={failed ? "alert" : "status"}
-      className={cn("text-sm", failed ? "text-destructive" : "text-muted-foreground")}
-    >
-      {children}
-    </p>
   );
 }
 

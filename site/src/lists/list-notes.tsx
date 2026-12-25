@@ -7,11 +7,10 @@ import {
   MoveRefusal,
   MoveRefusals,
   MoveText,
-  Note,
   NotesStack,
   RemoveHeldButton,
-  StatusMessage,
 } from "@/lists/list-notes.style";
+import { Note, StatusMessage } from "@/shared/notes";
 
 export type ListNotesProps = Pick<
   ListLibrary,

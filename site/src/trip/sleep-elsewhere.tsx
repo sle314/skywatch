@@ -2,11 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { CitySearch } from "@/cities/city-search";
+import { DialogCloseButton } from "@/shared/dialog-close-button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
   SleepActions,
   SleepButton,
-  SleepElsewhereClose,
   SleepElsewhereDialog,
   SleepElsewhereTrigger,
   SleepQuestion,
@@ -35,7 +35,7 @@ export function SleepElsewhere({
           <DialogTitle>{t("trip.sleepElsewhereTitle")}</DialogTitle>
           <DialogDescription>{t("trip.sleepElsewhereIntro")}</DialogDescription>
         </DialogHeader>
-        <SleepElsewhereClose label={t("savedLists.close")} />
+        <DialogCloseButton label={t("savedLists.close")} />
         {sleep.question === null ? (
           <CitySearch
             onPick={sleep.pick}

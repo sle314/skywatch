@@ -1,25 +1,9 @@
 import { Trash2, Upload } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
-import { cn } from "@/shared/utils";
 
 export function NotesStack({ children }: { children: ReactNode }) {
   return <div className="space-y-2">{children}</div>;
-}
-
-export function Note({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
-export function StatusMessage({ failed, children }: { failed: boolean; children: string }) {
-  return (
-    <p
-      role={failed ? "alert" : "status"}
-      className={cn("text-sm", failed ? "text-destructive" : "text-muted-foreground")}
-    >
-      {children}
-    </p>
-  );
 }
 
 export function HeldNote({ children }: { children: ReactNode }) {

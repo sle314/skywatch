@@ -1,7 +1,7 @@
-import { BedDouble, XIcon } from "lucide-react";
+import { BedDouble } from "lucide-react";
 import type { ReactNode, Ref, RefObject } from "react";
 import { Button } from "@/shared/ui/button";
-import { DialogClose, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
+import { DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
 type FinalFocus = () => boolean;
 
@@ -36,17 +36,6 @@ export function SleepElsewhereDialog({
     >
       {children}
     </DialogContent>
-  );
-}
-
-export function SleepElsewhereClose({ label }: { label: string }) {
-  return (
-    <DialogClose
-      aria-label={label}
-      render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" />}
-    >
-      <XIcon aria-hidden="true" />
-    </DialogClose>
   );
 }
 

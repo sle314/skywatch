@@ -3,14 +3,14 @@
 import { useTranslations } from "next-intl";
 import type { CityListDraft } from "@/cities/city-lists";
 import { MAX_LIST_NAME } from "@/cities/list-validation";
+import { DialogCloseButton } from "@/shared/dialog-close-button";
+import { Note, StatusMessage } from "@/shared/notes";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import {
-  CloseButton,
   HeldNote,
   LostNote,
   NameInput,
   NameLabel,
-  Note,
   OpenInCompareButton,
   SaveButton,
   SaveListDialog,
@@ -18,7 +18,6 @@ import {
   SaveListTrigger,
   SourceBlock,
   SourceName,
-  StatusMessage,
   UnchangedNote,
   UpdateButton,
   UpdateWaitsNote,
@@ -40,7 +39,7 @@ export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
           <DialogTitle>{t("trip.saveListTitle")}</DialogTitle>
           <DialogDescription>{t("trip.saveListDescription")}</DialogDescription>
         </DialogHeader>
-        <CloseButton label={t("savedLists.close")} />
+        <DialogCloseButton label={t("savedLists.close")} />
         {notes.kept.failed ? (
           <StatusMessage failed>{notes.kept.text}</StatusMessage>
         ) : (

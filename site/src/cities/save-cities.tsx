@@ -4,21 +4,20 @@ import { useTranslations } from "next-intl";
 import { MAX_LIST_NAME } from "@/cities/list-validation";
 import {
   AllListsLink,
-  CloseButton,
   Loading,
   NameInput,
   NameLabel,
-  Note,
   SaveDialog,
   SaveForm,
   SaveNewButton,
   SaveTrigger,
   SourceBlock,
   SourceName,
-  StatusMessage,
   UpdateButton,
 } from "@/cities/save-cities.style";
 import { type SaveCitiesProps, useSaveCities } from "@/cities/use-save-cities";
+import { DialogCloseButton } from "@/shared/dialog-close-button";
+import { Note, StatusMessage } from "@/shared/notes";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 
 /** Saves the cities: updates the list they came from, or saves them as a new list. */
@@ -34,7 +33,7 @@ export function SaveCities(props: SaveCitiesProps) {
           <DialogTitle>{t("savedLists.title")}</DialogTitle>
           <DialogDescription>{t("savedLists.description")}</DialogDescription>
         </DialogHeader>
-        <CloseButton label={t("savedLists.close")} />
+        <DialogCloseButton label={t("savedLists.close")} />
         {notes.kept.failed ? (
           <StatusMessage failed>{notes.kept.text}</StatusMessage>
         ) : (

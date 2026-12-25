@@ -1,9 +1,8 @@
-import { ListPlus, RefreshCw, Save, XIcon } from "lucide-react";
+import { ListPlus, RefreshCw, Save } from "lucide-react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
-import { DialogClose, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
+import { DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
-import { cn } from "@/shared/utils";
 import type { UpdateOff } from "@/trip/save-route-list.helpers";
 
 /** `disabled` as `aria-disabled`, so a press while the stops reload keeps focus. */
@@ -24,17 +23,6 @@ export function SaveListDialog({ children }: { children: ReactNode }) {
     <DialogContent showCloseButton={false} className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
       {children}
     </DialogContent>
-  );
-}
-
-export function CloseButton({ label }: { label: string }) {
-  return (
-    <DialogClose
-      aria-label={label}
-      render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" />}
-    >
-      <XIcon aria-hidden="true" />
-    </DialogClose>
   );
 }
 
@@ -92,21 +80,6 @@ export function SaveButton({
       <Save aria-hidden="true" />
       {children}
     </Button>
-  );
-}
-
-export function Note({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
-export function StatusMessage({ failed, children }: { failed: boolean; children: string }) {
-  return (
-    <p
-      role={failed ? "alert" : "status"}
-      className={cn("text-sm", failed ? "text-destructive" : "text-muted-foreground")}
-    >
-      {children}
-    </p>
   );
 }
 
