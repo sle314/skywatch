@@ -1,8 +1,8 @@
 import { Button } from "@/shared/ui/button";
 
-export function SignInSubmit({ onClick, children }: { onClick: () => void; children: string }) {
+export function SignInPress({ onClick, children }: { onClick: () => void; children: string }) {
   return (
-    <Button type="submit" variant="outline" size="sm" onClick={onClick}>
+    <Button variant="outline" size="sm" onClick={onClick}>
       {children}
     </Button>
   );

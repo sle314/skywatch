@@ -7,7 +7,7 @@ import { createDraftSync, type DraftView, type RouteDraftActions } from "@/trip/
 import { keptForm } from "@/trip/draft-sync.helpers";
 import type { TripStorage } from "@/trip/trip-storage";
 
-// The real actions would load Auth.js; every test hands in fakes.
+// The real actions would load the sign-in library; every test hands in fakes.
 vi.mock("@/accounts/route-draft-actions", () => ({
   accountRouteDraft: vi.fn(),
   saveAccountRouteDraft: vi.fn(),

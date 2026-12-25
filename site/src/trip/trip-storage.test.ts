@@ -306,9 +306,9 @@ describe("the places picked but not searched", () => {
 describe("restoredAddress", () => {
   const current = (text: string) => new URLSearchParams(text);
 
-  it("keeps a failed sign-in's error after the kept trip", () => {
-    expect(restoredAddress("/", "from=A", current("error=OAuthCallbackError"))).toBe(
-      "/?from=A&error=OAuthCallbackError",
+  it("keeps a failed sign-in's marker after the kept trip", () => {
+    expect(restoredAddress("/", "from=A", current("signInFailed=1"))).toBe(
+      "/?from=A&signInFailed=1",
     );
   });
 
@@ -317,7 +317,7 @@ describe("restoredAddress", () => {
   });
 
   it("keeps the other keys with an empty kept query", () => {
-    expect(restoredAddress("/", "", current("error=Configuration"))).toBe("/?error=Configuration");
+    expect(restoredAddress("/", "", current("signInFailed=1"))).toBe("/?signInFailed=1");
   });
 
   it("is the kept address alone when nothing else is in the address", () => {

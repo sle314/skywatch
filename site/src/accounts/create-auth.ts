@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { createAuthMiddleware, formCsrfMiddleware } from "better-auth/api";
 import type { GoogleOptions } from "better-auth/social-providers";
 import type { AccountSettings } from "@/accounts/auth.helpers";
+import { SIGN_IN_FAILED } from "@/accounts/sign-in-error-notice.helpers";
 
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const BASE_PATH = "/api/auth";
@@ -10,7 +11,7 @@ const BASE_PATH = "/api/auth";
  * out, chiefly so no visitor can set their own `owner` or read it. */
 const SERVED = new Set(["/sign-in/social", "/sign-out", "/callback/google"]);
 /** Where a failure Better Auth can't send back to the page lands; the marker shows the notice. */
-export const SIGN_IN_FAILED_URL = "/?signInFailed=1";
+const SIGN_IN_FAILED_URL = `/?${SIGN_IN_FAILED}=1`;
 
 /** The id the site keys a person by: stable across sign-ins, unlike Better Auth's own user id,
  * which is new at every sign-in with no database. */
@@ -89,9 +90,29 @@ export function createAuth(settings: AccountSettings, google: Partial<GoogleOpti
 
 export type Auth = ReturnType<typeof createAuth>;
 
+const AUTHJS_SESSION_CHUNKS = 4;
+const AUTHJS_COOKIES = [
+  ...["authjs.session-token", "__Secure-authjs.session-token"].flatMap((name) => [
+    name,
+    ...Array.from({ length: AUTHJS_SESSION_CHUNKS }, (_, chunk) => `${name}.${chunk}`),
+  ]),
+  "authjs.csrf-token",
+  "__Host-authjs.csrf-token",
+  "authjs.callback-url",
+  "__Secure-authjs.callback-url",
+];
+
+const expired = (name: string) =>
+  `${name}=; Path=/; Max-Age=0; SameSite=Lax${name.startsWith("__") ? "; Secure" : ""}`;
+
 /** Answers a request to the sign-in routes, or 404 for one sign-in doesn't need. */
-export function answer(auth: Auth, request: Request): Promise<Response> | Response {
+export async function answer(auth: Auth, request: Request): Promise<Response> {
   const path = new URL(request.url).pathname.slice(BASE_PATH.length);
   if (!SERVED.has(path)) return new Response(null, { status: 404 });
-  return auth.handler(request);
+  const response = await auth.handler(request);
+  if (path !== "/sign-out" || !response.ok) return response;
+  // So going back to the earlier Auth.js build can't sign in again someone who signed out here.
+  const signedOut = new Response(response.body, response);
+  for (const name of AUTHJS_COOKIES) signedOut.headers.append("set-cookie", expired(name));
+  return signedOut;
 }

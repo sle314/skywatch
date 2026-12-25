@@ -87,7 +87,7 @@ export function queryToRestore(
 }
 
 /** The address a kept trip comes back at: its query, then every key of the current address the
- * trip doesn't own (a failed sign-in's `error`), so bringing the trip back keeps what that
+ * trip doesn't own (a failed sign-in's marker), so bringing the trip back keeps what that
  * address was showing. */
 export function restoredAddress(pathname: string, keptQuery: string, current: URLSearchParams) {
   const params = new URLSearchParams(keptQuery);

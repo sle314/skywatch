@@ -1546,10 +1546,10 @@ test("brings a kept trip back on the start page without losing a failed sign-in'
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
   await expect.poll(() => tripKept(page)).toContain("depart=2026-12-20T12%3A00");
 
-  await page.goto("/?error=OAuthCallbackError");
+  await page.goto("/?signInFailed=1&error=access_denied");
   // The kept trip shows before its address is written, so only the written address proves the
   // error stayed. A new page holds no routes: the places wait, and only the departure is written.
-  await expect(page).toHaveURL(/\/\?depart=2026-12-20T12%3A00&error=OAuthCallbackError$/);
+  await expect(page).toHaveURL(/\/\?depart=2026-12-20T12%3A00&signInFailed=1&error=access_denied$/);
 });
 
 async function saveRoute(page: Page) {

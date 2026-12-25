@@ -195,6 +195,19 @@ describe("the redirect through Google", () => {
     const expired = out.headers.getSetCookie().filter((c) => /Max-Age=0/i.test(c));
     expect(expired.some((c) => c.startsWith("better-auth.session_token="))).toBe(true);
     expect(expired.some((c) => c.startsWith("better-auth.session_data="))).toBe(true);
+    // The earlier Auth.js sign-in's cookies too, as a rollback would read them.
+    const authjs = [
+      "authjs.session-token",
+      "__Secure-authjs.session-token.1",
+      "__Host-authjs.csrf-token",
+      "authjs.callback-url",
+      "__Secure-authjs.callback-url",
+    ];
+    for (const name of authjs) {
+      const expiry = expired.find((c) => c.startsWith(`${name}=;`));
+      expect(expiry).toMatch(/; Path=\//);
+      expect(/; Secure/.test(expiry ?? "")).toBe(name.startsWith("__"));
+    }
     expect(await sessionOf(auth, cookiesOf(out))).toBeNull();
   });
 

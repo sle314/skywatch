@@ -12,7 +12,7 @@ import {
 import type { SavedCityList } from "@/cities/list-validation";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
 
-// The real actions would load Auth.js; every test hands in fakes.
+// The real actions would load the sign-in library; every test hands in fakes.
 vi.mock("@/accounts/list-actions", () => ({
   accountLists: vi.fn(),
   saveAccountList: vi.fn(),

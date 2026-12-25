@@ -71,8 +71,11 @@ test("without the account variables there is no sign-in", async ({ page, request
   await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /Change theme/ })).toBeVisible();
   await expect(page.getByRole("button", { name: messages.account.signIn })).toHaveCount(0);
-  for (const path of ["session", "providers", "signin", "error"]) {
+  for (const path of ["get-session", "callback/google", "session"]) {
     expect((await request.get(`/api/auth/${path}`)).status()).toBe(404);
+  }
+  for (const path of ["sign-in/social", "sign-out"]) {
+    expect((await request.post(`/api/auth/${path}`)).status()).toBe(404);
   }
 });
 
@@ -80,7 +83,7 @@ test("without the account variables a sign-in error in the address shows nothing
   page,
 }) => {
   await fakeOpenMeteo(page);
-  await page.goto("/?error=OAuthCallbackError");
+  await page.goto("/?signInFailed=1&error=access_denied");
   await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
   await expect(page.getByText(messages.account.signInFailed)).toHaveCount(0);
 });

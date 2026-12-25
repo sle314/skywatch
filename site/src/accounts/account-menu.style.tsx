@@ -1,15 +1,5 @@
 import type { ReactNode } from "react";
 
-export function SignInForm({
-  action,
-  children,
-}: {
-  action: () => Promise<void>;
-  children: ReactNode;
-}) {
-  return <form action={action}>{children}</form>;
-}
-
 export function SignInArea({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>;
 }

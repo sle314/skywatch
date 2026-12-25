@@ -8,7 +8,7 @@ import {
 } from "@/accounts/sign-in-error-notice.style";
 import { useSignInErrorNotice } from "@/accounts/use-sign-in-error-notice";
 
-/** Says a sign-in just failed or was cancelled, when Auth.js sent the browser back with an error. */
+/** Says a sign-in just failed or was cancelled, when the address carries its failure marker. */
 export function SignInErrorNotice() {
   const t = useTranslations("account");
   const { shown, dismiss } = useSignInErrorNotice();

@@ -18,9 +18,7 @@ const contentSecurityPolicy = [
   "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com",
   "object-src 'none'",
   "base-uri 'self'",
-  // A sign-in submitted before the page hydrates is a plain form post that redirects to Google,
-  // and some browsers hold that redirect to form-action.
-  "form-action 'self' https://accounts.google.com",
+  "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
 
