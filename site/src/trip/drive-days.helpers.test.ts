@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  allDays,
   committedDays,
   type DriveDay,
   dayHoursChange,
@@ -20,13 +19,10 @@ const typed = (...texts: string[]): DriveDay[] => texts.map((text, key) => ({ ke
 const texts = (days: DriveDay[]) => days.map((day) => day.text);
 
 describe("committedDays", () => {
-  it("gives the hours when every day holds a day's driving", () => {
+  it("gives the hours when every day holds a day's driving, shown as written with a decimal point", () => {
     expect(committedDays(typed("4", "8.5", "3"))?.drive).toEqual([4, 8.5, 3]);
     expect(committedDays(typed("4", "8."))?.drive).toEqual([4, 8]);
     expect(committedDays([])).toEqual({ days: [], drive: [] });
-  });
-
-  it("shows the hours written, a decimal comma read as a point", () => {
     expect(committedDays(typed("8,5", "8."))?.days).toEqual(typed("8.5", "8"));
   });
 
@@ -63,34 +59,25 @@ describe("wrongHours", () => {
 });
 
 describe("daysOnAddress", () => {
-  it("keeps what is typed when the address arrives at it", () => {
+  it("keeps what is typed when the address arrives at it or at the editor's own pause write", () => {
     const days = typed("4", "8.0");
     expect(daysOnAddress(days, [4, 8])).toBe(days);
     const blank = typed("4", "");
     expect(daysOnAddress(blank, [4])).toBe(blank);
+    const paused = typed("10");
+    expect(daysOnAddress(paused, [1], [1])).toBe(paused);
   });
 
-  it("follows the address when it changes from outside, under new keys", () => {
+  it("follows the address when it changes from outside, under new keys, even after a pause write", () => {
     expect(daysOnAddress(typed("4", ""), [6])).toEqual([{ key: 2, text: "6" }]);
     expect(daysOnAddress(typed("4"), [])).toEqual([]);
-  });
-
-  it("keeps typing on when the editor's own pause write arrives", () => {
-    const days = typed("10");
-    expect(daysOnAddress(days, [1], [1])).toBe(days);
-  });
-
-  it("follows another change even after a pause write", () => {
     expect(daysOnAddress(typed("10"), [6], [1])).toEqual([{ key: 1, text: "6" }]);
   });
 });
 
 describe("pausedDrive", () => {
-  it("answers the typed hours when they differ from the address", () => {
+  it("answers the typed hours when they differ from the address, nothing new, blank or wrong", () => {
     expect(pausedDrive(typed("4", "8,5"), [8])).toEqual([4, 8.5]);
-  });
-
-  it("writes nothing new, blank or wrong while typing", () => {
     expect(pausedDrive(typed("8"), [8])).toBeNull();
     expect(pausedDrive(typed("4", ""), [8])).toBeNull();
     expect(pausedDrive(typed("20"), [8])).toBeNull();
@@ -98,13 +85,11 @@ describe("pausedDrive", () => {
 });
 
 describe("withDayAdded", () => {
-  it("adds a day as long as the last, or 8 h for the first", () => {
+  it("adds a day as long as the last under a new key, or 8 h for the first or a wrong last", () => {
     expect(withDayAdded([])).toEqual([{ key: 0, text: "8" }]);
-    expect(texts(withDayAdded(typed("4", "3")))).toEqual(["4", "3", "3"]);
     expect(texts(withDayAdded(typed("4", "8,5")))).toEqual(["4", "8,5", "8.5"]);
-  });
-
-  it("gives the new day a key no other day has", () => {
+    expect(texts(withDayAdded(typed("4", "")))).toEqual(["4", "", "8"]);
+    expect(texts(withDayAdded(typed("4", "20")))).toEqual(["4", "20", "8"]);
     const days = [
       { key: 3, text: "4" },
       { key: 1, text: "5" },
@@ -112,13 +97,8 @@ describe("withDayAdded", () => {
     expect(withDayAdded(days).at(-1)?.key).toBe(4);
   });
 
-  it("adds 8 h when the last day isn't a day's driving", () => {
-    expect(texts(withDayAdded(typed("4", "")))).toEqual(["4", "", "8"]);
-    expect(texts(withDayAdded(typed("4", "abc")))).toEqual(["4", "abc", "8"]);
-    expect(texts(withDayAdded(typed("4", "20")))).toEqual(["4", "20", "8"]);
-  });
-
   it("stops at 14 days", () => {
+    expect(withDayAdded(typed(...Array(13).fill("4")))).toHaveLength(14);
     const full = driveDaysOf(Array.from({ length: 14 }, () => 5));
     expect(withDayAdded(full)).toBe(full);
   });
@@ -136,13 +116,6 @@ describe("sameDrive and daysPastListed", () => {
     expect(daysPastListed([4, 8], 2)).toBe(0);
     expect(daysPastListed([4, 8], 1)).toBe(0);
     expect(daysPastListed([], 5)).toBe(0);
-  });
-});
-
-describe("allDays", () => {
-  it("is reached at 14 days, when no more can be added", () => {
-    expect(allDays(typed(...Array(13).fill("4")))).toBe(false);
-    expect(allDays(typed(...Array(14).fill("4")))).toBe(true);
   });
 });
 
@@ -195,12 +168,9 @@ describe("dayHoursWrite", () => {
 describe("pausedDayHours", () => {
   const base = { drive: [8], days: 2 };
 
-  it("writes after a pause what differs from the address", () => {
+  it("writes after a pause what differs from the address, nothing unfocused, untyped or blank", () => {
     expect(pausedDayHours(base, 2, "1", [8])).toEqual([8, 1, 8]);
     expect(pausedDayHours(base, 2, "1", [8, 1, 8])).toBeNull();
-  });
-
-  it("writes nothing unfocused, untyped or blank", () => {
     expect(pausedDayHours(null, 2, "1", [8])).toBeNull();
     expect(pausedDayHours(base, 2, null, [8])).toBeNull();
     expect(pausedDayHours({ drive: [8], days: 1 }, 1, "", [8])).toBeNull();

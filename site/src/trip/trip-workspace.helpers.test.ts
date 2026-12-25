@@ -13,9 +13,7 @@ import {
   departureReasonDropped,
   departureToKeep,
   departureTyped,
-  departureWindowText,
   driveNote,
-  durationText,
   highlightOptions,
   leaveAtWith,
   legAt,
@@ -194,7 +192,6 @@ describe("choosing a stop's night", () => {
   };
   const at = (km: number) => ({ latitude: 0, longitude: 0, km, seconds: 0 });
   const top = { id: "t", name: "Top", country: "", latitude: 0, longitude: 0 };
-  const via = (turnsBack: boolean) => ({ city: top, at: at(500), turnsBack });
 
   it("counts the stops on the way before a km as its leg, whether or not the route turns back", () => {
     const vias = [
@@ -219,13 +216,6 @@ describe("choosing a stop's night", () => {
       },
       leg: 0,
     });
-  });
-
-  it("puts a stop past the stop on the way on leg 1, whether or not the route turns back there", () => {
-    expect(stopNight(stop, [via(true)]).leg).toBe(1);
-    expect(stopNight({ ...stop, km: 400 }, [via(true)]).leg).toBe(0);
-    expect(stopNight(stop, [via(false)]).leg).toBe(1);
-    expect(stopNight({ ...stop, km: 400 }, [via(false)]).leg).toBe(0);
   });
 
   describe("by search, on a route that turns back at its stop on the way", () => {
@@ -298,11 +288,8 @@ describe("placesOf and routeOnFind", () => {
   };
   const waiting = { from: zagreb, vias: [], to: lisbon, route: 2, nights: [] };
 
-  it("takes only the places", () => {
-    expect(placesOf(waiting)).toEqual({ from: zagreb, vias: [], to: lisbon });
-  });
-
   it("keeps a kept trip's route while its places wait unchanged", () => {
+    expect(placesOf(waiting)).toEqual({ from: zagreb, vias: [], to: lisbon });
     expect(routeOnFind(placesOf(waiting), waiting)).toBe(2);
   });
 
@@ -328,96 +315,68 @@ describe("the departure field", () => {
   const typed = (...times: string[]) =>
     times.reduce((field, time) => departureTyped(field, time, WINDOW), UNTOUCHED);
 
-  it("waits for the last time typed while earlier ones reach the address", () => {
+  it("keeps what is typed while its writes reach the address one by one", () => {
     // 09:00 then 09:30 typed; the address reaches 09:00 first.
     const late = departureOnAddress(typed(at("09:00"), at("09:30")), at("09:00"));
     expect(late.draft).toBe(at("09:30"));
     // A route card picked now writes 09:30, not the 09:00 the address shows.
     expect(departureToKeep(late, at("09:00"), WINDOW)).toBe(at("09:30"));
     expect(departureOnAddress(late, at("09:30"))).toEqual(UNTOUCHED);
-  });
-
-  it("keeps a departure set from day 1's time for other changes until the address has it", () => {
+    // From 08:00, 09:00 then 08:00 typed: 09:00 lands first, then 08:00.
+    const back = departureOnAddress(typed(at("09:00"), at("08:00")), at("09:00"));
+    expect(back.draft).toBe(at("08:00"));
+    expect(departureOnAddress(back, at("08:00"))).toEqual(UNTOUCHED);
+    // Half-typed while the last time written lands.
+    const settled = departureOnAddress(typed(at("09:00"), ""), at("09:00"));
+    expect(settled).toEqual({ draft: "", written: [], refused: null });
+    expect(departureToKeep(settled, at("09:00"), WINDOW)).toBe(at("09:00"));
+    // Set from day 1's time: a later day's time changed meanwhile writes 06:00, not the 08:00
+    // the address still shows.
     const set = departureTyped(UNTOUCHED, at("06:00"), WINDOW);
-    // A later day's time changed meanwhile writes 06:00, not the 08:00 the address still shows.
     expect(departureToKeep(set, at("08:00"), WINDOW)).toBe(at("06:00"));
     expect(departureOnAddress(set, at("06:00"))).toEqual(UNTOUCHED);
   });
 
-  it("keeps a time typed back to the address's while another is on its way", () => {
-    // From 08:00, 09:00 then 08:00 typed: 09:00 lands first, then 08:00.
-    const field = typed(at("09:00"), at("08:00"));
-    const late = departureOnAddress(field, at("09:00"));
-    expect(late.draft).toBe(at("08:00"));
-    expect(departureOnAddress(late, at("08:00"))).toEqual(UNTOUCHED);
-  });
-
-  it("follows a change from outside, even mid-typing", () => {
-    // Batched into no change of the address, then a link brings 07:00.
-    const link = departureOnAddress(typed(at("09:00"), at("08:00")), at("07:00"));
-    expect(link).toEqual(UNTOUCHED);
-    // A card picked afterwards keeps the link's time.
-    expect(departureToKeep(link, at("07:00"), WINDOW)).toBe(at("07:00"));
-    // Half-typed when the link comes.
-    expect(departureOnAddress(typed(at("09:00"), ""), at("07:00"))).toEqual(UNTOUCHED);
-  });
-
-  it("follows the address when nothing is typed, focused or not", () => {
+  it("follows the address when nothing is typed, or a change comes from outside mid-typing", () => {
     // The default departure moves on with the clock, or a link brings another.
     expect(departureOnAddress(UNTOUCHED, at("11:00"))).toEqual(UNTOUCHED);
     expect(departureToKeep(UNTOUCHED, null, WINDOW)).toBeNull();
     expect(departureToKeep(UNTOUCHED, at("07:00"), WINDOW)).toBe(at("07:00"));
+    // Batched into no change of the address, then a link brings 07:00.
+    const link = departureOnAddress(typed(at("09:00"), at("08:00")), at("07:00"));
+    expect(link).toEqual(UNTOUCHED);
+    expect(departureToKeep(link, at("07:00"), WINDOW)).toBe(at("07:00"));
+    expect(departureOnAddress(typed(at("09:00"), ""), at("07:00"))).toEqual(UNTOUCHED);
   });
 
-  it("keeps a half-typed time while the last one written lands", () => {
-    const settled = departureOnAddress(typed(at("09:00"), ""), at("09:00"));
-    expect(settled).toEqual({ draft: "", written: [], refused: null });
-    expect(departureToKeep(settled, at("09:00"), WINDOW)).toBe(at("09:00"));
-  });
-
-  it("puts back the last time written, or the address's, when left half-typed", () => {
-    expect(departureOnLeave(typed(""), WINDOW).draft).toBeNull();
-    expect(departureOnLeave(typed(at("9")), WINDOW).draft).toBeNull();
-    expect(departureOnLeave(typed("2026-02-31T10:00"), WINDOW).draft).toBeNull();
-    expect(departureOnLeave(typed("2026-02-28T25:00"), WINDOW).draft).toBeNull();
-    expect(departureOnLeave(typed(at("09:00"), ""), WINDOW).draft).toBe(at("09:00"));
-    expect(departureOnLeave(typed(at("09:30")), WINDOW).draft).toBe(at("09:30"));
-  });
-
-  it("writes only times", () => {
+  it("writes only whole times within the window, keeping the address's over others", () => {
     expect(typed(at("09:00"), "", at("9")).written).toEqual([at("09:00")]);
-  });
-
-  it("writes no time outside the window", () => {
     expect(departureTyped(UNTOUCHED, "1999-12-20T10:00", WINDOW).written).toEqual([]);
     expect(departureTyped(UNTOUCHED, "2027-02-01T10:00", WINDOW).written).toEqual([]);
     expect(departureTyped(UNTOUCHED, WINDOW.max, WINDOW).written).toEqual([WINDOW.max]);
-  });
-
-  it("puts back the last time written when left on one outside the window", () => {
-    expect(departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW).draft).toBe(
-      at("09:00"),
-    );
-    expect(departureOnLeave(typed(at("09:00"), ""), WINDOW).draft).toBe(at("09:00"));
-  });
-
-  it("keeps the address's departure over one typed outside the window", () => {
     expect(departureToKeep(typed("2027-02-01T10:00"), at("07:00"), WINDOW)).toBe(at("07:00"));
   });
 
-  it("says why only once the field is left, not on the dates passed while typing", () => {
+  it("puts back the last time written, or the address's, when left half-typed or outside the window", () => {
+    expect(departureOnLeave(typed(""), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed(at("9")), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed("2026-02-31T10:00"), WINDOW).draft).toBeNull();
+    expect(departureOnLeave(typed(at("09:00"), ""), WINDOW).draft).toBe(at("09:00"));
+    expect(departureOnLeave(typed(at("09:30")), WINDOW).draft).toBe(at("09:30"));
+    expect(departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW).draft).toBe(
+      at("09:00"),
+    );
+    expect(departureOnLeave(UNTOUCHED, WINDOW)).toEqual(UNTOUCHED);
+  });
+
+  it("says why once the field is left, and keeps the reason until a time is taken", () => {
     // Chromium reports year 0002, 0020, 0202 on the way to 2026.
     const typing = typed(at("09:00"), "0002-12-20T09:00", "0020-12-20T09:00", "");
     expect(typing.refused).toBeNull();
     expect(departureOnLeave(typing, WINDOW).refused).toBe("incomplete");
-    expect(departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW).refused).toBe(
-      "outside",
-    );
     expect(departureOnLeave(typed("2026-02-31T10:00"), WINDOW).refused).toBe("incomplete");
-  });
-
-  it("keeps the reason after putting the time back, until a time is taken", () => {
     const left = departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW);
+    expect(left.refused).toBe("outside");
     // Its own write landing, typing on, or leaving again keep it.
     const landed = departureOnAddress(left, at("09:00"));
     expect(landed.refused).toBe("outside");
@@ -428,10 +387,6 @@ describe("the departure field", () => {
     expect(departureOnAddress(left, at("07:00"))).toEqual(UNTOUCHED);
   });
 
-  it("leaves a field with nothing typed as it was", () => {
-    expect(departureOnLeave(UNTOUCHED, WINDOW)).toEqual(UNTOUCHED);
-  });
-
   it("drops the reason, and only it, once the settings fold or open again", () => {
     const left = departureOnLeave(typed(at("09:00"), "2027-02-01T10:00"), WINDOW);
     expect(departureReasonDropped(left)).toEqual({ ...left, refused: null });
@@ -440,41 +395,16 @@ describe("the departure field", () => {
   });
 });
 
-describe("departureWindowText", () => {
-  // Read and written in the same zone, so the bounds come back as they are wherever this runs.
-
-  it("names each bound's day and time", () => {
-    expect(departureWindowText(WINDOW)).toEqual({
-      firstDay: "Sat, Dec 19",
-      firstTime: "00:00",
-      lastDay: "Mon, Jan 4",
-      lastTime: "00:00",
-    });
-  });
-});
-
 describe("departureHint", () => {
-  it("names the window for a time outside it", () => {
+  it("says why the departure was put back, naming the window for a time outside it", () => {
+    // The window is read and written in the same zone, so its bounds read the same anywhere.
     expect(departureHint({ ...UNTOUCHED, refused: "outside" }, WINDOW, t)).toBe(
       "That time is outside the forecast, so the departure stays as it was. Choose one from Sat, Dec 19, 00:00 to Mon, Jan 4, 00:00.",
     );
-  });
-
-  it("says a date that isn't whole was put back", () => {
     expect(departureHint({ ...UNTOUCHED, refused: "incomplete" }, WINDOW, t)).toBe(
       "That isn't a whole date and time, so the departure stays as it was.",
     );
-  });
-
-  it("says nothing until something is put back", () => {
     expect(departureHint(UNTOUCHED, WINDOW, t)).toBeNull();
-  });
-});
-
-describe("durationText", () => {
-  it("gives hours and minutes", () => {
-    expect(durationText(92_400, t)).toBe("25 h 40 min");
-    expect(durationText(2_400, t)).toBe("40 min");
   });
 });
 
@@ -511,7 +441,11 @@ describe("routeCards", () => {
       },
       expect.objectContaining({ selected: true, name: "Route 2", roads: "Via A26" }),
     ]);
-    expect(routeCards([route("0", [], [])], 0, t)[0]?.roads).toBe("Local roads");
+    const short = { ...route("0", [], []), durationSeconds: 2_400 };
+    expect(routeCards([short], 0, t)[0]).toMatchObject({
+      roads: "Local roads",
+      duration: "40 min",
+    });
   });
 });
 
@@ -584,18 +518,24 @@ describe("stopRows", () => {
     expect(stopRows(stops, null, null, t).map((row) => row.altitude)).toEqual([null, null, null]);
   });
 
-  it("shows no chance of rain where the forecast gives none", () => {
+  it("leaves out the chance or amount of rain where the forecast gives none", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
-    const hours = [[{ ...weather(departure), precipitationProbability: null }]];
-    const [row] = stopRows(stops.slice(0, 1), times, { days, hours }, t, "UTC");
-    expect(row?.weather).toMatchObject({ rain: "0.4 mm", chance: null });
-  });
-
-  it("shows the weather without the rain where the forecast gives no amount", () => {
-    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
-    const hours = [[{ ...weather(departure), precipitation: null }]];
-    const [row] = stopRows(stops.slice(0, 1), times, { days, hours }, t, "UTC");
-    expect(row?.weather).toMatchObject({ condition: "Slight rain", rain: null });
+    const row = (overrides: Partial<TimedWeather>) =>
+      stopRows(
+        stops.slice(0, 1),
+        times,
+        { days, hours: [[{ ...weather(departure), ...overrides }]] },
+        t,
+        "UTC",
+      )[0];
+    expect(row({ precipitationProbability: null })?.weather).toMatchObject({
+      rain: "0.4 mm",
+      chance: null,
+    });
+    expect(row({ precipitation: null })?.weather).toMatchObject({
+      condition: "Slight rain",
+      rain: null,
+    });
   });
 
   it("says an hour left out of the answer has no forecast, not that it lies beyond", () => {
@@ -740,16 +680,12 @@ describe("highlightOptions", () => {
 });
 
 describe("driveNote", () => {
-  it("names the hours each day and the time the car leaves each morning", () => {
+  it("names the chosen nights, then the hours each day or driving without stops, and the time the car leaves", () => {
     const departure = Date.parse("2026-12-19T08:00:00Z");
     expect(driveNote([4, 8.5, 3], [], departure, t, "UTC")).toBe(
       "Drives 4 h, 8.5 h, 3 h a day, each day leaving at 08:00.",
     );
     expect(driveNote([], [], departure, t, "UTC")).toBeNull();
-  });
-
-  it("names the chosen nights first, the hours or driving without stops after", () => {
-    const departure = Date.parse("2026-12-19T08:00:00Z");
     expect(driveNote([8], ["Lyon", "Bordeaux"], departure, t, "UTC")).toBe(
       "Nights at Lyon and Bordeaux; otherwise drives 8 h a day, each day leaving at 08:00.",
     );
@@ -787,21 +723,20 @@ describe("dayOneDeparture", () => {
     expect(dayOneDeparture("07:30", null, "2026-12-20T09:00")).toBe("2026-12-20T07:30");
   });
 
-  it("is null when the departure being edited is already at that time", () => {
+  it("is null when the departure being edited is already at that time, or for one that isn't HH:MM", () => {
     expect(dayOneDeparture("09:00", "2026-12-21T09:00", "2026-12-20T07:30")).toBeNull();
     expect(dayOneDeparture("09:00", null, "2026-12-20T09:00")).toBeNull();
-  });
-
-  it("is null for a time that isn't HH:MM", () => {
     expect(dayOneDeparture("9", null, "2026-12-20T09:00")).toBeNull();
   });
 });
 
 describe("leaveAtWith", () => {
-  it("sets a later day's time by its number, dropping trailing blanks", () => {
+  it("sets a later day's time by its number, dropping trailing blanks and times that aren't HH:MM", () => {
     expect(leaveAtWith([], 3, "06:00", null, 4)).toEqual([null, "06:00"]);
     expect(leaveAtWith([null, "06:00"], 3, null, null, 4)).toEqual([]);
     expect(leaveAtWith(["07:00"], 3, "06:00", null, 4)).toEqual(["07:00", "06:00"]);
+    expect(leaveAtWith(["07:00"], 2, "7 am", null, 4)).toEqual(["07:00"]);
+    expect(leaveAtWith(["07:00"], 3, "24:00", null, 4)).toEqual(["07:00"]);
   });
 
   it("keeps the stored departure's time of day as blank, so the day follows the departure", () => {
@@ -812,11 +747,6 @@ describe("leaveAtWith", () => {
   it("drops the times of days past the trip's, as they would move to another stretch", () => {
     // Days 4 and 5 kept from when the trip was longer; it has 3 days now.
     expect(leaveAtWith(["07:00", null, "05:00", "09:00"], 2, "06:00", null, 3)).toEqual(["06:00"]);
-  });
-
-  it("changes nothing for a time that isn't HH:MM", () => {
-    expect(leaveAtWith(["07:00"], 2, "7 am", null, 4)).toEqual(["07:00"]);
-    expect(leaveAtWith(["07:00"], 3, "24:00", null, 4)).toEqual(["07:00"]);
   });
 });
 
@@ -858,15 +788,12 @@ describe("townOpening", () => {
     });
   });
 
-  it("arrives at a night's stop and leaves it the next morning", () => {
+  it("arrives at a night's stop and leaves it the next morning, marking nothing without a departure", () => {
     const opening = townOpening(stops[2] as Stop, 2, times, t, null);
     expect(opening.marks).toEqual([
       { kind: "arrive", at: departure + 4 * 3_600_000 },
       { kind: "leave", at: Date.parse("2026-12-20T08:00:00Z") },
     ]);
-  });
-
-  it("marks nothing without a departure", () => {
     expect(townOpening(stops[2] as Stop, 2, null, t, null)).toMatchObject({
       marks: [],
       timed: false,

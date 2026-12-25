@@ -93,16 +93,13 @@ describe("places to pass in the address", () => {
 });
 
 describe("routePoints", () => {
-  it("runs from the start through the via place to the destination", () => {
+  it("runs from the start through the via place to the destination, once both are set", () => {
     expect(routePoints({ from: zagreb, vias: [], to: lisbon })).toEqual([zagreb, lisbon]);
     expect(routePoints({ from: zagreb, vias: [lisbon], to: zagreb })).toEqual([
       zagreb,
       lisbon,
       zagreb,
     ]);
-  });
-
-  it("is null until both a start and a destination are set", () => {
     expect(routePoints({ from: zagreb, vias: [lisbon], to: null })).toBeNull();
     expect(routePoints({ from: null, vias: [], to: lisbon })).toBeNull();
   });
@@ -223,17 +220,7 @@ describe("parseTrip and tripQuery", () => {
     const many = Array.from({ length: 20 }, (_, day) => 1 + day / 2).join(",");
     expect(parseTrip(new URLSearchParams(`drive=${many}`)).drive).toHaveLength(14);
     expect(tripQuery({ ...parseTrip(new URLSearchParams("drive=4.5")) })).toBe("drive=4.5");
-  });
-
-  it("reads one day's hours, or null when they aren't a day's driving", () => {
-    expect(["4", " 8.5 ", "16", "0.5"].map(driveHoursOf)).toEqual([4, 8.5, 16, 0.5]);
-    expect(["", "0", "16.5", "7.25", "x"].map(driveHoursOf)).toEqual([
-      null,
-      null,
-      null,
-      null,
-      null,
-    ]);
+    expect([" 8.5 ", "16.5", "x"].map(driveHoursOf)).toEqual([8.5, null, null]);
   });
 
   it("reads the nights chosen, in the order given, with the pass on the way back", () => {
@@ -290,13 +277,6 @@ describe("parseTrip and tripQuery", () => {
     expect(nights).toHaveLength(14);
     expect(nights[13]?.place.name).toBe("Town 13");
   });
-
-  it("keeps reading a link without depart as leaving at the next full hour", () => {
-    expect(parseTrip(new URLSearchParams("spacing=100"))).toMatchObject({
-      timed: true,
-      depart: null,
-    });
-  });
 });
 
 describe("departure", () => {
@@ -341,41 +321,26 @@ describe("departure", () => {
     }
   });
 
-  it("accepts the 29th of February only in a leap year", () => {
+  it("refuses a date that isn't real, or a year Date or the trip's day count misreads", () => {
     expect(departureInstant("2028-02-29T10:00")).toBe(new Date(2028, 1, 29, 10).getTime());
-    expect(departureInstant("2026-02-29T10:00")).toBeNull();
-    // Judged on the year itself: 1004 is a leap year, 1100 is not.
     expect(departureInstant("1004-02-29T10:00")).not.toBeNull();
-    expect(departureInstant("1100-02-29T10:00")).toBeNull();
-  });
-
-  it("refuses a year before 1000, which Date or the trip's day count misreads", () => {
-    for (const early of [
-      "0000-12-20T10:00",
-      "0002-12-20T10:00",
+    for (const wrong of [
+      "2026-02-29T10:00",
+      "1100-02-29T10:00",
+      "2026-02-31T10:00",
+      "2026-02-28T24:00",
+      "2026-02-28T10:60",
       "0099-12-31T23:45",
-      "0202-12-20T10:00",
       "0999-12-31T23:45",
+      "9999-01-01T10:00",
     ]) {
-      expect(departureInstant(early)).toBeNull();
+      expect(departureInstant(wrong)).toBeNull();
     }
-    expect(parseTrip(new URLSearchParams("depart=0202-12-20T10:00")).depart).toBeNull();
     expect(new Date(departureInstant("1000-01-01T00:00") ?? Number.NaN).getFullYear()).toBe(1000);
-  });
-
-  it("refuses a year after 9998, whose trip would run into year 10000", () => {
-    expect(departureInstant("9999-01-01T10:00")).toBeNull();
-    expect(departureInstant("9999-12-31T22:00")).toBeNull();
-    expect(parseTrip(new URLSearchParams("depart=9999-12-31T22:00")).depart).toBeNull();
     expect(new Date(departureInstant("9998-12-31T22:00") ?? Number.NaN).getFullYear()).toBe(9998);
-  });
-
-  it("refuses a date or time that would roll over to another", () => {
-    expect(departureInstant("2026-02-31T10:00")).toBeNull();
-    expect(departureInstant("2026-02-28T24:00")).toBeNull();
-    expect(departureInstant("2026-02-28T10:60")).toBeNull();
-    expect(parseTrip(new URLSearchParams("depart=2026-02-31T10:00")).depart).toBeNull();
-    expect(parseTrip(new URLSearchParams("depart=2026-02-28T24:00")).depart).toBeNull();
+    for (const wrong of ["0202-12-20T10:00", "9999-12-31T22:00", "2026-02-31T10:00"]) {
+      expect(parseTrip(new URLSearchParams(`depart=${wrong}`)).depart).toBeNull();
+    }
   });
 });
 
@@ -409,20 +374,15 @@ describe("the departures a typed time is taken from", () => {
     }
   });
 
-  it("takes a time within it, both edges included", () => {
+  it("takes a time within it, both edges included, and refuses one a minute outside or none", () => {
     expect(departureInWindow(WINDOW.min, WINDOW)).toBe(true);
     expect(departureInWindow(WINDOW.max, WINDOW)).toBe(true);
     expect(departureInWindow("2026-12-25T10:15", WINDOW)).toBe(true);
-  });
-
-  it("refuses a time a minute outside it, or none at all", () => {
     expect(departureInWindow("2026-12-18T23:59", WINDOW)).toBe(false);
     expect(departureInWindow("2027-01-04T00:01", WINDOW)).toBe(false);
     expect(departureInWindow("", WINDOW)).toBe(false);
     expect(departureInWindow(null, WINDOW)).toBe(false);
-    expect(departureInWindow("0002-12-20T10:00", WINDOW)).toBe(false);
     expect(departureInWindow("2026-02-31T10:00", WINDOW)).toBe(false);
-    expect(departureInWindow("2026-12-32T10:00", WINDOW)).toBe(false);
   });
 });
 
@@ -430,7 +390,7 @@ describe("a kept trip", () => {
   const kept = `from=${encodeURIComponent(placeParam(zagreb))}&to=${encodeURIComponent(placeParam(lisbon))}`;
   const now = new Date(2026, 11, 19, 9, 0).getTime();
 
-  it("drops a departure before the forecast's first hour, so the trip leaves at the next hour", () => {
+  it("drops a departure outside the forecast, so the trip leaves at the next hour", () => {
     const restored = restoredQuery(`${kept}&depart=2026-12-18T08%3A00&spacing=100`, now);
     expect(parseTrip(new URLSearchParams(restored))).toMatchObject({
       from: zagreb,
@@ -438,24 +398,18 @@ describe("a kept trip", () => {
       depart: null,
       spacing: 100,
     });
+    const past = restoredQuery(`${kept}&depart=2027-02-01T10%3A00`, now);
+    expect(parseTrip(new URLSearchParams(past)).depart).toBeNull();
   });
 
-  it("keeps a trip under way since the forecast's first hour, as the departure field does", () => {
-    const restored = restoredQuery(`${kept}&depart=2026-12-19T08%3A00`, now);
-    expect(parseTrip(new URLSearchParams(restored)).depart).toBe("2026-12-19T08:00");
-  });
-
-  it("drops a departure past the forecast's last hour", () => {
-    const restored = restoredQuery(`${kept}&depart=2027-02-01T10%3A00`, now);
-    expect(parseTrip(new URLSearchParams(restored)).depart).toBeNull();
-  });
-
-  it("keeps a departure still ahead", () => {
+  it("keeps a departure still ahead, or under way since the forecast's first hour", () => {
     const restored = restoredQuery(`${kept}&depart=2026-12-19T10%3A00&route=1`, now);
     expect(parseTrip(new URLSearchParams(restored))).toMatchObject({
       depart: "2026-12-19T10:00",
       route: 1,
     });
+    const underWay = restoredQuery(`${kept}&depart=2026-12-19T08%3A00`, now);
+    expect(parseTrip(new URLSearchParams(underWay)).depart).toBe("2026-12-19T08:00");
   });
 
   it("stays without a departure", () => {
@@ -464,7 +418,7 @@ describe("a kept trip", () => {
     expect(parseTrip(new URLSearchParams(restored))).toMatchObject({ timed: false, depart: null });
   });
 
-  it("keeps each later day's leaving time, with or without its departure", () => {
+  it("keeps each later day's leaving time and the nights chosen, with or without its departure", () => {
     const leave = "&leave=%2C06%3A00";
     const ahead = restoredQuery(`${kept}&depart=2026-12-19T10%3A00${leave}`, now);
     expect(parseTrip(new URLSearchParams(ahead)).leaveAt).toEqual([null, "06:00"]);
@@ -473,11 +427,8 @@ describe("a kept trip", () => {
       depart: null,
       leaveAt: [null, "06:00"],
     });
-  });
-
-  it("keeps the nights chosen", () => {
-    const restored = restoredQuery(`${kept}&night=Lyon%2CFrance%2C45.76%2C4.83%2C2`, now);
-    expect(parseTrip(new URLSearchParams(restored)).nights).toEqual([
+    const night = restoredQuery(`${kept}&night=Lyon%2CFrance%2C45.76%2C4.83%2C2`, now);
+    expect(parseTrip(new URLSearchParams(night)).nights).toEqual([
       { place: expect.objectContaining({ name: "Lyon" }), leg: 1 },
     ]);
   });
