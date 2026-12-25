@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listStamp } from "@/cities/working-trip";
+import { memoryStorage } from "@/shared/storage.fixture";
 import { keptQueryOf } from "@/trip/draft-sync.helpers";
 import { keepTieFor, loadTie, retie, saveTie, tieHolds, tieTo } from "@/trip/route-list-tie";
 import { holdUnsearched, type TripStorage } from "@/trip/trip-storage";
@@ -9,16 +10,6 @@ const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, l
 const list = { id: "l", name: "Trip", cities: [lisbon], start: "2026-12-21" };
 const ends = "from=Zagreb%2CCroatia%2C45.81%2C15.97&to=Lisbon%2CPortugal%2C38.71%2C-9.13";
 const throughOslo = `${ends.split("&")[0]}&via=Oslo%2CNorway%2C59.91%2C10.75&${ends.split("&")[1]}`;
-
-function memoryStorage(): TripStorage & { items: Map<string, string> } {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => items.set(key, value),
-    removeItem: (key) => items.delete(key),
-  };
-}
 
 afterEach(() => {
   vi.restoreAllMocks();

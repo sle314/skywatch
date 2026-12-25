@@ -16,9 +16,10 @@ import {
   timeAxis,
 } from "@/trip/route-graph.helpers";
 import type { Stop } from "@/trip/stops";
-import { everyStopBetween } from "@/trip/stops.fixture";
+import { everyStopBetween, hourlyStops } from "@/trip/stops.fixture";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { rainText } from "@/weather/describe";
+import { hourWeather } from "@/weather/hour-weather.fixture";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -31,34 +32,6 @@ const DEPARTURE = Date.UTC(2026, 11, 19, 8);
 
 beforeEach(() => vi.stubEnv("TZ", ZONE));
 afterEach(() => vi.unstubAllEnvs());
-
-/** A stop every hour of driving, `count` in all. */
-function hourlyStops(count: number): Stop[] {
-  const kind = (index: number): Stop["kind"] =>
-    index === 0 ? "start" : index === count - 1 ? "end" : "town";
-  return Array.from({ length: count }, (_, index) => ({
-    id: `s${index}`,
-    kind: kind(index),
-    name: index === 0 ? "Zagreb" : index === count - 1 ? "Lisbon" : `Town ${index}`,
-    countryCode: "HR",
-    latitude: 0,
-    longitude: 0,
-    km: index * 100,
-    seconds: index * HOUR,
-    altitude: null,
-  }));
-}
-
-const weather = (time: number, overrides: Partial<TimedWeather> = {}): TimedWeather => ({
-  time,
-  temperature: 10,
-  code: 0,
-  precipitation: 0,
-  precipitationProbability: 5,
-  windSpeed: 10,
-  windGusts: null,
-  ...overrides,
-});
 
 const point = (overrides: Partial<GraphPoint>): GraphPoint => ({
   index: 0,
@@ -86,7 +59,7 @@ function trip(
   const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
   const hours = times.arrivals.map((arrival, index) => {
     const overrides = at(index);
-    return overrides ? [weather(nearestHour(arrival), overrides)] : [];
+    return overrides ? [hourWeather(nearestHour(arrival), overrides)] : [];
   });
   return { timeline, times, forecast: { days, hours } };
 }
@@ -415,7 +388,7 @@ describe("a chosen night's own stop", () => {
       );
       const timeline = dayTimeline(stops, night);
       const times = stopTimes(timeline, DEPARTURE);
-      const hours = times.arrivals.map((arrival) => [weather(nearestHour(arrival))]);
+      const hours = times.arrivals.map((arrival) => [hourWeather(nearestHour(arrival))]);
       const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
       const graph = routeGraph(stops, timeline, times, { days, hours }, t, ZONE);
       return [graph?.towns.map((town) => town.name), graph?.nightLabels.map((label) => label.name)];
@@ -445,7 +418,7 @@ describe("routeGraphNow", () => {
     days,
     hours: Array.from({ length: count }, (_, index) => {
       const overrides = at(index);
-      return overrides ? [weather(NOW, overrides)] : [];
+      return overrides ? [hourWeather(NOW, overrides)] : [];
     }),
   });
 

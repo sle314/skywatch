@@ -3,36 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import { dayStrips, missingStrips, STRIP, stripSummary } from "@/trip/day-strip.helpers";
 import type { GraphPoint } from "@/trip/route-graph.helpers";
-import type { Stop } from "@/trip/stops";
+import { hourlyStops } from "@/trip/stops.fixture";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import type { Highlight } from "@/weather/highlights";
+import { hourWeather } from "@/weather/hour-weather.fixture";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
-const HOUR = 3600;
 // Sat 19 Dec 2026, 08:00 UTC.
 const DEPARTURE = Date.UTC(2026, 11, 19, 8);
 
 beforeEach(() => vi.stubEnv("TZ", "UTC"));
 afterEach(() => vi.unstubAllEnvs());
-
-/** A stop every hour of driving, `count` in all. */
-function hourlyStops(count: number): Stop[] {
-  const kind = (index: number): Stop["kind"] =>
-    index === 0 ? "start" : index === count - 1 ? "end" : "town";
-  return Array.from({ length: count }, (_, index) => ({
-    id: `s${index}`,
-    kind: kind(index),
-    name: index === 0 ? "Zagreb" : index === count - 1 ? "Lisbon" : `Town ${index}`,
-    countryCode: "HR",
-    latitude: 0,
-    longitude: 0,
-    km: index * 100,
-    seconds: index * HOUR,
-    altitude: null,
-  }));
-}
 
 /** Seven stops, 3 h a day: day 1 is stops 0–3, day 2 opens at the night's stop 3 and ends at 6.
  * `at(index)` gives a stop's weather on arrival, null for none; `leaving(index)` the night's
@@ -46,16 +29,8 @@ function strips(
   const timeline = dayTimeline(stops, [3]);
   const times = stopTimes(timeline, DEPARTURE);
   const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
-  const hour = (instant: number, overrides: Partial<TimedWeather>): TimedWeather => ({
-    time: nearestHour(instant),
-    temperature: 10,
-    code: 0,
-    precipitation: 0,
-    precipitationProbability: 5,
-    windSpeed: 10,
-    windGusts: null,
-    ...overrides,
-  });
+  const hour = (instant: number, overrides: Partial<TimedWeather>) =>
+    hourWeather(nearestHour(instant), overrides);
   const hours = times.arrivals.map((arrival, index) => {
     const onArrival = at(index);
     const leaves = times.leaves[index];

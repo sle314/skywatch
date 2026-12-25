@@ -1,7 +1,7 @@
 import { EARTH_RADIUS_KM, radians } from "@/routing/geometry";
 import { townsNear } from "@/routing/town-size";
 import type { RoutePoint, Town } from "@/routing/types";
-import { townRadiusKm } from "@/trip/stops";
+import { type Stop, townRadiusKm } from "@/trip/stops";
 import type { City } from "@/weather/types";
 
 export const countries = [
@@ -70,3 +70,20 @@ export const lookup = (samples: RoutePoint[], towns: Town[], spacingKm: number):
  * an hour a day. */
 export const everyStopBetween = (stops: unknown[]) =>
   stops.slice(1, -1).map((_, index) => index + 1);
+
+/** A stop every hour of driving from Zagreb to Lisbon, `count` in all. */
+export function hourlyStops(count: number): Stop[] {
+  const kind = (index: number): Stop["kind"] =>
+    index === 0 ? "start" : index === count - 1 ? "end" : "town";
+  return Array.from({ length: count }, (_, index) => ({
+    id: `s${index}`,
+    kind: kind(index),
+    name: index === 0 ? "Zagreb" : index === count - 1 ? "Lisbon" : `Town ${index}`,
+    countryCode: "HR",
+    latitude: 0,
+    longitude: 0,
+    km: index * 100,
+    seconds: index * 3600,
+    altitude: null,
+  }));
+}

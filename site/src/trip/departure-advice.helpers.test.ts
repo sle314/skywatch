@@ -10,6 +10,7 @@ import {
   stopWeights,
 } from "@/trip/departure-advice.helpers";
 import { dayTimeline, type TimelineStop } from "@/trip/timeline";
+import { hourWeather } from "@/weather/hour-weather.fixture";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
@@ -19,17 +20,6 @@ const HOUR_MS = HOUR * 1000;
 
 beforeEach(() => vi.stubEnv("TZ", ZONE));
 afterEach(() => vi.unstubAllEnvs());
-
-const weather = (time: number, overrides: Partial<TimedWeather> = {}): TimedWeather => ({
-  time,
-  temperature: 10,
-  code: 0,
-  precipitation: 0,
-  precipitationProbability: 5,
-  windSpeed: 10,
-  windGusts: null,
-  ...overrides,
-});
 
 /** A stop every `everyHours` of driving over `hours`, driven without stopping. */
 function nonStop(hours: number, everyHours = 1): TimelineStop[] {
@@ -51,7 +41,7 @@ function forecast(
 ): TimedWeather[][] {
   const hours = Array.from({ length: (to - from) / HOUR_MS + 1 }, (_, index) => {
     const time = from + index * HOUR_MS;
-    return weather(time, at(time));
+    return hourWeather(time, at(time));
   });
   return Array.from({ length: stops }, () => hours);
 }
@@ -69,25 +59,29 @@ const TRIP_HOURS = 25 + 40 / 60;
 
 describe("hourHazard", () => {
   it("weighs rain by its chance, and by its amount alone when the chance is unknown", () => {
-    expect(hourHazard(weather(0, { precipitation: 2.4, precipitationProbability: 50 }))).toBe(1.2);
-    expect(hourHazard(weather(0, { precipitation: 2.4, precipitationProbability: null }))).toBe(
+    expect(hourHazard(hourWeather(0, { precipitation: 2.4, precipitationProbability: 50 }))).toBe(
+      1.2,
+    );
+    expect(hourHazard(hourWeather(0, { precipitation: 2.4, precipitationProbability: null }))).toBe(
       2.4,
     );
     // Past 8 mm an hour counts as 8.
-    expect(hourHazard(weather(0, { precipitation: 20, precipitationProbability: 100 }))).toBe(8);
-    expect(hourHazard(weather(0))).toBe(0);
+    expect(hourHazard(hourWeather(0, { precipitation: 20, precipitationProbability: 100 }))).toBe(
+      8,
+    );
+    expect(hourHazard(hourWeather(0))).toBe(0);
     // An unknown amount is never guessed.
-    expect(hourHazard(weather(0, { precipitation: null }))).toBeNull();
+    expect(hourHazard(hourWeather(0, { precipitation: null }))).toBeNull();
   });
 
   it("doubles snow and freezing rain, and adds storms, strong wind and fog", () => {
     const rain = { precipitation: 1, precipitationProbability: 100 };
-    expect(hourHazard(weather(0, { ...rain, code: 73 }))).toBe(2);
-    expect(hourHazard(weather(0, { ...rain, code: 66 }))).toBe(2);
-    expect(hourHazard(weather(0, { ...rain, code: 95 }))).toBe(3);
-    expect(hourHazard(weather(0, { ...rain, windSpeed: 60 }))).toBe(2);
-    expect(hourHazard(weather(0, { ...rain, windSpeed: 59 }))).toBe(1);
-    expect(hourHazard(weather(0, { code: 45 }))).toBe(0.5);
+    expect(hourHazard(hourWeather(0, { ...rain, code: 73 }))).toBe(2);
+    expect(hourHazard(hourWeather(0, { ...rain, code: 66 }))).toBe(2);
+    expect(hourHazard(hourWeather(0, { ...rain, code: 95 }))).toBe(3);
+    expect(hourHazard(hourWeather(0, { ...rain, windSpeed: 60 }))).toBe(2);
+    expect(hourHazard(hourWeather(0, { ...rain, windSpeed: 59 }))).toBe(1);
+    expect(hourHazard(hourWeather(0, { code: 45 }))).toBe(0.5);
   });
 });
 
@@ -101,11 +95,11 @@ describe("forecastEnd", () => {
   it("is the last hour every stop's answer holds", () => {
     expect(
       forecastEnd([
-        [weather(0), weather(HOUR_MS), weather(2 * HOUR_MS)],
-        [weather(0), weather(HOUR_MS)],
+        [hourWeather(0), hourWeather(HOUR_MS), hourWeather(2 * HOUR_MS)],
+        [hourWeather(0), hourWeather(HOUR_MS)],
       ]),
     ).toBe(HOUR_MS);
-    expect(forecastEnd([[weather(0)], []])).toBeNull();
+    expect(forecastEnd([[hourWeather(0)], []])).toBeNull();
   });
 });
 

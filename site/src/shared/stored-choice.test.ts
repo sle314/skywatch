@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { memoryStorage } from "@/shared/storage.fixture";
 import { createStoredChoice } from "@/shared/stored-choice";
 
 const KEY = "test-choice";
@@ -6,15 +7,6 @@ const CHOICES = ["off", "on"] as const;
 type Choice = (typeof CHOICES)[number];
 
 const parse = (text: string | null): Choice => (text === "on" ? "on" : "off");
-
-function memoryStorage() {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => void items.set(key, value),
-  };
-}
 
 type MemoryStorage = ReturnType<typeof memoryStorage>;
 

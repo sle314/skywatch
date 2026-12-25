@@ -3,9 +3,9 @@ import type { RouteDraftAnswer } from "@/accounts/route-draft";
 import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
 import { markSignInTab } from "@/accounts/sign-in-tab";
 import { createSignedInStore, type SignedInStore } from "@/accounts/signed-in-store";
+import { memoryStorage } from "@/shared/storage.fixture";
 import { createDraftSync, type DraftView, type RouteDraftActions } from "@/trip/draft-sync";
 import { keptForm } from "@/trip/draft-sync.helpers";
-import type { TripStorage } from "@/trip/trip-storage";
 
 // The real actions would load the sign-in library; every test hands in fakes.
 vi.mock("@/accounts/route-draft-actions", () => ({
@@ -22,20 +22,6 @@ const third = new URLSearchParams({ from: ZAGREB, drive: "6" }).toString();
 const A = "account-a";
 const B = "account-b";
 const IN_STEP_KEY = "weather-trip-account";
-
-function memoryStorage(): TripStorage & { items: Map<string, string> } {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
 
 /** A fake account: one draft per fingerprint, a new revision on every write, each write landing
  * only over the draft it is based on, as the store's. */

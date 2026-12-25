@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checked } from "@/cities/checked-list.fixture";
-import { type CityStorage, DuplicateListNameError, loadSavedCityLists } from "@/cities/city-lists";
+import { DuplicateListNameError, loadSavedCityLists } from "@/cities/city-lists";
 import { dropHeld, heldLists, holdList } from "@/cities/held-lists";
+import { memoryStorage } from "@/shared/storage.fixture";
 
 const KEY = "weather-saved-city-lists-held";
 const lisbon = {
@@ -13,14 +14,6 @@ const lisbon = {
 };
 const trip = checked({ id: "trip", name: "Trip", cities: [lisbon] });
 const other = checked({ id: "other", name: "Other", cities: [lisbon] });
-
-function memoryStorage(): CityStorage {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => items.set(key, value),
-  };
-}
 
 afterEach(() => {
   vi.restoreAllMocks();

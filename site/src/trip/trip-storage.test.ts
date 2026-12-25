@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { memoryStorage, refusingStorage } from "@/shared/storage.fixture";
 import {
   clearTrip,
   holdUnsearched,
@@ -14,7 +15,6 @@ import {
   saveTrip,
   shownTrip,
   stillRestoring,
-  type TripStorage,
   type TripStores,
 } from "@/trip/trip-storage";
 import { parseTrip } from "@/trip/trip-url";
@@ -23,28 +23,7 @@ const query =
   "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
 const night = "night=Lyon%2CFrance%2C45.76%2C4.83";
 
-function memoryStorage(): TripStorage {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => void items.set(key, value),
-    removeItem: (key) => void items.delete(key),
-  };
-}
-
 const stores = (): TripStores => ({ tab: memoryStorage(), browser: memoryStorage() });
-
-const refusing: TripStorage = {
-  getItem: () => {
-    throw new DOMException("The operation is insecure.", "SecurityError");
-  },
-  setItem: () => {
-    throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-  },
-  removeItem: () => {
-    throw new DOMException("The operation is insecure.", "SecurityError");
-  },
-};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -74,11 +53,11 @@ describe("the kept trip", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(loadTrip(null)).toBeNull();
     expect(() => saveTrip({ tab: null, browser: null }, query)).not.toThrow();
-    expect(loadTrip(refusing)).toBeNull();
+    expect(loadTrip(refusingStorage)).toBeNull();
     const browser = memoryStorage();
-    expect(() => saveTrip({ tab: refusing, browser }, query)).not.toThrow();
+    expect(() => saveTrip({ tab: refusingStorage, browser }, query)).not.toThrow();
     expect(loadTrip(browser)).toBe(query);
-    expect(() => clearTrip({ tab: refusing, browser: refusing })).not.toThrow();
+    expect(() => clearTrip({ tab: refusingStorage, browser: refusingStorage })).not.toThrow();
     expect(warn).toHaveBeenCalledWith("trip_save_failed", {
       error: "The quota has been exceeded.",
     });
@@ -295,8 +274,8 @@ describe("the places picked but not searched", () => {
   it("are only lost when the browser refuses storage", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(loadPicked(null)).toBeNull();
-    expect(loadPicked(refusing)).toBeNull();
-    expect(() => savePicked(refusing, { shown: "", draft: query })).not.toThrow();
+    expect(loadPicked(refusingStorage)).toBeNull();
+    expect(() => savePicked(refusingStorage, { shown: "", draft: query })).not.toThrow();
     expect(warn).toHaveBeenCalledWith("trip_places_save_failed", {
       error: "The quota has been exceeded.",
     });

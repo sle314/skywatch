@@ -1,18 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCitiesStore } from "@/cities/cities-store";
 import type { CityStorage } from "@/cities/city-lists";
+import { memoryStorage } from "@/shared/storage.fixture";
 
 const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };
 const oslo = { id: "b", name: "Oslo", country: "Norway", latitude: 59.9, longitude: 10.7, day: 2 };
-
-function memoryStorage(): CityStorage & { items: Map<string, string> } {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => void items.set(key, value),
-  };
-}
 
 const refusing: CityStorage = {
   getItem: () => null,

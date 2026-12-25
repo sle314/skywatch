@@ -1,16 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { memoryStorage } from "@/shared/storage.fixture";
 import { createHighlightsStore } from "@/weather/highlights-store";
 
 const KEY = "weather-highlights";
-
-function memoryStorage() {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => void items.set(key, value),
-  };
-}
 
 afterEach(() => {
   vi.restoreAllMocks();

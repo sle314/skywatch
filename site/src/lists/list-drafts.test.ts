@@ -1,38 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  type DraftStorage,
-  draftIds,
-  dropDraftHere,
-  keepDraft,
-  keptDraft,
-} from "@/lists/list-drafts";
+import { draftIds, dropDraftHere, keepDraft, keptDraft } from "@/lists/list-drafts";
+import { memoryStorage, refusingStorage } from "@/shared/storage.fixture";
 
 const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };
 const base = { name: "Trip", cities: [lisbon] };
 const draft = { name: "Holiday", cities: [lisbon], start: "2026-12-21" };
 const browser = { place: "browser", account: null } as const;
 const account = { place: "account", account: "fingerprint" } as const;
-
-function memoryStorage(): DraftStorage {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => void items.set(key, value),
-    removeItem: (key) => void items.delete(key),
-  };
-}
-
-const refusing: DraftStorage = {
-  getItem: () => {
-    throw new DOMException("The operation is insecure.", "SecurityError");
-  },
-  setItem: () => {
-    throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-  },
-  removeItem: () => {
-    throw new DOMException("The operation is insecure.", "SecurityError");
-  },
-};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -97,8 +71,8 @@ describe("list drafts", () => {
   it("are only lost when the browser refuses storage", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(keptDraft(null, "a", browser)).toBeNull();
-    expect(keptDraft(refusing, "a", browser)).toBeNull();
-    expect(() => keepDraft(refusing, "a", { where: browser, base, draft })).not.toThrow();
+    expect(keptDraft(refusingStorage, "a", browser)).toBeNull();
+    expect(() => keepDraft(refusingStorage, "a", { where: browser, base, draft })).not.toThrow();
     expect(warn).toHaveBeenCalledWith("list_drafts_load_failed", {
       error: "The operation is insecure.",
     });
