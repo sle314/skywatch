@@ -2,6 +2,7 @@ import type { HourMark } from "@/forecast/city-view.helpers";
 import { DEFAULT_DAYS } from "@/forecast/forecast-workspace.helpers";
 import type { Translate } from "@/i18n";
 import { clockTime, instantDay } from "@/i18n/format";
+import { DAY_MS, HOUR_MS } from "@/shared/clock";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 import type { City, DayForecast, PlaceForecast } from "@/weather/types";
 
@@ -57,8 +58,6 @@ export type TownDialogText = Translate<
 >;
 
 const NO_FORECAST: PlaceForecast = { utcOffsetSeconds: null, timeZone: null, days: [] };
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 /** Where a trip's instant lands in the forecast: on an hour of one of its days, before its
  * first day or after its last hour, or nowhere when its offset is not known or its hour is

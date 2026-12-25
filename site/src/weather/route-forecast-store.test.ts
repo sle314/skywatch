@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HOUR_MS } from "@/shared/clock";
 import { FAILED, type Fetched, fetchRouteForecast } from "@/weather/open-meteo";
-import { allForecastDays, HOUR_MS, type Span } from "@/weather/open-meteo.helpers";
+import { allForecastDays, type Span } from "@/weather/open-meteo.helpers";
 import { loadRouteForecast, PLACE_DAYS_KEPT } from "@/weather/route-forecast-store";
 import { FRESH_MS } from "@/weather/shared-request";
 import type { City, TimedWeather } from "@/weather/types";

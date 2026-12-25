@@ -1,4 +1,5 @@
 import { laterDate } from "@/i18n/format";
+import { HOUR_MS } from "@/shared/clock";
 import type { Stop } from "@/trip/stops";
 import { departureInstant, wallTime } from "@/trip/trip-url";
 
@@ -19,8 +20,6 @@ export interface FerrySpan {
   fromSeconds: number;
   toSeconds: number;
 }
-
-const HOUR_MS = 3_600_000;
 
 /** How far past a day's hours it may run: to the destination rather than a night short of it,
  * and before it counts as a long day. */

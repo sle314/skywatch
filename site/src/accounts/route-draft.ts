@@ -1,4 +1,5 @@
 import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
+import { HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
 
 /** Why a route draft action refused: an address that isn't one, one past `MAX_ROUTE_ADDRESS`,
@@ -17,7 +18,7 @@ export type RouteDraftAnswer =
 
 /** Calls one account may make per window, counted per server instance and apart from the lists',
  * so a long planning session never stops lists saving. */
-export const ROUTE_DRAFT_LIMITS = { reads: 300, writes: 600, windowMs: 60 * 60 * 1000 };
+export const ROUTE_DRAFT_LIMITS = { reads: 300, writes: 600, windowMs: HOUR_MS };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -1,3 +1,4 @@
+import { DAY_MS, HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
 import type { City, HourForecast, PlaceForecast, TimedWeather } from "@/weather/types";
 
@@ -174,9 +175,6 @@ const ROUTE_HOURLY = [
   "wind_speed_10m",
   "wind_gusts_10m",
 ] as const;
-
-export const HOUR_MS = 3_600_000;
-export const DAY_MS = 24 * HOUR_MS;
 
 /** A stretch of time, from one instant to another, in epoch milliseconds. */
 export interface Span {

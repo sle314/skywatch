@@ -1,6 +1,6 @@
 import { localDay } from "@/i18n/format";
 import { MAX_ROUTE_POINTS } from "@/routing/api.helpers";
-import { nextHourStart } from "@/shared/clock";
+import { HOUR_MS, nextHourStart } from "@/shared/clock";
 import { firstForecastHour, lastForecastHour } from "@/weather/open-meteo.helpers";
 import type { City } from "@/weather/types";
 
@@ -248,7 +248,7 @@ export function nextFullHour(now: Date): string {
   let hour = nextHourStart(now);
   let text = wallTime(new Date(hour));
   while ((departureInstant(text) ?? hour) <= now.getTime()) {
-    hour += 3_600_000;
+    hour += HOUR_MS;
     text = wallTime(new Date(hour));
   }
   return text;

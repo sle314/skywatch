@@ -4,6 +4,7 @@ import { MAX_DAY } from "@/cities/list-validation";
 import { placesStamp } from "@/cities/working-trip";
 import { countryName, instantDate, laterDate, localDay } from "@/i18n/format";
 import { haversineKm } from "@/routing/geometry";
+import { DAY_MS } from "@/shared/clock";
 import { checkedRoute, type ListRoute } from "@/trip/list-route";
 import { type Stop, sameStoredSpot } from "@/trip/stops";
 import { stopTimes, type TimelineStop } from "@/trip/timeline";
@@ -20,8 +21,6 @@ import {
 import type { Places } from "@/trip/trip-workspace.helpers";
 import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Whole calendar days from one `YYYY-MM-DD` date to another, counted on the dates in UTC, so a
  * day the clocks change on (23 or 25 hours long) still counts as one. */

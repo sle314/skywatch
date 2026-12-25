@@ -1,4 +1,5 @@
-import { DAY_MS, HOUR_MS, placeKey, type Span, utcDays } from "@/weather/open-meteo.helpers";
+import { DAY_MS, HOUR_MS } from "@/shared/clock";
+import { placeKey, type Span, utcDays } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 
 type Place = Pick<City, "latitude" | "longitude">;

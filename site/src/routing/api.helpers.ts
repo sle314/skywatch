@@ -1,4 +1,5 @@
 import type { LatLon, RoutingError, TownsAnswer, TownsError, TownsResult } from "@/routing/types";
+import { HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
 
 // What the app's own /api/routes and /api/towns accept and answer: the handlers check requests
@@ -19,10 +20,10 @@ export const MAX_TOWN_RADIUS_KM = 25;
 export const TOWNS_PER_SAMPLE = 3;
 /** The routing provider's credits one client's searches may spend per window: 20 searches between
  * two places (2 credits each, as they ask for alternatives), or fewer through many places. */
-export const ROUTE_CREDIT_LIMIT = { credits: 40, windowMs: 60 * 60 * 1000 };
+export const ROUTE_CREDIT_LIMIT = { credits: 40, windowMs: HOUR_MS };
 /** Town lookups one client may make per window: a trip asks once per route and spacing, and an
  * Overpass place finder would otherwise relay anyone's queries under this site's fair use. */
-export const TOWNS_LOOKUP_LIMIT = { lookups: 120, windowMs: 60 * 60 * 1000 };
+export const TOWNS_LOOKUP_LIMIT = { lookups: 120, windowMs: HOUR_MS };
 
 function latLon(value: unknown): LatLon | null {
   if (!isRecord(value)) return null;
