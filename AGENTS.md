@@ -1,14 +1,11 @@
 # Working on skywatch
 
 Skywatch shows the weather along a driving route (its start page) and the coming days' weather for
-many cities side by side, five times a day, from Open-Meteo's free forecast. It runs in the browser:
-the cities live in its `localStorage`, and so do saved city lists, except for a visitor signed in
-with Google, whose lists are kept in a Postgres database (Neon). The only server code is two route
-handlers that call the routing and place services for the route forecast, Google sign-in (Better
-Auth at `/api/auth`, serving only Google's sign-in, callback and sign-out), the saved-list Server
-Actions (`accounts/list-actions.ts`) and the route draft's (`accounts/route-draft-actions.ts`), all
-working only when the account keys are set (see Accounts below). What it is for is in
-`docs/product.md`, how to run it in `README.md`, ideas for later in `docs/ideas.md`.
+many cities side by side, from Open-Meteo's free forecast. It runs in the browser (cities and
+lists in `localStorage`); the only server code is the routing and towns handlers, Google sign-in
+(Better Auth at `/api/auth`) and the Server Actions for a signed-in visitor's saved lists and
+route draft (see Accounts). What it is for: `docs/product.md`; how to run it: `README.md`; ideas
+for later: `docs/ideas.md`.
 
 | Part    | What    | Stack                                                            |
 | ------- | ------- | ---------------------------------------------------------------- |
@@ -33,10 +30,10 @@ Commit hooks (prek: Biome, tsc) only format, lint and type-check; the pre-push h
 `scripts/check.sh`. Never skip a hook.
 `.claude/settings.json` denies Claude's Read and Edit tools on real `.env` files (`.env`,
 `.env.local`, `.env.*.local`, `.env.production`, `.env.development`, `.env.test`,
-`.env.hosted`) and denies `git push`. A shell command can still read those files: the rule guards against accidents,
-it is not a wall. Don't work around it, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and
-lints that file and hands back what it can't fix: fix it before moving on. Its tests are in
-`.claude/hooks/tests/` (`scripts/check.sh hooks`).
+`.env.hosted`) and denies `git push`; a shell command can still read them, but don't work
+around it, ask. After each edit, `.claude/hooks/lint-edited-file.py` formats and lints that file
+and hands back what it can't fix: fix it before moving on (its tests: `.claude/hooks/tests/`,
+`scripts/check.sh hooks`).
 
 `site/AGENTS.md` is written by `next dev`; leave it as it is. This Next.js is newer than
 most training data: read `site/node_modules/next/dist/docs/` before using a Next API.
@@ -91,180 +88,39 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 
 ## Accounts
 
-Signed-in visitors' saved city lists live in their account; everyone else's, and everyone's
-working cities, stay in the browser. Everything here is off (no sign-in button, every `/api/auth`
-route 404, lists in the browser) unless `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and
-`DATABASE_URL` are all set; sign-in also needs the site's address in production
-(`accountSettings`).
+Signed-in visitors' saved city lists and route draft live in their account (Neon Postgres);
+everything else stays in the browser. The detail behind each rule is in `docs/accounts.md`.
 
-- List actions: `site/src/accounts/list-actions.ts` (`"use server"`) exports only
-  `accountLists`, `saveAccountList`, `deleteAccountList` and `moveBrowserList`, as every
-  export is a public POST endpoint. Each asks `currentOwner()` first and answers
-  `{ signedIn: false }` with nothing read or written when there is no owner, takes its
-  arguments as `unknown` and checks them (a list with `checkedList` in
-  `cities/list-validation.ts`, the delete id as a non-empty string within `MAX_LIST_ID`),
-  allows each owner 600 reads and 120 writes an hour (`shared/rate-limiter.ts`, per server
-  instance; a move counts as a read, and as a write only when it saves), and answers a typed
-  `AccountListsAnswer` (`accounts/account-lists.ts`): the lists or a reason, with the account's
-  fingerprint (`account-fingerprint.ts`, an HMAC of the owner id keyed with `AUTH_SECRET`),
-  never the owner id itself and never a thrown error. Save, delete and move also take the
-  fingerprint of the account the page shows and answer `{ signedIn: false }`, touching nothing,
-  when it isn't the signed-in one's (signed in to another account in another tab). A move is `all`, `mergeLists`, then
-  `save`, one list per call (an action's body is capped at 1 MB). The store comes from
-  `serverListStore()` (`server-list-store.ts`, null with accounts off). The checks every action
-  shares (owner first, the page's fingerprint on a write, the store, the per-owner limit, no
-  throw) live in `accounts/owner-action.ts` (`ownerActions`, `server-only`, deliberately not a
-  `"use server"` file so nothing in it is an endpoint), each family passing its own log event
-  names. Add an action only through it: each actions file's test calls every export signed out.
-- Route draft actions: `site/src/accounts/route-draft-actions.ts` (`"use server"`) exports only
-  `accountRouteDraft` (a read, no fingerprint) and `saveAccountRouteDraft(address, account,
-  basedOn)` (null deletes the draft, for New trip; else the address is checked with `checkedDraft` in
-  `trip/trip-draft.ts`: the route view's address query naming a place, within
-  `MAX_ROUTE_ADDRESS` as given and once normalised by `tripQuery`, the normalised form stored).
-  `basedOn` (`DraftBasis`, checked by `basisOf` in `accounts/route-draft.ts`, after the address)
-  is the revision of the draft the browser last had from the account (`{ revision }`, a uuid, or
-  null when it held none) or `"replace"` for a trip just chosen. A write based on a revision
-  lands only while the account still holds it (one statement: `update … where revision`,
-  `insert … on conflict do nothing` for none, `delete … where revision`); otherwise nothing is
-  written and the draft is read again in a statement of its own and answered as a clash
-  (`{ ok: false, error: "clash", draft }`, the draft held now or null), so of two saves at once on
-  the same revision one lands. A delete finding nothing stored is done, not a clash; `"replace"`
-  upserts (or deletes) whatever is held. One draft per account, in `route_drafts`
-  (`owner`, `address`, `revision` uuid made new on every write, `updated_at`), through
-  `RouteDraftStore` (`accounts/route-draft-store.ts`, SQL in `route-draft-sql.ts`,
-  `serverRouteDraftStore()` null with accounts off, behaviour shared in
-  `route-draft-store.contract.ts`); a stored address that no longer reads as a draft is
-  answered as none: the next save based on none replaces it, and any delete removes it. Their own limits, 300 reads and 600 writes an
-  hour per owner (`ROUTE_DRAFT_LIMITS`, apart from the lists'), and a typed `RouteDraftAnswer`
-  (`accounts/route-draft.ts`): the draft (`{ address, revision }` or null), a clash or a reason,
-  with the account's fingerprint; never the address in a log.
-  The browser side is `trip/draft-sync.ts` (`createDraftSync`, decisions in
-  `draft-sync.helpers.ts`), which `use-kept-trip.ts` drives. Beside each kept trip, the tab's in
-  `sessionStorage` and the browser's in `localStorage`, is a record (`weather-trip-account`): the
-  account (fingerprint), revision and kept query last confirmed (`InStep`), both written after a
-  confirmed save or an adopted draft, and both dropped once the page sees nobody signed in
-  (signed out or expired), and again whenever such a page keeps or clears the trip (another tab
-  may have written them since), so a change made signed out is never sent unasked. A view opening on
-  the browser's trip copies the browser's record into the tab with it. Signed in, each change of
-  the kept trip's query (null only from New trip) is sent a second after the last change, one call at a time, a failed one tried
-  again after 5 s, 30 s, then every 2 min while the tab is open, and at once when the browser
-  comes back online or the page into view; nothing unsent is stored, as the trip itself is: the
-  next opening finds it differs from the record and sends it. Opening the route view signed in
-  (`openingStep`) sends a trip just chosen without reading (unless none of its places reads): a
-  list opened as a route (`routeOpenings.unshown()`, cleared when the view shows) or a link (an
-  address naming a place other than the tab's trip), also when it lands in a view kept alive,
-  hidden, which then sends it on its re-show (`choose`). Otherwise it reads the account's draft once
-  (again at the next showing when that read failed or the view was hidden) and compares the trip
-  with the tab's record: this account's, one still equal to it takes a newer draft, its places
-  waiting for Find routes (no paid search; the tab's tie to a saved list is kept only for the same places, `keepTieFor`), or
-  is cleared when the draft is gone (New trip on another device), unless places picked in the
-  fields over it wait for Find routes (`loadPicked`), left then; one that differs (changed here
-  signed in but not yet sent: an empty view where the record holds a trip is a New trip, and
-  deletes the draft) is sent while the account still holds the record's revision, and is a clash
-  when it holds another (below). A trip with no record or another account's is not this account's:
-  never sent at opening, unless Sign in was pressed from this tab and the tab still shows the trip it kept then
-  (`accounts/sign-in-tab.ts`, the tab's kept query in `sessionStorage`, set by the button and
-  taken by the next signed-in opening once its read answers, and forgotten once the page sees
-  nobody signed in, as after a cancelled sign-in); a change made
-  to it sends it, and New trip on it deletes nothing, the empty view then taking the draft. Any
-  other empty view takes the draft. A kept trip the view brings back after it opened (the Route
-  link, Back) is no change (`rebase`): the next opening decides. Each write is based on
-  (`basisFor`) the revision kept over a clash, else the tab's record's when it is this
-  account's, else the one the opening read; a trip just chosen, and a change to it before it is
-  sent, is `"replace"`. A clash, answered by a save or found at opening (`openingStep`'s
-  `clash`, writing nothing), holds what is unsent: nothing more is sent, later changes only
-  replace it, until the person chooses in the notice above the trip's settings
-  (`trip/draft-clash.tsx`, from `draftSync.clash`; focus is not moved to it, and goes to the
-  trip once it closes): Keep this trip (`keepMine`) sends the latest change, else the trip shown
-  (an empty one deletes), based on the revision the account then held, which clashes again if it
-  changed once more; Use the other (`useOther`) adopts the account's trip, or clears the view when
-  it was cleared, dropping the change. A clash whose draft is the same trip is confirmed
-  quietly. Nothing of a clash is stored: a reload finds it again at opening, and signing out
-  forgets it. Another tab of this browser that saved since counts as another device. Signed out,
-  unknown or expired, nothing is read or sent and the
-  trip stays in the browser as before. Unit tests hand `createDraftSync` fake actions; e2e
-  (accounts off) checks no action is sent.
-- The browser learns who is signed in from the header: `AccountMenu` renders `AccountState` (it
-  shows nothing) in every case, with the account's fingerprint or null (always null with
-  accounts off), which publishes into `accounts/signed-in-store.ts` (`unknown` until then).
-  `cities/list-source.ts` picks the browser or the account per call from it; signed in, a failed
-  call is an error, except a new list (`create`) the account can't be reached for
-  (`unavailable`): it is held in this browser for that account, in its own key by the account's
-  fingerprint (`cities/held-lists.ts`), never among the browser's own lists, so it is never
-  shown signed out or to another account nor offered by Move, and its name is checked only
-  against that account's other held lists. A read that can't reach the account answers the lists
-  held for it, flagged `heldHere` (the Save dialog then turns Update off, and the Lists page's
-  Delete only drops a list from what is held, `removeHeld`); a read that reaches it moves them
-  in first (`mergeLists` and all, reporting each move and any new name, e.g. "Trip (2)"; a
-  refused list stays held, with its reason and a Remove button (`removeHeld`), for the next
-  read), and so does `moveHeldOnLoad`, which `use-account-state.ts` calls once per page load
-  (no call when nothing is held); `listSource` keeps a move's report
-  until the Lists page's next `read({ withReport: true })` takes it (a plain read, such as the
-  Save dialog's, leaves it). A held-lists value that can't be read is set aside under
-  `…-held-unreadable` (the latest only, logged `held_lists_unreadable`) and the store starts
-  empty, so holding works again. Reads made at once share one call, so a list moves once. An
-  `update` or `remove` it can't be reached for is refused, never kept here. Lists in the browser
-  from before signing in are never moved without the Move button. An action answering signed
-  out, or for another account than the header's (signed in elsewhere), flips the state to
-  `expired` and its answer is dropped; so does the header publishing a different account than
-  before, and `expired` holds until the page is loaded again. The Lists page and the Save dialog
-  tag each answer with the place and account it came from (`listSource.where()`) and drop it
-  when either changed. Unit tests hand `createListSource` fake actions; the action tests mock
-  `accounts/session.ts` and `accounts/server-list-store.ts` with the memory store.
-- Database (Neon Postgres, for account lists and route drafts): server only, through
-  `@neondatabase/serverless`'s HTTP driver behind the small `Db` port in
-  `site/src/accounts/db.ts` (`neon-db.ts` builds it, an 8 s timeout per call). Stores
-  implement `ListStore` (`accounts/list-store.ts`), run `checkedList` in `save` and answer
-  typed errors; `list-store.contract.ts` holds the behaviour every store shares. SQL lives as
-  plain strings in `accounts/list-sql.ts`, parameterised only (`$n` with a cast on each, never
-  text built from values), every statement scoped by `owner = $1`. Names clash by `nameKey`,
-  stored as `name_key`, never SQL `lower()`. `DATABASE_URL` comes from the environment only
-  (`site/.env.example`); never log it or rows' contents. Schema changes are new files in
-  `site/db/migrations/` (never edit one applied), applied by `pnpm db:migrate`
-  (`site/db/migrate.ts`, logic in `accounts/migrations.ts`) as the migrator login at
-  `MIGRATE_DATABASE_URL` (it refuses any other login), which each deploy runs before its build (`deploy.yml`, when GitHub's
-  `production` environment has that secret): a migration must work with the code still live.
-  Two logins, made once by `pnpm db:logins` as Neon's owner (`site/db/logins.ts`, SQL and steps
-  in `accounts/logins.ts`, URL checks in `logins.helpers.ts`, run in one transaction, safe to run
-  again): `skywatch_migrator` owns the tables, may only read and add to `schema_migrations` (the
-  owner's), and can't make roles; `skywatch_site` (`DATABASE_URL`) gets only `select`, `insert`,
-  `update` and `delete` on the migrator's tables, through default privileges, never on
-  `schema_migrations`; each run first takes back anything else the site holds (refusing a site
-  login that owns anything) and takes `create` on `public` and `temporary` on the database from
-  `public`, then checks the site has nothing more (`SITE_EXCESS`). A migration runs as the migrator, so the site can use what it creates
-  without a grant; role names and passwords reach SQL only through Postgres' `format`
-  (`%I`, `%L`), and it runs with `search_path = pg_catalog, pg_temp` (naming `public.` where
-  meant), so a function the migrator put in `public` never runs as the owner. Unit tests fake the `Db` or
-  Neon's `fetch`; `scripts/db-check.sh` (Docker, not in `check.sh`; CI runs it on every run)
-  sets up the logins as a non-superuser owner like Neon's `neondb_owner`, migrates as the migrator and runs the contract as the site's login against
-  a throwaway Postgres, checking what each login must not do: run it after changing SQL, a
-  migration or the logins. `migrate` applies each file under a transaction-scoped advisory lock, checking
-  again under it, so two runs at once take turns, also through Neon's pooled URL.
-- Google sign-in: Better Auth with no database (`site/src/accounts/create-auth.ts`), built
-  once by `siteAuth()` (`accounts/auth.ts`, server only) from `accountSettings`
-  (`auth.helpers.ts`: the three keys and the base URL, from `SITE_URL`, else Vercel's production
-  domain, `BETTER_AUTH_URL`, or `localhost:3000` in dev; else off, logged
-  `sign_in_off_site_url_missing`, so Google's callback never comes from a Host header). The owner
-  id `google:<Google's sub>` lives in the user field `owner`, set by `mapProfileToUser`; never key
-  by Better Auth's `user.id`, which is new at each sign-in. The session is an encrypted (`jwe`)
-  cookie holding the owner, name and picture, with no email, IP or browser; it lasts 30 days from
-  sign-in, and nothing extends it. `answer` serves only `POST /sign-in/social`, `POST /sign-out`
-  and `GET /callback/google` (no `/get-session`: the browser never gets the owner id); add a
-  route only with a test that it can't set `owner`. Sign-in and sign-out run in the browser
-  through Better Auth's client (`auth-client.ts`, loaded on press by the buttons' hooks), so
-  Better Auth checks the Origin and both callback URLs against the base URL and rate-limits
-  sign-in; never start a sign-in with `auth.api.signInSocial` from server code, as an `auth.api`
-  call skips those checks. `disableOriginCheck: false` stays explicit, as Better Auth turns the
-  checks off under `NODE_ENV=test`, and a `before` hook adds its form CSRF check to
-  `/sign-in/social`, which it otherwise checks only for a request with cookies. A posted ID token
-  is refused. A failed or cancelled sign-in comes back to the page (or `/`) with
-  `?signInFailed=1`, the only thing the dismissible notice beside the button reads. Server code
-  asks `currentOwner()` / `accountState()` (`accounts/session.ts`), which answer null / off
-  without reading a session when `siteAuth()` is null, and signed out (logged as
-  `session_read_failed`) when the read throws; reading the session is request-time: keep it
-  behind `connection()` and a `<Suspense>` boundary, as the header's `AccountMenu` does. Tests
-  sign in through Better Auth's API (`create-auth.test.ts`; callers mock `accounts/auth.ts` or
-  `accounts/session.ts`). e2e runs with the four variables empty.
+- Off (no sign-in button, every `/api/auth` route 404, lists in the browser) unless
+  `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `DATABASE_URL` are all set;
+  production also needs the site's address (`accountSettings`).
+- Every export of a `"use server"` file is a public POST endpoint: export only the actions
+  (`accounts/list-actions.ts`, `accounts/route-draft-actions.ts`), take arguments as `unknown`
+  and check them, and answer typed results, never a thrown error or the owner id (the account's
+  fingerprint instead). Add an action only through `ownerActions` (`accounts/owner-action.ts`:
+  the page's fingerprint on a write, the per-owner limit): each action asks `currentOwner()`
+  first and, signed out, answers `{ signedIn: false }` touching nothing; each actions file's
+  test calls every export signed out.
+- A route draft write is based on the revision the browser last had and lands only while the
+  account still holds it, else it is a clash; the browser's sync (`trip/draft-sync.ts`) never
+  sends a trip that isn't this account's, and nothing is sent or read signed out.
+- Signed in, a new list the account can't be reached for is held for that account only
+  (`cities/held-lists.ts`); an update or remove is refused. Browser lists move only through the
+  Move button.
+- Never log `DATABASE_URL`, rows' contents or a draft's address.
+- SQL is parameterised only, every statement scoped by `owner = $1`; names clash by `nameKey`,
+  never SQL `lower()`.
+- Schema changes are new files in `site/db/migrations/` (never edit one applied), applied by
+  `pnpm db:migrate` as the migrator; a migration must work with the code still live. The site's
+  login gets only `select`, `insert`, `update` and `delete` (`pnpm db:logins`).
+- Run `scripts/db-check.sh` (Docker) after changing SQL, a migration or the logins.
+- Sign-in: key accounts by the `owner` field (`google:<sub>`), never Better Auth's `user.id`.
+  Add an auth route only with a test that it can't set `owner`; never start a sign-in from
+  server code (`auth.api` skips the Origin checks); keep `disableOriginCheck: false`.
+- Reading the session is request-time: keep it behind `connection()` and a `<Suspense>`
+  boundary. Server code asks `currentOwner()` / `accountState()` (`accounts/session.ts`).
+- Tests: callers mock `accounts/auth.ts` or `accounts/session.ts`; the sync and list source
+  get fake actions; e2e runs with accounts off.
 
 ## Site components
 
