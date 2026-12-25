@@ -79,9 +79,3 @@ export type TownsSource = "geonames" | "openstreetmap";
 export type TownsResult =
   | { ok: true; candidates: Town[][]; source: TownsSource }
   | { ok: false; error: TownsError };
-
-/** What /api/towns answers: also each sample's best town alone, for pages still running the
- * script from before `candidates`. */
-export type TownsAnswer =
-  | { ok: true; candidates: Town[][]; towns: (Town | null)[]; source: TownsSource }
-  | { ok: false; error: TownsError };

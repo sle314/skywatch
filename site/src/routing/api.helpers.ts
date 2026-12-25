@@ -1,4 +1,4 @@
-import type { LatLon, RoutingError, TownsAnswer, TownsError, TownsResult } from "@/routing/types";
+import type { LatLon, RoutingError, TownsError } from "@/routing/types";
 import { HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
 
@@ -15,8 +15,7 @@ export const MAX_TOWN_SAMPLES = 1000;
 export const MAX_TOWN_RADIUS_KM = 25;
 /** The best towns answered per sample: more than one, so a bigger town just past a smaller one
  * still reaches the browser, which picks among them. The nearest is added when not among them,
- * so an answer holds up to 4,000 towns for `MAX_TOWN_SAMPLES`, about half a megabyte (plus one
- * per sample in `towns`, for pages from before `candidates`). */
+ * so an answer holds up to 4,000 towns for `MAX_TOWN_SAMPLES`, about half a megabyte. */
 export const TOWNS_PER_SAMPLE = 3;
 /** The routing provider's credits one client's searches may spend per window: 20 searches between
  * two places (2 credits each, as they ask for alternatives), or fewer through many places. */
@@ -53,13 +52,6 @@ export function townsRequest(body: unknown): { samples: LatLon[]; radiusKm: numb
   if (!samples || typeof radiusKm !== "number") return null;
   if (!(radiusKm > 0 && radiusKm <= MAX_TOWN_RADIUS_KM)) return null;
   return { samples, radiusKm };
-}
-
-/** A place finder's result as /api/towns answers it, with `towns` beside `candidates` for pages
- * still running the script from before them. */
-export function townsAnswer(result: TownsResult): TownsAnswer {
-  if (!result.ok) return result;
-  return { ...result, towns: result.candidates.map((towns) => towns[0] ?? null) };
 }
 
 export const ERROR_STATUS: Record<RoutingError | TownsError, number> = {

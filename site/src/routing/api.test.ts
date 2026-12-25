@@ -105,8 +105,7 @@ describe("POST /api/towns", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.candidates[0][0].name).toBe("Ljubljana");
-    // Pages still running the script from before candidates read the best town alone.
-    expect(body.towns[0].name).toBe("Ljubljana");
+    expect(body).not.toHaveProperty("towns");
     expect(fetch).not.toHaveBeenCalled();
   });
 

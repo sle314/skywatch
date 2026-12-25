@@ -5,7 +5,6 @@ import {
   MAX_ROUTE_POINTS,
   MAX_TOWN_SAMPLES,
   routesRequest,
-  townsAnswer,
   townsRequest,
 } from "@/routing/api.helpers";
 
@@ -44,20 +43,6 @@ describe("townsRequest", () => {
     expect(townsRequest({ samples: [zagreb], radiusKm: 0 })).toBeNull();
     expect(townsRequest({ samples: [zagreb], radiusKm: 100 })).toBeNull();
     expect(townsRequest({ samples: [zagreb] })).toBeNull();
-  });
-});
-
-describe("townsAnswer", () => {
-  it("adds each sample's best town alone, null where none, beside the candidates", () => {
-    const town = (name: string) => ({ id: name, name, kind: "town" as const, ...zagreb });
-    const candidates = [[town("A"), town("B")], []];
-    expect(townsAnswer({ ok: true, candidates, source: "geonames" })).toEqual({
-      ok: true,
-      candidates,
-      towns: [town("A"), null],
-      source: "geonames",
-    });
-    expect(townsAnswer({ ok: false, error: "tooMany" })).toEqual({ ok: false, error: "tooMany" });
   });
 });
 

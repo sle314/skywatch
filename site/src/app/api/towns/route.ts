@@ -3,11 +3,10 @@ import {
   crossSite,
   ERROR_STATUS,
   TOWNS_LOOKUP_LIMIT,
-  townsAnswer,
   townsRequest,
 } from "@/routing/api.helpers";
 import { placeFinder } from "@/routing/provider";
-import type { TownsAnswer } from "@/routing/types";
+import type { TownsResult } from "@/routing/types";
 import { rateLimiter } from "@/shared/rate-limiter";
 
 // Per server instance, like the route searches' limit.
@@ -24,8 +23,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!lookups.allow(clientIp(request.headers), Date.now())) {
     return answer({ ok: false, error: "tooMany" });
   }
-  return answer(townsAnswer(await placeFinder().nearestTowns(parsed.samples, parsed.radiusKm)));
+  return answer(await placeFinder().nearestTowns(parsed.samples, parsed.radiusKm));
 }
 
-const answer = (result: TownsAnswer) =>
+const answer = (result: TownsResult) =>
   Response.json(result, { status: result.ok ? 200 : ERROR_STATUS[result.error] });

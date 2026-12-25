@@ -106,7 +106,6 @@ export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsRes
       { ok: false, error: "unavailable" },
       TOO_MANY,
     );
-    // A server from before `candidates` answers only `towns`, which this page can't place.
     if (!result.ok || Array.isArray(result.candidates)) return result;
     console.warn("api_answer_malformed", { path: "/api/towns" });
     return { ok: false, error: "unavailable" };
