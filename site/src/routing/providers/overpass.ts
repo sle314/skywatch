@@ -10,6 +10,7 @@ import {
   USER_AGENT,
 } from "@/routing/providers/overpass.helpers";
 import type { Town, TownsResult } from "@/routing/types";
+import { errorMessage } from "@/shared/error-message";
 
 const TIMEOUT_MS = (QUERY_TIMEOUT_S + 5) * 1000;
 const RETRY_AFTER_MS = 2000;
@@ -39,7 +40,7 @@ async function ask(query: string, url: string): Promise<Answer> {
   } catch (error) {
     console.warn("towns_request_failed", {
       provider: "overpass",
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return { busy: false };
   }

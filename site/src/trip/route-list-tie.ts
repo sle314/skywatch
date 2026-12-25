@@ -1,5 +1,6 @@
 import { isIsoDate, isListId, type SavedCityList } from "@/cities/list-validation";
 import { listStamp } from "@/cities/working-trip";
+import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
 import { loadTrip, placesQuery, type TripStorage } from "@/trip/trip-storage";
 import { parseTrip } from "@/trip/trip-url";
@@ -24,8 +25,6 @@ export interface RouteListTie {
 }
 
 const TIE_KEY = "weather-trip-list";
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The places of the trip an address query names, as `placesQuery` writes them. */
 const tripPlaces = (query: string | null) =>
@@ -68,7 +67,7 @@ export function loadTie(storage: TripStorage | null): RouteListTie | null {
     console.warn("stored_value_unreadable", { key: TIE_KEY });
     return null;
   } catch (error) {
-    console.warn("route_list_tie_load_failed", { error: message(error) });
+    console.warn("route_list_tie_load_failed", { error: errorMessage(error) });
     return null;
   }
 }
@@ -79,7 +78,7 @@ export function saveTie(storage: TripStorage | null, tie: RouteListTie | null): 
     if (tie === null) storage?.removeItem(TIE_KEY);
     else storage?.setItem(TIE_KEY, JSON.stringify(tie));
   } catch (error) {
-    console.warn("route_list_tie_save_failed", { error: message(error) });
+    console.warn("route_list_tie_save_failed", { error: errorMessage(error) });
   }
 }
 

@@ -1,3 +1,5 @@
+import { errorMessage } from "@/shared/error-message";
+
 /** This site's `localStorage`, or null when the browser blocks site data: reaching it then
  * throws (Chrome, Safari) or gives null (Firefox). */
 export function pageStorage(): Storage | null {
@@ -15,7 +17,7 @@ function reachStorage(name: "localStorage" | "sessionStorage"): Storage | null {
   } catch (error) {
     console.warn("storage_unavailable", {
       storage: name,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return null;
   }

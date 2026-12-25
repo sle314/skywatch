@@ -1,6 +1,7 @@
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type { Ref } from "react";
+import { errorMessage } from "@/shared/error-message";
 import type { RouteMapView } from "@/trip/route-map.helpers";
 import {
   LegendItem,
@@ -32,7 +33,7 @@ const RouteMapCanvas = dynamic<RouteMapCanvasProps>(
       .then((module) => module.RouteMapCanvas)
       .catch((error: unknown) => {
         console.warn("route_map_load_failed", {
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         });
         return MapUnavailable;
       }),

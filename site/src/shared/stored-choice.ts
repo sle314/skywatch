@@ -1,3 +1,5 @@
+import { errorMessage } from "@/shared/error-message";
+
 export type ChoiceStorage = Pick<Storage, "getItem" | "setItem">;
 
 export type ChoiceEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
@@ -28,8 +30,6 @@ export interface StoredChoiceOptions<T> {
   events: ChoiceEvents | null;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** A store holding its own copy of the choice: a write storage refuses still changes the copy,
  * so the choice works for the page with storage blocked or full. */
 export function createStoredChoice<T>({
@@ -55,7 +55,7 @@ export function createStoredChoice<T>({
     try {
       text = storage()?.getItem(key) ?? null;
     } catch (error) {
-      console.warn(logEvents.readFailed, { error: message(error) });
+      console.warn(logEvents.readFailed, { error: errorMessage(error) });
       loaded = true;
       return false;
     }
@@ -109,7 +109,7 @@ export function createStoredChoice<T>({
           stored = text;
         }
       } catch (error) {
-        console.warn(logEvents.saveFailed, { error: message(error) });
+        console.warn(logEvents.saveFailed, { error: errorMessage(error) });
       }
       notify();
     },

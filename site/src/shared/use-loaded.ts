@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import { errorMessage } from "@/shared/error-message";
 import {
   type Loaded,
   loadedState,
@@ -52,7 +53,7 @@ export function useLoaded<T, E>(
       run(superseded.signal)
         .catch((error: unknown): Outcome<T, "unavailable"> => {
           console.error("load_threw", {
-            error: error instanceof Error ? error.message : String(error),
+            error: errorMessage(error),
           });
           return { ok: false, error: "unavailable" };
         })

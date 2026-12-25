@@ -1,4 +1,5 @@
 import { concurrencyLimiter, type SlotOptions } from "@/shared/concurrency-limiter";
+import { errorMessage } from "@/shared/error-message";
 import {
   ELEVATION_POINTS_PER_REQUEST,
   elevationUrl,
@@ -40,7 +41,7 @@ function askEach<T, R>(
   return batches.map((batch) => ({
     batch,
     answer: ask(batch).catch((error: unknown) => {
-      console.error(event, { error: error instanceof Error ? error.message : String(error) });
+      console.error(event, { error: errorMessage(error) });
       return failed(batch);
     }),
   }));
@@ -84,7 +85,7 @@ async function getJson(url: string, event: string, slot: SlotOptions = {}): Prom
   } catch (error) {
     const aborted = signal?.aborted ?? false;
     if (!aborted) {
-      console.warn(event, { error: error instanceof Error ? error.message : String(error) });
+      console.warn(event, { error: errorMessage(error) });
     }
     return { ok: false, aborted, badRequest: false };
   }

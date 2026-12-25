@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { ownerFingerprint } from "@/accounts/account-fingerprint";
 import { siteAuth } from "@/accounts/auth";
 import type { Auth } from "@/accounts/create-auth";
+import { errorMessage } from "@/shared/error-message";
 
 /** The signed-in person, with their account's fingerprint, the one tag of them the browser may get. */
 export type SessionUser = { name: string | null; image: string | null; account: string };
@@ -42,7 +43,7 @@ async function signedInUser(auth: Auth): Promise<SignedInUser | null> {
   } catch (error) {
     unstable_rethrow(error);
     console.warn("session_read_failed", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return null;
   }

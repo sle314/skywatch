@@ -7,6 +7,7 @@ import {
   type SavedCityList,
   storedList,
 } from "@/cities/list-validation";
+import { errorMessage } from "@/shared/error-message";
 import { isRecord, parseJson } from "@/shared/json";
 
 const HELD_KEY = "weather-saved-city-lists-held";
@@ -32,7 +33,7 @@ function readStore(storage: CityStorage): HeldStore {
     storage.setItem(UNREADABLE_KEY, stored);
   } catch (error) {
     console.warn("held_lists_not_set_aside", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
   return {};

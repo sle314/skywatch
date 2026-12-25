@@ -2,6 +2,7 @@ import type { CityListDraft } from "@/cities/city-lists";
 import type { ListWhere } from "@/cities/list-source";
 import { isCity, isIsoDate } from "@/cities/list-validation";
 import { isFromHere } from "@/cities/saved-lists.helpers";
+import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
 
 /** The parts of `sessionStorage` used here, so tests can hand in a fake. */
@@ -16,8 +17,6 @@ export interface KeptDraft {
 }
 
 const DRAFTS_KEY = "weather-list-drafts";
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const isDraft = (value: unknown): value is CityListDraft =>
   isRecord(value) &&
@@ -46,7 +45,7 @@ function readDrafts(storage: DraftStorage | null): Record<string, KeptDraft> {
     console.warn("stored_value_unreadable", { key: DRAFTS_KEY });
     return {};
   } catch (error) {
-    console.warn("list_drafts_load_failed", { error: message(error) });
+    console.warn("list_drafts_load_failed", { error: errorMessage(error) });
     return {};
   }
 }
@@ -61,7 +60,7 @@ function writeDrafts(storage: DraftStorage | null, drafts: Record<string, KeptDr
     if (Object.keys(drafts).length === 0) storage?.removeItem(DRAFTS_KEY);
     else storage?.setItem(DRAFTS_KEY, JSON.stringify(drafts));
   } catch (error) {
-    console.warn("list_drafts_save_failed", { error: message(error) });
+    console.warn("list_drafts_save_failed", { error: errorMessage(error) });
   }
 }
 

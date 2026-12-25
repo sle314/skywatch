@@ -9,6 +9,7 @@ import {
   parsePlaces,
 } from "@/routing/providers/geonames.helpers";
 import type { TownsResult } from "@/routing/types";
+import { errorMessage } from "@/shared/error-message";
 
 /** Relative to the site's root, where the server runs; next.config.ts traces it into the
  * deployment. */
@@ -39,7 +40,7 @@ export function geoNames(_env: Env, file = TOWNS_FILE): PlaceFinder {
       } catch (error) {
         console.error("towns_file_unreadable", {
           provider: "geonames",
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
         return { ok: false, error: "unavailable" };
       }

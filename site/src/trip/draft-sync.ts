@@ -3,6 +3,7 @@ import { accountRouteDraft, saveAccountRouteDraft } from "@/accounts/route-draft
 import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
 import { takeSignInTab } from "@/accounts/sign-in-tab";
 import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
+import { errorMessage } from "@/shared/error-message";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
 import {
   type InStep,
@@ -53,8 +54,6 @@ export interface DraftSyncOptions {
   onReturn?: (retry: () => void) => void;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** The account's trip changed on another device since this tab was in step with it, while the
  * trip here changed too: `draft` is what the account holds (null: cleared), and nothing is sent
  * until the person chooses. */
@@ -101,7 +100,7 @@ export function createDraftSync(
       }
       return read;
     } catch (error) {
-      console.warn("route_draft_storage_failed", { error: message(error) });
+      console.warn("route_draft_storage_failed", { error: errorMessage(error) });
       return null;
     }
   }
@@ -112,7 +111,7 @@ export function createDraftSync(
       if (record === null) storage?.removeItem(IN_STEP_KEY);
       else storage?.setItem(IN_STEP_KEY, JSON.stringify(record));
     } catch (error) {
-      console.warn("route_draft_storage_failed", { error: message(error) });
+      console.warn("route_draft_storage_failed", { error: errorMessage(error) });
     }
   }
 
@@ -200,7 +199,7 @@ export function createDraftSync(
       answer = await actions.saveAccountRouteDraft(write.address, write.account, basis);
     } catch (error) {
       // Offline, or a page left open across a deploy.
-      console.warn("route_draft_call_failed", { error: message(error) });
+      console.warn("route_draft_call_failed", { error: errorMessage(error) });
       return "failed";
     }
     const mine = forAccount(answer, write.account);
@@ -288,7 +287,7 @@ export function createDraftSync(
       if (answer?.ok) return answer.draft;
       if (answer) console.warn("route_draft_read_refused", { error: answer.error });
     } catch (error) {
-      console.warn("route_draft_call_failed", { error: message(error) });
+      console.warn("route_draft_call_failed", { error: errorMessage(error) });
     }
     return "failed";
   }

@@ -1,3 +1,4 @@
+import { errorMessage } from "@/shared/error-message";
 import { FAILED, type Fetched } from "@/weather/open-meteo";
 
 /** How long a fetched forecast is reused; Open-Meteo updates its models about hourly. */
@@ -24,7 +25,7 @@ export function settleAnswer<T>(
 ): Promise<Fetched<T>> {
   return answer.then(settle, (error: unknown) => {
     console.error("forecast_load_threw", {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return settle(FAILED);
   });

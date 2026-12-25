@@ -1,9 +1,8 @@
 import { failedSignInAddress, signInUrls, throwIfRefused } from "@/accounts/account-menu.helpers";
 import { markSignInTab } from "@/accounts/sign-in-tab";
+import { errorMessage } from "@/shared/error-message";
 import { tabStorage } from "@/shared/page-storage";
 import { loadTrip } from "@/trip/trip-storage";
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Leaves for Google's sign-in, coming back to this page. Marks the tab with its trip first,
  * which the route draft sync then sends to the account on the way back if it is unchanged
@@ -18,7 +17,7 @@ export function useSignInButton() {
         const { authClient } = await import("@/accounts/auth-client");
         throwIfRefused(await authClient.signIn.social({ provider: "google", ...urls }));
       } catch (error) {
-        console.warn("sign_in_start_failed", { error: message(error) });
+        console.warn("sign_in_start_failed", { error: errorMessage(error) });
         window.history.replaceState(null, "", failedSignInAddress(window.location.href));
       }
     },

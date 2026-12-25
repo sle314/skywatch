@@ -1,5 +1,6 @@
 import { CITIES_KEY, type CityStorage, storedTrip } from "@/cities/city-lists";
 import { tripOf, type WorkingTrip } from "@/cities/working-trip";
+import { errorMessage } from "@/shared/error-message";
 import { pageStorage } from "@/shared/page-storage";
 
 /** The working trip, shared by every page that shows it, for `useSyncExternalStore`. */
@@ -17,8 +18,6 @@ function tripFromText(text: string | null): WorkingTrip {
   const { cities, start, list } = storedTrip(text);
   return tripOf(cities, start, list);
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** A store holding its own copy of the trip. Storage is read at start and when another tab
  * changes it, and written on every change, but a write it refuses still changes the copy, so
@@ -40,7 +39,7 @@ export function createCitiesStore(
     try {
       text = storage()?.getItem(CITIES_KEY) ?? null;
     } catch (error) {
-      console.warn("cities_read_failed", { error: message(error) });
+      console.warn("cities_read_failed", { error: errorMessage(error) });
       loaded = true;
       return false;
     }
@@ -90,7 +89,7 @@ export function createCitiesStore(
           stored = text;
         }
       } catch (error) {
-        console.warn("cities_save_failed", { error: message(error) });
+        console.warn("cities_save_failed", { error: errorMessage(error) });
       }
       notify();
     },

@@ -15,6 +15,7 @@ import type {
   RouteDraft,
   RouteDraftStore,
 } from "@/accounts/route-draft-store";
+import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
 import { checkedDraft } from "@/trip/trip-draft";
 
@@ -46,7 +47,7 @@ const clash = (draft: RouteDraft | null): DraftResult => ({ ok: false, error: "c
 /** A failed call as the store's answer, logged without the address. */
 function failure(action: string, error: unknown): DraftResult {
   const code = isRecord(error) && typeof error.code === "string" ? error.code : null;
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = errorMessage(error);
   // With a code Postgres refused the statement, a bug; without one it couldn't be reached.
   if (code) console.error("route_draft_store_failed", { action, code, error: reason });
   else console.warn("route_draft_store_unreachable", { action, error: reason });

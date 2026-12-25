@@ -1,4 +1,5 @@
 import type { LatLon } from "@/routing/types";
+import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
 import {
   holdsTrip,
@@ -21,8 +22,6 @@ const TRIP_KEY = "weather-trip";
 const PICKED_KEY = "weather-trip-places";
 const PLACE_PARAMS = ["from", "via", "to"] as const;
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** The trip last shown, as its address query, or null when there is none to read. */
 export function loadTrip(storage: TripStorage | null): string | null {
   if (!storage) return null;
@@ -33,7 +32,7 @@ export function loadTrip(storage: TripStorage | null): string | null {
     console.warn("stored_value_unreadable", { key: TRIP_KEY });
     return null;
   } catch (error) {
-    console.warn("trip_load_failed", { error: message(error) });
+    console.warn("trip_load_failed", { error: errorMessage(error) });
     return null;
   }
 }
@@ -44,7 +43,7 @@ export function saveTrip(stores: TripStores, query: string): void {
     try {
       storage?.setItem(TRIP_KEY, query);
     } catch (error) {
-      console.warn("trip_save_failed", { error: message(error) });
+      console.warn("trip_save_failed", { error: errorMessage(error) });
     }
   }
 }
@@ -54,7 +53,7 @@ export function clearTrip(stores: TripStores): void {
     try {
       storage?.removeItem(TRIP_KEY);
     } catch (error) {
-      console.warn("trip_clear_failed", { error: message(error) });
+      console.warn("trip_clear_failed", { error: errorMessage(error) });
     }
   }
 }
@@ -163,7 +162,7 @@ export function loadPicked(storage: TripStorage | null): PickedPlaces | null {
     console.warn("stored_value_unreadable", { key: PICKED_KEY });
     return null;
   } catch (error) {
-    console.warn("trip_places_load_failed", { error: message(error) });
+    console.warn("trip_places_load_failed", { error: errorMessage(error) });
     return null;
   }
 }
@@ -174,7 +173,7 @@ export function savePicked(storage: TripStorage | null, picked: PickedPlaces | n
     if (picked === null) storage?.removeItem(PICKED_KEY);
     else storage?.setItem(PICKED_KEY, JSON.stringify(picked));
   } catch (error) {
-    console.warn("trip_places_save_failed", { error: message(error) });
+    console.warn("trip_places_save_failed", { error: errorMessage(error) });
   }
 }
 

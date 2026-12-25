@@ -9,6 +9,7 @@ import type {
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
 import { MAX_LIST_CITIES, MAX_LISTS } from "@/cities/list-validation";
 import type { Translate } from "@/i18n";
+import { errorMessage } from "@/shared/error-message";
 
 export type SavedListsText = Translate<"savedLists.summary" | "savedLists.summaryDays">;
 
@@ -183,7 +184,7 @@ export function keptNote(
  * dialog says the change failed and stays usable. */
 export function thrownAnswer(error: unknown, place: ListPlace): { ok: false; error: ListError } {
   console.error("saved_lists_call_threw", {
-    error: error instanceof Error ? error.message : String(error),
+    error: errorMessage(error),
   });
   return { ok: false, error: place === "account" ? "unavailable" : "storageFailed" };
 }

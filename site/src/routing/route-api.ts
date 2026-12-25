@@ -1,4 +1,5 @@
 import type { LatLon, Route, RoutingResult, TownsResult } from "@/routing/types";
+import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
 
 // The browser's client for the app's own /api/routes and /api/towns. Answers are kept for the
@@ -35,7 +36,7 @@ async function post<T extends { ok: boolean }>(
   } catch (error) {
     console.warn("api_request_failed", {
       path,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return failed;
   }

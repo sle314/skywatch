@@ -20,6 +20,7 @@ import {
 } from "@/cities/city-lists";
 import { dropHeld, heldLists, holdList } from "@/cities/held-lists";
 import { type CheckedList, checkedList, type SavedCityList } from "@/cities/list-validation";
+import { errorMessage } from "@/shared/error-message";
 import { pageStorage } from "@/shared/page-storage";
 
 /** Where saved lists are read and written: not known until the header says whether someone is
@@ -102,15 +103,13 @@ const STOPS_MOVE: ReadonlySet<ListError> = new Set([
  * the browser could put a signed-in visitor's list there. */
 const PLACE_UNKNOWN: ListsAnswer = { ok: false, error: "unavailable" };
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** A new list id, or null (logged) where the browser has none: `crypto.randomUUID` exists only
  * on secure origins, so a plain-http address on a local network lacks it. */
 export function newListId(): string | null {
   try {
     return crypto.randomUUID();
   } catch (error) {
-    console.warn("list_id_failed", { error: message(error) });
+    console.warn("list_id_failed", { error: errorMessage(error) });
     return null;
   }
 }
@@ -119,7 +118,7 @@ export function newListId(): string | null {
 export function browserWriteError(error: unknown): ListError {
   if (error instanceof DuplicateListNameError) return "duplicate";
   if (error instanceof ListTooLongError) return "tooLong";
-  console.warn("city_list_write_failed", { error: message(error) });
+  console.warn("city_list_write_failed", { error: errorMessage(error) });
   if (error instanceof InvalidListError) return "invalid";
   return error instanceof SavedListsUnreadableError ? "unreadable" : "storageFailed";
 }
@@ -154,7 +153,7 @@ export function createListSource(
       answer = await request(account);
     } catch (error) {
       // Offline, or a page left open across a deploy whose actions are gone.
-      console.warn("account_list_call_failed", { error: message(error) });
+      console.warn("account_list_call_failed", { error: errorMessage(error) });
       return { ok: false, error: "unavailable" };
     }
     const result = accountAnswer(answer, account);
@@ -302,7 +301,7 @@ export function createListSource(
       dropHeld(target, account, id);
     } catch (error) {
       // Left behind, it is counted as moved on the next try, as the account holds its content.
-      console.warn("moved_list_not_cleared", { error: message(error) });
+      console.warn("moved_list_not_cleared", { error: errorMessage(error) });
     }
   }
 

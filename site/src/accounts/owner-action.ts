@@ -1,6 +1,7 @@
 import "server-only";
 import { ownerFingerprint } from "@/accounts/account-fingerprint";
 import { currentOwner } from "@/accounts/session";
+import { errorMessage } from "@/shared/error-message";
 import type { rateLimiter } from "@/shared/rate-limiter";
 
 // Not a "use server" file on purpose: nothing here may become a public endpoint.
@@ -69,7 +70,7 @@ export function ownerActions<Store, Outcome, Answer>({
     } catch (error) {
       console.error(events.failed, {
         action,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return answer(account, refused("unavailable"));
     }

@@ -1,10 +1,9 @@
+import { errorMessage } from "@/shared/error-message";
 import { tabStorage } from "@/shared/page-storage";
 
 const SIGN_IN_TAB_KEY = "weather-sign-in-tab";
 
 type TabStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Marks this tab as the one Sign in was pressed from, with the kept `trip` it showed then;
  * `sessionStorage` keeps it through the trip to Google and back. */
@@ -16,7 +15,7 @@ export function markSignInTab(
     if (trip === null) storage?.removeItem(SIGN_IN_TAB_KEY);
     else storage?.setItem(SIGN_IN_TAB_KEY, trip);
   } catch (error) {
-    console.warn("sign_in_tab_failed", { error: message(error) });
+    console.warn("sign_in_tab_failed", { error: errorMessage(error) });
   }
 }
 
@@ -28,7 +27,7 @@ export function takeSignInTab(storage: TabStorage | null): string | null {
     storage.removeItem(SIGN_IN_TAB_KEY);
     return trip;
   } catch (error) {
-    console.warn("sign_in_tab_failed", { error: message(error) });
+    console.warn("sign_in_tab_failed", { error: errorMessage(error) });
     return null;
   }
 }
