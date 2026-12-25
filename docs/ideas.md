@@ -10,6 +10,9 @@ Things to maybe do later.
 - Size the small text in rem rather than px (24 `text-[Npx]` in 10 style files, such as the
   date under Compare's weekday and the forecast days' label), so it follows the browser's font
   setting; at a large font the route page's rows may then need their own layout pass.
+- Go through the code for reuse and repetition: components, style components and helpers that
+  do the same job in several places (or nearly), and could be one shared piece, without
+  merging things that only look alike.
 
 ## Route forecast
 
