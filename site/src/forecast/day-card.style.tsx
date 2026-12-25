@@ -122,15 +122,6 @@ export function WeatherTag({ tag, children }: { tag: keyof typeof TAGS; children
   );
 }
 
-/** An hour picked out on the day, such as when a trip gets there. */
-export function MarkTag({ children }: { children: string }) {
-  return (
-    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold whitespace-nowrap text-primary-foreground">
-      {children}
-    </span>
-  );
-}
-
 export function RangeSeparator() {
   return <span className="text-2xs text-muted-foreground">/</span>;
 }

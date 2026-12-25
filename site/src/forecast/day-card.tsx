@@ -17,7 +17,6 @@ import {
   DayRange,
   DaySummary,
   EmptyPeriod,
-  MarkTag,
   PeriodCell,
   PeriodCondition,
   PeriodFact,
@@ -30,7 +29,7 @@ import {
   WeatherTag,
 } from "@/forecast/day-card.style";
 import type { DayForecast } from "@/weather/types";
-import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
+import { Chance, ConditionIcon, HourMarkTag, Temperature } from "@/weather/weather-marks";
 
 /** One day's five periods at a glance; `marks` label hours picked out on it. */
 export function DayCard({
@@ -58,7 +57,7 @@ export function DayCard({
         </DayHeading>
         <DaySummary>
           {view.marks.map((mark) => (
-            <MarkTag key={mark}>{mark}</MarkTag>
+            <HourMarkTag key={mark}>{mark}</HourMarkTag>
           ))}
           {view.tags.snow && <WeatherTag tag="snow">{t("day.snow")}</WeatherTag>}
           {view.tags.rain && <WeatherTag tag="rain">{t("day.rain")}</WeatherTag>}

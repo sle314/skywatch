@@ -4,6 +4,7 @@ import {
   ChanceText,
   ConditionIconBox,
   ConditionIconInline,
+  HourMarkText,
   TemperatureText,
 } from "@/weather/weather-marks.style";
 
@@ -32,4 +33,9 @@ export function Temperature({
 /** A chance of rain, stronger the likelier. */
 export function Chance({ level, children }: { level: ChanceLevel; children: ReactNode }) {
   return <ChanceText level={level}>{children}</ChanceText>;
+}
+
+/** An hour picked out on a day, such as when a trip gets there. */
+export function HourMarkTag({ children }: { children: string }) {
+  return <HourMarkText>{children}</HourMarkText>;
 }

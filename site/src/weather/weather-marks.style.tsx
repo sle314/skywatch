@@ -39,3 +39,11 @@ export function TemperatureText({
 export function ChanceText({ level, children }: { level: ChanceLevel; children: ReactNode }) {
   return <span className={cn("inline-flex items-center gap-0.5", CHANCES[level])}>{children}</span>;
 }
+
+export function HourMarkText({ children }: { children: string }) {
+  return (
+    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold whitespace-nowrap text-primary-foreground">
+      {children}
+    </span>
+  );
+}

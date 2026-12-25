@@ -26,7 +26,6 @@ import {
   HourlyTitle,
   HourMain,
   HourMarkLine,
-  HourMarkTag,
   HourTable,
   HourTableRow,
   HourTableScroll,
@@ -41,7 +40,7 @@ import {
 } from "@/forecast/day-detail.style";
 import { useDayDetail } from "@/forecast/use-day-detail";
 import type { DayForecast } from "@/weather/types";
-import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
+import { Chance, ConditionIcon, HourMarkTag, Temperature } from "@/weather/weather-marks";
 
 /** Every hour of one day, with the day's totals above; `marks` pick out hours on it. */
 export function DayDetail({

@@ -163,15 +163,6 @@ export function HourItem({
   );
 }
 
-/** An hour picked out on the day, such as when a trip gets there; drawn as the day card's. */
-export function HourMarkTag({ children }: { children: string }) {
-  return (
-    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold whitespace-nowrap text-primary-foreground">
-      {children}
-    </span>
-  );
-}
-
 /** A phone's hour mark, on its own line under the time, where a full label fits; it wraps
  * rather than overflow when two marks share the hour. Rounded to look as `HourMarkTag` on one
  * line, without a pill's round ends on two. */
