@@ -21,6 +21,7 @@ import {
   routeForecastUrl,
   routePlacesPerRequest,
   searchUrl,
+  utcDays,
 } from "@/weather/open-meteo.helpers";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
 import search from "../../e2e/fixtures/search-lisbon.json" with { type: "json" };
@@ -220,6 +221,16 @@ describe("forecastDays", () => {
     expect(
       forecastDays({ from: at("2027-02-01T00:00Z"), to: at("2027-02-02T00:00Z") }, now),
     ).toEqual({ from: last, to: last });
+  });
+});
+
+describe("utcDays", () => {
+  it("lists each UTC day's start within a span over a UTC midnight", () => {
+    const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-20T23:00Z") };
+    expect(utcDays(days)).toEqual([
+      Date.parse("2026-12-19T00:00Z"),
+      Date.parse("2026-12-20T00:00Z"),
+    ]);
   });
 });
 

@@ -175,8 +175,8 @@ const ROUTE_HOURLY = [
   "wind_gusts_10m",
 ] as const;
 
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
+export const HOUR_MS = 3_600_000;
+export const DAY_MS = 24 * HOUR_MS;
 
 /** A stretch of time, from one instant to another, in epoch milliseconds. */
 export interface Span {
@@ -212,6 +212,12 @@ export function forecastDays(trip: Span, now: number): Span {
   };
 }
 
+/** The start of each UTC day within `days`, whose end is a day's last hour. */
+export function utcDays(days: Span): number[] {
+  const count = (dayStart(days.to) - dayStart(days.from)) / DAY_MS + 1;
+  return Array.from({ length: count }, (_, index) => dayStart(days.from) + index * DAY_MS);
+}
+
 /** Every whole UTC day the forecast holds from `now`'s, asked only when departures over all of
  * them are compared. */
 export function allForecastDays(now: number): Span {
@@ -236,8 +242,7 @@ const ROUTE_REQUEST_BYTES = 470_000;
 /** Places per route forecast request over `days`: 33 over all 16, up to
  * `ROUTE_PLACES_PER_REQUEST` over a few. */
 export function routePlacesPerRequest(days: Span): number {
-  const dayCount = (dayStart(days.to) - dayStart(days.from)) / DAY_MS + 1;
-  const fitting = Math.floor(ROUTE_REQUEST_BYTES / (dayCount * ROUTE_PLACE_DAY_BYTES));
+  const fitting = Math.floor(ROUTE_REQUEST_BYTES / (utcDays(days).length * ROUTE_PLACE_DAY_BYTES));
   return Math.min(ROUTE_PLACES_PER_REQUEST, fitting);
 }
 
