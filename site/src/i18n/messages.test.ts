@@ -14,11 +14,6 @@ describe("messages", () => {
     expect(t("forecast.compareSubtitle", { count: 1 })).toBe("1 location on the same day");
   });
 
-  it("names each theme", () => {
-    expect(t("theme.name", { theme: "light" })).toBe("Light theme");
-    expect(t("theme.name", { theme: "system" })).toBe("System theme");
-  });
-
   it("holds the root error page's texts, kept in their own file", () => {
     expect(t("error.retry")).toBe("Try again");
   });

@@ -6,15 +6,16 @@ import { fakeRouteApi } from "./routes-api";
 const zagrebToLisbon =
   "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
 
-test("switches theme", async ({ page }) => {
+test("switches theme, or picks one from the menu", async ({ page }) => {
   await fakeOpenMeteo(page);
   await page.goto("/");
   const html = page.locator("html");
-  const themeButton = page.getByRole("button", { name: /Change theme/ });
-  await themeButton.click(); // system → light
-  await expect(html).not.toHaveClass(/dark/);
-  await themeButton.click(); // light → dark
+  await page.getByRole("button", { name: /Switch to Light/ }).click();
+  await page.getByRole("button", { name: /Switch to Dark/ }).click();
   await expect(html).toHaveClass(/dark/);
+  await page.getByRole("button", { name: messages.theme.choose }).click();
+  await page.getByRole("menuitemradio", { name: messages.theme.light }).click();
+  await expect(html).not.toHaveClass(/dark/);
 });
 
 test("the start page is the route view", async ({ page }) => {
@@ -69,7 +70,7 @@ test("without the account variables there is no sign-in", async ({ page, request
   await fakeOpenMeteo(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Change theme/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: messages.theme.choose })).toBeVisible();
   await expect(page.getByRole("button", { name: messages.account.signIn })).toHaveCount(0);
   for (const path of ["get-session", "callback/google", "session"]) {
     expect((await request.get(`/api/auth/${path}`)).status()).toBe(404);

@@ -6,8 +6,11 @@
     "skipToContent": "Skip to content"
   },
   "theme": {
-    "toggle": "Change theme: {current}",
-    "name": "{theme, select, light {Light theme} dark {Dark theme} other {System theme}}"
+    "switch": "Theme: {current}. Switch to {next}",
+    "choose": "Choose a theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
   },
   "account": {
     "signIn": "Sign in with Google",
