@@ -1,5 +1,5 @@
 import { isRecord } from "@/shared/json";
-import { checkedRoute, type ListRoute, readRoute } from "@/trip/list-route";
+import { checkedRoute, type ListRoute, readRoute } from "@/trip/save-list/list-route";
 import type { City } from "@/weather/types";
 
 /** A place in a list, with the day of the trip it is visited on: 0 (or absent) is the first. */

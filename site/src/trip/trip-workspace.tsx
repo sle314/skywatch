@@ -3,9 +3,9 @@
 import { useTranslations } from "next-intl";
 import { TownDialog } from "@/forecast/town-dialog";
 import { WorkspacePage } from "@/layout/workspace-page";
-import { DraftClash } from "@/trip/draft-clash";
 import { RouteTools } from "@/trip/route-tools";
-import { StopList } from "@/trip/stop-list";
+import { StopList } from "@/trip/stops/stop-list";
+import { DraftClash } from "@/trip/sync/draft-clash";
 import { TripSettingsForm } from "@/trip/trip-settings";
 import { TripBody, TripResults } from "@/trip/trip-workspace.style";
 import { useTripWorkspace } from "@/trip/use-trip-workspace";

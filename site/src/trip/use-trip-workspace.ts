@@ -6,19 +6,30 @@ import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useStore } from "@/shared/use-store";
-import type { StripText } from "@/trip/day-strip.helpers";
-import { dayOneDeparture, departureWindowText, leaveAtWith } from "@/trip/departure-field.helpers";
-import { canHighlight, highlightOptions } from "@/trip/highlight-view.helpers";
-import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
-import { routeListDraft } from "@/trip/route-list.helpers";
-import { type MapText, routeMapView } from "@/trip/route-map.helpers";
-import { stopDaysView } from "@/trip/stop-list.helpers";
-import { stopName, townOpening } from "@/trip/stop-rows.helpers";
-import { dayTimeline, stopTimes } from "@/trip/timeline";
-import { chosenDayRows, setAsideNotes } from "@/trip/trip-days.helpers";
-import { nightsOnFind } from "@/trip/trip-nights.helpers";
+import type { StripText } from "@/trip/days/day-strip.helpers";
+import { dayTimeline, stopTimes } from "@/trip/days/timeline";
+import { chosenDayRows, setAsideNotes } from "@/trip/days/trip-days.helpers";
+import {
+  dayOneDeparture,
+  departureWindowText,
+  leaveAtWith,
+} from "@/trip/departure/departure-field.helpers";
+import { useDepartureField } from "@/trip/departure/use-departure-field";
+import { type GraphText, routeGraph, routeGraphNow } from "@/trip/graph/route-graph.helpers";
+import { type MapText, routeMapView } from "@/trip/map/route-map.helpers";
+import { nightsOnFind } from "@/trip/nights/trip-nights.helpers";
+import { useTripNights } from "@/trip/nights/use-trip-nights";
+import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
+import { useTripPlaces } from "@/trip/places/use-trip-places";
+import { routeListDraft } from "@/trip/save-list/route-list.helpers";
+import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import { stopDaysView } from "@/trip/stops/stop-list.helpers";
+import { stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
+import { useRouteForecast } from "@/trip/stops/use-route-forecast";
+import { useRouteStops } from "@/trip/stops/use-route-stops";
 import { placesQuery } from "@/trip/trip-storage";
 import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summary.helpers";
+import { TOWNS_CREDITS } from "@/trip/trip-text";
 import {
   DRIVE_HOURS,
   departureInstant,
@@ -27,23 +38,11 @@ import {
   nextFullHour,
   wallTime,
 } from "@/trip/trip-url";
-import {
-  driveNote,
-  placesOf,
-  routeCards,
-  routeOnFind,
-  samePlaces,
-  TOWNS_CREDITS,
-} from "@/trip/trip-workspace.helpers";
-import { useDepartureField } from "@/trip/use-departure-field";
+import { driveNote, routeCards, routeOnFind } from "@/trip/trip-workspace.helpers";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import { useKeptTrip } from "@/trip/use-kept-trip";
-import { useRouteForecast } from "@/trip/use-route-forecast";
-import { useRouteStops } from "@/trip/use-route-stops";
 import { useSettingsFold } from "@/trip/use-settings-fold";
 import { useTripAddress } from "@/trip/use-trip-address";
-import { useTripNights } from "@/trip/use-trip-nights";
-import { useTripPlaces } from "@/trip/use-trip-places";
 import { highlightsStore } from "@/weather/highlights-store";
 
 export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapText) {

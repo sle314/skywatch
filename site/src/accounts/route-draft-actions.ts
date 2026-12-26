@@ -12,7 +12,7 @@ import {
 } from "@/accounts/route-draft";
 import type { DraftResult, RouteDraft } from "@/accounts/route-draft-store";
 import { serverRouteDraftStore } from "@/accounts/server-route-draft-store";
-import { checkedDraft } from "@/trip/trip-draft";
+import { checkedDraft } from "@/trip/sync/trip-draft";
 
 type Outcome = DraftResult | { ok: false; error: RouteDraftError };
 

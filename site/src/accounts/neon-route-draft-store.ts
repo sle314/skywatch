@@ -14,7 +14,7 @@ import type {
   RouteDraft,
   RouteDraftStore,
 } from "@/accounts/route-draft-store";
-import { checkedDraft } from "@/trip/trip-draft";
+import { checkedDraft } from "@/trip/sync/trip-draft";
 
 const UNAVAILABLE: DraftResult = { ok: false, error: "unavailable" };
 

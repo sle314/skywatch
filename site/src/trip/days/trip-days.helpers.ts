@@ -1,0 +1,431 @@
+import {
+  clockTime,
+  countryName,
+  instantDate,
+  instantDay,
+  instantTime,
+  listText,
+  shortDate,
+  weekdayTime,
+} from "@/i18n/format";
+import { highestBetween } from "@/routing/geometry";
+import type { RoutePoint } from "@/routing/types";
+import { uniformHours } from "@/trip/days/drive-days.helpers";
+import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/days/timeline";
+import { nightStay, sleepLinks } from "@/trip/nights/sleep-links.helpers";
+import { localTimeText, type StopRow, stopName } from "@/trip/stops/stop-rows.helpers";
+import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops/stops";
+import { durationText, type TripText } from "@/trip/trip-text";
+import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
+import { HIGHLIGHTS } from "@/weather/highlights";
+
+/** A row of a day's list, headed by its date when the date changes within the day, with its
+ * button to spend the night there, `highlighted` when it shows weather ticked to watch for. */
+type DayRow = StopRow & {
+  heading: string | null;
+  night: ReturnType<typeof nightChoice>;
+  highlighted: boolean;
+};
+
+/** How many of a day's rows bring each kind of weather ticked ("3 stops with rain and 1 stop in
+ * fog"), with the last stop judged when the forecast ends within the day ("…; forecast until
+ * Lyon"), or null when none does. The rows hold only the kinds ticked. */
+function highlightCount(
+  rows: Pick<StopRow, "weather" | "highlight" | "beyondForecast" | "name">[],
+  t: TripText,
+): string | null {
+  const counts = HIGHLIGHTS.flatMap((type) => {
+    const count = rows.filter((row) => row.highlight?.types.includes(type)).length;
+    return count > 0 ? [t(`trip.highlightCount.${type}`, { count })] : [];
+  });
+  if (counts.length === 0) return null;
+  const judged = rows.findLastIndex((row) => row.weather !== null || row.highlight !== null);
+  const lastJudged = rows[judged];
+  return lastJudged && rows.slice(judged + 1).some((row) => row.beyondForecast)
+    ? t("trip.highlightCountUntil", { counts: listText(counts), place: lastJudged.name })
+    : listText(counts);
+}
+
+/** The first and last stop of each day of driving, the night's stop closing one day and
+ * opening the next. */
+export function dayBounds(timeline: TimelineStop[]): [number, number][] {
+  const nights = timeline.flatMap((stop, index) => (stop.overnight ? [index] : []));
+  const starts = [0, ...nights];
+  const ends = [...nights, timeline.length - 1];
+  return starts.map((start, day) => [start, ends[day] ?? start]);
+}
+
+/** The date heading of each row of a day: whenever its arrival's date differs from the row
+ * before it in the same day, the day's first row compared with `opened` (when the day starts),
+ * or null to head the first row too. */
+function rowHeadings(
+  arrivals: number[],
+  opened: number | null,
+  timeZone?: string,
+): (string | null)[] {
+  return arrivals.map((arrival, index) => {
+    const previous = index === 0 ? opened : (arrivals[index - 1] ?? null);
+    return previous !== null && instantDate(previous, timeZone) === instantDate(arrival, timeZone)
+      ? null
+      : instantDay(arrival, timeZone);
+  });
+}
+
+/** Whether a day's end is a night spent there: always on an untimed trip; on a timed one unless
+ * the car leaves as soon as it gets in (a ferry in past the day's time, the night spent on board)
+ * and the visitor didn't choose that night. */
+function showsNight(
+  arrival: number | undefined,
+  leaves: number | null | undefined,
+  { timed, chosen }: { timed: boolean; chosen: boolean },
+): boolean {
+  if (!timed) return true;
+  return leaves != null && (leaves !== arrival || chosen);
+}
+
+/** "Night in Lyon · leaves Mon 10:00" where a day's night is spent (`showsNight`), else null. */
+function nightLine(
+  place: string,
+  arrival: number | undefined,
+  leaves: number | null | undefined,
+  spent: { timed: boolean; chosen: boolean },
+  t: TripText,
+  timeZone?: string,
+): string | null {
+  if (!showsNight(arrival, leaves, spent)) return null;
+  if (!spent.timed || leaves == null) return t("trip.nightIn", { place });
+  return t("trip.nightInLeaves", { place, ...weekdayTime(leaves, timeZone) });
+}
+
+const SLEEP_SITES = {
+  booking: "trip.sleepBooking",
+  maps: "trip.sleepMaps",
+  airbnb: "trip.sleepAirbnb",
+} as const;
+
+/** Links to places to stay near a night's stop, for the nights booked, or null where no night
+ * is spent. A km mark has no name to search: Google Maps alone, near its spot. */
+function sleepAt(
+  stop: Stop,
+  arrival: number | undefined,
+  leaves: number | null | undefined,
+  spent: { timed: boolean; chosen: boolean },
+  t: TripText,
+  timeZone?: string,
+) {
+  if (!showsNight(arrival, leaves, spent)) return null;
+  const mark = stop.kind === "mark";
+  const country = countryName(stop.countryCode);
+  const place = mark
+    ? null
+    : country && country !== stop.countryCode
+      ? `${stop.name}, ${country}`
+      : stop.name;
+  const spot = `${stop.latitude.toFixed(4)},${stop.longitude.toFixed(4)}`;
+  const name = stopName(stop, t);
+  const near = String(mark);
+  const stay =
+    spent.timed && arrival !== undefined && leaves != null
+      ? nightStay(arrival, leaves, timeZone)
+      : null;
+  const dates = stay
+    ? { checkIn: shortDate(stay.checkIn), checkOut: shortDate(stay.checkOut) }
+    : { checkIn: "", checkOut: "" };
+  const mapsQuery = t("trip.sleepMapsQuery", { place: place ?? spot });
+  return {
+    label: t("trip.sleepIn", { place: name, near }),
+    links: sleepLinks(place, stay, mapsQuery).map(({ site, href }) => ({
+      site,
+      href,
+      text: t(SLEEP_SITES[site]),
+      // Google Maps takes no dates.
+      label: t("trip.sleepLinkLabel", {
+        site: t(SLEEP_SITES[site]),
+        place: name,
+        near,
+        dated: String(stay !== null && site !== "maps"),
+        ...dates,
+      }),
+    })),
+  };
+}
+
+const HOUR_SECONDS = 3600;
+
+/** The hours day `day` (from 0) may drive before it is a long day: its own hours and the tenth
+ * the hours' night may run past them, or the most a day drives when there are no hours. */
+function dayReach(drive: number[], day: number) {
+  const hours = drive[day] ?? drive.at(-1);
+  return hours === undefined ? DRIVE_HOURS.max : hours * OVERRUN;
+}
+
+/** A row's button to spend the night at its stop, or drop that night, and whether a town off
+ * the route may be slept in instead (replacing a chosen night adds none, so that row always may);
+ * none where no night can be spent. */
+function nightChoice(stop: Stop, pressed: boolean, canChoose: boolean, t: TripText) {
+  if (!holdsNight(stop)) return null;
+  return {
+    pressed,
+    disabled: !pressed && !canChoose,
+    label: t("trip.nightChoose", { place: stop.name }),
+    text: pressed ? t("trip.nightChosen") : null,
+    canSleepElsewhere: pressed || canChoose,
+    sleepElsewhereLabel: pressed
+      ? t("trip.sleepElsewhereInstead", { place: stop.name })
+      : t("trip.sleepElsewhereNear", { place: stop.name }),
+  };
+}
+
+/** A day's hours input: its day (from 1) of the trip's `days`, the hours shown, and its label;
+ * or, past the days the address keeps, `fixed` text instead, as the last day kept sets them. */
+function dayHoursField(drive: number[], day: number, days: number, t: TripText) {
+  const last = drive.at(-1);
+  const value = last === undefined ? "" : String(drive[day - 1] ?? last);
+  const uniform = uniformHours({ drive, days });
+  if (!uniform && day > DRIVE_HOURS.days) {
+    return {
+      day,
+      days,
+      value,
+      label: null,
+      unit: "",
+      placeholder: "",
+      fixed: t("trip.dayHoursAsLast", { hours: last ?? 0, day: DRIVE_HOURS.days }),
+    };
+  }
+  const label = uniform
+    ? days === 1
+      ? t("trip.dayHoursEvery")
+      : t("trip.dayHoursEveryFrom", { day })
+    : day === DRIVE_HOURS.days && days > day
+      ? t("trip.dayHoursOnAndAfter", { day })
+      : t("trip.dayHoursOn", { day });
+  return {
+    day,
+    days,
+    value,
+    label,
+    unit: t(uniform ? "trip.dayHoursUnitEvery" : "trip.dayHoursUnit"),
+    placeholder: uniform ? t("trip.dayHoursNonStop") : "",
+    fixed: null,
+  };
+}
+
+export type DayHoursField = ReturnType<typeof dayHoursField>;
+
+/** A day's "Leaves at" input: its day (from 1), the time it shows ("06:00", the departure's for a
+ * day without its own) and its label. Only days the address keeps a time for have one: day 1 and
+ * `LEAVE_DAYS` after it. */
+function dayLeaveField(
+  day: number,
+  departure: string,
+  leaveAt: readonly (string | null)[],
+  t: TripText,
+) {
+  if (day > LEAVE_DAYS + 1) return null;
+  return {
+    day,
+    value: day === 1 ? departure : (leaveAt[day - 2] ?? departure),
+    label: t("trip.dayLeavesAt", { day }),
+  };
+}
+
+export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
+
+/**
+ * The stops split into the days of driving `timeline` gives them, each with its heading, from →
+ * to, distance and driving time, the times it leaves and arrives (with `times`), the night that
+ * ends it, the hours input that sets its driving (`drive` the address's hours) and its `rows`
+ * (`stopRows`' for the same stops). A trip of one day has a slim header, its driving and hours
+ * alone, and its rows dated as one list. A day after the first opens with the previous night's
+ * stop again, at the time it leaves and without its weather, which the day before shows, its
+ * highlight the weather it is left in.
+ * `nights` are the stops chosen to end a day at (indexes), and `canChoose` whether another may
+ * be: a town, stop on the way or night's own stop gets a button to choose or drop it, and a
+ * day ending at one says how to drop it, and warns when it drives longer than its hours.
+ */
+export function tripDays(
+  {
+    stops,
+    timeline,
+    times,
+    rows,
+    drive,
+    nights,
+    canChoose,
+    timeZone,
+    leaveAt = [],
+    points = [],
+  }: {
+    stops: Stop[];
+    timeline: TimelineStop[];
+    times: StopTimes | null;
+    rows: StopRow[];
+    drive: number[];
+    nights: number[];
+    canChoose: boolean;
+    timeZone?: string;
+    leaveAt?: readonly (string | null)[];
+    points?: RoutePoint[];
+  },
+  t: TripText,
+) {
+  const bounds = dayBounds(timeline);
+  const choice = (stop: Stop | undefined, index: number) =>
+    stop ? nightChoice(stop, nights.includes(index), canChoose, t) : null;
+  const single = bounds.length === 1;
+  return bounds.map(([first, last], day) => {
+    const leaves = times ? (day === 0 ? times.arrivals[0] : times.leaves[first]) : undefined;
+    const dayRows = rows.slice(first, last + 1).map((row, index) =>
+      index === 0 && day > 0
+        ? {
+            ...row,
+            time: leaves == null ? null : clockTime(leaves, timeZone),
+            localTime: leaves == null ? null : localTimeText(leaves, row.zone, t, timeZone),
+            weather: null,
+            note: null,
+            highlight: row.leavingHighlight,
+            night: null,
+          }
+        : { ...row, night: choice(stops[first + index], first + index) },
+    );
+    const arrivals = times ? times.arrivals.slice(first, last + 1) : null;
+    const headings = arrivals
+      ? rowHeadings(
+          leaves == null ? arrivals : [leaves, ...arrivals.slice(1)],
+          single ? null : (leaves ?? null),
+          timeZone,
+        )
+      : [];
+    const start = stops[first];
+    const end = stops[last];
+    const named = !single && start !== undefined && end !== undefined;
+    const endsAtNight = last < stops.length - 1 && end !== undefined;
+    const seconds = (end?.seconds ?? 0) - (start?.seconds ?? 0);
+    const chosenEnd = endsAtNight && nights.includes(last);
+    const departure = times ? instantTime(times.arrivals[0] ?? 0, timeZone) : null;
+    const leave =
+      single || leaves == null || departure === null
+        ? null
+        : dayLeaveField(day + 1, departure, leaveAt, t);
+    const top = start && end ? highestBetween(points, start.km, end.km) : null;
+    const arrives =
+      leaves == null || !times ? null : clockTime(times.arrivals[last] ?? leaves, timeZone);
+    // Leaving the shortest rest after the night's arrival: the rest set when, not the day's time.
+    const rested =
+      day > 0 &&
+      leaves != null &&
+      leaves - (times?.arrivals[first] ?? 0) === MIN_REST_HOURS * HOUR_SECONDS * 1000;
+
+    const header = {
+      slim: single,
+      title: single
+        ? null
+        : leaves == null
+          ? t("trip.drivingDay", { day: day + 1 })
+          : t("trip.dayHeading", { day: day + 1, date: instantDay(leaves, timeZone) }),
+      route: named ? t("trip.dayRoute", { from: stopName(start, t), to: stopName(end, t) }) : null,
+      drive: t("trip.dayDrive", {
+        km: (end?.km ?? 0) - (start?.km ?? 0),
+        duration: durationText(seconds, t),
+      }),
+      // The input shows when the day leaves, unless it leaves later than that (after a late
+      // arrival or a ferry), which the text then says.
+      times:
+        single || leaves == null || arrives === null
+          ? null
+          : leave?.value === instantTime(leaves, timeZone)
+            ? t("trip.dayArrives", { arrives })
+            : t("trip.dayTimes", {
+                leaves: clockTime(leaves, timeZone),
+                arrives,
+                rest: rested ? MIN_REST_HOURS : 0,
+              }),
+      leave,
+      highest: top && t("trip.dayHighest", { metres: top.altitude, km: top.km }),
+      hours: dayHoursField(drive, day + 1, bounds.length, t),
+      longDay:
+        chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS
+          ? t("trip.longDay", { duration: durationText(seconds, t) })
+          : null,
+      // Counted after the opening row takes its morning's highlight, so a night's stop counts on
+      // the evening it arrives and the morning it leaves, each on its own day.
+      highlights: highlightCount(dayRows, t),
+    };
+    return {
+      key: `day-${day + 1}`,
+      label: single ? t("trip.stops") : t("trip.dayStops", { day: day + 1 }),
+      header,
+      rows: dayRows.map(
+        (row, index): DayRow => ({
+          ...row,
+          heading: headings[index] ?? null,
+          highlighted: row.highlight !== null,
+        }),
+      ),
+      night: endsAtNight
+        ? nightLine(
+            stopName(end, t),
+            times?.arrivals[last],
+            times?.leaves[last],
+            { timed: times !== null, chosen: chosenEnd },
+            t,
+            timeZone,
+          )
+        : null,
+      sleep:
+        endsAtNight && end
+          ? sleepAt(
+              end,
+              times?.arrivals[last],
+              times?.leaves[last],
+              { timed: times !== null, chosen: chosenEnd },
+              t,
+              timeZone,
+            )
+          : null,
+      removeNight:
+        chosenEnd && end
+          ? {
+              index: last,
+              place: stopName(end, t),
+              duration: durationText(seconds, t),
+              label: t("trip.removeNight", { place: stopName(end, t) }),
+            }
+          : null,
+    };
+  });
+}
+
+export type TripDay = ReturnType<typeof tripDays>[number];
+
+/** Why each chosen night set aside ends no day. */
+export function setAsideNotes(setAside: SetAsideNight[], t: TripText) {
+  return setAside.map(({ night, reason, offRoadKm }, index) => {
+    const place = night.place.name;
+    return {
+      key: `${index}:${night.place.latitude},${night.place.longitude}`,
+      night,
+      removeLabel: t("trip.removeNight", { place }),
+      text:
+        reason === "offRoute"
+          ? t("trip.nightOffRoute", { place, km: offRoadKm })
+          : t(reason === "atStart" ? "trip.nightAtStart" : "trip.nightAtEnd", { place }),
+    };
+  });
+}
+
+/** For each day, what the settings' row for it says when it ends at a chosen night: its driving
+ * to there, and its input's label, as its hours still decide how far it may run before. */
+export function chosenDayRows(days: TripDay[], t: TripText) {
+  return days.map((day, index) => {
+    const end = day.removeNight;
+    if (!end) return null;
+    return {
+      index: end.index,
+      text: t("trip.driveEndsAt", { place: end.place, duration: end.duration }),
+      inputLabel: t("trip.driveDayHoursChosen", { day: index + 1, place: end.place }),
+      removeLabel: end.label,
+    };
+  });
+}

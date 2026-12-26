@@ -1,0 +1,56 @@
+import { useMemo } from "react";
+import { hourStart } from "@/shared/clock";
+import { useLoaded } from "@/shared/use-loaded";
+import type { StopTimes } from "@/trip/days/timeline";
+import { byStop, type Stop, stopsWithin, tripSpan } from "@/trip/stops/stops";
+import { forecastDays, routeForecastKey } from "@/weather/open-meteo.helpers";
+import { loadRouteForecast, type RouteForecast } from "@/weather/route-forecast-store";
+import type { TimedWeather } from "@/weather/types";
+
+const NO_HOURS: TimedWeather[] = [];
+
+/** The route's forecast for the stops reached within the forecast's days, and each stop's hours. */
+export function useRouteForecast(
+  stops: Stop[] | null,
+  times: StopTimes | null,
+  departure: number,
+  now: Date,
+) {
+  const nowMs = now.getTime();
+  const thisHour = hourStart(now);
+  const arrivals = useMemo(
+    () => times?.arrivals ?? stops?.map(() => thisHour) ?? [],
+    [times, stops, thisHour],
+  );
+  const days = useMemo(
+    () =>
+      stops
+        ? forecastDays(
+            times ? tripSpan(departure, arrivals) : { from: thisHour, to: thisHour },
+            nowMs,
+          )
+        : null,
+    [stops, times, departure, arrivals, thisHour, nowMs],
+  );
+  // Stops reached before or beyond the forecast's days say so without being asked about.
+  const asked = stops && days ? stopsWithin(stops, arrivals, days) : [];
+  const forecastKey = days ? routeForecastKey(asked, days) : null;
+  const forecast = useLoaded<RouteForecast, "unavailable">(forecastKey, async (signal) => {
+    const result = days ? await loadRouteForecast(asked, days, { signal }) : null;
+    return result?.ok ? result : { ok: false, error: "unavailable" };
+  });
+  // Each stop's hours and zone once the forecast is in, for the rows and the graph alike.
+  const loaded = forecast.status === "done" ? forecast.value : null;
+  const weather = useMemo(
+    () =>
+      loaded && days
+        ? {
+            days,
+            hours: byStop(arrivals, days, loaded.hours, NO_HOURS),
+            zones: byStop(arrivals, days, loaded.zones, null),
+          }
+        : null,
+    [loaded, days, arrivals],
+  );
+  return { forecast, weather };
+}

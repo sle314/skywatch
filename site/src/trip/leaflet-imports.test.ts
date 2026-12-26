@@ -42,11 +42,11 @@ const dynamicImporting = (module: string) =>
 describe("Leaflet", () => {
   it("is imported only by the map's canvas, which reads window as it loads", () => {
     expect(filesWhere(loaded, /^leaflet(\/|$)/)).toEqual([
-      "trip/route-map-canvas.tsx",
-      "trip/use-route-map-canvas.ts",
+      "trip/map/route-map-canvas.tsx",
+      "trip/map/use-route-map-canvas.ts",
     ]);
-    expect(filesWhere(loaded, /^@\/trip\/use-route-map-canvas$/)).toEqual([
-      "trip/route-map-canvas.tsx",
+    expect(filesWhere(loaded, /^@\/trip\/map\/use-route-map-canvas$/)).toEqual([
+      "trip/map/route-map-canvas.tsx",
     ]);
   });
 
@@ -65,10 +65,10 @@ describe("Leaflet", () => {
   });
 
   it("reaches the page only through the panel's dynamic import, kept out of the server", () => {
-    expect(filesWhere(staticImports, /^@\/trip\/route-map-canvas$/)).toEqual([]);
-    expect(dynamicImporting("@/trip/route-map-canvas")).toEqual(["trip/route-map.tsx"]);
-    const panel = files.find(({ path }) => path === "trip/route-map.tsx")?.code ?? "";
-    expect(panel).toMatch(/dynamic<\w+>\(\s*\(\) =>\s*import\("@\/trip\/route-map-canvas"\)/);
+    expect(filesWhere(staticImports, /^@\/trip\/map\/route-map-canvas$/)).toEqual([]);
+    expect(dynamicImporting("@/trip/map/route-map-canvas")).toEqual(["trip/map/route-map.tsx"]);
+    const panel = files.find(({ path }) => path === "trip/map/route-map.tsx")?.code ?? "";
+    expect(panel).toMatch(/dynamic<\w+>\(\s*\(\) =>\s*import\("@\/trip\/map\/route-map-canvas"\)/);
     expect(panel).toContain("ssr: false");
   });
 });

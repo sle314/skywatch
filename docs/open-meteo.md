@@ -45,7 +45,7 @@ once none of them is.
 
 - The stops' altitude and a day's highest point come from the Elevation API, 100 points a
   request, asked only for the chosen route, once per route for the session
-  (`trip/route-heights.ts`).
+  (`trip/graph/route-heights.ts`).
 - Asked at the route's points `heightSamples` keeps, one every 3 km, spread so a route never asks
   more than 300 points (3 requests).
 - A failed request is asked once more, and its points' heights are otherwise unknown; the points

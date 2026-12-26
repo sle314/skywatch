@@ -1,7 +1,9 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
-import { DriveDays } from "@/trip/drive-days";
-import { PlaceField } from "@/trip/place-field";
+import { DriveDays } from "@/trip/days/drive-days";
+import type { DepartureFieldView } from "@/trip/departure/use-departure-field";
+import { PlaceField } from "@/trip/places/place-field";
+import { ViaList } from "@/trip/places/via-list";
 import {
   DepartureHint,
   DepartureInput,
@@ -25,8 +27,6 @@ import {
   TripSummaryLine,
 } from "@/trip/trip-settings.style";
 import { SPACING_KM } from "@/trip/trip-url";
-import type { DepartureFieldView } from "@/trip/use-departure-field";
-import { ViaList } from "@/trip/via-list";
 import type { City } from "@/weather/types";
 
 const FORM_ID = "trip-settings";

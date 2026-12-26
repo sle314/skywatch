@@ -1,5 +1,5 @@
 import type { DraftResult, RouteDraft, RouteDraftStore } from "@/accounts/route-draft-store";
-import { checkedDraft } from "@/trip/trip-draft";
+import { checkedDraft } from "@/trip/sync/trip-draft";
 
 /** An in-memory `RouteDraftStore` for tests, which can be made unreachable to test that path. */
 export interface MemoryRouteDraftStore extends RouteDraftStore {

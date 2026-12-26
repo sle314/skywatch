@@ -1,8 +1,11 @@
 import { type RefObject, useRef, useState } from "react";
-import type { AdviceText } from "@/trip/departure-advice.helpers";
-import type { RouteGraphView } from "@/trip/route-graph.helpers";
+import type { AdviceText } from "@/trip/departure/departure-advice.helpers";
+import {
+  type DepartureAdviceTrip,
+  useDepartureAdvice,
+} from "@/trip/departure/use-departure-advice";
+import type { RouteGraphView } from "@/trip/graph/route-graph.helpers";
 import { GRAPH_NOTES, graphPanelState } from "@/trip/route-tools.helpers";
-import { type DepartureAdviceTrip, useDepartureAdvice } from "@/trip/use-departure-advice";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 
 /** The row of tools over the stops: When to leave?, opening its panel, Whole route, opening the

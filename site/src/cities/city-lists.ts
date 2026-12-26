@@ -16,7 +16,7 @@ import {
 import type { TripList } from "@/cities/working-trip";
 import { isRecord, parseJson } from "@/shared/json";
 import type { KeyStorage } from "@/shared/page-storage";
-import type { ListRoute } from "@/trip/list-route";
+import type { ListRoute } from "@/trip/save-list/list-route";
 import type { City } from "@/weather/types";
 
 /** What is saved as a list: its name, places and first day, and the route settings it keeps

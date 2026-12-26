@@ -1,11 +1,12 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
 import type { CityListDraft } from "@/cities/city-lists";
-import { AdvicePanel } from "@/trip/departure-advice";
-import { RouteGraph } from "@/trip/route-graph";
-import type { RouteGraphView } from "@/trip/route-graph.helpers";
-import { RouteMap } from "@/trip/route-map";
-import type { RouteMapView } from "@/trip/route-map.helpers";
+import { AdvicePanel } from "@/trip/departure/departure-advice";
+import type { DepartureAdviceTrip } from "@/trip/departure/use-departure-advice";
+import { RouteGraph } from "@/trip/graph/route-graph";
+import type { RouteGraphView } from "@/trip/graph/route-graph.helpers";
+import { RouteMap } from "@/trip/map/route-map";
+import type { RouteMapView } from "@/trip/map/route-map.helpers";
 import { RoutePicker } from "@/trip/route-picker";
 import {
   AdviseButton,
@@ -17,8 +18,7 @@ import {
   ToolsArea,
   ToolsRow,
 } from "@/trip/route-tools.style";
-import { SaveRouteList } from "@/trip/save-route-list";
-import type { DepartureAdviceTrip } from "@/trip/use-departure-advice";
+import { SaveRouteList } from "@/trip/save-list/save-route-list";
 import { useRouteTools } from "@/trip/use-route-tools";
 
 const ADVICE_ID = "route-advice";

@@ -2,7 +2,7 @@ import type { SavedCityList } from "@/cities/list-validation";
 import { type SavedListsText, savedListsView } from "@/cities/saved-lists.helpers";
 import type { Translate } from "@/i18n";
 import { weekdayDate } from "@/i18n/format";
-import { listRoutePlaces } from "@/trip/route-list.helpers";
+import { listRoutePlaces } from "@/trip/save-list/route-list.helpers";
 
 export type ListsPageText = SavedListsText &
   Translate<

@@ -2,15 +2,8 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Route } from "@/routing/types";
-import {
-  driveNote,
-  placesOf,
-  placeText,
-  routeCards,
-  routeOnFind,
-  samePlaces,
-  sameSpot,
-} from "@/trip/trip-workspace.helpers";
+import { placesOf } from "@/trip/places/trip-places.helpers";
+import { driveNote, routeCards, routeOnFind } from "@/trip/trip-workspace.helpers";
 
 const t = createTranslator({ locale: "en", messages });
 
@@ -22,29 +15,6 @@ const route = (id: string, roads: [string, number][], codes: string[]): Route =>
   roads: roads.map(([name, km]) => ({ name, km })),
   countries: codes.map((code, index) => ({ code, fromKm: index * 100 })),
   ferries: [],
-});
-
-describe("sameSpot and samePlaces", () => {
-  const zagreb = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };
-  const renamed = { ...zagreb, id: "other", name: "Agram" };
-  const split = { ...zagreb, longitude: 16.44 };
-
-  it("compares places by where they are, not their names", () => {
-    expect(sameSpot(zagreb, renamed)).toBe(true);
-    expect(sameSpot(zagreb, split)).toBe(false);
-    expect(sameSpot(null, null)).toBe(true);
-    expect(sameSpot(zagreb, null)).toBe(false);
-  });
-
-  it("needs the start, the stop on the way and the end all at the same spots", () => {
-    const trip = { from: zagreb, vias: [], to: split };
-    expect(samePlaces(trip, { from: renamed, vias: [], to: { ...split } })).toBe(true);
-    expect(samePlaces(trip, { ...trip, vias: [zagreb] })).toBe(false);
-    const both = { ...trip, vias: [zagreb, split] };
-    expect(samePlaces(both, { ...both, vias: [renamed, split] })).toBe(true);
-    expect(samePlaces(both, { ...both, vias: [split, zagreb] })).toBe(false);
-    expect(samePlaces(trip, { ...trip, to: zagreb })).toBe(false);
-  });
 });
 
 describe("placesOf and routeOnFind", () => {
@@ -66,14 +36,6 @@ describe("placesOf and routeOnFind", () => {
   it("starts from the first route for other places, or with none waiting", () => {
     expect(routeOnFind({ ...placesOf(waiting), vias: [zagreb] }, waiting)).toBe(0);
     expect(routeOnFind(placesOf(waiting), null)).toBe(0);
-  });
-});
-
-describe("placeText", () => {
-  it("adds the country when there is one", () => {
-    const place = { id: "", name: "Zagreb", country: "Croatia", latitude: 0, longitude: 0 };
-    expect(placeText(place)).toBe("Zagreb, Croatia");
-    expect(placeText({ ...place, country: "" })).toBe("Zagreb");
   });
 });
 

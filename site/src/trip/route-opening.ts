@@ -1,5 +1,5 @@
 import { tabStorage } from "@/shared/page-storage";
-import { type RouteListTie, retie, saveTie } from "@/trip/route-list-tie";
+import { type RouteListTie, retie, saveTie } from "@/trip/save-list/route-list-tie";
 import { savePicked } from "@/trip/trip-storage";
 import { highlightsStore } from "@/weather/highlights-store";
 

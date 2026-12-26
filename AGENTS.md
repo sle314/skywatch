@@ -106,8 +106,8 @@ everything else stays in the browser. The detail behind each rule is in `docs/ac
   first and, signed out, answers `{ signedIn: false }` touching nothing; each actions file's
   test calls every export signed out.
 - A route draft write is based on the revision the browser last had and lands only while the
-  account still holds it, else it is a clash; the browser's sync (`trip/draft-sync.ts`) never
-  sends a trip that isn't this account's, and nothing is sent or read signed out.
+  account still holds it, else it is a clash; the browser's sync (`trip/sync/draft-sync.ts`)
+  never sends a trip that isn't this account's, and nothing is sent or read signed out.
 - Signed in, a new list the account can't be reached for is held for that account only
   (`cities/held-lists.ts`); an update or remove is refused. Browser lists move only through the
   Move button.

@@ -16,7 +16,7 @@ import { accountRouteDraft, saveAccountRouteDraft } from "@/accounts/route-draft
 import { serverListStore } from "@/accounts/server-list-store";
 import { serverRouteDraftStore } from "@/accounts/server-route-draft-store";
 import { currentOwner } from "@/accounts/session";
-import { MAX_ROUTE_ADDRESS } from "@/trip/list-route";
+import { MAX_ROUTE_ADDRESS } from "@/trip/save-list/list-route";
 
 vi.mock("@/accounts/session", () => ({ currentOwner: vi.fn() }));
 vi.mock("@/accounts/server-route-draft-store", () => ({ serverRouteDraftStore: vi.fn() }));

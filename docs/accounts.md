@@ -47,7 +47,7 @@ signed out.
 
 - `accountRouteDraft`: a read, no fingerprint;
 - `saveAccountRouteDraft(address, account, basedOn)`: null deletes the draft, for New trip. Else
-  the address is checked with `checkedDraft` in `trip/trip-draft.ts`: the route view's address
+  the address is checked with `checkedDraft` in `trip/sync/trip-draft.ts`: the route view's address
   query naming a place, within `MAX_ROUTE_ADDRESS` as given and once normalised by `tripQuery`;
   the normalised form is stored.
 
@@ -83,7 +83,7 @@ signed out.
 
 The kept trip is the route view's last address query, saved per tab in `sessionStorage` and per
 browser in `localStorage`; `InStep` is the record of what the account last confirmed for it.
-The browser side is `trip/draft-sync.ts` (`createDraftSync`, decisions in
+The browser side is `trip/sync/draft-sync.ts` (`createDraftSync`, decisions in
 `draft-sync.helpers.ts`), which `use-kept-trip.ts` drives.
 
 ### The record beside each kept trip
@@ -141,7 +141,7 @@ the opening read. A trip just chosen, and a change to it before it is sent, is `
 
 - A clash, answered by a save or found at opening (`openingStep`'s `clash`, writing nothing),
   holds what is unsent: nothing more is sent, and later changes only replace it, until the person
-  chooses in the notice above the trip's settings (`trip/draft-clash.tsx`, from
+  chooses in the notice above the trip's settings (`trip/sync/draft-clash.tsx`, from
   `draftSync.clash`). Focus is not moved to the notice, and goes to the trip once it closes.
 - **Keep this trip** (`keepMine`) sends the latest change, else the trip shown (an empty one
   deletes), based on the revision the account then held, which clashes again if it changed once

@@ -7,7 +7,7 @@ under `site/src/` unless they say otherwise.
 ## Loading
 
 - Loaded by Leaflet in the browser only from `site/src/map/osm-tiles.ts`'s one URL.
-- Leaflet is imported only by `trip/route-map-canvas.tsx` and its hook, reached through
+- Leaflet is imported only by `trip/map/route-map-canvas.tsx` and its hook, reached through
   `next/dynamic` with `ssr: false` in `route-map.tsx`, as it reads `window` as it loads.
   `trip/leaflet-imports.test.ts` checks.
 - Its tile layer's health is a typed result judged by the latest tiles answered
