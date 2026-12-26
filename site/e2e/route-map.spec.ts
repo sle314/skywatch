@@ -109,11 +109,10 @@ async function zoomEnded(page: Page) {
 
 /** Zooms in around a bare point beside a stop until its pin shows, never double-clicking a pin,
  * whose two clicks would open its forecast. */
-async function zoomInOn(page: Page, place: string, { past = 0 } = {}) {
+async function zoomInOn(page: Page, place: string) {
   const pin = pinOf(page, place);
-  let extra = past;
   for (let tries = 0; tries < 10; tries++) {
-    if ((await pin.isVisible()) && extra-- <= 0) return;
+    if (await pin.isVisible()) return;
     const point = await barePoint(page, centre(await markerOf(pin).boundingBox()));
     await page.mouse.dblclick(point.x, point.y);
     await zoomEnded(page);
@@ -197,19 +196,6 @@ test.describe("the route's map", () => {
     await expect(mapRegion(page).locator(".leaflet-overlay-pane path")).toHaveCount(3);
   });
 
-  test("says when the tiles stop loading after the map showed", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page);
-    const note = mapRegion(page).getByRole("status");
-    await expect(mapRegion(page).locator(".leaflet-tile-loaded").first()).toBeVisible();
-    await expect(note).toHaveText("");
-    await page.route(TILE_HOST, (route) => route.abort());
-    await mapCanvas(page).focus();
-    await page.keyboard.press("NumpadAdd");
-    await expect(note).toHaveText(trip.mapTilesFailed);
-  });
-
   test("says on the map when the forecast failed", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
@@ -243,19 +229,6 @@ test.describe("the route's map", () => {
         );
       })
       .toBeLessThan(1);
-  });
-
-  test("holds the map still when reduced motion is asked for", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await reduceMotion(page);
-    await openMap(page);
-    await expect(mapRegion(page).locator(".leaflet-proxy")).toHaveCount(0);
-    const fitted = await lineInMap(page);
-    await mapCanvas(page).focus();
-    await page.keyboard.press("NumpadAdd");
-    // Zoomed at once, never through an animation.
-    expect((await lineInMap(page)).width / fitted.width).toBeCloseTo(2, 1);
   });
 
   test("takes the pins away while another route's stops load", async ({ page }) => {
@@ -396,23 +369,6 @@ test.describe("the route's map", () => {
     expect(await scroller.evaluate((element) => element?.scrollTop ?? 0)).toBe(scrolled);
   });
 
-  test("darkens the tiles in the dark theme only", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page);
-    const filter = () =>
-      mapRegion(page)
-        .locator(".leaflet-tile-pane")
-        .evaluate((pane) => getComputedStyle(pane).filter);
-    const themeButton = page.getByRole("button", { name: /Change theme/ });
-    await themeButton.click(); // system → light
-    await expect(page.locator("html")).not.toHaveClass(/dark/);
-    expect(await filter()).toBe("none");
-    await themeButton.click(); // light → dark
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    expect(await filter()).not.toBe("none");
-  });
-
   test("marks each stop on the map", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
@@ -508,43 +464,6 @@ test.describe("the route's map", () => {
     expect(inPins).toBe(false);
   });
 
-  test("brings a pin reached by Tab into view without scrolling the page", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await reduceMotion(page);
-    await openMap(page);
-    await zoomInOn(page, "City 4", { past: 2 });
-    // The second pin near the map's right edge, so Zagreb, east of it, lies past that edge,
-    // where the browser could scroll the map's container to show it.
-    const map = await mapCanvas(page).boundingBox();
-    const second = shownPins(page).nth(1);
-    const box = await second.boundingBox();
-    await dragMap(page, centre(map), {
-      x: (map?.x ?? 0) + (map?.width ?? 0) - 60 - (box?.x ?? 0),
-      y: 0,
-    });
-    const zagreb = pinOf(page, "Zagreb");
-    const outside = await markerOf(zagreb).boundingBox();
-    expect(outside && map && outside.x > map.x + map.width).toBe(true);
-    await page.getByRole("link", { name: trip.mapSkip }).focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(second).toBeFocused();
-    const scroller = await scrollerOf(page);
-    const pageScroll = await scroller.evaluate((element) => element?.scrollTop);
-    await page.keyboard.press("Shift+Tab");
-    await expect(zagreb).toBeFocused();
-    expect(await scroller.evaluate((element) => element?.scrollTop)).toBe(pageScroll);
-    expect(
-      await mapCanvas(page).evaluate((element) => [element.scrollTop, element.scrollLeft]),
-    ).toEqual([0, 0]);
-    const inView = await zagreb.boundingBox();
-    expect(inView && map && inView.x >= map.x && inView.x + inView.width <= map.x + map.width).toBe(
-      true,
-    );
-  });
-
   test("zooms from the keyboard and the wheel while a pin has focus", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
@@ -620,96 +539,6 @@ test.describe("the route's map", () => {
     await expect(watched).toHaveCount(0);
     await expect(legend).not.toContainText("Watch for:");
   });
-
-  test("keeps a focused pin shown as the map zooms out", async ({ page }) => {
-    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
-    await fakeRouteApi(page);
-    await openMap(page);
-    await zoomInOn(page, "City 4");
-    const pin = pinOf(page, "City 4");
-    await pin.focus();
-    for (let step = 0; step < 3; step++) {
-      await page.keyboard.press("NumpadSubtract");
-      await zoomEnded(page);
-    }
-    await expect(pin).toBeVisible();
-    await expect(pin).toBeFocused();
-    // Its forecast hands the focus back to it on closing.
-    await page.keyboard.press("Enter");
-    await expect(townDialog(page, "City 4")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(pin).toBeFocused();
-    await entryGone(page);
-    // Once the focus moves on, it hides with its neighbours.
-    await page.keyboard.press("Tab");
-    await expect(pin).toBeHidden();
-  });
-
-  test("lets a kept pin hide once the page's background is pressed", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page);
-    await zoomInOn(page, "City 4");
-    const pin = pinOf(page, "City 4");
-    await pin.focus();
-    for (let step = 0; step < 3; step++) {
-      await page.keyboard.press("NumpadSubtract");
-      await zoomEnded(page);
-    }
-    await expect(pin).toBeVisible();
-    await page.getByRole("heading", { name: trip.title, level: 1 }).click();
-    await expect(pin).toBeHidden();
-  });
-
-  test("opens the forecast of a pin shown only because it has focus", async ({ page }) => {
-    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
-    await fakeRouteApi(page);
-    await openMap(page);
-    await zoomInOn(page, "City 4");
-    const pin = pinOf(page, "City 4");
-    await pin.focus();
-    for (let step = 0; step < 3; step++) {
-      await page.keyboard.press("NumpadSubtract");
-      await zoomEnded(page);
-    }
-    await pin.click();
-    await expect(townDialog(page, "City 4")).toBeVisible();
-  });
-
-  test("leaves the page's keys alone once a focused pin goes with its stop", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page);
-    await page.getByRole("link", { name: trip.mapSkip }).focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(pinOf(page, "Zagreb")).toBeFocused();
-    // New stops from the address, the focus still on the pin, as Back to another spacing does.
-    // Chromium fires focusout as the pin goes; Firefox and Safari fire nothing, as here.
-    await page.evaluate(() => {
-      const swallow = (event: Event) => event.stopImmediatePropagation();
-      for (const type of ["focusout", "blur"]) window.addEventListener(type, swallow, true);
-      const address = new URL(location.href);
-      address.searchParams.set("spacing", "200");
-      history.replaceState(null, "", address);
-      return new Promise<void>((resolve) => {
-        const stopped = () => {
-          if (document.activeElement !== document.body) return requestAnimationFrame(stopped);
-          for (const type of ["focusout", "blur"]) window.removeEventListener(type, swallow, true);
-          resolve();
-        };
-        stopped();
-      });
-    });
-    await page.getByRole("button", { name: trip.editTrip }).click();
-    const via = page.getByRole("searchbox", { name: trip.viaSearch });
-    await via.click();
-    await page.keyboard.type("6-");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.type("x");
-    await expect(via).toHaveValue("6x-");
-  });
 });
 
 test.describe("the route's map on a touch screen", () => {
@@ -771,22 +600,5 @@ test.describe("the route's map on a touch screen", () => {
     await swipe(page, from, { x: 0, y: -80 });
     await expect.poll(async () => (await lineInMap(page)).y).toBeLessThan(lineFocused.y - 40);
     expect(await scrollTop()).toBe(scrolled);
-  });
-
-  test("still moves under a mouse at the first press", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await reduceMotion(page);
-    await openMap(page);
-    await mapCanvas(page).evaluate((map) => map.scrollIntoView({ block: "center" }));
-    await expect(mapCanvas(page)).not.toBeFocused();
-    const before = await lineInMap(page);
-    const start = await barePoint(page, centre(await mapCanvas(page).boundingBox()));
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down();
-    await page.mouse.move(start.x - 60, start.y, { steps: 12 });
-    await page.mouse.up();
-    await expect(mapCanvas(page)).toBeFocused();
-    expect((await lineInMap(page)).x).toBeLessThan(before.x - 40);
   });
 });

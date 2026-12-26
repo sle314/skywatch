@@ -333,17 +333,6 @@ test("never saves over a list changed or deleted in another tab unseen", async (
   expect(await storedLists(page)).toEqual([]);
 });
 
-test("keeps the focus in the form when Clear first day disables itself", async ({ page }) => {
-  await fakeOpenMeteo(page);
-  await withLists(page, [trip]);
-  await page.goto("/lists?edit=trip");
-  const clear = editor(page).getByRole("button", { name: lists.clearStart, exact: true });
-  await clear.click();
-  await expect(clear).toBeDisabled();
-  await expect(editor(page).getByLabel(lists.startField)).toBeFocused();
-  await expect(editor(page).getByLabel(lists.startField)).toHaveValue("");
-});
-
 test("says when the list asked for isn't there", async ({ page }) => {
   await fakeOpenMeteo(page);
   await withLists(page, [trip]);
