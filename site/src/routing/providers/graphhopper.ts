@@ -16,6 +16,7 @@ import {
   refusesTooMany,
 } from "@/routing/providers/graphhopper-legs.helpers";
 import type { LatLon, RoutingError, RoutingResult } from "@/routing/types";
+import { fetchJson } from "@/shared/fetch-json";
 import { isRecord } from "@/shared/json";
 
 const TIMEOUT_MS = 30_000;
@@ -73,27 +74,30 @@ export function graphHopper(env: Env, limits: PlanLimits = planLimits): RoutingP
   async function ask(body: object, signal: AbortSignal): Promise<Answer> {
     // The key rides in the URL, so neither the URL nor the error text is ever logged.
     const url = `${GRAPHHOPPER_URL}?${new URLSearchParams({ key: key ?? "" })}`;
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal,
-        cache: "no-store",
-      });
-      if (!response.ok) {
-        const { status } = response;
+    const fetched = await fetchJson(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+      cache: "no-store",
+    });
+    if (fetched.ok) return { ok: true, json: fetched.json };
+    switch (fetched.failed) {
+      case "network":
+        console.warn("routing_request_failed", {
+          provider: "graphhopper",
+          error: fetched.error instanceof Error ? fetched.error.name : "unknown",
+        });
+        return { ok: false, error: "unavailable" };
+      case "unreadable":
+        console.warn("routing_request_failed", { provider: "graphhopper", status: fetched.status });
+        return { ok: false, error: "unavailable" };
+      case "status": {
+        const { status, response } = fetched;
         console.warn("routing_request_failed", { provider: "graphhopper", status });
         const text = status === 400 ? await response.text().catch(() => "") : "";
         return { ok: false, error: ERRORS[status] ?? "unavailable", status, body: text };
       }
-      return { ok: true, json: await response.json() };
-    } catch (error) {
-      console.warn("routing_request_failed", {
-        provider: "graphhopper",
-        error: error instanceof Error ? error.name : "unknown",
-      });
-      return { ok: false, error: "unavailable" };
     }
   }
 

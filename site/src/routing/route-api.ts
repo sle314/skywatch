@@ -1,5 +1,6 @@
 import type { LatLon, Route, RoutingResult, TownsResult } from "@/routing/types";
 import { errorMessage } from "@/shared/error-message";
+import { fetchJson } from "@/shared/fetch-json";
 import { isRecord } from "@/shared/json";
 
 // The browser's client for the app's own /api/routes and /api/towns. Answers are kept for the
@@ -21,25 +22,26 @@ async function post<T extends { ok: boolean }>(
   failed: T,
   limited: T,
 ): Promise<T> {
-  try {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const json: unknown = await response.json().catch(() => null);
-    if (isRecord(json) && "ok" in json) return json as T;
-    if (response.status === 429) return limited;
-    console.warn("api_answer_malformed", { path, status: response.status });
-    return failed;
-  } catch (error) {
-    console.warn("api_request_failed", {
-      path,
-      error: errorMessage(error),
-    });
+  const fetched = await fetchJson(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    timeoutMs: TIMEOUT_MS,
+  });
+  if (!fetched.ok && fetched.failed === "network") {
+    console.warn("api_request_failed", { path, error: errorMessage(fetched.error) });
     return failed;
   }
+  // The app answers its own refusals as JSON too, under an error status.
+  const json = fetched.ok
+    ? fetched.json
+    : fetched.failed === "status"
+      ? await fetched.response.json().catch(() => null)
+      : null;
+  if (isRecord(json) && "ok" in json) return json as T;
+  if (fetched.status === 429) return limited;
+  console.warn("api_answer_malformed", { path, status: fetched.status });
+  return failed;
 }
 
 function cached<T extends { ok: boolean }>(

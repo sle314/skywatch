@@ -1,5 +1,6 @@
 import { concurrencyLimiter, type SlotOptions } from "@/shared/concurrency-limiter";
 import { errorMessage } from "@/shared/error-message";
+import { fetchJson } from "@/shared/fetch-json";
 import {
   ELEVATION_POINTS_PER_REQUEST,
   elevationUrl,
@@ -73,16 +74,18 @@ async function getJson(url: string, event: string, slot: SlotOptions = {}): Prom
   const { signal } = slot;
   try {
     return await requestSlots.run(async (): Promise<Answer> => {
-      // Started once a slot is free, so waiting in this page's queue never times a request out.
-      const timeout = AbortSignal.timeout(TIMEOUT_MS);
-      const response = await fetch(url, {
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      });
-      if (!response.ok) {
-        console.warn(event, { status: response.status });
-        return { ok: false, aborted: false, badRequest: response.status === 400 };
+      // Asked once a slot is free, so waiting in this page's queue never times a request out.
+      const fetched = await fetchJson(url, { signal, timeoutMs: TIMEOUT_MS });
+      if (fetched.ok) return { ok: true, value: fetched.json };
+      switch (fetched.failed) {
+        case "status":
+        case "unreadable":
+          console.warn(event, { status: fetched.status });
+          return { ok: false, aborted: false, badRequest: fetched.status === 400 };
+        case "network":
+          if (!fetched.aborted) console.warn(event, { error: errorMessage(fetched.error) });
+          return { ok: false, aborted: fetched.aborted, badRequest: false };
       }
-      return { ok: true, value: await response.json() };
     }, slot);
   } catch (error) {
     const aborted = signal?.aborted ?? false;
