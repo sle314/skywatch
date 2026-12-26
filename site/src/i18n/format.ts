@@ -72,6 +72,8 @@ const weekdayFormat = perZone({ weekday: "short" });
 const isoDayFormat = perZone({ year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
 const isoTimeFormat = perZone({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-CA");
 
+const offsetFormat = perZone({ timeZoneName: "longOffset" }, "en-US");
+
 /** "14:30" */
 export const clockTime = (instant: number, timeZone?: string) =>
   clockFormat(timeZone).format(instant);
@@ -92,6 +94,25 @@ export const instantTime = (instant: number, timeZone?: string) =>
 /** The calendar day an instant falls on, e.g. "2026-12-20". */
 export const instantDate = (instant: number, timeZone?: string) =>
   isoDayFormat(timeZone).format(instant);
+
+/** A zone's offset from UTC at an instant, in seconds: "GMT+05:30" read back. */
+export function zoneOffsetSeconds(at: number, timeZone: string): number {
+  const name = offsetFormat(timeZone)
+    .formatToParts(at)
+    .find((part) => part.type === "timeZoneName")?.value;
+  const [, sign = "+", hours = "0", minutes = "0"] = name?.match(/([+-])(\d\d):(\d\d)/) ?? [];
+  const seconds = (Number(hours) * 60 + Number(minutes)) * 60;
+  return sign === "-" ? -seconds : seconds;
+}
+
+/** "UTC", "UTC+05:30", "UTC−05:00": an offset from UTC as a clock reads it. */
+export function offsetLabel(seconds: number): string {
+  if (seconds === 0) return "UTC";
+  const minutes = Math.round(Math.abs(seconds) / 60);
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(minutes % 60).padStart(2, "0");
+  return `UTC${seconds < 0 ? "\u2212" : "+"}${hh}:${mm}`;
+}
 
 const regionNames = new Intl.DisplayNames(locale, { type: "region", fallback: "code" });
 

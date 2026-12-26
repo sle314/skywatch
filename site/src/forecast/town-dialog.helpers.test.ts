@@ -3,11 +3,9 @@ import {
   dialogEntry,
   hourMarks,
   isDialogEntry,
-  offsetLabel,
   type TownOpening,
   townDays,
   townDialogView,
-  zoneOffsetSeconds,
 } from "@/forecast/town-dialog.helpers";
 import { laterDate } from "@/i18n/format";
 import type { DayForecast, HourForecast, PlaceForecast } from "@/weather/types";
@@ -62,26 +60,6 @@ const opening: TownOpening = {
   reach: null,
   opener: null,
 };
-
-describe("offsetLabel", () => {
-  it("writes an offset as a clock reads it", () => {
-    expect(offsetLabel(0)).toBe("UTC");
-    expect(offsetLabel(3600)).toBe("UTC+01:00");
-    expect(offsetLabel(19800)).toBe("UTC+05:30");
-    expect(offsetLabel(20700)).toBe("UTC+05:45");
-    expect(offsetLabel(-18000)).toBe("UTC\u221205:00");
-  });
-});
-
-describe("zoneOffsetSeconds", () => {
-  it("reads a zone's offset at an instant, a daylight saving change included", () => {
-    expect(zoneOffsetSeconds(Date.UTC(2027, 2, 27, 12), "Europe/Berlin")).toBe(3600);
-    expect(zoneOffsetSeconds(Date.UTC(2027, 2, 29, 12), "Europe/Berlin")).toBe(7200);
-    expect(zoneOffsetSeconds(Date.UTC(2026, 11, 19), "Asia/Kolkata")).toBe(19800);
-    expect(zoneOffsetSeconds(Date.UTC(2026, 11, 19), "America/New_York")).toBe(-18000);
-    expect(zoneOffsetSeconds(Date.UTC(2026, 11, 19), "UTC")).toBe(0);
-  });
-});
 
 describe("isDialogEntry", () => {
   it("tells the dialog's history entry, with the router's state beside it, from others", () => {

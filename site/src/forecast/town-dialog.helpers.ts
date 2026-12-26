@@ -1,7 +1,7 @@
 import type { HourMark } from "@/forecast/city-view.helpers";
 import { DEFAULT_DAYS } from "@/forecast/forecast-workspace.helpers";
 import type { Translate } from "@/i18n";
-import { clockTime, instantDay } from "@/i18n/format";
+import { clockTime, instantDay, offsetLabel, zoneOffsetSeconds } from "@/i18n/format";
 import { DAY_MS, HOUR_MS } from "@/shared/clock";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 import type { City, DayForecast, PlaceForecast } from "@/weather/types";
@@ -121,25 +121,6 @@ export function hourMarks(
     };
     return { status: "placed", mark, line: when };
   });
-}
-
-/** A zone's offset from UTC at an instant, in seconds: "GMT+05:30" read back. */
-export function zoneOffsetSeconds(at: number, timeZone: string): number {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
-    .formatToParts(at)
-    .find((part) => part.type === "timeZoneName")?.value;
-  const [, sign = "+", hours = "0", minutes = "0"] = name?.match(/([+-])(\d\d):(\d\d)/) ?? [];
-  const seconds = (Number(hours) * 60 + Number(minutes)) * 60;
-  return sign === "-" ? -seconds : seconds;
-}
-
-/** "UTC", "UTC+05:30", "UTC−05:00": an offset from UTC as a clock reads it. */
-export function offsetLabel(seconds: number): string {
-  if (seconds === 0) return "UTC";
-  const minutes = Math.round(Math.abs(seconds) / 60);
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(minutes % 60).padStart(2, "0");
-  return `UTC${seconds < 0 ? "\u2212" : "+"}${hh}:${mm}`;
 }
 
 /** How many days the dialog shows: Single city's default, stretched to reach the last marked

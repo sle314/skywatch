@@ -11,10 +11,12 @@ import {
   localDay,
   longDay,
   mediumDay,
+  offsetLabel,
   sentenceCase,
   shortDate,
   shortWeekday,
   weekday,
+  zoneOffsetSeconds,
 } from "@/i18n/format";
 
 describe("calendar days", () => {
@@ -97,5 +99,25 @@ describe("sentenceCase", () => {
     );
     expect(sentenceCase("fog")).toBe("Fog");
     expect(sentenceCase("")).toBe("");
+  });
+});
+
+describe("offsetLabel", () => {
+  it("writes an offset as a clock reads it", () => {
+    expect(offsetLabel(0)).toBe("UTC");
+    expect(offsetLabel(3600)).toBe("UTC+01:00");
+    expect(offsetLabel(19800)).toBe("UTC+05:30");
+    expect(offsetLabel(20700)).toBe("UTC+05:45");
+    expect(offsetLabel(-18000)).toBe("UTC\u221205:00");
+  });
+});
+
+describe("zoneOffsetSeconds", () => {
+  it("reads a zone's offset at an instant, a daylight saving change included", () => {
+    expect(zoneOffsetSeconds(Date.UTC(2027, 2, 27, 12), "Europe/Berlin")).toBe(3600);
+    expect(zoneOffsetSeconds(Date.UTC(2027, 2, 29, 12), "Europe/Berlin")).toBe(7200);
+    expect(zoneOffsetSeconds(Date.UTC(2026, 11, 19), "Asia/Kolkata")).toBe(19800);
+    expect(zoneOffsetSeconds(Date.UTC(2026, 11, 19), "America/New_York")).toBe(-18000);
+    expect(zoneOffsetSeconds(Date.UTC(2026, 11, 19), "UTC")).toBe(0);
   });
 });
