@@ -1,4 +1,3 @@
-import { pageStorage } from "@/shared/page-storage";
 import { createStoredChoice } from "@/shared/stored-choice";
 
 export const THEMES = ["system", "light", "dark"] as const;
@@ -16,8 +15,6 @@ const themeChoice = createStoredChoice<Theme>({
   format: (theme) => theme,
   empty: "system",
   logEvents: { readFailed: "theme_read_failed", saveFailed: "theme_save_failed" },
-  storage: pageStorage,
-  events: typeof window === "undefined" ? null : window,
 });
 
 export const chosenTheme = themeChoice.getSnapshot;
