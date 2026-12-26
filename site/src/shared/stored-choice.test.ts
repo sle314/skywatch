@@ -142,6 +142,7 @@ describe("createStoredChoice", () => {
           return storage.getItem(key);
         },
         setItem: storage.setItem,
+        removeItem: storage.removeItem,
       }),
       events,
     });

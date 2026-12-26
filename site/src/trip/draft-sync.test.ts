@@ -474,7 +474,7 @@ describe("opening the route view signed in", () => {
     tab.items.set(IN_STEP_KEY, "not json");
     await makeSync().session(false, trip, true).open(fakeView(trip).api);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(console.warn).toHaveBeenCalledWith("route_draft_in_step_unreadable", { length: 8 });
+    expect(console.warn).toHaveBeenCalledWith("stored_value_unreadable", { key: IN_STEP_KEY });
     expect(tab.items.has(IN_STEP_KEY)).toBe(false);
     expect(account.saved).toEqual([]);
   });

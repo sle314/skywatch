@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { draftIds, dropDraftHere, keepDraft, keptDraft } from "@/lists/list-drafts";
-import { memoryStorage, refusingStorage } from "@/shared/storage.fixture";
+import { memoryStorage } from "@/shared/storage.fixture";
 
 const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };
 const base = { name: "Trip", cities: [lisbon] };
@@ -66,15 +66,5 @@ describe("list drafts", () => {
     expect(warn).toHaveBeenCalledWith("stored_value_unreadable", { key: "weather-list-drafts" });
     keepDraft(storage, "b", { where: browser, base, draft });
     expect(draftIds(storage, browser)).toEqual(new Set(["b"]));
-  });
-
-  it("are only lost when the browser refuses storage", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(keptDraft(null, "a", browser)).toBeNull();
-    expect(keptDraft(refusingStorage, "a", browser)).toBeNull();
-    expect(() => keepDraft(refusingStorage, "a", { where: browser, base, draft })).not.toThrow();
-    expect(warn).toHaveBeenCalledWith("list_drafts_load_failed", {
-      error: "The operation is insecure.",
-    });
   });
 });

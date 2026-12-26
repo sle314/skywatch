@@ -1,6 +1,7 @@
 import type { LatLon } from "@/routing/types";
-import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
+import type { KeyStorage } from "@/shared/page-storage";
+import { asText, storedValue } from "@/shared/stored-value";
 import {
   holdsTrip,
   parseTrip,
@@ -11,51 +12,34 @@ import {
   tripQuery,
 } from "@/trip/trip-url";
 
-/** The parts of `localStorage` used here, so tests can hand in a fake. */
-export type TripStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
 /** Where the trip is kept: per tab, so two tabs each get their own back, and per browser, for a
  * new tab or visit. */
-export type TripStores = { tab: TripStorage | null; browser: TripStorage | null };
+export type TripStores = { tab: KeyStorage | null; browser: KeyStorage | null };
 
 const TRIP_KEY = "weather-trip";
 const PICKED_KEY = "weather-trip-places";
 const PLACE_PARAMS = ["from", "via", "to"] as const;
 
+const trip = storedValue<string>({
+  key: TRIP_KEY,
+  ...asText,
+  isValue: (query): query is string =>
+    typeof query === "string" && holdsTrip(parseTrip(new URLSearchParams(query))),
+  logEvents: { readFailed: "trip_read_failed", saveFailed: "trip_save_failed" },
+});
+
 /** The trip last shown, as its address query, or null when there is none to read. */
-export function loadTrip(storage: TripStorage | null): string | null {
-  if (!storage) return null;
-  try {
-    const query = storage.getItem(TRIP_KEY);
-    if (query === null) return null;
-    if (holdsTrip(parseTrip(new URLSearchParams(query)))) return query;
-    console.warn("stored_value_unreadable", { key: TRIP_KEY });
-    return null;
-  } catch (error) {
-    console.warn("trip_load_failed", { error: errorMessage(error) });
-    return null;
-  }
-}
+export const loadTrip = trip.load;
 
 /** Keeps the trip's address query; a browser that refuses only loses it for the next visit. */
 export function saveTrip(stores: TripStores, query: string): void {
-  for (const storage of [stores.tab, stores.browser]) {
-    try {
-      storage?.setItem(TRIP_KEY, query);
-    } catch (error) {
-      console.warn("trip_save_failed", { error: errorMessage(error) });
-    }
-  }
+  trip.save(stores.tab, query);
+  trip.save(stores.browser, query);
 }
 
 export function clearTrip(stores: TripStores): void {
-  for (const storage of [stores.tab, stores.browser]) {
-    try {
-      storage?.removeItem(TRIP_KEY);
-    } catch (error) {
-      console.warn("trip_clear_failed", { error: errorMessage(error) });
-    }
-  }
+  trip.save(stores.tab, null);
+  trip.save(stores.browser, null);
 }
 
 /** Whether the address names any place, even one that can't be read. */
@@ -151,31 +135,17 @@ export const placesQuery = ({ from, vias, to }: Places): string =>
 const isPicked = (value: unknown): value is PickedPlaces =>
   isRecord(value) && typeof value.shown === "string" && typeof value.draft === "string";
 
+const picked = storedValue<PickedPlaces>({
+  key: PICKED_KEY,
+  isValue: isPicked,
+  logEvents: { readFailed: "trip_places_read_failed", saveFailed: "trip_places_save_failed" },
+});
+
 /** The places picked but not searched, or null when there are none to read. */
-export function loadPicked(storage: TripStorage | null): PickedPlaces | null {
-  if (!storage) return null;
-  try {
-    const text = storage.getItem(PICKED_KEY);
-    if (text === null) return null;
-    const value: unknown = JSON.parse(text);
-    if (isPicked(value)) return value;
-    console.warn("stored_value_unreadable", { key: PICKED_KEY });
-    return null;
-  } catch (error) {
-    console.warn("trip_places_load_failed", { error: errorMessage(error) });
-    return null;
-  }
-}
+export const loadPicked = picked.load;
 
 /** Keeps the places picked, or forgets them for null; a browser that refuses only loses them. */
-export function savePicked(storage: TripStorage | null, picked: PickedPlaces | null): void {
-  try {
-    if (picked === null) storage?.removeItem(PICKED_KEY);
-    else storage?.setItem(PICKED_KEY, JSON.stringify(picked));
-  } catch (error) {
-    console.warn("trip_places_save_failed", { error: errorMessage(error) });
-  }
-}
+export const savePicked = picked.save;
 
 /** The places picked to start the fields from, when they were picked over the places `shown`
  * now; null for another trip's. */

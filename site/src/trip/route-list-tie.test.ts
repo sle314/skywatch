@@ -3,7 +3,7 @@ import { listStamp } from "@/cities/working-trip";
 import { memoryStorage } from "@/shared/storage.fixture";
 import { keptQueryOf } from "@/trip/draft-sync.helpers";
 import { keepTieFor, loadTie, retie, saveTie, tieHolds, tieTo } from "@/trip/route-list-tie";
-import { holdUnsearched, type TripStorage } from "@/trip/trip-storage";
+import { holdUnsearched } from "@/trip/trip-storage";
 
 const KEY = "weather-trip-list";
 const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };
@@ -51,19 +51,6 @@ describe("the route's tie to its list", () => {
       storage.items.set(KEY, text);
       expect(loadTie(storage)).toBeNull();
     }
-  });
-
-  it("carries on when the browser refuses to keep it", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const refusing: TripStorage = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error("full");
-      },
-      removeItem: () => {},
-    };
-    saveTie(refusing, tieTo(list, null, [], null));
-    expect(console.warn).toHaveBeenCalledWith("route_list_tie_save_failed", { error: "full" });
   });
 });
 

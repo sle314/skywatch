@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountListError, AccountListsAnswer } from "@/accounts/account-lists";
 import { createSignedInStore, type SignedInStore } from "@/accounts/signed-in-store";
-import { type CityStorage, loadSavedCityLists, saveCityList } from "@/cities/city-lists";
+import { loadSavedCityLists, saveCityList } from "@/cities/city-lists";
 import {
   type AccountListActions,
   accountAnswer,
@@ -11,6 +11,7 @@ import {
 } from "@/cities/list-source";
 import type { SavedCityList } from "@/cities/list-validation";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
+import type { KeyStorage } from "@/shared/page-storage";
 
 // The real actions would load the sign-in library; every test hands in fakes.
 vi.mock("@/accounts/list-actions", () => ({
@@ -31,7 +32,7 @@ const oslo = { id: "59.9-10.7", name: "Oslo", country: "Norway", latitude: 59.9,
 const trip: SavedCityList = { id: "trip", name: "Trip", cities: [lisbon] };
 const other: SavedCityList = { id: "other", name: "Other", cities: [oslo] };
 
-function memoryStorage(): CityStorage & { writes: number } {
+function memoryStorage(): KeyStorage & { writes: number } {
   const items = new Map<string, string>();
   return {
     writes: 0,
@@ -40,6 +41,7 @@ function memoryStorage(): CityStorage & { writes: number } {
       this.writes += 1;
       items.set(key, value);
     },
+    removeItem: (key) => void items.delete(key),
   };
 }
 
@@ -74,7 +76,7 @@ let actions: ReturnType<typeof fakeActions>;
 let signedIn: SignedInStore;
 let storage: ReturnType<typeof memoryStorage>;
 
-function source(withStorage: CityStorage | null = storage) {
+function source(withStorage: KeyStorage | null = storage) {
   return createListSource(actions, signedIn, () => withStorage);
 }
 

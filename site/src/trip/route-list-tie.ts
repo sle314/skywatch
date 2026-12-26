@@ -1,8 +1,9 @@
 import { isIsoDate, isListId, type SavedCityList } from "@/cities/list-validation";
 import { listStamp } from "@/cities/working-trip";
-import { errorMessage } from "@/shared/error-message";
 import { isRecord } from "@/shared/json";
-import { loadTrip, placesQuery, type TripStorage } from "@/trip/trip-storage";
+import type { KeyStorage } from "@/shared/page-storage";
+import { storedValue } from "@/shared/stored-value";
+import { loadTrip, placesQuery } from "@/trip/trip-storage";
 import { parseTrip } from "@/trip/trip-url";
 import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 
@@ -56,31 +57,17 @@ const isTie = (value: unknown): value is RouteListTie =>
   typeof value.places === "string" &&
   typeof value.opened === "boolean";
 
+const tieJson = storedValue<RouteListTie>({
+  key: TIE_KEY,
+  isValue: isTie,
+  logEvents: { readFailed: "route_list_tie_read_failed", saveFailed: "route_list_tie_save_failed" },
+});
+
 /** The tie kept in this tab, or null when there is none to read. */
-export function loadTie(storage: TripStorage | null): RouteListTie | null {
-  if (!storage) return null;
-  try {
-    const text = storage.getItem(TIE_KEY);
-    if (text === null) return null;
-    const value: unknown = JSON.parse(text);
-    if (isTie(value)) return value;
-    console.warn("stored_value_unreadable", { key: TIE_KEY });
-    return null;
-  } catch (error) {
-    console.warn("route_list_tie_load_failed", { error: errorMessage(error) });
-    return null;
-  }
-}
+export const loadTie = tieJson.load;
 
 /** Keeps the tie, or forgets it for null; a browser that refuses only loses the offer to update. */
-export function saveTie(storage: TripStorage | null, tie: RouteListTie | null): void {
-  try {
-    if (tie === null) storage?.removeItem(TIE_KEY);
-    else storage?.setItem(TIE_KEY, JSON.stringify(tie));
-  } catch (error) {
-    console.warn("route_list_tie_save_failed", { error: errorMessage(error) });
-  }
-}
+export const saveTie = tieJson.save;
 
 /** Whether the tie still stands for a route view opening on the trip `address` (its query, null
  * when it names no place): on the places it was tied on, or those this tab keeps (a reload, or a
@@ -93,14 +80,14 @@ export function tieHolds(tie: RouteListTie, address: string | null, tabTrip: str
 }
 
 /** Forgets the tab's tie when the route view opens on a trip it doesn't stand for (`tieHolds`). */
-export function keepTieFor(storage: TripStorage | null, address: string | null): void {
+export function keepTieFor(storage: KeyStorage | null, address: string | null): void {
   const tie = loadTie(storage);
   if (tie && !tieHolds(tie, address, loadTrip(storage))) saveTie(storage, null);
 }
 
 /** Takes `ticked` as the ticks the tab's tie opened with: ticks another tab changed (opening
  * another list as a route there) aren't this tab's change, which Update would write over the list. */
-export function retie(storage: TripStorage | null, ticked: readonly Highlight[]): void {
+export function retie(storage: KeyStorage | null, ticked: readonly Highlight[]): void {
   const tie = loadTie(storage);
   if (!tie) return;
   saveTie(storage, { ...tie, openedTicks: HIGHLIGHTS.filter((kind) => ticked.includes(kind)) });

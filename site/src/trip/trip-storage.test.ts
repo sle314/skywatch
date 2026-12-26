@@ -259,27 +259,6 @@ describe("the places picked but not searched", () => {
     expect(keptPlaces(stored, { from: null, vias: [], to: null })).toBeNull();
     expect(keptPlaces(null, shown)).toBeNull();
   });
-
-  it("are nothing when what is stored can't be read", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const storage = memoryStorage();
-    storage.setItem("weather-trip-places", "[1]");
-    expect(loadPicked(storage)).toBeNull();
-    expect(warn).toHaveBeenCalledWith("stored_value_unreadable", { key: "weather-trip-places" });
-    storage.setItem("weather-trip-places", "{not json");
-    expect(loadPicked(storage)).toBeNull();
-    expect(warn).toHaveBeenCalledWith("trip_places_load_failed", expect.anything());
-  });
-
-  it("are only lost when the browser refuses storage", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(loadPicked(null)).toBeNull();
-    expect(loadPicked(refusingStorage)).toBeNull();
-    expect(() => savePicked(refusingStorage, { shown: "", draft: query })).not.toThrow();
-    expect(warn).toHaveBeenCalledWith("trip_places_save_failed", {
-      error: "The quota has been exceeded.",
-    });
-  });
 });
 
 describe("restoredAddress", () => {

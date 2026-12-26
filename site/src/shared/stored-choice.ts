@@ -1,7 +1,5 @@
 import { errorMessage } from "@/shared/error-message";
-import { pageStorage } from "@/shared/page-storage";
-
-export type ChoiceStorage = Pick<Storage, "getItem" | "setItem">;
+import { type KeyStorage, pageStorage } from "@/shared/page-storage";
 
 export type ChoiceEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
@@ -27,7 +25,7 @@ export interface StoredChoiceOptions<T> {
   /** The event names logged when storage refuses a read or a write. */
   logEvents: { readFailed: string; saveFailed: string };
   /** `pageStorage` unless a test hands in its own. */
-  storage?: () => ChoiceStorage | null;
+  storage?: () => KeyStorage | null;
   /** Where another tab's `storage` events arrive: the window, or null on the server. */
   events?: ChoiceEvents | null;
 }

@@ -15,11 +15,9 @@ import {
 } from "@/cities/list-validation";
 import type { TripList } from "@/cities/working-trip";
 import { isRecord, parseJson } from "@/shared/json";
+import type { KeyStorage } from "@/shared/page-storage";
 import type { ListRoute } from "@/trip/list-route";
 import type { City } from "@/weather/types";
-
-/** The parts of `localStorage` used here, so tests can hand in a fake. */
-export type CityStorage = Pick<Storage, "getItem" | "setItem">;
 
 /** What is saved as a list: its name, places and first day, and the route settings it keeps
  * (`null` clears those stored; left out, they stay). */
@@ -62,7 +60,7 @@ export class SavedListsUnreadableError extends Error {
 
 /** The array stored under `key` (empty when there is none), or null when what is there isn't
  * one, so a caller can leave it alone rather than write over it. */
-function readArray(storage: CityStorage, key: string): unknown[] | null {
+function readArray(storage: KeyStorage, key: string): unknown[] | null {
   const stored = storage.getItem(key);
   if (stored === null) return [];
   const parsed = parseJson(stored);
@@ -106,14 +104,14 @@ function readableLists(entries: unknown[]): SavedCityList[] {
 }
 
 /** The saved lists that can still be read, or null when what is stored isn't a list of them. */
-export function loadSavedCityLists(storage: CityStorage): SavedCityList[] | null {
+export function loadSavedCityLists(storage: KeyStorage): SavedCityList[] | null {
   const entries = readArray(storage, LISTS_KEY);
   return entries === null ? null : readableLists(entries);
 }
 
 /** Every stored entry and the readable lists among them. Changes are made to the entries, so a
  * list this version can't read (damaged, or from a newer version) is written back, not lost. */
-function listsToChange(storage: CityStorage): { entries: unknown[]; lists: SavedCityList[] } {
+function listsToChange(storage: KeyStorage): { entries: unknown[]; lists: SavedCityList[] } {
   const entries = readArray(storage, LISTS_KEY);
   if (entries === null) throw new SavedListsUnreadableError();
   return { entries, lists: readableLists(entries) };
@@ -159,7 +157,7 @@ function nameTaken(lists: SavedCityList[], list: SavedCityList, typed: string): 
  * another list has the name (`nameTaken`), `ListTooLongError`, `InvalidListError`,
  * `SavedListsUnreadableError`, or the browser's error when it refuses. */
 export function saveCityList(
-  storage: CityStorage,
+  storage: KeyStorage,
   { name, cities, start, route }: CityListDraft,
   id: string = crypto.randomUUID(),
 ): SavedCityList[] {
@@ -179,7 +177,7 @@ export function saveCityList(
   return withList(lists, list);
 }
 
-export function deleteCityList(storage: CityStorage, id: string): SavedCityList[] {
+export function deleteCityList(storage: KeyStorage, id: string): SavedCityList[] {
   const { entries, lists } = listsToChange(storage);
   storage.setItem(LISTS_KEY, JSON.stringify(entries.filter((entry) => !hasId(entry, id))));
   return lists.filter((entry) => entry.id !== id);

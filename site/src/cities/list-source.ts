@@ -9,7 +9,6 @@ import { listContent } from "@/accounts/merge-lists";
 import { type SignedIn, type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import {
   type CityListDraft,
-  type CityStorage,
   DuplicateListNameError,
   deleteCityList,
   InvalidListError,
@@ -21,7 +20,7 @@ import {
 import { dropHeld, heldLists, holdList } from "@/cities/held-lists";
 import { type CheckedList, checkedList, type SavedCityList } from "@/cities/list-validation";
 import { errorMessage } from "@/shared/error-message";
-import { pageStorage } from "@/shared/page-storage";
+import { type KeyStorage, pageStorage } from "@/shared/page-storage";
 
 /** Where saved lists are read and written: not known until the header says whether someone is
  * signed in, then the account when signed in, else this browser. */
@@ -140,7 +139,7 @@ export function accountAnswer(answer: AccountListsAnswer, account: string | null
 export function createListSource(
   actions: AccountListActions,
   signedIn: Pick<SignedInStore, "getSnapshot" | "account" | "expire">,
-  storage: () => CityStorage | null,
+  storage: () => KeyStorage | null,
 ) {
   const place = () => listPlace(signedIn.getSnapshot());
 
@@ -161,7 +160,7 @@ export function createListSource(
     return result;
   }
 
-  function writeBrowser(change: (target: CityStorage) => SavedCityList[]): ListsAnswer {
+  function writeBrowser(change: (target: KeyStorage) => SavedCityList[]): ListsAnswer {
     try {
       // Blocked storage reads as unreadable, as it does when the lists are read.
       const target = storage();
@@ -296,7 +295,7 @@ export function createListSource(
     if (!cleared.ok) console.warn("moved_list_not_cleared", { error: cleared.error });
   }
 
-  function dropMoved(target: CityStorage, account: string, id: string): void {
+  function dropMoved(target: KeyStorage, account: string, id: string): void {
     try {
       dropHeld(target, account, id);
     } catch (error) {

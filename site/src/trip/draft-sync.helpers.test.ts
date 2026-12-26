@@ -4,11 +4,11 @@ import {
   adoptLanding,
   type InStep,
   isChange,
+  isInStep,
   keptForm,
   keptQueryOf,
   openingStep,
   opensNewTrip,
-  readInStep,
   sameTrip,
 } from "@/trip/draft-sync.helpers";
 import { holdUnsearched } from "@/trip/trip-storage";
@@ -165,21 +165,12 @@ describe("openingStep", () => {
   });
 });
 
-describe("readInStep", () => {
-  it("reads what was written, and none for nothing stored", () => {
-    const value = { account: "a", revision: "r1", query: "from=x" };
-    expect(readInStep(JSON.stringify(value))).toEqual(value);
-    expect(readInStep(JSON.stringify({ account: "a", revision: null, query: null }))).toEqual({
-      account: "a",
-      revision: null,
-      query: null,
-    });
-    expect(readInStep(null)).toBeNull();
-  });
-
-  it("answers null for a value it can't read", () => {
-    for (const text of ["not json", "[]", '{"account":1,"revision":null,"query":null}', "{}"]) {
-      expect(readInStep(text)).toBeNull();
+describe("isInStep", () => {
+  it("reads a record with or without a draft, and nothing else", () => {
+    expect(isInStep({ account: "a", revision: "r1", query: "from=x" })).toBe(true);
+    expect(isInStep({ account: "a", revision: null, query: null })).toBe(true);
+    for (const value of [null, [], { account: 1, revision: null, query: null }, {}]) {
+      expect(isInStep(value)).toBe(false);
     }
   });
 });

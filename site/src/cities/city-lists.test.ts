@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addCity,
-  type CityStorage,
   clearDays,
   DuplicateListNameError,
   deleteCityList,
@@ -21,6 +20,7 @@ import {
 import type { ListCity } from "@/cities/list-validation";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import { updateDraft } from "@/cities/saved-lists.helpers";
+import type { KeyStorage } from "@/shared/page-storage";
 import type { City } from "@/weather/types";
 
 const cities: City[] = ["London", "Paris", "Rome"].map((name, i) => ({
@@ -36,7 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function memoryStorage(): CityStorage & { items: Map<string, string>; full: boolean } {
+function memoryStorage(): KeyStorage & { items: Map<string, string>; full: boolean } {
   const items = new Map<string, string>();
   return {
     items,
@@ -46,6 +46,7 @@ function memoryStorage(): CityStorage & { items: Map<string, string>; full: bool
       if (this.full) throw new Error("Full");
       items.set(key, value);
     },
+    removeItem: (key) => void items.delete(key),
   };
 }
 

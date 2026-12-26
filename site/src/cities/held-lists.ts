@@ -1,4 +1,4 @@
-import { type CityStorage, DuplicateListNameError } from "@/cities/city-lists";
+import { DuplicateListNameError } from "@/cities/city-lists";
 import {
   type CheckedList,
   isSavedList,
@@ -9,6 +9,7 @@ import {
 } from "@/cities/list-validation";
 import { errorMessage } from "@/shared/error-message";
 import { isRecord, parseJson } from "@/shared/json";
+import type { KeyStorage } from "@/shared/page-storage";
 
 const HELD_KEY = "weather-saved-city-lists-held";
 const UNREADABLE_KEY = `${HELD_KEY}-unreadable`;
@@ -21,7 +22,7 @@ type HeldStore = Record<string, unknown>;
 /** What is stored, empty when nothing is. A value that can't be read is set aside under its own
  * key (only the latest kept) and the store starts empty: left in place, it would refuse every
  * list saved while the account can't be reached, for good. */
-function readStore(storage: CityStorage): HeldStore {
+function readStore(storage: KeyStorage): HeldStore {
   const stored = storage.getItem(HELD_KEY);
   if (stored === null) return {};
   const parsed = parseJson(stored);
@@ -50,12 +51,12 @@ const listsIn = (store: HeldStore, account: string): SavedCityList[] =>
   heldEntries(store, account).map(({ list }) => list);
 
 /** The lists held here for `account` (its fingerprint). */
-export function heldLists(storage: CityStorage, account: string): SavedCityList[] {
+export function heldLists(storage: KeyStorage, account: string): SavedCityList[] {
   return listsIn(readStore(storage), account);
 }
 
 function changeHeld(
-  storage: CityStorage,
+  storage: KeyStorage,
   account: string,
   change: (lists: SavedCityList[]) => SavedCityList[],
 ): SavedCityList[] {
@@ -76,11 +77,7 @@ function changeHeld(
 /** Holds the new `list` for `account`, answering its held lists. Throws
  * `DuplicateListNameError` when another of them has its name, or the browser's error when it
  * refuses. */
-export function holdList(
-  storage: CityStorage,
-  account: string,
-  list: CheckedList,
-): SavedCityList[] {
+export function holdList(storage: KeyStorage, account: string, list: CheckedList): SavedCityList[] {
   return changeHeld(storage, account, (lists) => {
     if (lists.some((held) => nameKey(held.name) === nameKey(list.name))) {
       throw new DuplicateListNameError();
@@ -91,6 +88,6 @@ export function holdList(
 
 /** Drops the list with `id` from those held for `account`, answering the rest; throws as
  * `holdList` does. */
-export function dropHeld(storage: CityStorage, account: string, id: string): SavedCityList[] {
+export function dropHeld(storage: KeyStorage, account: string, id: string): SavedCityList[] {
   return changeHeld(storage, account, (lists) => lists.filter((list) => list.id !== id));
 }

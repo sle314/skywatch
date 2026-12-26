@@ -5,18 +5,24 @@ import { takeSignInTab } from "@/accounts/sign-in-tab";
 import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { errorMessage } from "@/shared/error-message";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
+import { storedValue } from "@/shared/stored-value";
 import {
   type InStep,
   isChange,
+  isInStep,
   keptForm,
   openingStep,
-  readInStep,
   sameTrip,
 } from "@/trip/draft-sync.helpers";
 import { checkedDraft } from "@/trip/trip-draft";
-import type { TripStorage, TripStores } from "@/trip/trip-storage";
+import type { TripStores } from "@/trip/trip-storage";
 
-const IN_STEP_KEY = "weather-trip-account";
+/** Beside each kept trip, the record of the trip last confirmed with an account. */
+const inStepRecord = storedValue<InStep>({
+  key: "weather-trip-account",
+  isValue: isInStep,
+  logEvents: { readFailed: "route_draft_storage_failed", saveFailed: "route_draft_storage_failed" },
+});
 
 /** How long after the last change a draft is sent, so a burst of changes costs one write. */
 const DRAFT_SEND_DELAY_MS = 1000;
@@ -90,36 +96,11 @@ export function createDraftSync(
   /** The account to sync with now, or null when nobody is signed in. */
   const current = () => (signedIn.getSnapshot() === "signedIn" ? signedIn.account() : null);
 
-  function inStep(storage: TripStorage | null): InStep | null {
-    try {
-      const text = storage?.getItem(IN_STEP_KEY) ?? null;
-      const read = readInStep(text);
-      if (read === null && text !== null) {
-        console.warn("route_draft_in_step_unreadable", { length: text.length });
-        storage?.removeItem(IN_STEP_KEY);
-      }
-      return read;
-    } catch (error) {
-      console.warn("route_draft_storage_failed", { error: errorMessage(error) });
-      return null;
-    }
-  }
-
-  /** Writes `record` beside the trip in `storage`, null removing it; a failure is only logged. */
-  function writeRecord(storage: TripStorage | null, record: InStep | null): void {
-    try {
-      if (record === null) storage?.removeItem(IN_STEP_KEY);
-      else storage?.setItem(IN_STEP_KEY, JSON.stringify(record));
-    } catch (error) {
-      console.warn("route_draft_storage_failed", { error: errorMessage(error) });
-    }
-  }
-
   /** Writes `record` beside both kept trips, so one storage failing still leaves the other written. */
   function writeRecords(record: InStep | null): void {
     const { tab, browser } = stores();
-    writeRecord(tab, record);
-    writeRecord(browser, record);
+    inStepRecord.save(tab, record);
+    inStepRecord.save(browser, record);
   }
 
   /** The revision the last opening read, for a write on a trip with no record of this account. */
@@ -177,7 +158,7 @@ export function createDraftSync(
   function basisFor(account: string, replace: boolean): DraftBasis {
     if (replace) return "replace";
     if (override?.account === account) return { revision: override.revision };
-    const mark = inStep(stores().tab);
+    const mark = inStepRecord.load(stores().tab);
     if (mark?.account === account) return { revision: mark.revision };
     return { revision: seen?.account === account ? seen.revision : null };
   }
@@ -300,7 +281,7 @@ export function createDraftSync(
       // The tab now keeps the browser's trip, so it keeps that trip's record too.
       if (!fromTab) {
         const { tab, browser } = stores();
-        writeRecord(tab, inStep(browser));
+        inStepRecord.save(tab, inStepRecord.load(browser));
       }
       let justChosen = chosen;
       let lastNoted = baseline === null ? null : keptForm(baseline);
@@ -309,7 +290,7 @@ export function createDraftSync(
       let lastView: DraftView | null = null;
       // Whether the trip on screen is this account's: sent, confirmed or adopted in this view.
       let ours = false;
-      const record = () => inStep(stores().tab);
+      const record = () => inStepRecord.load(stores().tab);
 
       /** Shows the account's draft in `view`, or clears it when there is none. */
       function take(view: DraftView, account: string, draft: RouteDraft | null): void {

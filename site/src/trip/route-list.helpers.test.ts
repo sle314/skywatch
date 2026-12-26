@@ -3,6 +3,7 @@ import { ListTooLongError, saveCityList } from "@/cities/city-lists";
 import { checkedList, MAX_LIST_CITIES, type SavedCityList } from "@/cities/list-validation";
 import { placesStamp } from "@/cities/working-trip";
 import { laterDate } from "@/i18n/format";
+import { memoryStorage } from "@/shared/storage.fixture";
 import {
   calendarDays,
   defaultListName,
@@ -198,13 +199,9 @@ describe("routeListDraft", () => {
     ];
     const draft = routeListDraft(long, places, dayTimeline(long, []), null);
     expect(draft.cities).toHaveLength(MAX_LIST_CITIES + 1);
-    const items = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => void items.set(key, value),
-    };
+    const storage = memoryStorage();
     expect(() => saveCityList(storage, draft)).toThrow(ListTooLongError);
-    expect(items.size).toBe(0);
+    expect(storage.items.size).toBe(0);
   });
 
   describe("driving 8 h a day", () => {

@@ -1,5 +1,8 @@
 import { errorMessage } from "@/shared/error-message";
 
+/** The parts of a `Storage` this site uses, so tests can hand in a fake. */
+export type KeyStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
 /** This site's `localStorage`, or null when the browser blocks site data: reaching it then
  * throws (Chrome, Safari) or gives null (Firefox). */
 export function pageStorage(): Storage | null {

@@ -1,5 +1,5 @@
 import type { RouteDraft } from "@/accounts/route-draft-store";
-import { isRecord, parseJson } from "@/shared/json";
+import { isRecord } from "@/shared/json";
 import type { Restore } from "@/trip/trip-storage";
 import { parseTrip, restoredQuery, tripQuery } from "@/trip/trip-url";
 
@@ -89,20 +89,12 @@ export function openingStep({
   return signingIn !== null && sameTrip(shown, signingIn, now) ? "send" : "none";
 }
 
-/** The trip this browser was last in step with, stored as `text`; null for none, or for a value
- * that can't be read. */
-export function readInStep(text: string | null): InStep | null {
-  const value = text === null ? null : parseJson(text);
-  if (
-    !isRecord(value) ||
-    typeof value.account !== "string" ||
-    !(value.revision === null || typeof value.revision === "string") ||
-    !(value.query === null || typeof value.query === "string")
-  ) {
-    return null;
-  }
-  return { account: value.account, revision: value.revision, query: value.query };
-}
+/** Whether a stored value reads as the record of the trip this browser was last in step with. */
+export const isInStep = (value: unknown): value is InStep =>
+  isRecord(value) &&
+  typeof value.account === "string" &&
+  (value.revision === null || typeof value.revision === "string") &&
+  (value.query === null || typeof value.query === "string");
 
 /** The account's draft being shown in place of the trip, and the trips (as `tripQuery` writes
  * them) the address could still show from before: its own when the draft was adopted, and a kept
