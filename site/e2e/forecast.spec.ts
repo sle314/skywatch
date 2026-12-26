@@ -4,6 +4,7 @@ import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
 import { expectFitsCards, useLargeFont } from "./large-font";
 import { auckland, fakeOpenMeteo, lisbon, oslo, withCities } from "./open-meteo";
+import { entryGone } from "./town-dialog";
 
 // Pages visited before stay in the document, hidden, so only the shown one's panel counts.
 const desktop = (page: Page) => page.locator("aside").filter({ visible: true });
@@ -90,10 +91,6 @@ async function settled(dialog: Locator) {
   if (!box) throw new Error("dialog not laid out");
   return box;
 }
-
-/** Closed in the page, the dialog takes its history entry back a moment later. */
-const entryGone = (page: Page) =>
-  expect.poll(() => page.evaluate(() => window.history.state?.townDialog)).toBeUndefined();
 
 test.describe("a city's forecast in a dialog", () => {
   test("opens a city's forecast in a dialog, focus kept inside as a day opens and closes", async ({

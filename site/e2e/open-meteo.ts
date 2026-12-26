@@ -67,7 +67,7 @@ export interface RouteHour {
 }
 
 /** Clear for two days from 2026-12-19 (UTC), then rain; `hour` counts from its first hour. */
-export const clearThenRain = (hour: number): RouteHour =>
+const clearThenRain = (hour: number): RouteHour =>
   hour >= 48
     ? { temperature: 8.2, code: 63, precipitation: 2.4, chance: 85 }
     : { temperature: 12.6, code: 0, precipitation: 0, chance: 5 };

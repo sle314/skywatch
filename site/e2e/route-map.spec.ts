@@ -2,11 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
+import { sharedTrip, stops, trip } from "./route.helpers";
 import { fakeRouteApi, TILE_HOST } from "./routes-api";
+import { entryGone } from "./town-dialog";
 
-const trip = messages.trip;
-const sharedTrip =
-  "/?from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";
 /** The routes fixture's count of routes between Zagreb and Lisbon. */
 const ROUTES_FOUND = 2;
 
@@ -84,13 +83,6 @@ async function lineInMap(page: Page) {
   };
 }
 
-/** Every row of every day, a night's stop counted again as the next day's first. */
-const stopRows = (page: Page) =>
-  page
-    .getByRole("region", { name: trip.stops })
-    .getByRole("list", { name: /^(Along the way|Day \d+ stops)$/ })
-    .getByRole("listitem");
-
 /** Every pin, shown or hidden while zoomed out. */
 const allPins = (page: Page) => mapRegion(page).locator("[data-pin]");
 /** The pins shown, as buttons. */
@@ -106,10 +98,6 @@ const pinOf = (page: Page, place: string) =>
 /** The Leaflet marker holding a pin, which keeps its box while the pin is hidden. */
 const markerOf = (pin: Locator) => pin.locator("xpath=..");
 const townDialog = (page: Page, name: string) => page.getByRole("dialog", { name });
-/** Closed in the page, the dialog takes its history entry back a moment later. */
-const entryGone = (page: Page) =>
-  expect.poll(() => page.evaluate(() => window.history.state?.townDialog)).toBeUndefined();
-
 /** Leaflet animates a zoom, ignoring drags meanwhile; it ends on a timer, which the pinned clock
  * leaves running. */
 async function zoomEnded(page: Page) {
@@ -274,7 +262,7 @@ test.describe("the route's map", () => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await openMap(page);
-    await expect(allPins(page)).toHaveCount(await stopRows(page).count());
+    await expect(allPins(page)).toHaveCount(await stops(page).count());
     let listTowns = () => {};
     const listed = new Promise<void>((resolve) => {
       listTowns = resolve;
@@ -291,8 +279,8 @@ test.describe("the route's map", () => {
     await expect(allPins(page)).toHaveCount(0);
     await expect(mapRegion(page).locator(".leaflet-marker-icon")).toHaveCount(0);
     listTowns();
-    await expect(stopRows(page).first()).toBeVisible();
-    await expect(allPins(page)).toHaveCount(await stopRows(page).count());
+    await expect(stops(page).first()).toBeVisible();
+    await expect(allPins(page)).toHaveCount(await stops(page).count());
   });
 
   test("says the map couldn't load where it said it was loading", async ({ page }) => {
@@ -429,7 +417,7 @@ test.describe("the route's map", () => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await openMap(page);
-    await expect(allPins(page)).toHaveCount(await stopRows(page).count());
+    await expect(allPins(page)).toHaveCount(await stops(page).count());
     // Zoomed out, only the ends show; the towns would pile up.
     await expect(shownPins(page)).toHaveCount(2);
     await expect(shownPins(page).first()).toHaveAccessibleName(/^Forecast for Zagreb, /);
