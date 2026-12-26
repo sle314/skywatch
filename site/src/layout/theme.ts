@@ -1,26 +1,26 @@
+import { pageStorage } from "@/shared/page-storage";
+import { createStoredChoice } from "@/shared/stored-choice";
+
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 
 const STORAGE_KEY = "theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
-const THEME_CHANGED = "themechange";
 
 /** Runs in <head> before the first paint, so a stored or system dark theme never flashes light. */
 export const themeScript = `(function(){var t=null;try{t=localStorage.getItem("${STORAGE_KEY}")}catch(e){}var d=t==="dark"||(t!=="light"&&matchMedia("${DARK_QUERY}").matches);document.documentElement.classList.toggle("dark",d)})()`;
 
-// A choice storage refused to save (private mode, quota full) lasts for this page only, and
-// wins over whatever storage still holds.
-let unstored: Theme | null = null;
+const themeChoice = createStoredChoice<Theme>({
+  key: STORAGE_KEY,
+  parse: (text) => THEMES.find((theme) => theme === text) ?? "system",
+  format: (theme) => theme,
+  empty: "system",
+  logEvents: { readFailed: "theme_read_failed", saveFailed: "theme_save_failed" },
+  storage: pageStorage,
+  events: typeof window === "undefined" ? null : window,
+});
 
-export function chosenTheme(): Theme {
-  if (unstored) return unstored;
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === "light" || stored === "dark" ? stored : "system";
-  } catch {
-    return "system";
-  }
-}
+export const chosenTheme = themeChoice.getSnapshot;
 
 function paint(theme: Theme): void {
   const dark = theme === "dark" || (theme === "system" && matchMedia(DARK_QUERY).matches);
@@ -32,15 +32,8 @@ export function paintChosenTheme(): void {
 }
 
 export function applyTheme(theme: Theme): void {
-  try {
-    if (theme === "system") localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, theme);
-    unstored = null;
-  } catch {
-    unstored = theme;
-  }
-  paint(theme);
-  window.dispatchEvent(new Event(THEME_CHANGED));
+  themeChoice.set(theme);
+  paintChosenTheme();
 }
 
 /** Repaints and notifies on any change: the toggle, another tab, or the system theme. */
@@ -53,12 +46,10 @@ export function subscribeToTheme(onChange: () => void): () => void {
     paintChosenTheme();
     onChange();
   };
-  window.addEventListener(THEME_CHANGED, onChange);
-  window.addEventListener("storage", repaint);
+  const stopFollowingChoice = themeChoice.subscribe(repaint);
   system.addEventListener("change", repaint);
   return () => {
-    window.removeEventListener(THEME_CHANGED, onChange);
-    window.removeEventListener("storage", repaint);
+    stopFollowingChoice();
     system.removeEventListener("change", repaint);
   };
 }
