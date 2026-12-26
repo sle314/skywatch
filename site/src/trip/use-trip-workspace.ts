@@ -93,32 +93,53 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   );
   const thisHour = hourStart(now);
   // Times are the viewer's clock, wherever the stops are.
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const { forecast, weather } = useRouteForecast(stops, times, departure, now);
-  const nightNames = placed
-    ? placed.nights.flatMap((index) => {
-        const stop = placed.stops[index];
-        return stop ? [stopName(stop, t)] : [];
-      })
-    : [];
+  const nightNames = useMemo(
+    () =>
+      placed
+        ? placed.nights.flatMap((index) => {
+            const stop = placed.stops[index];
+            return stop ? [stopName(stop, t)] : [];
+          })
+        : [],
+    [placed, t],
+  );
   const canAddNight = nights.length < DRIVE_HOURS.days;
   // The weather to point out along the way, this browser's own choice across trips.
   const ticked = useStore(highlightsStore);
-  const { rows, days } = stopDaysView(
-    {
+  const { rows, days } = useMemo(
+    () =>
+      stopDaysView(
+        {
+          stops,
+          timeline,
+          times,
+          weather,
+          drive: shownDrive,
+          nightStops: placed?.nights ?? [],
+          canAddNight,
+          leaveAt,
+          road: road ?? [],
+          ticked,
+          timeZone,
+        },
+        t,
+      ),
+    [
       stops,
       timeline,
       times,
       weather,
-      drive: shownDrive,
-      nightStops: placed?.nights ?? [],
+      shownDrive,
+      placed,
       canAddNight,
       leaveAt,
-      road: road ?? [],
+      road,
       ticked,
       timeZone,
-    },
-    t,
+      t,
+    ],
   );
   const routesRef = useRef<HTMLElement>(null);
   const town = useTownOpener();

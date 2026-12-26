@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { hourStart } from "@/shared/clock";
 import { useLoaded } from "@/shared/use-loaded";
 import { byStop, type Stop, stopsWithin, tripSpan } from "@/trip/stops";
@@ -15,14 +16,22 @@ export function useRouteForecast(
   departure: number,
   now: Date,
 ) {
+  const nowMs = now.getTime();
   const thisHour = hourStart(now);
-  const arrivals = times?.arrivals ?? stops?.map(() => thisHour) ?? [];
-  const days = stops
-    ? forecastDays(
-        times ? tripSpan(departure, arrivals) : { from: thisHour, to: thisHour },
-        now.getTime(),
-      )
-    : null;
+  const arrivals = useMemo(
+    () => times?.arrivals ?? stops?.map(() => thisHour) ?? [],
+    [times, stops, thisHour],
+  );
+  const days = useMemo(
+    () =>
+      stops
+        ? forecastDays(
+            times ? tripSpan(departure, arrivals) : { from: thisHour, to: thisHour },
+            nowMs,
+          )
+        : null,
+    [stops, times, departure, arrivals, thisHour, nowMs],
+  );
   // Stops reached before or beyond the forecast's days say so without being asked about.
   const asked = stops && days ? stopsWithin(stops, arrivals, days) : [];
   const forecastKey = days ? routeForecastKey(asked, days) : null;
@@ -31,13 +40,17 @@ export function useRouteForecast(
     return result?.ok ? result : { ok: false, error: "unavailable" };
   });
   // Each stop's hours and zone once the forecast is in, for the rows and the graph alike.
-  const weather =
-    forecast.status === "done" && days
-      ? {
-          days,
-          hours: byStop(arrivals, days, forecast.value.hours, NO_HOURS),
-          zones: byStop(arrivals, days, forecast.value.zones, null),
-        }
-      : null;
+  const loaded = forecast.status === "done" ? forecast.value : null;
+  const weather = useMemo(
+    () =>
+      loaded && days
+        ? {
+            days,
+            hours: byStop(arrivals, days, loaded.hours, NO_HOURS),
+            zones: byStop(arrivals, days, loaded.zones, null),
+          }
+        : null,
+    [loaded, days, arrivals],
+  );
   return { forecast, weather };
 }
