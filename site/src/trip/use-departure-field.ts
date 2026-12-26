@@ -1,6 +1,5 @@
 import { type ChangeEvent, useMemo, useState } from "react";
 import { type PickerOpener, pickerOpener } from "@/shared/open-picker";
-import { departureInWindow, departureWindow, type TripSettings } from "@/trip/trip-url";
 import {
   type DepartureField,
   departureHint,
@@ -9,9 +8,10 @@ import {
   departureReasonDropped,
   departureToKeep,
   departureTyped,
-  type TripText,
   UNTOUCHED,
-} from "@/trip/trip-workspace.helpers";
+} from "@/trip/departure-field.helpers";
+import { departureInWindow, departureWindow, type TripSettings } from "@/trip/trip-url";
+import type { TripText } from "@/trip/trip-workspace.helpers";
 
 /** The departure field: what it shows, the times it takes, why what was left in it was put back
  * (null once a time is taken), and its handlers. */

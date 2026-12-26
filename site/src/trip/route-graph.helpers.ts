@@ -1,9 +1,10 @@
 import type { Translate } from "@/i18n";
 import { clockTime, instantDate, instantDay, laterDate, weekdayTime } from "@/i18n/format";
+import { stopName } from "@/trip/stop-rows.helpers";
 import { type Stop, weatherAt } from "@/trip/stops";
 import type { StopTimes, TimelineStop } from "@/trip/timeline";
 import { departureInstant } from "@/trip/trip-url";
-import { stopName, type TripText } from "@/trip/trip-workspace.helpers";
+import type { TripText } from "@/trip/trip-workspace.helpers";
 import { conditionKind } from "@/weather/conditions";
 import { chanceMark, conditionText, rainAmount, rainText } from "@/weather/describe";
 import { type Highlight, highlightsOf } from "@/weather/highlights";

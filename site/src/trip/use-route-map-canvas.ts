@@ -17,7 +17,7 @@ import {
   type ShownPin,
 } from "@/trip/route-map.helpers";
 import { ROUTE_LINE_LOOKS } from "@/trip/route-map-looks";
-import { stopRowId } from "@/trip/trip-workspace.helpers";
+import { stopRowId } from "@/trip/stop-rows.helpers";
 import { type MapLoad, useLoadOutcome } from "@/trip/use-route-map";
 
 const FIT_PADDING: L.PointExpression = [24, 24];

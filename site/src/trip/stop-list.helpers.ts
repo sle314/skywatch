@@ -1,9 +1,10 @@
 import type { RoutePoint } from "@/routing/types";
 import { dayStrips, missingStrips, type StripText } from "@/trip/day-strip.helpers";
+import { stopRows } from "@/trip/stop-rows.helpers";
 import type { Stop } from "@/trip/stops";
 import type { StopTimes, TimelineStop } from "@/trip/timeline";
 import { tripDays } from "@/trip/trip-days.helpers";
-import { stopRows, type TripText } from "@/trip/trip-workspace.helpers";
+import type { TripText } from "@/trip/trip-workspace.helpers";
 import type { Highlight } from "@/weather/highlights";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";

@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
+import { stopRows } from "@/trip/stop-rows.helpers";
 import type { Stop } from "@/trip/stops";
 import { everyStopBetween } from "@/trip/stops.fixture";
 import {
@@ -11,7 +12,6 @@ import {
   type TimelineStop,
 } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes, tripDays } from "@/trip/trip-days.helpers";
-import { stopRows } from "@/trip/trip-workspace.helpers";
 import type { Highlight } from "@/weather/highlights";
 import type { TimedWeather } from "@/weather/types";
 

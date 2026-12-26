@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { HighlightGroup, HighlightOption } from "@/trip/highlight-picker.style";
-import type { highlightOptions } from "@/trip/trip-workspace.helpers";
+import type { highlightOptions } from "@/trip/highlight-view.helpers";
 import type { Highlight } from "@/weather/highlights";
 
 /** The kinds of weather a driver can tick to have the stops bringing them stand out. */

@@ -8,6 +8,7 @@ import { DayLeave } from "@/trip/day-leave";
 import { DayStrip } from "@/trip/day-strip";
 import type { DayStripView } from "@/trip/day-strip.helpers";
 import { HighlightPicker } from "@/trip/highlight-picker";
+import type { highlightOptions } from "@/trip/highlight-view.helpers";
 import { SleepElsewhere } from "@/trip/sleep-elsewhere";
 import {
   DayFact,
@@ -60,7 +61,7 @@ import {
 } from "@/trip/stop-list.style";
 import type { setAsideNotes, TripDay } from "@/trip/trip-days.helpers";
 import type { TripNight } from "@/trip/trip-url";
-import type { highlightOptions, TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
+import type { TOWNS_CREDITS } from "@/trip/trip-workspace.helpers";
 import type { DayLeaveChange } from "@/trip/use-day-leave";
 import type { SleepElsewhereActions } from "@/trip/use-sleep-elsewhere";
 import type { Highlight } from "@/weather/highlights";

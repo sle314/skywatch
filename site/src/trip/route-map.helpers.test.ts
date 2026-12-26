@@ -13,9 +13,9 @@ import {
   watchKey,
   withShowFrom,
 } from "@/trip/route-map.helpers";
+import { stopRows } from "@/trip/stop-rows.helpers";
 import type { Stop } from "@/trip/stops";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
-import { stopRows } from "@/trip/trip-workspace.helpers";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });

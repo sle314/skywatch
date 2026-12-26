@@ -13,9 +13,9 @@ import {
   standsForNight,
   type ViaOnRoute,
 } from "@/trip/stops";
+import { nightsWithout, searchedNight } from "@/trip/trip-nights.helpers";
 import { viasFull } from "@/trip/trip-places.helpers";
 import type { TripNight, TripSettings } from "@/trip/trip-url";
-import { nightsWithout, searchedNight } from "@/trip/trip-workspace.helpers";
 import type { City } from "@/weather/types";
 
 /** Where a new place to pass goes among the route's: before the first one further along. */

@@ -7,12 +7,16 @@ import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
 import { useStore } from "@/shared/use-store";
 import type { StripText } from "@/trip/day-strip.helpers";
+import { dayOneDeparture, departureWindowText, leaveAtWith } from "@/trip/departure-field.helpers";
+import { canHighlight, highlightOptions } from "@/trip/highlight-view.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
 import { type MapText, routeMapView } from "@/trip/route-map.helpers";
 import { stopDaysView } from "@/trip/stop-list.helpers";
+import { stopName, townOpening } from "@/trip/stop-rows.helpers";
 import { dayTimeline, stopTimes } from "@/trip/timeline";
 import { chosenDayRows, setAsideNotes } from "@/trip/trip-days.helpers";
+import { nightsOnFind } from "@/trip/trip-nights.helpers";
 import { placesQuery } from "@/trip/trip-storage";
 import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summary.helpers";
 import {
@@ -24,20 +28,12 @@ import {
   wallTime,
 } from "@/trip/trip-url";
 import {
-  canHighlight,
-  dayOneDeparture,
-  departureWindowText,
   driveNote,
-  highlightOptions,
-  leaveAtWith,
-  nightsOnFind,
   placesOf,
   routeCards,
   routeOnFind,
   samePlaces,
-  stopName,
   TOWNS_CREDITS,
-  townOpening,
 } from "@/trip/trip-workspace.helpers";
 import { useDepartureField } from "@/trip/use-departure-field";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";

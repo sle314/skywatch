@@ -2,9 +2,9 @@ import { type RefCallback, type RefObject, useEffect, useRef, useState } from "r
 import type { Route } from "@/routing/types";
 import type { PlannedStops } from "@/trip/day-ends";
 import { chosenStep } from "@/trip/night-focus.helpers";
+import { stopRowId } from "@/trip/stop-rows.helpers";
 import { standsForNight } from "@/trip/stops";
 import type { TripNight } from "@/trip/trip-url";
-import { stopRowId } from "@/trip/trip-workspace.helpers";
 import type { City } from "@/weather/types";
 
 /** A night chosen elsewhere that focus follows: to the moon of the stop that ends a day at

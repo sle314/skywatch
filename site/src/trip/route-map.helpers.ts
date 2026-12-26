@@ -2,8 +2,8 @@ import { locale, type Translate } from "@/i18n";
 import { listText } from "@/i18n/format";
 import { haversineKm } from "@/routing/geometry";
 import type { Route } from "@/routing/types";
+import type { StopRow } from "@/trip/stop-rows.helpers";
 import type { Stop } from "@/trip/stops";
-import type { StopRow } from "@/trip/trip-workspace.helpers";
 import type { ConditionKind } from "@/weather/conditions";
 import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 

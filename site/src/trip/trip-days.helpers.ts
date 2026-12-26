@@ -12,16 +12,11 @@ import { highestBetween } from "@/routing/geometry";
 import type { RoutePoint } from "@/routing/types";
 import { uniformHours } from "@/trip/drive-days.helpers";
 import { nightStay, sleepLinks } from "@/trip/sleep-links.helpers";
+import { localTimeText, type StopRow, stopName } from "@/trip/stop-rows.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/timeline";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
-import {
-  durationText,
-  localTimeText,
-  type StopRow,
-  stopName,
-  type TripText,
-} from "@/trip/trip-workspace.helpers";
+import { durationText, type TripText } from "@/trip/trip-workspace.helpers";
 import { HIGHLIGHTS } from "@/weather/highlights";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its
