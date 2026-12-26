@@ -109,5 +109,17 @@ test("every page sends a content security policy and a permissions policy", asyn
     expect(headers["content-security-policy"], path).toContain("https://lh3.googleusercontent.com");
     expect(headers["content-security-policy"], path).not.toContain("*.googleusercontent.com");
     expect(headers["permissions-policy"], path).toContain("camera=()");
+    expect(headers["cross-origin-opener-policy"], path).toBe("same-origin");
   }
+});
+
+test("the first Tab shows a link that skips to the page's content", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: messages.site.skipToContent });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
 });

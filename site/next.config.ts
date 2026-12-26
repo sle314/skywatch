@@ -50,11 +50,15 @@ const nextConfig: NextConfig = {
       source: "/:path*",
       headers: [
         { key: "Content-Security-Policy", value: contentSecurityPolicy },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        {
+          key: "Permissions-Policy",
+          value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+        },
         { key: "X-Content-Type-Options", value: "nosniff" },
         // OpenStreetMap's tile server requires the origin as Referer, so never `no-referrer`.
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "X-Frame-Options", value: "DENY" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
       ],
     },
   ],

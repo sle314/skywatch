@@ -30,8 +30,25 @@ export function RootBody({ children }: { children: ReactNode }) {
   return <body className="flex h-dvh flex-col bg-background text-foreground">{children}</body>;
 }
 
+const MAIN_ID = "main";
+
 export function RootMain({ children }: { children: ReactNode }) {
-  return <main className="flex min-h-0 w-full flex-1 flex-col">{children}</main>;
+  return (
+    <main id={MAIN_ID} tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col outline-none">
+      {children}
+    </main>
+  );
+}
+
+export function SkipLink({ children }: { children: string }) {
+  return (
+    <a
+      href={`#${MAIN_ID}`}
+      className="sr-only font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:bg-background focus:px-3 focus:py-2 focus:shadow-md"
+    >
+      {children}
+    </a>
+  );
 }
 
 export function ProblemPage({ children }: { children: ReactNode }) {

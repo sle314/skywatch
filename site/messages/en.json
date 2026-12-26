@@ -2,7 +2,8 @@
   "site": {
     "name": "Skywatch",
     "description": "The weather along your drive, at the hour you reach each town, and the coming days for every place you care about, five times a day.",
-    "privacy": "Privacy"
+    "privacy": "Privacy",
+    "skipToContent": "Skip to content"
   },
   "theme": {
     "toggle": "Change theme: {current}",

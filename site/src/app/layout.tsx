@@ -1,10 +1,10 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { RootBody, RootHtml, RootMain } from "@/layout/root.style";
+import { RootBody, RootHtml, RootMain, SkipLink } from "@/layout/root.style";
 import { SiteHeader } from "@/layout/site-header";
 import { themeScript } from "@/layout/theme";
 import { metadataBase } from "@/shared/site-url";
@@ -20,7 +20,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+// Copies of --background in globals.css; change both together.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7fafe" },
+    { media: "(prefers-color-scheme: dark)", color: "#090f1a" },
+  ],
+};
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  const t = await getTranslations("site");
   // Only the namespaces client components read are sent to the browser.
   const {
     theme,
@@ -45,6 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <RootBody>
+        <SkipLink>{t("skipToContent")}</SkipLink>
         <NextIntlClientProvider
           messages={{
             theme,
