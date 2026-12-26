@@ -1,4 +1,11 @@
-import type { LatLon, RoutingError, TownsError } from "@/routing/types";
+import type {
+  LatLon,
+  Route,
+  RoutingError,
+  RoutingResult,
+  TownsError,
+  TownsResult,
+} from "@/routing/types";
 import { HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
 
@@ -61,3 +68,34 @@ export const ERROR_STATUS: Record<RoutingError | TownsError, number> = {
   tooMany: 429,
   unavailable: 502,
 };
+
+const isError = (value: unknown): value is RoutingError | TownsError =>
+  typeof value === "string" && Object.hasOwn(ERROR_STATUS, value);
+
+const isRoute = (value: unknown): value is Route =>
+  isRecord(value) &&
+  typeof value.id === "string" &&
+  typeof value.distanceKm === "number" &&
+  typeof value.durationSeconds === "number" &&
+  Array.isArray(value.points) &&
+  Array.isArray(value.roads) &&
+  Array.isArray(value.countries);
+
+/** Whether a /api/routes answer has the shape the browser reads: routes or a known error. */
+export function isRoutingAnswer(json: unknown): json is RoutingResult {
+  if (!isRecord(json)) return false;
+  if (json.ok === false) return isError(json.error);
+  return json.ok === true && Array.isArray(json.routes) && json.routes.every(isRoute);
+}
+
+/** Whether a /api/towns answer has the shape the browser reads: candidates or a known error. */
+export function isTownsAnswer(json: unknown): json is TownsResult {
+  if (!isRecord(json)) return false;
+  if (json.ok === false) return isError(json.error);
+  return (
+    json.ok === true &&
+    typeof json.source === "string" &&
+    Array.isArray(json.candidates) &&
+    json.candidates.every(Array.isArray)
+  );
+}

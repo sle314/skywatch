@@ -1,7 +1,7 @@
+import { isRoutingAnswer, isTownsAnswer } from "@/routing/api.helpers";
 import type { LatLon, Route, RoutingResult, TownsResult } from "@/routing/types";
 import { errorMessage } from "@/shared/error-message";
 import { fetchJson } from "@/shared/fetch-json";
-import { isRecord } from "@/shared/json";
 
 // The browser's client for the app's own /api/routes and /api/towns. Answers are kept for the
 // session, so going back to a route or spacing already seen asks no service again; failures are
@@ -19,8 +19,7 @@ const TOO_MANY = { ok: false, error: "tooMany" } as const;
 async function post<T extends { ok: boolean }>(
   path: string,
   body: object,
-  failed: T,
-  limited: T,
+  { isAnswer, failed, limited }: { isAnswer: (json: unknown) => json is T; failed: T; limited: T },
 ): Promise<T> {
   const fetched = await fetchJson(path, {
     method: "POST",
@@ -38,7 +37,7 @@ async function post<T extends { ok: boolean }>(
     : fetched.failed === "status"
       ? await fetched.response.json().catch(() => null)
       : null;
-  if (isRecord(json) && "ok" in json) return json as T;
+  if (isAnswer(json)) return json;
   if (fetched.status === 429) return limited;
   console.warn("api_answer_malformed", { path, status: fetched.status });
   return failed;
@@ -71,12 +70,11 @@ export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
   const body = routesBody(points);
   const key = JSON.stringify(body);
   return cached(routesCache, key, async () => {
-    const result = await post<RoutingResult>(
-      "/api/routes",
-      body,
-      { ok: false, error: "unavailable" },
-      TOO_MANY,
-    );
+    const result = await post("/api/routes", body, {
+      isAnswer: isRoutingAnswer,
+      failed: { ok: false, error: "unavailable" },
+      limited: TOO_MANY,
+    });
     if (!result.ok) return result;
     routesFound.add(key);
     return { ok: true, routes: result.routes.map(normalised) };
@@ -101,15 +99,11 @@ export function holdsRoutes(points: LatLon[]): boolean {
 
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
   const body = { samples: samples.map(bareLatLon), radiusKm };
-  return cached(townsCache, JSON.stringify(body), async () => {
-    const result = await post<TownsResult>(
-      "/api/towns",
-      body,
-      { ok: false, error: "unavailable" },
-      TOO_MANY,
-    );
-    if (!result.ok || Array.isArray(result.candidates)) return result;
-    console.warn("api_answer_malformed", { path: "/api/towns" });
-    return { ok: false, error: "unavailable" };
-  });
+  return cached(townsCache, JSON.stringify(body), () =>
+    post("/api/towns", body, {
+      isAnswer: isTownsAnswer,
+      failed: { ok: false, error: "unavailable" },
+      limited: TOO_MANY,
+    }),
+  );
 }
