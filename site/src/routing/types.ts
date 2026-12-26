@@ -51,11 +51,7 @@ export interface Route {
 
 /** `quotaExceeded` is the routing provider's own limit, `tooMany` this site's limit per client. */
 export type RoutingError =
-  | "notConfigured"
-  | "badInput"
-  | "quotaExceeded"
-  | "tooMany"
-  | "unavailable";
+  "notConfigured" | "badInput" | "quotaExceeded" | "tooMany" | "unavailable";
 
 export type RoutingResult = { ok: true; routes: Route[] } | { ok: false; error: RoutingError };
 
@@ -77,5 +73,4 @@ export type TownsSource = "geonames" | "openstreetmap";
 /** One entry per sample asked about: the best `TOWNS_PER_SAMPLE` towns within the radius, best
  * first, and the nearest if not among them, or none. */
 export type TownsResult =
-  | { ok: true; candidates: Town[][]; source: TownsSource }
-  | { ok: false; error: TownsError };
+  { ok: true; candidates: Town[][]; source: TownsSource } | { ok: false; error: TownsError };

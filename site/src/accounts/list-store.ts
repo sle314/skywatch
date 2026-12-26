@@ -6,8 +6,7 @@ export type ListStoreError = "invalid" | "duplicate" | "tooMany" | "unavailable"
 
 /** The owner's lists, in the order they were first saved, or why the call failed. */
 export type ListsResult =
-  | { ok: true; lists: SavedCityList[] }
-  | { ok: false; error: ListStoreError };
+  { ok: true; lists: SavedCityList[] } | { ok: false; error: ListStoreError };
 
 /** Where an account's saved lists are kept. Every call is scoped to `owner`: another owner's
  * lists can't be read, replaced or deleted through it. `save` runs `checkedList` itself and

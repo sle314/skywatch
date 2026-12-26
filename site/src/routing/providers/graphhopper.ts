@@ -47,8 +47,7 @@ const planLimits: PlanLimits = { points: null };
 type Failure = { error: RoutingError; status?: number; body?: string };
 type Answer = { ok: true; json: unknown } | ({ ok: false } & Failure);
 type Chain =
-  | { ok: true; paths: Record<string, unknown>[] }
-  | ({ ok: false; atFirstLeg: boolean } & Failure);
+  { ok: true; paths: Record<string, unknown>[] } | ({ ok: false; atFirstLeg: boolean } & Failure);
 type Tally = { spent: number };
 
 /** Aborts at `ms`, by a timer fake timers drive, unlike `AbortSignal.timeout`. */
