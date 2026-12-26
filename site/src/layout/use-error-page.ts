@@ -1,8 +1,11 @@
 import { useEffect } from "react";
+import { errorMessage } from "@/shared/error-message";
 
-/** Logs the error that brought up the error page, as nothing else reports it in production. */
-export function useErrorPage(error: Error & { digest?: string }) {
+/** Logs what brought up the error page, as nothing else reports it in production. A value
+ * thrown in the browser reaches the page as is, so it may not be an Error. */
+export function useErrorPage(error: unknown) {
   useEffect(() => {
-    console.error("page_render_failed", { message: error.message, digest: error.digest });
+    const digest = error instanceof Error && "digest" in error ? error.digest : undefined;
+    console.error("page_render_failed", { error: errorMessage(error), digest });
   }, [error]);
 }
