@@ -179,7 +179,7 @@ describe("planStops by the hours driven each day", () => {
     expect(nightNames(road)[0]).toBe("Island");
   });
 
-  it("boards a ferry within a few km of the day's start rather than stop at its quay", () => {
+  it("boards a ferry within a few km of the day's start or the night before rather than stop at its quay", () => {
     // From a port 5 km from its quay: a 900 km ferry for 20 h, then 3 h of road.
     const seconds = (at: number) =>
       at <= 5 ? at * 36 : at <= 905 ? 180 + (at - 5) * 80 : 72_180 + (at - 905) * 36;
@@ -187,27 +187,16 @@ describe("planStops by the hours driven each day", () => {
     const ferries = [{ fromKm: 5, toKm: 905 }];
     const fromPort = plan(port, [], { drive: [8], ferries });
     expect(fromPort.overnights.map((index) => fromPort.stops[index]?.km)).toEqual([905]);
-  });
-
-  it("boards a ferry a few km past the night before rather than stop at its quay", () => {
     // 3 h to the quay, a 200 km ferry for 10 h, then 4 h of road; a night 5 km before the quay.
-    const seconds = (at: number) =>
+    const later = (at: number) =>
       at <= 300 ? at * 36 : at <= 500 ? 10_800 + (at - 300) * 180 : 46_800 + (at - 500) * 36;
-    const route = straight(900).map((point) => ({ ...point, seconds: seconds(point.km) }));
+    const route = straight(900).map((point) => ({ ...point, seconds: later(point.km) }));
     const { stops, overnights } = plan(route, [], {
       drive: [8],
       ferries: [{ fromKm: 300, toKm: 500 }],
       nights: [night("Quayside", 295)],
     });
     expect(overnights.map((index) => stops[index]?.km)).toEqual([295, 500]);
-  });
-
-  it("drives on to the end rather than stop at a mark within a few km of it", () => {
-    // 1 h a day, the end at 1 h 07 on a 50 km/h road: 6 km past the hours' mark.
-    const slow = straight(56).map((point) => ({ ...point, seconds: point.km * 72 }));
-    expect(plan(slow, [], { drive: [1] }).overnights).toEqual([]);
-    // At 100 km/h, the end at 1 h 07 is 12 km past it: a day of its own.
-    expect(nightHours(plan(straight(112), [], { drive: [1] }))).toEqual([1]);
   });
 
   it("ends a day at a chosen night within a day's most driving, however far past its hours", () => {

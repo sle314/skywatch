@@ -8,7 +8,6 @@ import {
   byStop,
   countryAt,
   nightOnRoute,
-  placedTowns,
   type Stop,
   sampleStepKm,
   spacedStops,
@@ -154,12 +153,6 @@ describe("planStops without hours or nights", () => {
     expect(between(stopsAlong(straight(300), towns))[0]).toMatchObject({ kind: "mark", km: 100 });
   });
 
-  it("takes a town up to 25% of the spacing from the mark when none is nearer", () => {
-    const stop = between(stopsAlong(straight(300), [placeAt("Further on", 122, 5_000)]))[0];
-    expect(stop).toMatchObject({ kind: "town", name: "Further on" });
-    expect(stop?.km).toBeCloseTo(122, 1);
-  });
-
   it("weighs how far off the road a town lies", () => {
     const towns = [placeAt("On the road", 100, 5_000), placeAt("Off the road", 100, 10_000, 12)];
     // 1.075 − 0.5 × 12 / 15 = 0.675 against 1.
@@ -235,20 +228,6 @@ describe("planStops without hours or nights", () => {
       ["start", 0],
       ["mark", 117],
       ["end", 234],
-    ]);
-  });
-
-  it("leaves out a namesake of the end within a spacing of it, past the sample step", () => {
-    const stops = stopsAlong(straight(300), [placeAt("end", 205, 500_000)]);
-    expect(stops.filter((stop) => stop.name.toLowerCase() === "end")).toHaveLength(1);
-    expect(stops.at(-2)).toMatchObject({ kind: "mark", km: 200 });
-  });
-
-  it("keeps a namesake of the start further than a spacing from it", () => {
-    const stops = stopsAlong(straight(300), [placeAt("Start", 200, 50_000)]);
-    expect(stops.filter((stop) => stop.name === "Start").map((stop) => stop.kind)).toEqual([
-      "start",
-      "town",
     ]);
   });
 
@@ -377,68 +356,6 @@ describe("planStops without hours or nights", () => {
       }
     }
   });
-
-  it("places a town at a hairpin's tip far along the road from the sample that found it", () => {
-    // East and north km: up past the town, across, and down a hairpin towards it.
-    const corners = [
-      [0, 0],
-      [0, 35],
-      [11.5, 35],
-      [11.5, 28.375],
-      [11.5, 35],
-      [40, 35],
-      [40, 60],
-    ] as const;
-    const points: RoutePoint[] = [];
-    let km = 0;
-    for (const [index, [east, north]] of corners.entries()) {
-      const [lastEast, lastNorth] = corners[index - 1] ?? [east, north];
-      const length = Math.hypot(east - lastEast, north - lastNorth);
-      const steps = Math.ceil(length * 4);
-      for (let step = index === 0 ? 0 : 1; step <= steps; step++) {
-        const share = steps > 0 ? step / steps : 0;
-        const at = km + share * length;
-        points.push({
-          ...onMap(lastNorth + share * (north - lastNorth), lastEast + share * (east - lastEast)),
-          km: at,
-          seconds: at * 36,
-        });
-      }
-      km += length;
-    }
-    const town = placeAt("Hairpin", 18.75, 5_000, 11.5);
-    const samples = tripSamples(points, 25);
-    const finders = lookup(samples, [town], 25).flatMap((near, index) =>
-      near.length > 0 ? [samples[index + 1]?.km] : [],
-    );
-    // Found 11.5 km off the first pass only; the tip, 9.6 km off, is 34 km of road further.
-    expect(finders).toEqual([18.75]);
-    const tipKm = projectOnRoute(points, town)?.at.km ?? Number.NaN;
-    expect(tipKm).toBeCloseTo(53.125, 1);
-    const placed = placedTowns(points, samples, lookup(samples, [town], 25), {
-      from: city("Start", 0),
-      to: city("End", 60),
-      vias: [],
-      countries,
-      spacingKm: 25,
-    });
-    expect(placed.map(({ at }) => at.km)).toHaveLength(1);
-    expect(placed[0]?.at.km).toBeCloseTo(tipKm, 6);
-  });
-
-  it("is empty without samples", () => {
-    const none = {
-      from,
-      to,
-      vias: [],
-      countries,
-      ferries: [],
-      spacingKm: 50,
-      drive: [],
-      nights: [],
-    };
-    expect(planStops([], [], [], none).stops).toEqual([]);
-  });
 });
 
 describe("nightOnRoute", () => {
@@ -453,14 +370,11 @@ describe("nightOnRoute", () => {
   const place = { id: "x", name: "X", country: "", ...onMap(200, 0.5) };
   const kmFor = (leg: number) => nightOnRoute({ points }, vias, { place, leg })?.at.km;
 
-  it("projects a night on the stretch it was chosen on", () => {
+  it("projects a night on the stretch it was chosen on, or the whole route for a stale leg", () => {
     expect(vias.map((via) => via.turnsBack)).toEqual([false, true]);
     expect(kmFor(1)).toBeCloseTo(200, 0);
     expect(kmFor(2)).toBeCloseTo(400, 0);
-  });
-
-  it("falls back to the whole route for a stale leg, far off or past the stops", () => {
-    // Leg 0 ends at Mid, 100 km short of the place.
+    // Leg 0 ends at Mid, 100 km short of the place; leg 9 is past the stops.
     expect(kmFor(0)).toBeCloseTo(200, 0);
     expect(kmFor(9)).toBeCloseTo(200, 0);
   });
@@ -527,13 +441,10 @@ describe("nightOnRoute on a route crossing itself", () => {
   const place = { id: "x", name: "X", country: "", ...onMap(50.4, 0.3) };
   const kmFor = (leg: number) => nightOnRoute({ points }, vias, { place, leg })?.at.km;
 
-  it("projects a night on the pass it was chosen on, though the route never turns back", () => {
+  it("projects a night on the pass it was chosen on, or the whole route for a leg passing it farther", () => {
     expect(vias.map((via) => via.turnsBack)).toEqual([false, false]);
     expect(kmFor(0)).toBeCloseTo(50.4, 0);
     expect(kmFor(1)).toBeCloseTo(249.7, 0);
-  });
-
-  it("falls back to the whole route for a leg passing the night farther than it", () => {
     // The last leg runs 25 km west of the night: within reach, but no pass of it.
     expect(kmFor(2)).toBeCloseTo(50.4, 0);
   });

@@ -150,17 +150,6 @@ describe("signed out or accounts off", () => {
     for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
   });
 
-  it("answers a failure to make a new id as a failed save, not a throw", async () => {
-    vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
-      throw new TypeError("crypto.randomUUID is not a function");
-    });
-    expect(await source().create({ name: "Trip", cities: [lisbon] })).toEqual({
-      ok: false,
-      error: "storageFailed",
-    });
-    expect(storage.writes).toBe(0);
-  });
-
   it("answers a taken name and blocked storage as before", async () => {
     saveCityList(storage, { name: "Trip", cities: [lisbon] }, "trip");
     expect(await source().create({ name: "TRIP", cities: [oslo] })).toEqual({

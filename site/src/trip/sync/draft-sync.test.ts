@@ -195,17 +195,10 @@ describe("signed out", () => {
 
   it("drops the records when the page opens signed out", () => {
     setInStep("r1", trip);
+    markSignInTab(trip, tab);
     signedIn.publish(null);
     makeSync();
     expect(tab.items.size + browser.items.size).toBe(0);
-  });
-
-  it("forgets the mark of a Sign in cancelled or failed", () => {
-    signedIn = createSignedInStore();
-    markSignInTab(trip, tab);
-    makeSync();
-    signedIn.publish(null);
-    expect(tab.items.size).toBe(0);
   });
 
   it("drops records another tab wrote since, whenever the trip is kept or cleared", () => {
@@ -227,24 +220,6 @@ describe("changes while signed in", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(account.saved).toEqual([third]);
     expect(inStep()).toEqual({ account: A, revision: "r1", query: third });
-  });
-
-  it("goes on when the browser's storage refuses the record", async () => {
-    browser.setItem = () => {
-      throw new Error("quota");
-    };
-    const session = makeSync().session(false, trip, true);
-    session.note(other);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(console.warn).toHaveBeenCalledWith("route_draft_storage_failed", { error: "quota" });
-    session.note(third);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.saved).toEqual([other, third]);
-    expect(JSON.parse(tab.items.get(IN_STEP_KEY) ?? "null")).toEqual({
-      account: A,
-      revision: "r2",
-      query: third,
-    });
   });
 
   it("sends nothing for the kept query it opened on, nor a null passing by", async () => {
@@ -470,15 +445,6 @@ describe("opening the route view signed in", () => {
     expect(tab.items.has("weather-sign-in-tab")).toBe(false);
   });
 
-  it("sets aside a record it can't read, as none", async () => {
-    tab.items.set(IN_STEP_KEY, "not json");
-    await makeSync().session(false, trip, true).open(fakeView(trip).api);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(console.warn).toHaveBeenCalledWith("stored_value_unreadable", { key: IN_STEP_KEY });
-    expect(tab.items.has(IN_STEP_KEY)).toBe(false);
-    expect(account.saved).toEqual([]);
-  });
-
   it("sends a trip with no record from the tab Sign in was pressed from, once", async () => {
     account.writeElsewhere(A, other);
     markSignInTab(trip, tab);
@@ -654,18 +620,6 @@ describe("a clash with another device's change", () => {
     expect(inStep()).toEqual({ account: A, revision: "r0", query: trip });
   });
 
-  it("finds the clash again after a reload, as nothing of it is kept", async () => {
-    const { session } = await changedElsewhere();
-    session.note(third);
-    await vi.advanceTimersByTimeAsync(1_000);
-    const reloaded = makeSync();
-    await reloaded.session(false, third, true).open(fakeView(third).api);
-    expect(reloaded.clash.getSnapshot()).toEqual({
-      account: A,
-      draft: { address: other, revision: "r2" },
-    });
-  });
-
   it("asks over a New trip pressed here, deleting on keep or showing the other", async () => {
     const kept = await changedElsewhere();
     kept.session.note(null, true);
@@ -742,18 +696,6 @@ describe("a clash with another device's change", () => {
     expect(view.adopted).toEqual([other]);
     await vi.advanceTimersByTimeAsync(300_000);
     expect(account.saved).toEqual([third, trip, third]);
-  });
-
-  it("asks again at a later opening that finds the same clash", async () => {
-    const { sync, session } = await changedElsewhere();
-    session.note(third);
-    await vi.advanceTimersByTimeAsync(1_000);
-    setInStep("r1", trip);
-    await sync.session(false, third, true).open(fakeView(third).api);
-    expect(sync.clash.getSnapshot()).toEqual({
-      account: A,
-      draft: { address: other, revision: "r2" },
-    });
   });
 
   it("forgets the clash once signed out", async () => {

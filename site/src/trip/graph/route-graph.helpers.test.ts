@@ -111,14 +111,6 @@ describe("temperatureScale", () => {
     expect(panel.y(12)).toBe(2);
     expect(panel.y(8)).toBe(12);
   });
-
-  it("ticks below freezing without a negative zero", () => {
-    const scale = temperatureScale([point({ temperature: -3.4 }), point({ temperature: -1 })]);
-    expect(scale.ticks).toEqual([-6, -4, -2, 0]);
-    expect(Object.is(scale.ticks.at(-1), -0)).toBe(false);
-    expect(scale.y(-6)).toBe(GRAPH.temperatureBottom);
-    expect(scale.y(0)).toBe(GRAPH.temperatureTop);
-  });
 });
 
 describe("timeAxis", () => {

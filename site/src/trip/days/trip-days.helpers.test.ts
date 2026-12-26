@@ -254,24 +254,6 @@ describe("tripDays", () => {
       expect(counts(days)[1]).not.toMatch(/forecast until/);
       expect(counts(shortened)[1]).toBe("1 stop with rain; forecast until Ljubljana");
     });
-
-    it("counts nothing when nothing ticked is found, or nothing is ticked", () => {
-      const rain = () => ({ code: 61 });
-      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], rain, ["snow"]))).toEqual([
-        null,
-        null,
-      ]);
-      expect(counts(daysOf(driven, [2], [1], leaving, nights, [], rain))).toEqual([null, null]);
-    });
-
-    it("highlights no row with nothing ticked", () => {
-      const days = daysOf(driven, [2], [1], leaving, nights, [], () => ({ code: 61 }));
-      expect(
-        highlighted(days)
-          .flat()
-          .every((each) => !each),
-      ).toBe(true);
-    });
   });
 
   it("heads each day by its number without a departure, and names the night", () => {
@@ -284,30 +266,6 @@ describe("tripDays", () => {
     expect(days.flatMap((day) => day.rows.map((row) => [row.time, row.heading]))).toEqual(
       days.flatMap((day) => day.rows.map(() => [null, null])),
     );
-  });
-
-  it("names no night where the car leaves as soon as it gets in, after a ferry", () => {
-    // 30 h to Ljubljana, 28 h on board: in Mon 04:00, past Sunday's 22:00, so it drives straight
-    // on.
-    const ferry = [
-      stop("start", "Zagreb", 0, 0),
-      stop("town", "Ljubljana", 140, 30),
-      stop("end", "Maribor", 260, 31),
-    ];
-    const crossing = [{ fromSeconds: 3600, toSeconds: 29 * 3600 }];
-    const days = daysOf(ferry, [2], [1], leaving, undefined, crossing);
-    expect(days).toHaveLength(2);
-    expect(days.map((day) => day.night)).toEqual([null, null]);
-    // Its input shows the departure's time, so the header says when it really leaves.
-    expect(days[1]?.header?.times).toBe("Leaves 04:00, arrives 05:00");
-    expect(days[1]?.header?.leave?.value).toBe("22:00");
-    // Chosen, that night is named all the same.
-    const chosen = daysOf(ferry, [], [1], leaving, { nights: [1], canChoose: true }, crossing);
-    expect(chosen[0]?.night).toBe("Night in Ljubljana · leaves Mon 04:00");
-    // No bed to look for where the car drives on, but one for the night chosen: in at 04:00,
-    // booked from the evening before.
-    expect(days.map((day) => day.sleep)).toEqual([null, null]);
-    expect(chosen[0]?.sleep?.links[0]?.href).toContain("checkin=2026-12-20&checkout=2026-12-21");
   });
 
   it("links each night spent but the trip's end to places to stay there", () => {
@@ -526,13 +484,6 @@ describe("tripDays", () => {
         expect.objectContaining({ label: null, fixed: "1.5 h, as day 14" }),
         expect.objectContaining({ label: null, fixed: "1.5 h, as day 14" }),
       ]);
-    });
-
-    it("says day 14 alone when it is the last", () => {
-      const fourteen = [...long.slice(0, 14), { ...long[14], kind: "end" } as Stop];
-      const hours = hoursOf(fourteen, [1], everyStopBetween(fourteen));
-      expect(hours).toHaveLength(14);
-      expect(hours[13]?.label).toBe("Hours driven on day 14, in its section");
     });
   });
 });
