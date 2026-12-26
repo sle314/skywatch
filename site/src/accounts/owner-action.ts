@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { ownerFingerprint } from "@/accounts/account-fingerprint";
 import { currentOwner } from "@/accounts/session";
 import { errorMessage } from "@/shared/error-message";
@@ -68,6 +69,7 @@ export function ownerActions<Store, Outcome, Answer>({
     try {
       return answer(account, await run(found, owner));
     } catch (error) {
+      unstable_rethrow(error);
       console.error(events.failed, {
         action,
         error: errorMessage(error),
