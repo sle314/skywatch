@@ -15,12 +15,12 @@ vi.mock("@/routing/provider", () => ({
       canSpend,
     }: {
       signal?: AbortSignal;
-      canSpend?: (extra: number) => boolean;
+      canSpend?: (extra: number) => Promise<boolean>;
     }) => {
       plan.signals.push(signal);
       // As GraphHopper learning a lower limit mid-search, asking before it retries with smaller legs.
       if (plan.extra > 0) {
-        const allowed = canSpend?.(plan.extra) ?? true;
+        const allowed = (await canSpend?.(plan.extra)) ?? true;
         plan.allowed.push(allowed);
         if (!allowed) return { result: { ok: false, error: "tooMany" }, spent: plan.spent };
       }

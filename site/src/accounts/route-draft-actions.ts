@@ -3,7 +3,7 @@
 // Every export here is a public POST endpoint: each one checks the session itself, takes its
 // arguments as `unknown` and answers a typed result, never a thrown error.
 
-import { ANY_ACCOUNT, ownerActions } from "@/accounts/owner-action";
+import { ANY_ACCOUNT, ownerActions, ownerLimiters } from "@/accounts/owner-action";
 import {
   basisOf,
   ROUTE_DRAFT_LIMITS,
@@ -20,7 +20,7 @@ const refused = (error: RouteDraftError): Outcome => ({ ok: false, error });
 
 const { asOwner } = ownerActions({
   store: serverRouteDraftStore,
-  limits: ROUTE_DRAFT_LIMITS,
+  limiters: ownerLimiters(ROUTE_DRAFT_LIMITS),
   events: {
     rateLimited: "account_route_draft_rate_limited",
     storeMissing: "account_route_draft_store_missing",

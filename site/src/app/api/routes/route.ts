@@ -8,7 +8,7 @@ import {
 } from "@/routing/api.helpers";
 import { routingProvider } from "@/routing/provider";
 import type { RoutingResult } from "@/routing/types";
-import { rateLimiter } from "@/shared/rate-limiter";
+import { type RateLimiter, rateLimiter } from "@/shared/rate-limiter";
 
 // A chained search through many places takes several requests; above the provider's 50 s
 // deadline for one search, and within every Vercel plan's limit.
@@ -17,7 +17,7 @@ export const maxDuration = 60;
 // Credits counted in memory per server instance, not globally: it slows one client down,
 // GraphHopper's own daily limit (answered as quotaExceeded) caps the credits spent, and a
 // firewall rule at the host can limit across instances.
-const credits = rateLimiter({
+const credits: RateLimiter = rateLimiter({
   limit: ROUTE_CREDIT_LIMIT.credits,
   windowMs: ROUTE_CREDIT_LIMIT.windowMs,
 });
@@ -31,20 +31,20 @@ export async function POST(request: Request): Promise<Response> {
   const provider = routingProvider();
   const client = clientIp(request.headers);
   let charged = provider.credits(parsed.points.length);
-  if (!credits.allow(client, Date.now(), charged)) {
+  if (!(await credits.allow(client, Date.now(), charged))) {
     return answer({ ok: false, error: "tooMany" });
   }
   const { result, spent } = await provider.findRoutes({
     points: parsed.points,
     alternatives: ROUTE_ALTERNATIVES,
     signal: request.signal,
-    canSpend: (extra) => {
-      if (!credits.allow(client, Date.now(), extra)) return false;
+    canSpend: async (extra) => {
+      if (!(await credits.allow(client, Date.now(), extra))) return false;
       charged += extra;
       return true;
     },
   });
-  if (spent > charged) credits.record(client, Date.now(), spent - charged);
+  if (spent > charged) await credits.record(client, Date.now(), spent - charged);
   return answer(result);
 }
 

@@ -316,7 +316,7 @@ describe("graphHopper through many points", () => {
     const search = await graphHopper(KEY, fresh()).findRoutes({
       points: along(10),
       alternatives: 3,
-      canSpend: (extra) => extras.push(extra) > 0,
+      canSpend: async (extra) => extras.push(extra) > 0,
     });
     expect(search).toEqual({ result: { ok: false, error: "unavailable" }, spent: 2 });
     expect(bodies(fetch).map((body) => body.points.length)).toEqual([5, 3]);
@@ -335,7 +335,7 @@ describe("graphHopper through many points", () => {
     const search = await graphHopper(KEY, limits).findRoutes({
       points: along(6),
       alternatives: 3,
-      canSpend: () => false,
+      canSpend: async () => false,
     });
     expect(search).toEqual({ result: { ok: false, error: "tooMany" }, spent: 1 });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -346,7 +346,7 @@ describe("graphHopper through many points", () => {
     answeringFetch(() => Response.json(fixture));
     expect((await graphHopper(KEY, fresh()).findRoutes({ points, alternatives: 3 })).spent).toBe(2);
     answeringFetch();
-    const canSpend = vi.fn(() => true);
+    const canSpend = vi.fn(async () => true);
     const search = await graphHopper(KEY, fresh()).findRoutes({
       points: along(14),
       alternatives: 3,

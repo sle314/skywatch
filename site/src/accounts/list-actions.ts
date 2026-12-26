@@ -10,7 +10,7 @@ import {
 } from "@/accounts/account-lists";
 import type { ListsResult } from "@/accounts/list-store";
 import { mergeLists } from "@/accounts/merge-lists";
-import { ANY_ACCOUNT, ownerActions } from "@/accounts/owner-action";
+import { ANY_ACCOUNT, ownerActions, ownerLimiters } from "@/accounts/owner-action";
 import { serverListStore } from "@/accounts/server-list-store";
 import { checkedList, isListId } from "@/cities/list-validation";
 
@@ -21,7 +21,7 @@ const refused = (error: AccountListError): Outcome => ({ ok: false, error });
 
 const { asOwner, withinLimit } = ownerActions({
   store: serverListStore,
-  limits: ACCOUNT_LIST_LIMITS,
+  limiters: ownerLimiters(ACCOUNT_LIST_LIMITS),
   events: {
     rateLimited: "account_list_rate_limited",
     storeMissing: "account_list_store_missing",
@@ -77,7 +77,7 @@ export async function moveBrowserList(
     if (!held.ok) return held;
     const step = mergeLists(held.lists, checked.list);
     if (step.moved) return held;
-    if (!withinLimit("move", "writes", owner)) return refused("rateLimited");
+    if (!(await withinLimit("move", "writes", owner))) return refused("rateLimited");
     return store.save(owner, step.list);
   });
 }

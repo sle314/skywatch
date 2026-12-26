@@ -1,3 +1,14 @@
+/** Counts each client's requests against an allowance. Async, so a store shared between server
+ * instances can stand in for the in-memory one. */
+export interface RateLimiter {
+  /** Counts a request from `client` weighing `weight`, answering whether it is within the limit.
+   * A request that would pass the limit is refused and not counted, so a lighter one may still
+   * fit; one weighing more than the whole limit is always refused. */
+  allow(client: string, now: number, weight?: number): Promise<boolean>;
+  /** Counts `weight` already spent by `client`, refusing nothing, so its next requests pay for it. */
+  record(client: string, now: number, weight: number): Promise<void>;
+}
+
 /** Allows each client `limit` requests (or weight) per fixed window, kept in memory: each server
  * instance counts on its own. At most `maxClients` are remembered, the oldest forgotten first. */
 export function rateLimiter({
@@ -8,7 +19,7 @@ export function rateLimiter({
   limit: number;
   windowMs: number;
   maxClients?: number;
-}) {
+}): RateLimiter & { readonly size: number } {
   const windows = new Map<string, { start: number; count: number }>();
   const expired = (start: number, now: number) => now - start >= windowMs;
 
@@ -33,17 +44,13 @@ export function rateLimiter({
   }
 
   return {
-    /** Counts a request from `client` weighing `weight`, saying whether it is within the limit. A
-     * request that would pass the limit is refused and not counted, so a lighter one may still
-     * fit; one weighing more than the whole limit is always refused. */
-    allow(client: string, now: number, weight = 1): boolean {
+    async allow(client, now, weight = 1) {
       const window = windowOf(client, now);
       if (window.count + weight > limit) return false;
       window.count += weight;
       return true;
     },
-    /** Counts `weight` already spent by `client`, refusing nothing, so its next requests pay for it. */
-    record(client: string, now: number, weight: number): void {
+    async record(client, now, weight) {
       windowOf(client, now).count += weight;
     },
     /** How many clients are remembered. */

@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { ownerFingerprint } from "@/accounts/account-fingerprint";
 import { currentOwner } from "@/accounts/session";
 import { errorMessage } from "@/shared/error-message";
-import { rateLimiter } from "@/shared/rate-limiter";
+import { type RateLimiter, rateLimiter } from "@/shared/rate-limiter";
 
 // Not a "use server" file on purpose: nothing here may become a public endpoint.
 
@@ -16,6 +16,12 @@ export interface OwnerLimits {
 
 /** Which of an owner's allowances a call counts against. */
 export type Allowance = "reads" | "writes";
+
+/** An owner's in-memory limiters, one per allowance, for `ownerActions`. */
+export const ownerLimiters = ({ reads, writes, windowMs }: OwnerLimits) => ({
+  reads: rateLimiter({ limit: reads, windowMs }),
+  writes: rateLimiter({ limit: writes, windowMs }),
+});
 
 /** The refusals every owner action can answer before or around its own work. */
 export type OwnerRefusal = "unavailable" | "rateLimited";
@@ -36,27 +42,22 @@ export const SIGNED_OUT = { signedIn: false } as const;
  * first, the page's account on a write, the store, a per-owner limit, and no thrown error. */
 export function ownerActions<Store, Outcome, Answer>({
   store,
-  limits,
+  limiters,
   events,
   answer,
   refused,
 }: {
   store: () => Store | null;
-  limits: OwnerLimits;
+  limiters: Record<Allowance, RateLimiter>;
   events: OwnerActionEvents;
   /** The answer for the account with fingerprint `account`, built field by field so nothing
    * else a store hands back reaches the browser. */
   answer: (account: string, outcome: Outcome) => Answer;
   refused: (error: OwnerRefusal) => Outcome;
 }) {
-  const limiters = {
-    reads: rateLimiter({ limit: limits.reads, windowMs: limits.windowMs }),
-    writes: rateLimiter({ limit: limits.writes, windowMs: limits.windowMs }),
-  };
-
   /** Counts one call against the owner's `allowance`, logging when it is over. */
-  function withinLimit(action: string, allowance: Allowance, owner: string): boolean {
-    if (limiters[allowance].allow(owner, Date.now())) return true;
+  async function withinLimit(action: string, allowance: Allowance, owner: string) {
+    if (await limiters[allowance].allow(owner, Date.now())) return true;
     console.warn(events.rateLimited, { action });
     return false;
   }
@@ -80,7 +81,8 @@ export function ownerActions<Store, Outcome, Answer>({
       console.error(events.storeMissing, { action });
       return answer(account, refused("unavailable"));
     }
-    if (!withinLimit(action, allowance, owner)) return answer(account, refused("rateLimited"));
+    if (!(await withinLimit(action, allowance, owner)))
+      return answer(account, refused("rateLimited"));
     try {
       return answer(account, await run(found, owner));
     } catch (error) {

@@ -160,7 +160,7 @@ export function graphHopper(env: Env, limits: PlanLimits = planLimits): RoutingP
   async function throughVias(
     points: LatLon[],
     deadline: AbortSignal,
-    canSpend: (extra: number) => boolean,
+    canSpend: (extra: number) => Promise<boolean>,
     tally: Tally,
   ): Promise<RoutingResult> {
     const legSize = Math.min(maxPoints(), points.length);
@@ -170,7 +170,7 @@ export function graphHopper(env: Env, limits: PlanLimits = planLimits): RoutingP
       const allowed = learnedLimit(result, legSize);
       if (allowed !== null) {
         const extra = tally.spent + chainCredits(points.length, allowed) - price;
-        if (extra > 0 && !canSpend(extra)) return { ok: false, error: "tooMany" };
+        if (extra > 0 && !(await canSpend(extra))) return { ok: false, error: "tooMany" };
         result = await chain(points, allowed, deadline, tally);
         // Kept only once legs of that size went through, so a misread answer never lowers it.
         if (result.ok) limits.points = allowed;
@@ -200,7 +200,7 @@ export function graphHopper(env: Env, limits: PlanLimits = planLimits): RoutingP
   }
 
   return {
-    async findRoutes({ points, alternatives, signal, canSpend = () => true }) {
+    async findRoutes({ points, alternatives, signal, canSpend = async () => true }) {
       if (!key) return { result: { ok: false, error: "notConfigured" }, spent: 0 };
       const deadline = deadlineSignal(CHAIN_DEADLINE_MS);
       const stop = signal ? AbortSignal.any([deadline.signal, signal]) : deadline.signal;

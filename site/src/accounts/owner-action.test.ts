@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accountFingerprint } from "@/accounts/account-fingerprint";
-import { ANY_ACCOUNT, type OwnerRefusal, ownerActions } from "@/accounts/owner-action";
+import {
+  ANY_ACCOUNT,
+  type OwnerRefusal,
+  ownerActions,
+  ownerLimiters,
+} from "@/accounts/owner-action";
 import { currentOwner } from "@/accounts/session";
 
 vi.mock("@/accounts/session", () => ({ currentOwner: vi.fn() }));
@@ -15,11 +20,12 @@ const account = () => accountFingerprint(OWNER, SECRET);
 const events = { rateLimited: "test_limited", storeMissing: "test_missing", failed: "test_failed" };
 
 const limits = { reads: 2, writes: 2, windowMs: 60_000 };
+const limiters = () => ownerLimiters(limits);
 
 function family(store: { name: string } | null) {
   return ownerActions({
     store: () => store,
-    limits,
+    limiters: limiters(),
     events,
     answer: (account, outcome: Outcome): Answer => ({ signedIn: true, account, outcome }),
     refused: (error): Outcome => ({ ok: false, error }),
@@ -56,7 +62,7 @@ describe("ownerActions", () => {
     const getStore = vi.fn(() => store);
     const { asOwner } = ownerActions({
       store: getStore,
-      limits,
+      limiters: limiters(),
       events,
       answer: (account, outcome: Outcome): Answer => ({ signedIn: true, account, outcome }),
       refused: (error): Outcome => ({ ok: false, error }),
@@ -110,12 +116,12 @@ describe("ownerActions", () => {
     expect(error).toHaveBeenCalledWith("test_failed", { action: "read", error: "boom" });
   });
 
-  it("counts withinLimit calls per owner", () => {
+  it("counts withinLimit calls per owner", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { withinLimit } = family(store);
-    expect(withinLimit("move", "writes", "a")).toBe(true);
-    expect(withinLimit("move", "writes", "a")).toBe(true);
-    expect(withinLimit("move", "writes", "a")).toBe(false);
-    expect(withinLimit("move", "writes", "b")).toBe(true);
+    expect(await withinLimit("move", "writes", "a")).toBe(true);
+    expect(await withinLimit("move", "writes", "a")).toBe(true);
+    expect(await withinLimit("move", "writes", "a")).toBe(false);
+    expect(await withinLimit("move", "writes", "b")).toBe(true);
   });
 });

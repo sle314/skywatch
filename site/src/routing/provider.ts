@@ -15,7 +15,7 @@ export interface RoutingProvider {
     points: LatLon[];
     alternatives: number;
     signal?: AbortSignal;
-    canSpend?: (extra: number) => boolean;
+    canSpend?: (extra: number) => Promise<boolean>;
   }): Promise<RoutingSearch>;
   /** The credits one search through `pointCount` points costs, so the route handler can charge
    * a client for it without knowing the provider's limits. */
