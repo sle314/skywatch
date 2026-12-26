@@ -44,7 +44,3 @@ export function LoadingGrid({ label, children }: { label: string; children: Reac
     </div>
   );
 }
-
-export function DayPlaceholder() {
-  return <div className="h-48 animate-pulse rounded-xl bg-muted" />;
-}

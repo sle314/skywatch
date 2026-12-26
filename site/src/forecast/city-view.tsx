@@ -6,7 +6,6 @@ import {
   CenteredNote,
   DayGrid,
   DayGridScroll,
-  DayPlaceholder,
   LoadingGrid,
   NoCityIcon,
   NoteText,
@@ -14,6 +13,7 @@ import {
 import { DayCard } from "@/forecast/day-card";
 import { DayDetail } from "@/forecast/day-detail";
 import { useCityView } from "@/forecast/use-city-view";
+import { Skeleton } from "@/layout/page-frame.style";
 import { Button } from "@/shared/ui/button";
 import type { City } from "@/weather/types";
 import type { ForecastState } from "@/weather/use-forecast";
@@ -62,7 +62,7 @@ export function CityView({
         <DayGridScroll>
           <LoadingGrid label={t("forecast.loadingCity", { name: city.name })}>
             {view.placeholders.map((key) => (
-              <DayPlaceholder key={key} />
+              <Skeleton key={key} size="md" />
             ))}
           </LoadingGrid>
         </DayGridScroll>

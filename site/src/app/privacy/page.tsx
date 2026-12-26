@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { pageMetadata } from "@/layout/page-metadata";
 import {
   PrivacyArticle,
   PrivacyHeading,
@@ -23,10 +23,7 @@ const LINKS = {
   googlePermissions: "https://myaccount.google.com/connections",
 } as const;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("pages");
-  return { title: t("privacy") };
-}
+export const generateMetadata = pageMetadata("privacy");
 
 export default async function PrivacyPage() {
   const t = await getTranslations("privacy");

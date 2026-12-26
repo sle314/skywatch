@@ -149,7 +149,7 @@ folder. For `panel-details.tsx`:
   `"use client"`, `await` or data loading. Only its own `panel-details.tsx` imports it; a
   route's style file only that route's files. A look several features share is a component
   with its own style file that any file may import (`weather/weather-marks`, `shared/notes`,
-  `layout/workspace-page`): reuse one before copying classes.
+  `layout/workspace-page`, `layout/page-frame`): reuse one before copying classes.
 - `use-panel-details.ts` holds the state, effects, refs, router calls and anything worked
   out from them, and returns named values and handlers (`{ isOpen, open, close }`). A
   file with several components has one hook or view function per component, all in its
@@ -166,8 +166,9 @@ parts a `className` can't reach (a slider's track and thumb), and its own classe
 design. Add primitives with `pnpm exec shadcn add <name>` in `site/`
 (they land in `src/shared/ui`, any hook they bring in `src/shared`); delete a new primitive's
 `outline-none`, which hides the focus outline `globals.css` gives links and buttons. Route
-files load their data; their markup follows the same rule, in
-`<feature>/<route>-page.style.tsx` beside its view functions in `<route>-page.helpers.ts`,
+files load their data; their markup follows the same rule. The workspace pages share
+`layout/page-frame.style.tsx` (their frame and loading fallbacks); markup of a route's own goes
+in `<feature>/<route>-page.style.tsx` beside its view functions in `<route>-page.helpers.ts`,
 imported only by that route's files (`layout/root.style.tsx`, the root layout's, also serves
 the root error and not-found pages). `site/lint/style-file.grit` checks every style file and
 `component-file.grit` every other `.tsx` under `site/src` except tests and `shared/ui`. The
