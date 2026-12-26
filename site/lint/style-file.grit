@@ -44,7 +44,7 @@ or {
     JsxString(),
     JsTemplateChunkElement()
   } as $classes where {
-    $classes <: r"(?s).*\b(?:text|leading|tracking)-\[[0-9.]+px\].*",
+    $classes <: r"(?s).*\b(?:text|leading|tracking)-\[[^\]]*\dpx[^\]]*\].*",
     register_diagnostic(span=$classes, message="Size text in rem so it follows the browser's font setting")
   }
 }

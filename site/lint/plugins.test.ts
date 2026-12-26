@@ -66,6 +66,11 @@ const reported: Record<string, [message: string, source: string]> = {
     import { cn } from "@/shared/utils";
     export function Caption({ wide }: { wide: boolean }) { return <span className={cn("text-xs", wide && "@md:text-[10px]")} />; }`,
   ],
+  "src/px-clamp.style.tsx": [
+    PX_TEXT,
+    `
+    export function Title({ children }: { children: string }) { return <h1 className="text-[clamp(1rem,12px,2rem)]">{children}</h1>; }`,
+  ],
   "src/state.tsx": [
     HOOK_IN_COMPONENT,
     `
