@@ -43,7 +43,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Until the Vercel secrets are set (README "Deploy"), the checks still run and nothing deploys.
@@ -70,7 +70,7 @@ jobs:
         if: steps.secrets.outputs.set == 'true'
         run: *is-newest-main
       - if: steps.head.outputs.current == 'true'
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
       # Accounts are optional: without the secret the site deploys with them off. A DATABASE_URL
