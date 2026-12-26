@@ -12,17 +12,7 @@ import {
 } from "@/accounts/route-draft";
 import type { DraftResult, RouteDraft } from "@/accounts/route-draft-store";
 import { serverRouteDraftStore } from "@/accounts/server-route-draft-store";
-import { rateLimiter } from "@/shared/rate-limiter";
 import { checkedDraft } from "@/trip/trip-draft";
-
-const reads = rateLimiter({
-  limit: ROUTE_DRAFT_LIMITS.reads,
-  windowMs: ROUTE_DRAFT_LIMITS.windowMs,
-});
-const writes = rateLimiter({
-  limit: ROUTE_DRAFT_LIMITS.writes,
-  windowMs: ROUTE_DRAFT_LIMITS.windowMs,
-});
 
 type Outcome = DraftResult | { ok: false; error: RouteDraftError };
 
@@ -30,6 +20,7 @@ const refused = (error: RouteDraftError): Outcome => ({ ok: false, error });
 
 const { asOwner } = ownerActions({
   store: serverRouteDraftStore,
+  limits: ROUTE_DRAFT_LIMITS,
   events: {
     rateLimited: "account_route_draft_rate_limited",
     storeMissing: "account_route_draft_store_missing",
@@ -49,7 +40,7 @@ const { asOwner } = ownerActions({
 
 /** The signed-in person's trip being planned, or null for none. */
 export async function accountRouteDraft(): Promise<RouteDraftAnswer> {
-  return asOwner("read", reads, ANY_ACCOUNT, (store, owner) => store.get(owner));
+  return asOwner("read", "reads", ANY_ACCOUNT, (store, owner) => store.get(owner));
 }
 
 /** Writes `address` as the account's trip being planned, or deletes it for null (New trip), over
@@ -59,7 +50,7 @@ export async function saveAccountRouteDraft(
   account: unknown,
   basedOn: unknown,
 ): Promise<RouteDraftAnswer> {
-  return asOwner("save", writes, account, async (store, owner) => {
+  return asOwner("save", "writes", account, async (store, owner) => {
     const checked = address === null ? null : checkedDraft(address);
     if (checked && !checked.ok) return refused(checked.problem);
     const basis = basisOf(basedOn);

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accountFingerprint } from "@/accounts/account-fingerprint";
 import { ANY_ACCOUNT, type OwnerRefusal, ownerActions } from "@/accounts/owner-action";
 import { currentOwner } from "@/accounts/session";
-import { rateLimiter } from "@/shared/rate-limiter";
 
 vi.mock("@/accounts/session", () => ({ currentOwner: vi.fn() }));
 
@@ -15,9 +14,12 @@ const account = () => accountFingerprint(OWNER, SECRET);
 
 const events = { rateLimited: "test_limited", storeMissing: "test_missing", failed: "test_failed" };
 
+const limits = { reads: 2, writes: 2, windowMs: 60_000 };
+
 function family(store: { name: string } | null) {
   return ownerActions({
     store: () => store,
+    limits,
     events,
     answer: (account, outcome: Outcome): Answer => ({ signedIn: true, account, outcome }),
     refused: (error): Outcome => ({ ok: false, error }),
@@ -25,7 +27,6 @@ function family(store: { name: string } | null) {
 }
 
 const store = { name: "fake" };
-const limiter = () => rateLimiter({ limit: 2, windowMs: 60_000 });
 const answered = (outcome: Outcome): Answer => ({ signedIn: true, account: account(), outcome });
 
 beforeEach(() => {
@@ -45,7 +46,7 @@ describe("ownerActions", () => {
       value: `${found.name}:${owner}`,
     }));
     const { asOwner } = family(store);
-    expect(await asOwner("read", limiter(), ANY_ACCOUNT, run)).toEqual(
+    expect(await asOwner("read", "reads", ANY_ACCOUNT, run)).toEqual(
       answered({ ok: true, value: `fake:${OWNER}` }),
     );
   });
@@ -55,12 +56,13 @@ describe("ownerActions", () => {
     const getStore = vi.fn(() => store);
     const { asOwner } = ownerActions({
       store: getStore,
+      limits,
       events,
       answer: (account, outcome: Outcome): Answer => ({ signedIn: true, account, outcome }),
       refused: (error): Outcome => ({ ok: false, error }),
     });
     const run = vi.fn();
-    expect(await asOwner("read", limiter(), ANY_ACCOUNT, run)).toEqual({ signedIn: false });
+    expect(await asOwner("read", "reads", ANY_ACCOUNT, run)).toEqual({ signedIn: false });
     expect(run).not.toHaveBeenCalled();
     expect(getStore).not.toHaveBeenCalled();
   });
@@ -69,7 +71,7 @@ describe("ownerActions", () => {
     const run = vi.fn();
     const { asOwner } = family(store);
     for (const expected of ["someone-else", null, undefined, 7, ""]) {
-      expect(await asOwner("save", limiter(), expected, run)).toEqual({ signedIn: false });
+      expect(await asOwner("save", "writes", expected, run)).toEqual({ signedIn: false });
     }
     expect(run).not.toHaveBeenCalled();
   });
@@ -78,7 +80,7 @@ describe("ownerActions", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const run = vi.fn();
     const { asOwner } = family(null);
-    expect(await asOwner("save", limiter(), account(), run)).toEqual(
+    expect(await asOwner("save", "writes", account(), run)).toEqual(
       answered({ ok: false, error: "unavailable" }),
     );
     expect(error).toHaveBeenCalledWith("test_missing", { action: "save" });
@@ -89,10 +91,9 @@ describe("ownerActions", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const run = vi.fn(async () => ({ ok: true as const, value: "done" }));
     const { asOwner } = family(store);
-    const shared = limiter();
-    await asOwner("save", shared, account(), run);
-    await asOwner("save", shared, account(), run);
-    expect(await asOwner("save", shared, account(), run)).toEqual(
+    await asOwner("save", "writes", account(), run);
+    await asOwner("save", "writes", account(), run);
+    expect(await asOwner("save", "writes", account(), run)).toEqual(
       answered({ ok: false, error: "rateLimited" }),
     );
     expect(run).toHaveBeenCalledTimes(2);
@@ -102,7 +103,7 @@ describe("ownerActions", () => {
   it("answers unavailable, logging only the message, when the run throws", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { asOwner } = family(store);
-    const answer = await asOwner("read", limiter(), ANY_ACCOUNT, async () => {
+    const answer = await asOwner("read", "reads", ANY_ACCOUNT, async () => {
       throw new Error("boom");
     });
     expect(answer).toEqual(answered({ ok: false, error: "unavailable" }));
@@ -112,10 +113,9 @@ describe("ownerActions", () => {
   it("counts withinLimit calls per owner", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { withinLimit } = family(store);
-    const shared = limiter();
-    expect(withinLimit("move", shared, "a")).toBe(true);
-    expect(withinLimit("move", shared, "a")).toBe(true);
-    expect(withinLimit("move", shared, "a")).toBe(false);
-    expect(withinLimit("move", shared, "b")).toBe(true);
+    expect(withinLimit("move", "writes", "a")).toBe(true);
+    expect(withinLimit("move", "writes", "a")).toBe(true);
+    expect(withinLimit("move", "writes", "a")).toBe(false);
+    expect(withinLimit("move", "writes", "b")).toBe(true);
   });
 });

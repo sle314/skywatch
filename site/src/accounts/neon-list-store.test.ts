@@ -7,7 +7,7 @@ import {
   UNIQUE_VIOLATION,
   UPSERT_LIST,
 } from "@/accounts/list-sql";
-import { neonListStore, sqlListStore } from "@/accounts/neon-list-store";
+import { sqlListStore } from "@/accounts/neon-list-store";
 import { checked } from "@/cities/checked-list.fixture";
 import { MAX_LISTS } from "@/cities/list-validation";
 
@@ -237,13 +237,5 @@ describe("sql list store", () => {
         { text: SELECT_LISTS, params: ["alice"] },
       ],
     ]);
-  });
-});
-
-describe("neonListStore", () => {
-  it("is null without a database address", () => {
-    expect(neonListStore({})).toBeNull();
-    expect(neonListStore({ DATABASE_URL: "" })).toBeNull();
-    expect(neonListStore({ DATABASE_URL: "postgresql://user@db.example/lists" })).not.toBeNull();
   });
 });

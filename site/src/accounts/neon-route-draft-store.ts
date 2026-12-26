@@ -1,6 +1,5 @@
 import "server-only";
-import type { Db, Row } from "@/accounts/db";
-import { neonDb } from "@/accounts/neon-db";
+import { type Db, logStoreFailure, type Row } from "@/accounts/db";
 import {
   DELETE_DRAFT,
   DELETE_DRAFT_AT,
@@ -15,8 +14,6 @@ import type {
   RouteDraft,
   RouteDraftStore,
 } from "@/accounts/route-draft-store";
-import { errorMessage } from "@/shared/error-message";
-import { isRecord } from "@/shared/json";
 import { checkedDraft } from "@/trip/trip-draft";
 
 const UNAVAILABLE: DraftResult = { ok: false, error: "unavailable" };
@@ -46,15 +43,15 @@ const clash = (draft: RouteDraft | null): DraftResult => ({ ok: false, error: "c
 
 /** A failed call as the store's answer, logged without the address. */
 function failure(action: string, error: unknown): DraftResult {
-  const code = isRecord(error) && typeof error.code === "string" ? error.code : null;
-  const reason = errorMessage(error);
-  // With a code Postgres refused the statement, a bug; without one it couldn't be reached.
-  if (code) console.error("route_draft_store_failed", { action, code, error: reason });
-  else console.warn("route_draft_store_unreachable", { action, error: reason });
+  logStoreFailure(
+    { failed: "route_draft_store_failed", unreachable: "route_draft_store_unreachable" },
+    action,
+    error,
+  );
   return UNAVAILABLE;
 }
 
-/** A `RouteDraftStore` over any `Db` running Postgres' SQL; `neonRouteDraftStore` gives it Neon's. */
+/** A `RouteDraftStore` over any `Db` running Postgres' SQL. */
 export function sqlRouteDraftStore(db: Db): RouteDraftStore {
   async function run(action: string, text: string, params: unknown[]): Promise<DraftResult> {
     try {
@@ -121,9 +118,4 @@ export function sqlRouteDraftStore(db: Db): RouteDraftStore {
       return guarded("remove", () => removeAt(owner, basis.revision));
     },
   };
-}
-
-/** The route drafts' store on Neon, or null when no database is configured. */
-export function neonRouteDraftStore(env: { DATABASE_URL?: string }): RouteDraftStore | null {
-  return env.DATABASE_URL ? sqlRouteDraftStore(neonDb(env.DATABASE_URL)) : null;
 }

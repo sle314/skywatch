@@ -1,5 +1,6 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
+import { accountsEnabled } from "@/accounts/auth.helpers";
 import type { Db } from "@/accounts/db";
 
 /** How long one call to the database may take before it is given up as unreachable. */
@@ -26,5 +27,26 @@ export function neonDb(connectionString: string): Db {
           timed(),
         )
         .catch(hidingUrl),
+  };
+}
+
+let shared: Db | null = null;
+
+/** The site's one database connection, or null when accounts are off. */
+function serverDb(): Db | null {
+  const url = process.env.DATABASE_URL;
+  if (!accountsEnabled(process.env) || !url) return null;
+  shared ??= neonDb(url);
+  return shared;
+}
+
+/** A store over the site's database, made on first use; null while accounts are off. */
+export function serverStore<Store>(make: (db: Db) => Store): () => Store | null {
+  let store: Store | null = null;
+  return () => {
+    const db = serverDb();
+    if (!db) return null;
+    store ??= make(db);
+    return store;
   };
 }

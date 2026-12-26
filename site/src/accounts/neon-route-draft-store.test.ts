@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Db, Row, Statement } from "@/accounts/db";
-import { neonRouteDraftStore, sqlRouteDraftStore } from "@/accounts/neon-route-draft-store";
+import { sqlRouteDraftStore } from "@/accounts/neon-route-draft-store";
 import {
   DELETE_DRAFT,
   DELETE_DRAFT_AT,
@@ -254,9 +254,5 @@ describe("sql route draft store", () => {
       code: "missing_columns",
       error: "route_draft_row_columns",
     });
-  });
-
-  it("is null without a database address", () => {
-    expect(neonRouteDraftStore({})).toBeNull();
   });
 });

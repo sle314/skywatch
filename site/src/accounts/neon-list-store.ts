@@ -1,5 +1,5 @@
 import "server-only";
-import type { Db, Row } from "@/accounts/db";
+import { type Db, logStoreFailure, pgErrorCode, type Row } from "@/accounts/db";
 import {
   DELETE_LIST,
   LOCK_OWNER,
@@ -8,7 +8,6 @@ import {
   UPSERT_LIST,
 } from "@/accounts/list-sql";
 import type { ListStore, ListsResult } from "@/accounts/list-store";
-import { neonDb } from "@/accounts/neon-db";
 import {
   checkedList,
   isSavedList,
@@ -17,8 +16,6 @@ import {
   readList,
   type SavedCityList,
 } from "@/cities/list-validation";
-import { errorMessage } from "@/shared/error-message";
-import { isRecord } from "@/shared/json";
 
 const UNAVAILABLE: ListsResult = { ok: false, error: "unavailable" };
 
@@ -36,16 +33,16 @@ function listsOf(rows: Row[]): SavedCityList[] {
 
 /** A failed call as the store's answer: a taken name is `duplicate`, anything else `unavailable`. */
 function failure(action: string, error: unknown): ListsResult {
-  const code = isRecord(error) && typeof error.code === "string" ? error.code : null;
-  if (code === UNIQUE_VIOLATION) return { ok: false, error: "duplicate" };
-  const reason = errorMessage(error);
-  // With a code Postgres refused the statement, a bug; without one it couldn't be reached.
-  if (code) console.error("city_list_store_failed", { action, code, error: reason });
-  else console.warn("city_list_store_unreachable", { action, error: reason });
+  if (pgErrorCode(error) === UNIQUE_VIOLATION) return { ok: false, error: "duplicate" };
+  logStoreFailure(
+    { failed: "city_list_store_failed", unreachable: "city_list_store_unreachable" },
+    action,
+    error,
+  );
   return UNAVAILABLE;
 }
 
-/** A `ListStore` over any `Db` running Postgres' SQL; `neonListStore` gives it Neon's. */
+/** A `ListStore` over any `Db` running Postgres' SQL. */
 export function sqlListStore(db: Db): ListStore {
   return {
     async all(owner) {
@@ -97,9 +94,4 @@ export function sqlListStore(db: Db): ListStore {
       }
     },
   };
-}
-
-/** The account lists' store on Neon, or null when no database is configured. */
-export function neonListStore(env: { DATABASE_URL?: string }): ListStore | null {
-  return env.DATABASE_URL ? sqlListStore(neonDb(env.DATABASE_URL)) : null;
 }

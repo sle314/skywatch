@@ -1,6 +1,6 @@
 import { neonConfig } from "@neondatabase/serverless";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DB_TIMEOUT_MS, neonDb } from "@/accounts/neon-db";
+import { DB_TIMEOUT_MS, neonDb, serverStore } from "@/accounts/neon-db";
 
 const TEXT = 25;
 const JSONB = 3802;
@@ -25,7 +25,23 @@ const CONNECTION = "postgresql://user@ep-example.eu-central-1.aws.neon.tech/list
 
 afterEach(() => {
   neonConfig.fetchFunction = undefined;
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe("serverStore", () => {
+  it("is null while accounts are off, then makes its store once", () => {
+    const make = vi.fn(() => ({}));
+    const store = serverStore(make);
+    vi.stubEnv("DATABASE_URL", "");
+    expect(store()).toBeNull();
+    for (const name of ["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"]) {
+      vi.stubEnv(name, "set");
+    }
+    vi.stubEnv("DATABASE_URL", CONNECTION);
+    expect(store()).toBe(store());
+    expect(make).toHaveBeenCalledOnce();
+  });
 });
 
 describe("neonDb", () => {
