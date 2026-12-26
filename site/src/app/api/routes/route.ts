@@ -1,6 +1,4 @@
 import {
-  clientIp,
-  crossSite,
   ERROR_STATUS,
   ROUTE_ALTERNATIVES,
   ROUTE_CREDIT_LIMIT,
@@ -9,6 +7,7 @@ import {
 import { routingProvider } from "@/routing/provider";
 import type { RoutingResult } from "@/routing/types";
 import { type RateLimiter, rateLimiter } from "@/shared/rate-limiter";
+import { clientIp, crossSite } from "@/shared/request";
 
 // A chained search through many places takes several requests; above the provider's 50 s
 // deadline for one search, and within every Vercel plan's limit.
