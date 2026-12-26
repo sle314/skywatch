@@ -474,12 +474,20 @@ export const stopRowId = (stop: Stop) => `${stop.id}@${stop.km}`;
  * the weather when it is left the next morning, which belongs to the next day.
  */
 export function stopRows(
-  stops: Stop[],
-  times: StopTimes | null,
-  forecast: { days: Span; hours: TimedWeather[][]; zones?: (string | null)[] } | null,
+  {
+    stops,
+    times,
+    forecast,
+    timeZone,
+    ticked = [],
+  }: {
+    stops: Stop[];
+    times: StopTimes | null;
+    forecast: { days: Span; hours: TimedWeather[][]; zones?: (string | null)[] } | null;
+    timeZone?: string;
+    ticked?: readonly Highlight[];
+  },
   t: TripText,
-  timeZone?: string,
-  ticked: readonly Highlight[] = [],
 ) {
   return stops.map((stop, index) => {
     const name = stopName(stop, t);

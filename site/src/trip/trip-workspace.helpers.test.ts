@@ -32,6 +32,7 @@ import {
   townOpening,
   UNTOUCHED,
 } from "@/trip/trip-workspace.helpers";
+import type { Highlight } from "@/weather/highlights";
 import { nearestHour, placeKey } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -482,7 +483,10 @@ describe("stopRows", () => {
   it("gives a stop's own clock beside the arrival only where it reads differently", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-20T23:00Z") };
     const zones = ["Europe/Zagreb", null, "Europe/Lisbon"];
-    const rows = stopRows(stops, times, { days, hours: [[], [], []], zones }, t, "Europe/Zagreb");
+    const rows = stopRows(
+      { stops, times, forecast: { days, hours: [[], [], []], zones }, timeZone: "Europe/Zagreb" },
+      t,
+    );
     expect(rows.map((row) => row.localTime)).toEqual([null, null, "00:00 local"]);
   });
 
@@ -495,7 +499,10 @@ describe("stopRows", () => {
       [weather(departure)],
     ];
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
-    const rows = stopRows(stops, times, { days, hours: forecast }, t, "UTC");
+    const rows = stopRows(
+      { stops, times, forecast: { days, hours: forecast }, timeZone: "UTC" },
+      t,
+    );
     expect(rows.map((row) => [row.name, row.country, row.km, row.time])).toEqual([
       ["Zagreb", "Croatia", "0 km", "22:00"],
       ["Km 150", "Slovenia", "150 km", "23:23"],
@@ -503,7 +510,9 @@ describe("stopRows", () => {
     ]);
     expect(rows.map((row) => row.chosen)).toEqual([true, false, false]);
     const via = [stop("via", "Novo Mesto", 70, 3000), stop("night", "Lyon", 90, 4000)];
-    expect(stopRows(via, null, null, t).map((row) => row.chosen)).toEqual([true, true]);
+    expect(
+      stopRows({ stops: via, times: null, forecast: null }, t).map((row) => row.chosen),
+    ).toEqual([true, true]);
     expect(rows[1]?.weather).toEqual({
       kind: "rain",
       condition: "Slight rain",
@@ -518,22 +527,28 @@ describe("stopRows", () => {
   it("gives each stop its height, when the route has one", () => {
     const high = [{ ...stop("town", "Brenner", 300, 10_000), altitude: 1370 }];
     // "m" alone would read as a distance beside the km.
-    expect(stopRows(high, null, null, t)[0]?.altitude).toEqual({
+    expect(stopRows({ stops: high, times: null, forecast: null }, t)[0]?.altitude).toEqual({
       text: "1,370 m alt.",
       label: "Road altitude 1,370 m",
     });
-    expect(stopRows(stops, null, null, t).map((row) => row.altitude)).toEqual([null, null, null]);
+    expect(stopRows({ stops, times: null, forecast: null }, t).map((row) => row.altitude)).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("leaves out the chance or amount of rain where the forecast gives none", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const row = (overrides: Partial<TimedWeather>) =>
       stopRows(
-        stops.slice(0, 1),
-        times,
-        { days, hours: [[{ ...weather(departure), ...overrides }]] },
+        {
+          stops: stops.slice(0, 1),
+          times,
+          forecast: { days, hours: [[{ ...weather(departure), ...overrides }]] },
+          timeZone: "UTC",
+        },
         t,
-        "UTC",
       )[0];
     expect(row({ precipitationProbability: null })?.weather).toMatchObject({
       rain: "0.4 mm",
@@ -548,43 +563,52 @@ describe("stopRows", () => {
   it("says an hour left out of the answer has no forecast, not that it lies beyond", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const hours = [[weather(departure - 3_600_000), weather(departure + 3_600_000)]];
-    const [row] = stopRows(stops.slice(0, 1), times, { days, hours }, t, "UTC");
+    const [row] = stopRows(
+      { stops: stops.slice(0, 1), times, forecast: { days, hours }, timeZone: "UTC" },
+      t,
+    );
     expect(row).toMatchObject({ weather: null, note: "No forecast for this hour" });
   });
 
   it("names each stop's town button for its forecast", () => {
-    expect(stopRows(stops, null, null, t).map((row) => row.townLabel)).toEqual([
-      "Forecast for Zagreb",
-      "Forecast for Km 150",
-      "Forecast for Ljubljana",
-    ]);
+    expect(stopRows({ stops, times: null, forecast: null }, t).map((row) => row.townLabel)).toEqual(
+      ["Forecast for Zagreb", "Forecast for Km 150", "Forecast for Ljubljana"],
+    );
   });
 
   it("shows no weather while the forecast loads", () => {
-    const rows = stopRows(stops, times, null, t, "UTC");
+    const rows = stopRows({ stops, times, forecast: null, timeZone: "UTC" }, t);
     expect(rows.every((row) => row.weather === null && row.note === null)).toBe(true);
     expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   });
 
   it("keeps a stop's row id when the stops before it change, and tells a town's passes apart", () => {
-    const [start, mark, town] = stopRows(stops, null, null, t);
-    const [, again] = stopRows([stops[0] as Stop, stops[2] as Stop], null, null, t);
+    const [start, mark, town] = stopRows({ stops, times: null, forecast: null }, t);
+    const [, again] = stopRows(
+      { stops: [stops[0] as Stop, stops[2] as Stop], times: null, forecast: null },
+      t,
+    );
     expect(again?.id).toBe(town?.id);
-    const back = stopRows([...stops, stop("town", "Ljubljana", 280, 9000)], null, null, t);
+    const back = stopRows(
+      { stops: [...stops, stop("town", "Ljubljana", 280, 9000)], times: null, forecast: null },
+      t,
+    );
     expect(new Set(back.map((row) => row.id)).size).toBe(4);
     expect([start?.id, mark?.id]).not.toContain(town?.id);
   });
 
   describe("highlights", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-21T23:00Z") };
-    const one = (overrides: Partial<TimedWeather>, ticked: Parameters<typeof stopRows>[5]) =>
+    const one = (overrides: Partial<TimedWeather>, ticked?: readonly Highlight[]) =>
       stopRows(
-        stops.slice(0, 1),
-        times,
-        { days, hours: [[{ ...weather(departure), ...overrides }]] },
+        {
+          stops: stops.slice(0, 1),
+          times,
+          forecast: { days, hours: [[{ ...weather(departure), ...overrides }]] },
+          timeZone: "UTC",
+          ticked,
+        },
         t,
-        "UTC",
-        ticked,
       )[0]?.highlight;
 
     it("tells only the kinds ticked, in a sentence", () => {
@@ -617,9 +641,15 @@ describe("stopRows", () => {
 
     it("tells none without a departure or past the forecast", () => {
       const hours = stops.map(() => [weather(departure)]);
-      const untimed = stopRows(stops, null, { days, hours }, t, "UTC", ["rain"]);
+      const untimed = stopRows(
+        { stops, times: null, forecast: { days, hours }, timeZone: "UTC", ticked: ["rain"] },
+        t,
+      );
       expect(untimed.map((row) => row.highlight)).toEqual([null, null, null]);
-      const past = stopRows(stops, times, { days, hours }, t, "UTC", ["rain"]);
+      const past = stopRows(
+        { stops, times, forecast: { days, hours }, timeZone: "UTC", ticked: ["rain"] },
+        t,
+      );
       // Only Zagreb's arrival has its hour in this forecast.
       expect(past.map((row) => row.highlight?.text ?? null)).toEqual(["Rain", null, null]);
     });
@@ -637,7 +667,16 @@ describe("stopRows", () => {
         ],
         [weather(nearestHour(withNight.arrivals[2] ?? 0))],
       ];
-      const rows = stopRows(stops, withNight, { days, hours }, t, "UTC", ["rain", "fog"]);
+      const rows = stopRows(
+        {
+          stops,
+          times: withNight,
+          forecast: { days, hours },
+          timeZone: "UTC",
+          ticked: ["rain", "fog"],
+        },
+        t,
+      );
       expect(rows.map((row) => row.highlight?.text ?? null)).toEqual(["Rain", null, "Rain"]);
       expect(rows.map((row) => row.leavingHighlight?.text ?? null)).toEqual([
         null,
@@ -650,7 +689,7 @@ describe("stopRows", () => {
   it("lists the places alone without a departure", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const hours = stops.map(() => [weather(departure)]);
-    const rows = stopRows(stops, null, { days, hours }, t, "UTC");
+    const rows = stopRows({ stops, times: null, forecast: { days, hours }, timeZone: "UTC" }, t);
     expect(rows.map((row) => [row.name, row.country, row.km, row.chosen])).toEqual([
       ["Zagreb", "Croatia", "0 km", true],
       ["Km 150", "Slovenia", "150 km", false],

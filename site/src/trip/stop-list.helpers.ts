@@ -26,19 +26,22 @@ export interface StopDaysInput {
 /** The stop list's rows and the days of driving they are listed in, each with its weather strip. */
 export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
   const { stops, timeline, times, weather, ticked, timeZone } = input;
-  const rows = stops ? stopRows(stops, times, weather, t, timeZone, ticked) : [];
+  const rows = stops ? stopRows({ stops, times, forecast: weather, timeZone, ticked }, t) : [];
   const drivingDays = stops
     ? tripDays(
-        stops,
-        timeline,
-        times,
-        rows,
-        input.drive,
-        { nights: input.nightStops, canChoose: input.canAddNight },
+        {
+          stops,
+          timeline,
+          times,
+          rows,
+          drive: input.drive,
+          nights: input.nightStops,
+          canChoose: input.canAddNight,
+          timeZone,
+          leaveAt: input.leaveAt,
+          points: input.road,
+        },
         t,
-        timeZone,
-        input.leaveAt,
-        input.road,
       )
     : [];
   // Each day's strip, in the same order as the days; a trip without a departure has none, as its

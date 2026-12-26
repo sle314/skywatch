@@ -62,14 +62,16 @@ function daysOf(
   });
   const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours };
   return tripDays(
-    stops,
-    timeline,
-    at,
-    stopRows(stops, at, forecast, t, "UTC", ticked),
-    drive,
-    choices,
+    {
+      stops,
+      timeline,
+      times: at,
+      rows: stopRows({ stops, times: at, forecast, timeZone: "UTC", ticked }, t),
+      drive,
+      ...choices,
+      timeZone: "UTC",
+    },
     t,
-    "UTC",
   );
 }
 
@@ -367,15 +369,18 @@ describe("tripDays", () => {
       const stops = hourly(17);
       const leaveAt = ["06:00", null];
       const days = tripDays(
-        stops,
-        dayTimeline(stops, everyStopBetween(stops)),
-        stopTimes(dayTimeline(stops, everyStopBetween(stops)), departure, leaveAt),
-        stopRows(stops, null, null, t),
-        [1],
-        { nights: [], canChoose: true },
+        {
+          stops,
+          timeline: dayTimeline(stops, everyStopBetween(stops)),
+          times: stopTimes(dayTimeline(stops, everyStopBetween(stops)), departure, leaveAt),
+          rows: stopRows({ stops, times: null, forecast: null }, t),
+          drive: [1],
+          nights: [],
+          canChoose: true,
+          timeZone: "UTC",
+          leaveAt,
+        },
         t,
-        "UTC",
-        leaveAt,
       );
       expect(days.map((day) => day.header.leave?.value ?? null)).toEqual([
         "22:00",
@@ -408,15 +413,18 @@ describe("tripDays", () => {
       const leaveAt = ["13:00"];
       const timeline = dayTimeline(long, [1]);
       const [, second] = tripDays(
-        long,
-        timeline,
-        stopTimes(timeline, departure, leaveAt),
-        stopRows(long, null, null, t),
-        [16],
-        { nights: [], canChoose: true },
+        {
+          stops: long,
+          timeline,
+          times: stopTimes(timeline, departure, leaveAt),
+          rows: stopRows({ stops: long, times: null, forecast: null }, t),
+          drive: [16],
+          nights: [],
+          canChoose: true,
+          timeZone: "UTC",
+          leaveAt,
+        },
         t,
-        "UTC",
-        leaveAt,
       );
       expect(second?.header.leave?.value).toBe("13:00");
       expect(second?.header.times).toBe("Leaves 20:00, after a 6 h rest, arrives 21:00");
@@ -434,16 +442,19 @@ describe("tripDays", () => {
     }));
     const timeline = dayTimeline(driven, [1]);
     const days = tripDays(
-      driven,
-      timeline,
-      null,
-      stopRows(driven, null, null, t),
-      [2],
-      { nights: [], canChoose: true },
+      {
+        stops: driven,
+        timeline,
+        times: null,
+        rows: stopRows({ stops: driven, times: null, forecast: null }, t),
+        drive: [2],
+        nights: [],
+        canChoose: true,
+        timeZone: "UTC",
+        leaveAt: [],
+        points,
+      },
       t,
-      "UTC",
-      [],
-      points,
     );
     expect(days.map((day) => day.header.highest)).toEqual([
       "Highest point about 1,370 m at km 100",
@@ -458,12 +469,15 @@ describe("tripDays", () => {
   describe("each day's hours", () => {
     const hoursOf = (stops: Stop[], drive: number[], overnights: number[]) =>
       tripDays(
-        stops,
-        dayTimeline(stops, overnights),
-        null,
-        stopRows(stops, null, null, t),
-        drive,
-        { nights: [], canChoose: true },
+        {
+          stops,
+          timeline: dayTimeline(stops, overnights),
+          times: null,
+          rows: stopRows({ stops, times: null, forecast: null }, t),
+          drive,
+          nights: [],
+          canChoose: true,
+        },
         t,
       ).map((day) => day.header.hours);
 

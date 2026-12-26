@@ -134,7 +134,7 @@ const hours = [
   [weather(hour(3))],
   [],
 ];
-const rows = stopRows(stops, times, { days, hours }, t, "UTC");
+const rows = stopRows({ stops, times, forecast: { days, hours }, timeZone: "UTC" }, t);
 
 describe("mapPins", () => {
   it("gives one pin per stop, in stop order, marking the nights", () => {
@@ -153,9 +153,14 @@ describe("mapPins", () => {
       ["weather", "heavyRain", false],
       ["beyond", null, false],
     ]);
-    const untimed = mapPins(stops, stopRows(stops, null, null, t), [], t);
+    const untimed = mapPins(stops, stopRows({ stops, times: null, forecast: null }, t), [], t);
     expect(untimed.every((pin) => pin.face === "plain" && pin.dot)).toBe(true);
-    const loading = mapPins(stops, stopRows(stops, times, null, t, "UTC"), [], t);
+    const loading = mapPins(
+      stops,
+      stopRows({ stops, times, forecast: null, timeZone: "UTC" }, t),
+      [],
+      t,
+    );
     expect(loading.map((pin) => pin.face)).toEqual(["plain", "plain", "plain", "plain", "plain"]);
   });
 
@@ -168,7 +173,9 @@ describe("mapPins", () => {
       "town",
       "end",
     ]);
-    expect(mapPins(via, stopRows(via, null, null, t), [], t)[0]?.size).toBe("end");
+    expect(
+      mapPins(via, stopRows({ stops: via, times: null, forecast: null }, t), [], t)[0]?.size,
+    ).toBe("end");
   });
 
   it("names each pin as the list's button, then what its row says, with its name and time on hover", () => {
@@ -176,7 +183,7 @@ describe("mapPins", () => {
     expect(pins[1]?.label).toBe("Forecast for Ljubljana, 11:23, Moderate rain, 8°");
     expect(pins[3]?.label).toBe("Forecast for Lyon, 13:00, Moderate rain, 8°, night here");
     expect(pins[4]?.label).toBe("Forecast for Lisbon, 14:00, No forecast yet");
-    const untimed = mapPins(stops, stopRows(stops, null, null, t), [], t);
+    const untimed = mapPins(stops, stopRows({ stops, times: null, forecast: null }, t), [], t);
     expect(untimed[0]?.label).toBe("Forecast for Zagreb");
     expect(pins[2]?.hover).toEqual({ name: "Km 200", time: "12:00" });
   });
@@ -210,12 +217,14 @@ describe("watch-for on the map", () => {
     mapPins(
       stops,
       stopRows(
-        stops,
-        nightTimes,
-        { days: wide, hours: watchHours(lyonArrival, lyonLeaving) },
+        {
+          stops,
+          times: nightTimes,
+          forecast: { days: wide, hours: watchHours(lyonArrival, lyonLeaving) },
+          timeZone: "UTC",
+          ticked,
+        },
         t,
-        "UTC",
-        ticked,
       ),
       [3],
       t,
@@ -266,15 +275,21 @@ describe("mapLegend", () => {
 
   it("names only the ticked weather some pin meets", () => {
     // Fog is ticked too, but no stop is foggy.
-    const watchedRows = stopRows(stops, times, { days, hours }, t, "UTC", ["rain", "fog"]);
+    const watchedRows = stopRows(
+      { stops, times, forecast: { days, hours }, timeZone: "UTC", ticked: ["rain", "fog"] },
+      t,
+    );
     const legend = mapLegend(mapPins(stops, watchedRows, [], t), t);
     expect(legend).toContainEqual({ mark: "watch", text: "Watch for: rain" });
-    const dry = stopRows(stops, times, { days, hours }, t, "UTC", ["snow"]);
+    const dry = stopRows(
+      { stops, times, forecast: { days, hours }, timeZone: "UTC", ticked: ["snow"] },
+      t,
+    );
     expect(marks(mapLegend(mapPins(stops, dry, [], t), t))).not.toContain("watch");
   });
 
   it("tells nights, and nothing else for a trip without a departure", () => {
-    const untimed = mapPins(stops, stopRows(stops, null, null, t), [3], t);
+    const untimed = mapPins(stops, stopRows({ stops, times: null, forecast: null }, t), [3], t);
     expect(marks(mapLegend(untimed, t))).toEqual(["night"]);
   });
 });

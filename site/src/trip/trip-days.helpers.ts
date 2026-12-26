@@ -250,16 +250,30 @@ export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
  * day ending at one says how to drop it, and warns when it drives longer than its hours.
  */
 export function tripDays(
-  stops: Stop[],
-  timeline: TimelineStop[],
-  times: StopTimes | null,
-  rows: StopRow[],
-  drive: number[],
-  { nights, canChoose }: { nights: number[]; canChoose: boolean },
+  {
+    stops,
+    timeline,
+    times,
+    rows,
+    drive,
+    nights,
+    canChoose,
+    timeZone,
+    leaveAt = [],
+    points = [],
+  }: {
+    stops: Stop[];
+    timeline: TimelineStop[];
+    times: StopTimes | null;
+    rows: StopRow[];
+    drive: number[];
+    nights: number[];
+    canChoose: boolean;
+    timeZone?: string;
+    leaveAt?: readonly (string | null)[];
+    points?: RoutePoint[];
+  },
   t: TripText,
-  timeZone?: string,
-  leaveAt: readonly (string | null)[] = [],
-  points: RoutePoint[] = [],
 ) {
   const bounds = dayBounds(timeline);
   const choice = (stop: Stop | undefined, index: number) =>
