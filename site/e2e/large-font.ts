@@ -80,7 +80,8 @@ export async function expectFitsCards(page: Page, cards: Locator) {
       const texts = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
       for (let node = texts.nextNode(); node; node = texts.nextNode()) {
         if (node.parentElement?.closest(".sr-only, input[aria-hidden=true]")) continue;
-        for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+        // A line may end after a hyphen, as in "Non-stop", without breaking a word.
+        for (const word of (node.textContent ?? "").matchAll(/[^\s-]+/g)) {
           const range = document.createRange();
           range.setStart(node, word.index);
           range.setEnd(node, word.index + word[0].length);
