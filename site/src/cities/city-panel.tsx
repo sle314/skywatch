@@ -1,14 +1,11 @@
 "use client";
 
-import { closestCenter, DndContext } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useTranslations } from "next-intl";
 import {
   CityCoordinates,
   CityCountry,
   CityName,
   CityRowItem,
-  DragHandle,
   PanelEmpty,
   PanelFooter,
   PanelList,
@@ -22,6 +19,8 @@ import {
 import { CitySearch } from "@/cities/city-search";
 import { SaveCities } from "@/cities/save-cities";
 import { type CityPanelProps, useCityPanel, useCityRow } from "@/cities/use-city-panel";
+import { DragHandle } from "@/shared/drag-handle";
+import { SortableList } from "@/shared/sortable-list";
 import type { City } from "@/weather/types";
 
 /** The cities being compared: search to add, drag to reorder, and save them as a list. */
@@ -39,28 +38,22 @@ export function CityPanel(props: CityPanelProps) {
         <SaveCities trip={props.trip} start={props.start} onSaved={props.onSaved} />
       </PanelTop>
       {panel.empty && <PanelEmpty>{t("cities.empty")}</PanelEmpty>}
-      <DndContext
-        sensors={panel.sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={panel.dragEnd}
-      >
-        <SortableContext items={panel.ids} strategy={verticalListSortingStrategy}>
-          <PanelList>
-            {panel.rows.map((row) => (
-              <CityRow
-                key={row.city.id}
-                city={row.city}
-                selected={row.selected}
-                coordinates={row.coordinates}
-                reorderLabel={row.reorderLabel}
-                removeLabel={row.removeLabel}
-                onSelect={panel.select}
-                onRemove={props.onRemove}
-              />
-            ))}
-          </PanelList>
-        </SortableContext>
-      </DndContext>
+      <SortableList ids={panel.ids} onMove={panel.move}>
+        <PanelList>
+          {panel.rows.map((row) => (
+            <CityRow
+              key={row.city.id}
+              city={row.city}
+              selected={row.selected}
+              coordinates={row.coordinates}
+              reorderLabel={row.reorderLabel}
+              removeLabel={row.removeLabel}
+              onSelect={panel.select}
+              onRemove={props.onRemove}
+            />
+          ))}
+        </PanelList>
+      </SortableList>
       <PanelFooter>{panel.count}</PanelFooter>
     </PanelRoot>
   );
@@ -92,12 +85,7 @@ function CityRow({
       selected={selected}
       dragging={row.dragging}
     >
-      <DragHandle
-        ref={row.handleRef}
-        label={reorderLabel}
-        attributes={row.attributes}
-        listeners={row.listeners}
-      />
+      <DragHandle label={reorderLabel} handle={row.handle} offset />
       <SelectCityButton selected={selected} onClick={() => onSelect(city)}>
         <CityName>{city.name}</CityName>
         <CityCoordinates>{coordinates}</CityCoordinates>

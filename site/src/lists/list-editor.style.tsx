@@ -1,5 +1,4 @@
-import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { ArrowDownUp, ArrowLeft, GripVertical, LoaderCircle, Save, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, LoaderCircle, Save, X } from "lucide-react";
 import Link from "next/link";
 import type { ChangeEvent, FocusEvent, FormEvent, MouseEvent, ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
@@ -163,31 +162,6 @@ export function PlaceRow({
     >
       {children}
     </li>
-  );
-}
-
-export function PlaceHandle({
-  ref,
-  label,
-  attributes,
-  listeners,
-}: {
-  ref: Ref<HTMLButtonElement>;
-  label: string;
-  attributes: DraggableAttributes;
-  listeners: DraggableSyntheticListeners;
-}) {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      {...attributes}
-      {...listeners}
-      aria-label={label}
-      className="shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground/60 hover:text-muted-foreground active:cursor-grabbing"
-    >
-      <GripVertical aria-hidden="true" className="size-4" />
-    </button>
   );
 }
 

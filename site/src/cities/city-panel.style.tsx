@@ -1,5 +1,4 @@
-import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { ArrowDownUp, GripVertical, MapPin, X } from "lucide-react";
+import { ArrowDownUp, MapPin, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -84,31 +83,6 @@ export function CityRowItem({
     >
       {children}
     </li>
-  );
-}
-
-export function DragHandle({
-  ref,
-  label,
-  attributes,
-  listeners,
-}: {
-  ref: Ref<HTMLButtonElement>;
-  label: string;
-  attributes: DraggableAttributes;
-  listeners: DraggableSyntheticListeners;
-}) {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      {...attributes}
-      {...listeners}
-      aria-label={label}
-      className="mt-0.5 shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground/60 hover:text-muted-foreground active:cursor-grabbing"
-    >
-      <GripVertical aria-hidden="true" className="size-4" />
-    </button>
   );
 }
 

@@ -1,7 +1,5 @@
 "use client";
 
-import { closestCenter, DndContext } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useTranslations } from "next-intl";
 import type { ChangeEvent, Ref } from "react";
 import { CitySearch } from "@/cities/city-search";
@@ -25,7 +23,6 @@ import {
   LoadingEditor,
   NameField,
   PlaceCountry,
-  PlaceHandle,
   PlaceName,
   PlaceRow,
   PlaceRows,
@@ -39,6 +36,8 @@ import {
   Warning,
 } from "@/lists/list-editor.style";
 import { useEditorPlace, useListEditor } from "@/lists/use-list-editor";
+import { DragHandle } from "@/shared/drag-handle";
+import { SortableList } from "@/shared/sortable-list";
 
 const NAME_ID = "list-editor-name";
 const START_ID = "list-editor-start";
@@ -91,25 +90,19 @@ export function ListEditor(props: { id: string; library: ListLibrary }) {
         {view.startHint && <Hint>{view.startHint}</Hint>}
       </Field>
       <PlacesHeading>{view.placeCount}</PlacesHeading>
-      <DndContext
-        sensors={editor.sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={editor.dragEnd}
-      >
-        <SortableContext items={view.ids} strategy={verticalListSortingStrategy}>
-          <PlaceRows label={t("lists.places")}>
-            {view.places.map((place) => (
-              <EditorPlace
-                key={place.id}
-                {...place}
-                onDay={editor.changeDay}
-                onRemove={editor.remove}
-                removeRef={editor.removeButton(place.id)}
-              />
-            ))}
-          </PlaceRows>
-        </SortableContext>
-      </DndContext>
+      <SortableList ids={view.ids} onMove={editor.move}>
+        <PlaceRows label={t("lists.places")}>
+          {view.places.map((place) => (
+            <EditorPlace
+              key={place.id}
+              {...place}
+              onDay={editor.changeDay}
+              onRemove={editor.remove}
+              removeRef={editor.removeButton(place.id)}
+            />
+          ))}
+        </PlaceRows>
+      </SortableList>
       {view.needsPlace && <Warning>{view.needsPlace}</Warning>}
       <PlaceTools>
         <ToolButton reverse disabled={!view.canReverse} onClick={editor.reverse}>
@@ -159,12 +152,7 @@ function EditorPlace(props: {
       transition={row.transition}
       dragging={row.dragging}
     >
-      <PlaceHandle
-        ref={row.handleRef}
-        label={props.reorderLabel}
-        attributes={row.attributes}
-        listeners={row.listeners}
-      />
+      <DragHandle label={props.reorderLabel} handle={row.handle} />
       <PlaceText>
         <PlaceName>{props.name}</PlaceName>
         <PlaceCountry>{props.country}</PlaceCountry>

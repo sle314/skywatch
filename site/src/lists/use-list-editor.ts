@@ -1,4 +1,3 @@
-import type { DragEndEvent } from "@dnd-kit/core";
 import { useRouter } from "next/navigation";
 import {
   type ChangeEvent,
@@ -20,7 +19,6 @@ import {
 import { listSource } from "@/cities/list-source";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
 import type { ListLibrary } from "@/cities/use-list-library";
-import { useSortableRow, useSortableSensors } from "@/cities/use-sortable-row";
 import type { Translate } from "@/i18n";
 import { dropDraftHere, keepDraft, keptDraft } from "@/lists/list-drafts";
 import {
@@ -43,6 +41,7 @@ import {
 } from "@/lists/list-editor.helpers";
 import { pickerOpener } from "@/shared/open-picker";
 import { tabStorage } from "@/shared/page-storage";
+import { useSortableRow } from "@/shared/use-sortable-list";
 import type { City } from "@/weather/types";
 
 export type ListEditorText = EditorText & Translate<"lists.confirmCancel" | "savedLists.updated">;
@@ -54,7 +53,6 @@ export function useListEditor(
   t: ListEditorText,
 ) {
   const router = useRouter();
-  const sensors = useSortableSensors();
   const { place, account } = library.where;
   const whereKey = `${place}|${account}`;
   const read = editorRead(id, library);
@@ -121,14 +119,8 @@ export function useListEditor(
       startField.current?.focus();
       edit((draft) => draftOf({ ...draft, start: undefined }));
     },
-    sensors,
-    dragEnd: ({ active, over }: DragEndEvent) => {
-      if (over)
-        edit((draft) => ({
-          ...draft,
-          cities: moveCity(draft.cities, String(active.id), String(over.id)),
-        }));
-    },
+    move: (fromId: string, toId: string) =>
+      edit((draft) => ({ ...draft, cities: moveCity(draft.cities, fromId, toId) })),
     changeDay: (id: string, event: ChangeEvent<HTMLSelectElement>) =>
       edit((draft) => ({
         ...draft,

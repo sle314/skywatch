@@ -1,9 +1,8 @@
-import type { DragEndEvent } from "@dnd-kit/core";
 import { moveCity, reverseCities } from "@/cities/city-lists";
 import { type CityPanelText, cityPanelView } from "@/cities/city-panel.helpers";
 import type { ListCity, SavedCityList } from "@/cities/list-validation";
-import { useSortableRow, useSortableSensors } from "@/cities/use-sortable-row";
 import type { WorkingTrip } from "@/cities/working-trip";
+import { useSortableRow } from "@/shared/use-sortable-list";
 import type { City } from "@/weather/types";
 
 export interface CityPanelProps {
@@ -27,14 +26,10 @@ export function useCityPanel(
   { cities, selectedId, onSelect, onAdd, onReorder, onPicked }: CityPanelProps,
   t: CityPanelText,
 ) {
-  const sensors = useSortableSensors();
   return {
-    sensors,
     ...cityPanelView(cities, selectedId, t),
     reverse: () => onReorder(reverseCities(cities)),
-    dragEnd: ({ active, over }: DragEndEvent) => {
-      if (over) onReorder(moveCity(cities, String(active.id), String(over.id)));
-    },
+    move: (fromId: string, toId: string) => onReorder(moveCity(cities, fromId, toId)),
     add: (city: City) => {
       onAdd(city);
       onPicked?.();

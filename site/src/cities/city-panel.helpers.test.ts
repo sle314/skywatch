@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityPanelView, dragTransform } from "@/cities/city-panel.helpers";
+import { cityPanelView } from "@/cities/city-panel.helpers";
 
 const t = (key: string, values?: Record<string, string | number>) =>
   `${key}${values ? ` ${Object.values(values).join(",")}` : ""}`;
@@ -20,12 +20,5 @@ describe("cityPanelView", () => {
   it("knows when there is nothing to show or reverse", () => {
     expect(cityPanelView([], null, t)).toMatchObject({ empty: true, canReverse: false });
     expect(cityPanelView([lisbon], null, t).canReverse).toBe(false);
-  });
-});
-
-describe("dragTransform", () => {
-  it("moves whole pixels and leaves a resting row alone", () => {
-    expect(dragTransform({ x: 0.4, y: 12.6 })).toBe("translate3d(0px, 13px, 0)");
-    expect(dragTransform(null)).toBeUndefined();
   });
 });
