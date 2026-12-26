@@ -1,5 +1,5 @@
 import { usePathname, useSearchParams } from "next/navigation";
-import { use, useState, useSyncExternalStore } from "react";
+import { use, useState } from "react";
 import { browser } from "react-dom";
 import { citiesStore } from "@/cities/cities-store";
 import { addCity, removeCity } from "@/cities/city-lists";
@@ -31,6 +31,7 @@ import {
 import { daysFrom } from "@/i18n/format";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
+import { useStore } from "@/shared/use-store";
 import type { City } from "@/weather/types";
 
 export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
@@ -38,19 +39,11 @@ export function useForecastWorkspace(view: ForecastView, t: HeadingText) {
   use(browser("Cities are kept in this browser's storage."));
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const trip = useSyncExternalStore(
-    citiesStore.subscribe,
-    citiesStore.getSnapshot,
-    citiesStore.getServerSnapshot,
-  );
+  const trip = useStore(citiesStore);
   const { cities } = trip;
   const compare = view === "compare";
   const query = forecastQuery(searchParams);
-  const chosenDays = useSyncExternalStore(
-    daysStore.subscribe,
-    daysStore.getSnapshot,
-    daysStore.getServerSnapshot,
-  );
+  const chosenDays = useStore(daysStore);
   // The days a link asks for win over this browser's choice; days raised to reach a far date
   // are held for this visit only.
   const [heldDays, setHeldDays] = useState(0);

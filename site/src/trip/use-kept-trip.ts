@@ -1,16 +1,9 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { signedInStore } from "@/accounts/signed-in-store";
 import { holdsRoutes } from "@/routing/route-api";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
+import { useStore } from "@/shared/use-store";
 import { draftSync } from "@/trip/draft-sync";
 import { type Adopting, adoptLanding, keptQueryOf, opensNewTrip } from "@/trip/draft-sync.helpers";
 import { keepTieFor, saveTie } from "@/trip/route-list-tie";
@@ -195,11 +188,7 @@ export function useKeptTrip() {
   });
   const clearShown = useEffectEvent(() => drop());
   // After the save effect above, so the trip it compares is the one the restore committed.
-  const signedIn = useSyncExternalStore(
-    signedInStore.subscribe,
-    signedInStore.getSnapshot,
-    signedInStore.getServerSnapshot,
-  );
+  const signedIn = useStore(signedInStore);
   useEffect(() => {
     if (signedIn !== "signedIn") return;
     void sync.open({
@@ -214,11 +203,7 @@ export function useKeptTrip() {
     });
   }, [signedIn, sync]);
 
-  const clash = useSyncExternalStore(
-    draftSync.clash.subscribe,
-    draftSync.clash.getSnapshot,
-    () => null,
-  );
+  const clash = useStore(draftSync.clash);
 
   return {
     settings,

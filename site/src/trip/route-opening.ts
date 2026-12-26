@@ -19,7 +19,8 @@ export const routeOpenings = {
       listeners.delete(onChange);
     };
   },
-  count: () => openings,
+  getSnapshot: () => openings,
+  getServerSnapshot: () => 0,
   /** Before going to the trip's address: also forgets the places kept for a route page Next has
    * dropped from memory, which would otherwise come back over it, and ties the route to the list
    * it opens (`tie`), for its Save dialog to update. */

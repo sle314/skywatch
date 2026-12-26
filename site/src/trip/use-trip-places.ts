@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Translate } from "@/i18n";
 import { tabStorage } from "@/shared/page-storage";
+import { useStore } from "@/shared/use-store";
 import { routeOpenings } from "@/trip/route-opening";
 import {
   type Draft,
@@ -29,7 +30,7 @@ export function useTripPlaces(shown: Places, t: Translate<"trip.clear">) {
   const draft = useMemo(() => draftPlaces(keyed), [keyed]);
   const [followed, setFollowed] = useState<Places>(shownPlaces);
   // A trip opened from another view replaces what was picked, even over the same places.
-  const openings = useSyncExternalStore(routeOpenings.subscribe, routeOpenings.count, () => 0);
+  const openings = useStore(routeOpenings);
   const [followedOpenings, setFollowedOpenings] = useState(openings);
   if (!samePlaces(followed, shownPlaces) || followedOpenings !== openings) {
     setFollowed(shownPlaces);

@@ -405,7 +405,7 @@ export function createDraftSync(
         },
       };
     },
-    /** The clash waiting for the person's choice, for `useSyncExternalStore`. */
+    /** The clash waiting for the person's choice, as a store `useStore` follows. */
     clash: {
       subscribe(listener: () => void) {
         clashListeners.add(listener);
@@ -414,6 +414,7 @@ export function createDraftSync(
         };
       },
       getSnapshot: (): DraftClash | null => clash,
+      getServerSnapshot: (): DraftClash | null => null,
     },
     /** The kept trip was just saved or cleared: with nobody signed in, the records no longer stand
      * for it (another tab may have written them since this page saw it was signed out). */

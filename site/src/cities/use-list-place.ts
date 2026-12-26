@@ -1,17 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { signedInStore } from "@/accounts/signed-in-store";
 import { listPlace } from "@/cities/list-source";
 import { PLACE_CHECK_MS } from "@/cities/saved-lists.helpers";
+import { useStore } from "@/shared/use-store";
 
 /** Where saved lists are kept, as the header last said (`unknown` until it has), and in which
  * account; whether a session was found expired since; and whether the header has taken longer
  * than `PLACE_CHECK_MS`. */
 export function useListPlace() {
-  const signedIn = useSyncExternalStore(
-    signedInStore.subscribe,
-    signedInStore.getSnapshot,
-    signedInStore.getServerSnapshot,
-  );
+  const signedIn = useStore(signedInStore);
   const [checkTimedOut, setCheckTimedOut] = useState(false);
   useEffect(() => {
     if (signedIn !== "unknown") return;

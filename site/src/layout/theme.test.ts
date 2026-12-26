@@ -22,21 +22,17 @@ beforeEach(() => {
 });
 
 describe("theme", () => {
-  it("saves a choice and reads it back on the next page", async () => {
+  it("saves a choice, system included, and reads it back on the next page", async () => {
     const storage = memoryStorage();
     (await loadTheme(storage)).applyTheme("dark");
-    expect((await loadTheme(storage)).chosenTheme()).toBe("dark");
-  });
-
-  it("keeps system as the choice on the next page when set back to it", async () => {
-    const storage = memoryStorage({ theme: "dark" });
+    expect((await loadTheme(storage)).themeStore.getSnapshot()).toBe("dark");
     (await loadTheme(storage)).applyTheme("system");
-    expect((await loadTheme(storage)).chosenTheme()).toBe("system");
+    expect((await loadTheme(storage)).themeStore.getSnapshot()).toBe("system");
   });
 
   it("paints the chosen theme as soon as something subscribes", async () => {
     const theme = await loadTheme(memoryStorage({ theme: "dark" }));
-    const unsubscribe = theme.subscribeToTheme(() => {});
+    const unsubscribe = theme.themeStore.subscribe(() => {});
     expect(toggleDark).toHaveBeenLastCalledWith("dark", true);
     unsubscribe();
   });

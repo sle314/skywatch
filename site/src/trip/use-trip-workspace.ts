@@ -1,10 +1,11 @@
-import { startTransition, use, useMemo, useRef, useSyncExternalStore } from "react";
+import { startTransition, use, useMemo, useRef } from "react";
 import { browser } from "react-dom";
 import { useTownOpener } from "@/forecast/use-town-dialog";
 import { ferrySpans } from "@/routing/geometry";
 import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
 import { useClock } from "@/shared/use-clock";
+import { useStore } from "@/shared/use-store";
 import type { StripText } from "@/trip/day-strip.helpers";
 import { type GraphText, routeGraph, routeGraphNow } from "@/trip/route-graph.helpers";
 import { routeListDraft } from "@/trip/route-list.helpers";
@@ -102,11 +103,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     : [];
   const canAddNight = nights.length < DRIVE_HOURS.days;
   // The weather to point out along the way, this browser's own choice across trips.
-  const ticked = useSyncExternalStore(
-    highlightsStore.subscribe,
-    highlightsStore.getSnapshot,
-    highlightsStore.getServerSnapshot,
-  );
+  const ticked = useStore(highlightsStore);
   const { rows, days } = stopDaysView(
     {
       stops,

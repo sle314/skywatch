@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useStore } from "@/shared/use-store";
 import { routeOpenings } from "@/trip/route-opening";
 
 /** Whether the trip's settings show their form or fold into the summary line: open until its
@@ -17,7 +18,7 @@ export function useSettingsFold({
   changed: boolean;
 }) {
   const [editing, setEditing] = useState(false);
-  const openings = useSyncExternalStore(routeOpenings.subscribe, routeOpenings.count, () => 0);
+  const openings = useStore(routeOpenings);
   const followKey = `${openings}|${places}`;
   const [followed, setFollowed] = useState(followKey);
   if (followed !== followKey) {

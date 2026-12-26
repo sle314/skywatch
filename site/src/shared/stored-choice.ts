@@ -1,13 +1,11 @@
 import { errorMessage } from "@/shared/error-message";
 import { type KeyStorage, pageStorage } from "@/shared/page-storage";
+import type { ExternalStore } from "@/shared/use-store";
 
 export type ChoiceEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
-/** A choice this browser keeps in `localStorage`, for `useSyncExternalStore`. */
-export interface StoredChoice<T> {
-  subscribe: (onChange: () => void) => () => void;
-  getSnapshot: () => T;
-  getServerSnapshot: () => T;
+/** A choice this browser keeps in `localStorage`, for `useStore`. */
+export interface StoredChoice<T> extends ExternalStore<T> {
   set: (value: T) => void;
   /** Calls `onChange` with the choice whenever another tab changed it, and answers the call that
    * stops it. */

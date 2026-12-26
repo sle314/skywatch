@@ -1,4 +1,4 @@
-import { type ChangeEvent, useState, useSyncExternalStore } from "react";
+import { type ChangeEvent, useState } from "react";
 import type { ListCity } from "@/cities/list-validation";
 import { compareLayoutStore } from "@/forecast/compare-layout-store";
 import {
@@ -9,6 +9,7 @@ import {
   daysShown,
 } from "@/forecast/compare-view.helpers";
 import { useTownOpener } from "@/forecast/use-town-dialog";
+import { useStore } from "@/shared/use-store";
 import { useForecast } from "@/weather/use-forecast";
 
 export function useCompareView(
@@ -22,11 +23,7 @@ export function useCompareView(
   const [choosing, setChoosing] = useState(false);
   const day = compareViewView(dates, chosen);
   const town = useTownOpener();
-  const layout = useSyncExternalStore(
-    compareLayoutStore.subscribe,
-    compareLayoutStore.getSnapshot,
-    compareLayoutStore.getServerSnapshot,
-  );
+  const layout = useStore(compareLayoutStore);
   return {
     ...day,
     town,
