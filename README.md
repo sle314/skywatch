@@ -205,8 +205,9 @@ the site without sign-in even where `.env.local` holds the keys.
 ## Deploy
 
 A push to `main` runs the checks, then `.github/workflows/deploy.yml` applies new database
-migrations (with accounts set up), builds on Vercel and puts the build live, as long as `main`
-hasn't moved on meanwhile. Vercel's own Git builds are
+migrations (with accounts set up), builds on Vercel and puts the build live, as long as no
+later commit on `main` changes the site meanwhile. A push of only `docs/` and Markdown runs
+nothing. Vercel's own Git builds are
 off (`site/vercel.json`), so nothing unchecked deploys. Once:
 
 1. `cd site && npx vercel link` (creates the Vercel project; set its root directory to `site`).

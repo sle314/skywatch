@@ -3,6 +3,9 @@ name: deploy
 on:
   push:
     branches: [main]
+    # A push of notes alone runs nothing: they change nothing checked or deployed, and an
+    # earlier push's run still deploys (scripts/deploy-is-current.sh).
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
 
 permissions:
@@ -20,19 +23,21 @@ jobs:
     # A dispatch from another branch runs the checks and stops.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     timeout-minutes: 5
     outputs:
       current: ${{ steps.head.outputs.current }}
     steps:
-      - name: Is this still the newest main?
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Is this still the newest main that changes the site?
         id: head
-        run: &is-newest-main |
-          newest=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main)
-          if [ "${newest%%[[:space:]]*}" = "$GITHUB_SHA" ]; then current=true; else current=false; fi
-          echo "current=$current" >> "$GITHUB_OUTPUT"
-      - if: steps.head.outputs.current != 'true'
-        run: echo "::notice::main has moved past this commit; its own run deploys it"
+        run: scripts/deploy-is-current.sh
+        env: &github-token
+          GH_TOKEN: ${{ github.token }}
   deploy:
     needs: newest
     if: needs.newest.outputs.current == 'true'
@@ -68,7 +73,8 @@ jobs:
       - name: Is this still the newest main, after waiting for the deploy before it?
         id: head
         if: steps.secrets.outputs.set == 'true'
-        run: *is-newest-main
+        run: scripts/deploy-is-current.sh
+        env: *github-token
       - if: steps.head.outputs.current == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -134,7 +140,8 @@ jobs:
       - name: Is this still the newest main, after the build?
         id: built
         if: steps.head.outputs.current == 'true'
-        run: *is-newest-main
+        run: scripts/deploy-is-current.sh
+        env: *github-token
       - name: Put the build live
         if: steps.built.outputs.current == 'true'
         run: npx --yes vercel@69.4.0 promote "$DEPLOYMENT_URL" --yes
@@ -145,4 +152,4 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       - if: steps.secrets.outputs.set == 'true' && steps.built.outputs.current != 'true'
-        run: echo "::notice::main has moved past this commit; its own run deploys it"
+        run: echo "::notice::a later commit on main changes the site; its own run deploys it"
