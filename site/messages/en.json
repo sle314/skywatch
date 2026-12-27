@@ -339,6 +339,8 @@
     "spacing": "Town every",
     "spacingValue": "{km} km",
     "find": "Find routes",
+    "findPrompt": "The places changed: search to see the new trip.",
+    "findPromptButton": "Search",
     "newTrip": "New trip",
     "draftClash": "This trip was changed on another device.",
     "draftClashCleared": "This trip was cleared on another device.",

@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ChevronDown,
   ChevronUp,
+  Info,
   RotateCcw,
   Search,
 } from "lucide-react";
@@ -127,6 +128,41 @@ export function SettingsOptions({ children }: { children: ReactNode }) {
 
 export function SettingsDrive({ children }: { children: ReactNode }) {
   return <div className="@4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">{children}</div>;
+}
+
+/** Under the places once they change: searching waits for a press, which this asks for there,
+ * as the form's own Find button may be out of sight below. */
+export function FindPrompt({
+  message,
+  label,
+  onFind,
+}: {
+  message: string | null;
+  label: string;
+  onFind: () => void;
+}) {
+  // The live region stays in the page, empty, so a screen reader announces the message when it
+  // fills in; the button sits outside it, so it isn't read as part of the message.
+  return (
+    <div
+      className={
+        message
+          ? "flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/10 py-2 pr-2 pl-3 text-sm"
+          : "sr-only"
+      }
+    >
+      <p role="status" className="flex items-center gap-2">
+        {message && <Info aria-hidden="true" className="size-4 shrink-0 text-primary" />}
+        {message}
+      </p>
+      {message && (
+        <Button size="sm" onClick={onFind}>
+          <Search aria-hidden="true" />
+          {label}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 export function SettingsActions({ children }: { children: ReactNode }) {

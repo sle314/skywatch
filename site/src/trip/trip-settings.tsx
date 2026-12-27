@@ -10,6 +10,7 @@ import {
   DepartureToggle,
   EditButton,
   FindButton,
+  FindPrompt,
   SettingLabel,
   SettingRow,
   SettingsActions,
@@ -68,6 +69,7 @@ export function TripSettingsForm({
   changeSpacing,
   commitSpacing,
   canFind,
+  unsearched,
   find,
   canStartOver,
   startOver,
@@ -94,6 +96,8 @@ export function TripSettingsForm({
   changeSpacing: (value: number | readonly number[]) => void;
   commitSpacing: (value: number | readonly number[]) => void;
   canFind: boolean;
+  /** The places differ from the route shown: search to see them. */
+  unsearched: boolean;
   find: () => void;
   canStartOver: boolean;
   startOver: () => void;
@@ -130,6 +134,11 @@ export function TripSettingsForm({
             <ViaList {...vias} />
           </SettingsVias>
         </SettingsPlaces>
+        <FindPrompt
+          message={unsearched ? t("findPrompt") : null}
+          label={t("findPromptButton")}
+          onFind={find}
+        />
         <SettingsOptions>
           <SettingRow>
             <SettingLabel htmlFor={timed ? DEPARTURE_ID : undefined}>{t("departure")}</SettingLabel>

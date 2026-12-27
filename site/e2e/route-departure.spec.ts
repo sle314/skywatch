@@ -195,8 +195,12 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await page.getByRole("button", { name: "Change Lisbon, Portugal" }).click();
   await expect(page.getByRole("searchbox", { name: trip.endSearch })).toBeFocused();
   await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
-  await page.getByRole("button", { name: trip.find }).click();
+  // Nothing is searched until asked, which a note under the places says, with its own button.
+  const prompt = page.getByRole("status").filter({ hasText: trip.findPrompt });
+  await expect(prompt).toBeVisible();
+  await page.getByRole("button", { name: trip.findPromptButton, exact: true }).click();
   await expect(page).toHaveURL(/to=Oslo.*depart=none/);
+  await expect(prompt).toHaveCount(0);
   await expect(stops(page).last()).toContainText("Oslo");
   await expect(list).not.toContainText(/\d mm/);
 
