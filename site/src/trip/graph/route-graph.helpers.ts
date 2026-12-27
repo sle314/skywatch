@@ -1,10 +1,11 @@
 import type { Translate } from "@/i18n";
-import { clockTime, instantDate, instantDay, laterDate, weekdayTime } from "@/i18n/format";
+import { clockTime, instantDate, instantDay, weekdayTime } from "@/i18n/format";
+import type { RoutePoint } from "@/routing/types";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
+import { type AltitudeText, altitudeView } from "@/trip/graph/route-altitude.helpers";
 import { stopName } from "@/trip/stops/stop-rows.helpers";
 import { type Stop, weatherAt } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
-import { departureInstant } from "@/trip/trip-url";
 import { conditionKind } from "@/weather/conditions";
 import { chanceMark, conditionText, rainAmount, rainText } from "@/weather/describe";
 import { type Highlight, highlightsOf } from "@/weather/highlights";
@@ -12,6 +13,7 @@ import type { Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
 export type GraphText = TripText &
+  AltitudeText &
   Translate<
     | "trip.graphWettest"
     | "trip.graphDry"
@@ -39,6 +41,8 @@ export interface GraphPoint {
   index: number;
   name: string;
   time: number;
+  /** The stop's own zone, whose clock its time is told by; the viewer's where not known. */
+  zone?: string;
   /** Millimetres, or null where the forecast gives none: no bar is drawn. */
   rain: number | null;
   /** Percent, or null where the forecast gives none. */
@@ -72,6 +76,11 @@ export const GRAPH = {
   townTick: 208,
   townName: 219,
   townTime: 231,
+  /** The road's altitude, drawn below the towns only while shown. */
+  altitudeTitle: 254,
+  altitudeTop: 264,
+  altitudeBottom: 316,
+  heightWithAltitude: 322,
 } as const;
 
 const PLOT_WIDTH = GRAPH.width - GRAPH.left - GRAPH.right;
@@ -113,6 +122,12 @@ export const GRAPH_LAYOUT = {
   temperature: { titleY: GRAPH.temperatureTitle, bottom: GRAPH.temperatureBottom },
   rain: { titleY: GRAPH.rainTitle, bottom: GRAPH.rainBottom },
   snowKey: { x: SNOW_KEY_X, y: GRAPH.rainTitle - 9, labelX: SNOW_KEY_X + 14 },
+  altitude: {
+    titleY: GRAPH.altitudeTitle,
+    top: GRAPH.altitudeTop,
+    bottom: GRAPH.altitudeBottom,
+    height: GRAPH.heightWithAltitude,
+  },
   town: {
     tickFrom: GRAPH.rainBottom,
     tickTo: GRAPH.townTick,
@@ -129,6 +144,7 @@ export function graphPoints(
   hours: TimedWeather[][],
   days: Span,
   t: TripText,
+  zones: (string | undefined)[] = [],
 ): GraphPoint[] {
   return stops.flatMap((stop, index) => {
     const time = arrivals[index];
@@ -141,6 +157,7 @@ export function graphPoints(
         index,
         name: stopName(stop, t),
         time,
+        zone: zones[index],
         rain: weather.precipitation,
         chance: weather.precipitationProbability,
         temperature: weather.temperature,
@@ -307,16 +324,20 @@ function placeLabels<T extends { x: number; width: number; anchor: "start" | "mi
 const textWidth = (...texts: string[]) =>
   Math.max(...texts.map((text) => text.length)) * CHAR_WIDTH;
 
-/** The browser's local midnights between two moments, where a non-stop drive starts a new day. */
-export function midnightsBetween(from: number, to: number): number[] {
+const QUARTER_HOUR = 15 * 60 * 1000;
+
+/** The midnights in `timeZone` between two moments, where a non-stop drive starts a new day:
+ * found by quarter hours, as every zone's offset is a whole number of them. */
+export function midnightsBetween(from: number, to: number, timeZone?: string): number[] {
   const midnights: number[] = [];
-  let date = instantDate(from);
-  for (;;) {
-    date = laterDate(date, 1);
-    const midnight = departureInstant(`${date}T00:00`);
-    if (midnight === null || midnight >= to) return midnights;
-    if (midnight > from) midnights.push(midnight);
+  let at = Math.ceil(from / QUARTER_HOUR) * QUARTER_HOUR;
+  let date = instantDate(from, timeZone);
+  for (; at < to; at += QUARTER_HOUR) {
+    const next = instantDate(at, timeZone);
+    if (next !== date && at > from) midnights.push(at);
+    date = next;
   }
+  return midnights;
 }
 
 /** "Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C", or "No rain on the way; …" (never
@@ -341,7 +362,7 @@ export function graphSummary(
       : t("trip.graphWettest", {
           rain: rainText(wettest.rain, t),
           place: wettest.name,
-          when: t("trip.graphWhen", weekdayTime(wettest.time, timeZone)),
+          when: t("trip.graphWhen", weekdayTime(wettest.time, wettest.zone ?? timeZone)),
         })
     : points.some((point) => point.rain === null)
       ? t("trip.graphRainUnknown")
@@ -397,10 +418,26 @@ export function routeGraph(
   forecast: { days: Span; hours: TimedWeather[][] },
   t: GraphText,
   timeZone?: string,
+  road: RoutePoint[] = [],
+  zones: (string | undefined)[] = [],
 ) {
-  const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
+  const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t, zones);
   if (points.length === 0) return null;
   const axis = timeAxis(timeline, times);
+  // A point of the road is reached between the stops either side of it, in proportion to the
+  // driving time between them, so the profile keeps to the time axis and skips the nights.
+  const roadX = (point: RoutePoint) => {
+    const before = Math.max(
+      0,
+      stops.findLastIndex((stop) => stop.seconds <= point.seconds),
+    );
+    const after = Math.min(before + 1, stops.length - 1);
+    const from = times.leaves[before] ?? times.arrivals[before] ?? 0;
+    const to = times.arrivals[after] ?? from;
+    const span = (stops[after]?.seconds ?? 0) - (stops[before]?.seconds ?? 0);
+    const share = span > 0 ? (point.seconds - (stops[before]?.seconds ?? 0)) / span : 0;
+    return axis.timeX(from + (to - from) * share);
+  };
   const departure = times.arrivals[0] ?? 0;
   const end = times.arrivals.at(-1) ?? departure;
   const nights = axis.stretches.slice(0, -1).map((stretch) => ({
@@ -410,7 +447,7 @@ export function routeGraph(
     width: axis.band,
   }));
   const nightLabels = axis.band < FONT_SIZE ? [] : nightBandLabels(nights, stops, t);
-  const midnights = nights.length === 0 ? midnightsBetween(departure, end) : [];
+  const midnights = nights.length === 0 ? midnightsBetween(departure, end, timeZone) : [];
   // The departure's label comes last, so a new day starting just after it keeps its own.
   const dayStarts = [
     ...(nights.length > 0
@@ -442,15 +479,37 @@ export function routeGraph(
       points,
       axis,
       new Set(nights.map((night) => night.index)),
-      (index) => clockTime(times.arrivals[index] ?? departure, timeZone),
+      (index) => clockTime(times.arrivals[index] ?? departure, zones[index] ?? timeZone),
       t,
     ),
+    altitude: altitudeView(road, roadX, ALTITUDE_PANEL, t),
+    labelWithAltitude: (altitude: string) =>
+      t("trip.graphWithAltitude", { weather: summary, altitude }),
     positionHeading: t("trip.graphArrival"),
-    rows: graphRows(points, (point) => t("trip.graphWhen", weekdayTime(point.time, timeZone)), t),
+    rows: graphRows(
+      points,
+      (point) => t("trip.graphWhen", weekdayTime(point.time, point.zone ?? timeZone)),
+      t,
+    ),
   };
 }
 
 export type RouteGraphView = NonNullable<ReturnType<typeof routeGraph>>;
+
+const ALTITUDE_PANEL = {
+  left: GRAPH.left,
+  right: PLOT_RIGHT,
+  top: GRAPH.altitudeTop,
+  bottom: GRAPH.altitudeBottom,
+};
+
+/** Where a point of the road is on the km axis. */
+const kmX = (stops: Stop[]) => {
+  const from = stops[0]?.km ?? 0;
+  const length = (stops.at(-1)?.km ?? from) - from;
+  return (point: RoutePoint) =>
+    length > 0 ? GRAPH.left + ((point.km - from) / length) * PLOT_WIDTH : GRAPH.left;
+};
 
 /** Distance along the graph from the first stop to the last, for weather all at one moment. */
 export function kmAxis(stops: Stop[]): GraphAxis {
@@ -473,6 +532,7 @@ export function routeGraphNow(
   forecast: { days: Span; hours: TimedWeather[][] },
   t: GraphText,
   timeZone?: string,
+  road: RoutePoint[] = [],
 ): RouteGraphView | null {
   const points = graphPoints(
     stops,
@@ -496,6 +556,9 @@ export function routeGraphNow(
     nights: [],
     nightLabels: [],
     ...weatherMarks(stops, points, kmAxis(stops), new Set(), km, t),
+    altitude: altitudeView(road, kmX(stops), ALTITUDE_PANEL, t),
+    labelWithAltitude: (altitude: string) =>
+      t("trip.graphWithAltitude", { weather: summary, altitude }),
     positionHeading: t("trip.graphDistance"),
     rows: graphRows(points, (point) => km(point.index), t),
   };

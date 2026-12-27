@@ -24,7 +24,7 @@ import { useTripPlaces } from "@/trip/places/use-trip-places";
 import { routeListDraft } from "@/trip/save-list/route-list.helpers";
 import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
-import { stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
+import { filledZones, stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
 import { useRouteStops } from "@/trip/stops/use-route-stops";
 import { placesQuery } from "@/trip/trip-storage";
@@ -87,9 +87,14 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     [timed, timeline, departure, leaveAt],
   );
   const thisHour = hourStart(now);
-  // Times are the viewer's clock, wherever the stops are.
+  // The viewer's clock: the times set are read on it, and it stands in for a stop's own zone
+  // until the forecast tells that.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const { forecast, weather } = useRouteForecast(stops, times, departure, now);
+  const stopZones = useMemo(
+    () => (stops ? filledZones(stops, weather?.zones).map((zone) => zone ?? undefined) : []),
+    [stops, weather?.zones],
+  );
   const nightNames = useMemo(
     () =>
       placed
@@ -323,8 +328,18 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       graph:
         stops && weather
           ? times
-            ? routeGraph(stops, timeline, times, weather, t, timeZone)
-            : routeGraphNow(stops, thisHour, weather, t, timeZone)
+            ? routeGraph(
+                stops,
+                timeline,
+                times,
+                weather,
+                t,
+                // Its days by the start's clock, each stop's time by its own.
+                stopZones[0] ?? timeZone,
+                road ?? [],
+                stopZones,
+              )
+            : routeGraphNow(stops, thisHour, weather, t, timeZone, road ?? [])
           : null,
       // The answer's own array, so the map refits only on a new search.
       map: routeMapView(

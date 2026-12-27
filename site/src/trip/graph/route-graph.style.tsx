@@ -1,4 +1,6 @@
+import { Mountain } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "@/shared/ui/button";
 
 const SNOW_PATTERN = "route-graph-snow";
 
@@ -226,6 +228,77 @@ export function TownLabel({
     >
       {children}
     </text>
+  );
+}
+
+/** Shows or folds away the road's altitude under the weather. */
+export function AltitudeToggle({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <div className="px-1">
+      <Button
+        variant={pressed ? "secondary" : "outline"}
+        size="sm"
+        aria-pressed={pressed}
+        onClick={onClick}
+      >
+        <Mountain aria-hidden="true" />
+        {children}
+      </Button>
+    </div>
+  );
+}
+
+export function AltitudeArea({ path }: { path: string }) {
+  return <path d={path} className="fill-emerald-600/15 dark:fill-emerald-400/15" />;
+}
+
+export function AltitudeLine({ path }: { path: string }) {
+  return (
+    <path
+      d={path}
+      fill="none"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+      className="stroke-emerald-600 dark:stroke-emerald-400"
+    />
+  );
+}
+
+/** The road's highest point: a dot, its height beside it. */
+export function AltitudePeak({
+  x,
+  y,
+  labelX,
+  anchor,
+  children,
+}: {
+  x: number;
+  y: number;
+  labelX: number;
+  anchor: "start" | "end";
+  children: string;
+}) {
+  return (
+    <>
+      <circle cx={x} cy={y} r="2.5" className="fill-emerald-600 dark:fill-emerald-400" />
+      <text
+        x={labelX}
+        y={y}
+        textAnchor={anchor}
+        dominantBaseline="middle"
+        className="fill-foreground font-medium tabular-nums"
+      >
+        {children}
+      </text>
+    </>
   );
 }
 

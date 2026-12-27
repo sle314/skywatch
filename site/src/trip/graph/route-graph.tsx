@@ -1,6 +1,10 @@
 import { useTranslations } from "next-intl";
 import { GRAPH_LAYOUT as LAYOUT, type RouteGraphView } from "@/trip/graph/route-graph.helpers";
 import {
+  AltitudeArea,
+  AltitudeLine,
+  AltitudePeak,
+  AltitudeToggle,
   Axis,
   AxisLabel,
   DayBreak,
@@ -32,12 +36,16 @@ import {
   TownLabel,
   TownTick,
 } from "@/trip/graph/route-graph.style";
+import { useRouteGraph } from "@/trip/graph/use-route-graph";
 
 /** The rain and temperature at each stop along the trip, on one time axis with the nights
  * squeezed (or by km, with the weather now, without a departure), summed up in its caption and
- * listed in a table for those who can't see it. */
+ * listed in a table for those who can't see it; the road's altitude below, on the same axis,
+ * when its toggle is on. */
 export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
   const t = useTranslations("trip");
+  const { canShowAltitude, altitudeOn, toggleAltitude, altitude, height, label } =
+    useRouteGraph(graph);
   if (!graph) return null;
   return (
     <GraphFigure>
@@ -45,8 +53,13 @@ export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
         <GraphTitle>{t("graph")}</GraphTitle>
         <GraphSummary>{graph.summary}</GraphSummary>
       </GraphCaption>
+      {canShowAltitude && (
+        <AltitudeToggle pressed={altitudeOn} onClick={toggleAltitude}>
+          {t("graphAltitude")}
+        </AltitudeToggle>
+      )}
       <GraphScroll label={t("graph")}>
-        <GraphFrame width={LAYOUT.width} height={LAYOUT.height} label={graph.summary}>
+        <GraphFrame width={LAYOUT.width} height={height} label={label}>
           <SnowPattern />
           {graph.nights.map((night) => (
             <NightBand
@@ -133,6 +146,43 @@ export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
               {town.position}
             </TownLabel>
           ))}
+          {altitude && (
+            <>
+              {graph.nights.map((night) => (
+                <NightBand
+                  key={night.id}
+                  x={night.x}
+                  y={LAYOUT.altitude.top}
+                  width={night.width}
+                  height={LAYOUT.altitude.bottom - LAYOUT.altitude.top}
+                />
+              ))}
+              <PanelTitle x={LAYOUT.left} y={LAYOUT.altitude.titleY}>
+                {t("graphAltitude")}
+              </PanelTitle>
+              {altitude.ticks.map((tick) => (
+                <GridLine key={tick.value} x1={LAYOUT.left} x2={LAYOUT.right} y={tick.y} />
+              ))}
+              {altitude.ticks.map((tick) => (
+                <AxisLabel key={tick.value} x={LAYOUT.tickX} y={tick.y}>
+                  {tick.label}
+                </AxisLabel>
+              ))}
+              <AltitudeArea path={altitude.area} />
+              <AltitudeLine path={altitude.line} />
+              <Axis x1={LAYOUT.left} x2={LAYOUT.right} y={LAYOUT.altitude.bottom} />
+              {altitude.peak && (
+                <AltitudePeak
+                  x={altitude.peak.x}
+                  y={altitude.peak.y}
+                  labelX={altitude.peak.labelX}
+                  anchor={altitude.peak.labelAnchor}
+                >
+                  {altitude.peak.label}
+                </AltitudePeak>
+              )}
+            </>
+          )}
         </GraphFrame>
       </GraphScroll>
       <GraphDetails>

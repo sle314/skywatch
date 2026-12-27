@@ -217,8 +217,24 @@ describe("routeGraph", () => {
       code: index === 6 ? 73 : 0,
       temperature: index,
     }));
-    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
+    // The road just past the night at Town 4, and Town 6 told by its own clock, an hour ahead.
+    const road = [0, 4.5, 9].map((hours) => ({
+      latitude: 0,
+      longitude: 0,
+      km: hours * 100,
+      seconds: hours * 3600,
+      altitude: 100 * hours,
+    }));
+    const zones = Array.from({ length: 10 }, (_, index) =>
+      index === 6 ? "Europe/Zagreb" : undefined,
+    );
+    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE, road, zones);
     expect(graph?.nights.map((night) => night.index)).toEqual([4, 8]);
+    const [band] = graph?.nights ?? [];
+    const pastNight = Number(graph?.altitude?.line.split(" L")[1]?.split(" ")[0]);
+    const axis = timeAxis(timeline, times);
+    expect(pastNight).toBeGreaterThan((band?.x ?? 0) + (band?.width ?? 0));
+    expect(pastNight).toBeLessThan(axis.stopX(5));
     expect(graph?.nightLabels.map((label) => label.name)).toEqual(["Town 4", "Town 8"]);
     // Two stretches of several stops each are lines; the last, Lisbon alone, is a dot.
     expect(graph?.temperature.path.match(/M/g)).toHaveLength(2);
@@ -244,7 +260,7 @@ describe("routeGraph", () => {
     expect(graph?.rows[6]).toEqual({
       id: "6",
       name: "Town 6",
-      position: "Sun 10:00",
+      position: "Sun 11:00",
       condition: "Moderate snow",
       temperature: "6°",
       rain: "1.5 mm",

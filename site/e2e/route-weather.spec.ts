@@ -139,6 +139,20 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("row").nth(1)).toContainText("Zagreb");
   await expect(table.getByRole("row").last()).toContainText("2.4 mm");
 
+  // The road's altitude is folded away until its toggle shows it under the weather, named in
+  // the drawing's description too.
+  const altitude = graph.getByRole("button", { name: trip.graphAltitude });
+  await expect(altitude).toHaveAttribute("aria-pressed", "false");
+  await expect(drawing.getByText(trip.graphAltitude, { exact: true })).toHaveCount(0);
+  await altitude.click();
+  await expect(altitude).toHaveAttribute("aria-pressed", "true");
+  await expect(drawing.getByText(trip.graphAltitude, { exact: true })).toBeVisible();
+  await expect(drawing).toHaveAccessibleName(
+    /The road runs between [\d,]+ and [\d,]+ m above sea level$/,
+  );
+  await altitude.click();
+  await expect(drawing).toHaveAccessibleName(summary);
+
   // Without a departure: every stop's weather at 09:00 (08:00 UTC, clear), by km from the start.
   await openSettings(page);
   await page.getByRole("checkbox", { name: trip.timed }).uncheck();
