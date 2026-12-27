@@ -190,8 +190,10 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(page.getByText(trip.nonStop)).toHaveCount(0);
   await expect(page.getByText(/^Times in /)).toHaveCount(0);
 
-  // Finding another destination keeps the trip without a departure.
-  await page.getByRole("button", { name: "Clear Lisbon" }).click();
+  // Finding another destination keeps the trip without a departure. A click on the place
+  // chosen swaps it for the search, ready to type in.
+  await page.getByRole("button", { name: "Change Lisbon, Portugal" }).click();
+  await expect(page.getByRole("searchbox", { name: trip.endSearch })).toBeFocused();
   await choose(page, trip.endSearch, "Oslo", "Choose Oslo, Norway");
   await page.getByRole("button", { name: trip.find }).click();
   await expect(page).toHaveURL(/to=Oslo.*depart=none/);

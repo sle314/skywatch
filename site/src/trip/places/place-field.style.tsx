@@ -23,8 +23,26 @@ export function PlaceChip({ children }: { children: ReactNode }) {
   );
 }
 
-export function PlaceName({ children }: { children: string }) {
-  return <span className="min-w-0 flex-1 truncate text-sm font-medium">{children}</span>;
+export function PlaceName({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="min-w-0 flex-1 truncate rounded-sm text-left text-sm font-medium hover:underline hover:underline-offset-4"
+    >
+      {children}
+    </button>
+  );
 }
 
 export function ClearPlace({

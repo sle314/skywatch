@@ -22,7 +22,7 @@ import type { City } from "@/weather/types";
 /** The places being chosen in the fields, starting from the ones `shown`: the address's trip, or
  * a kept one's places waiting for Find routes. `draft` is the places alone; `vias` keeps each
  * place to pass's key for the form's list. */
-export function useTripPlaces(shown: Places, t: Translate<"trip.clear">) {
+export function useTripPlaces(shown: Places, t: Translate<"trip.clear" | "trip.change">) {
   // When the places shown change (a link, a find, a kept trip's places waiting for Find routes),
   // the fields show them again; the same ones again (the view shown again) leave what was typed.
   const shownPlaces = placesOf(shown);
@@ -53,6 +53,8 @@ export function useTripPlaces(shown: Places, t: Translate<"trip.clear">) {
     const place = draft[key];
     return {
       place: place ? placeText(place) : null,
+      // Holds the visible text, so speaking that text reaches the button.
+      changeLabel: place ? t("trip.change", { name: placeText(place) }) : "",
       clearLabel: place ? t("trip.clear", { name: place.name }) : "",
       pick: (city: City) => setKeyed((current) => ({ ...current, [key]: city })),
       clear: () => setKeyed((current) => ({ ...current, [key]: null })),

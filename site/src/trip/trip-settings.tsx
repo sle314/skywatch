@@ -36,6 +36,7 @@ const SPACING_LABEL = "trip-spacing-label";
 
 interface Field {
   place: string | null;
+  changeLabel: string;
   clearLabel: string;
   pick: (city: City) => void;
   clear: () => void;

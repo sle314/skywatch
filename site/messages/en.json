@@ -330,6 +330,7 @@
     "end": "Destination",
     "endSearch": "Search a destination…",
     "clear": "Clear {name}",
+    "change": "Change {name}",
     "swap": "Swap start and destination",
     "departure": "Departure",
     "timed": "Set a departure time",

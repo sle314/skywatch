@@ -10,6 +10,7 @@ export type TripText = ConditionText &
     | "trip.departureIncomplete"
     | "trip.subtitle"
     | "trip.clear"
+    | "trip.change"
     | "trip.spacingValue"
     | "trip.needPlaces"
     | "trip.notSearched"
