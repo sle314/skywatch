@@ -122,10 +122,10 @@ export function DayWarning({ children }: { children: string }) {
 /** How many of the day's stops bring weather ticked to watch for. */
 export function DayHighlight({ children }: { children: string }) {
   return (
-    <span className="flex items-center gap-1 text-xs font-medium text-highlight">
+    <p className="flex items-center gap-1 text-xs font-medium text-highlight">
       <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
       {children}
-    </span>
+    </p>
   );
 }
 

@@ -213,9 +213,9 @@ export function StopList({
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
                 {day.header.highest && <DayFact>{day.header.highest}</DayFact>}
                 {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
-                {day.header.highlights && <DayHighlight>{day.header.highlights}</DayHighlight>}
                 <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
               </DayFacts>
+              {day.header.highlights && <DayHighlight>{day.header.highlights}</DayHighlight>}
             </DayHeader>
             <DayStrip
               strip={day.strip}
