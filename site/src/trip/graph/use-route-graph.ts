@@ -39,9 +39,10 @@ export function useRouteGraph(draw: GraphDraw, t: RouteGraphText) {
     graph,
     measure,
     drawn: Boolean(graph && (graph.temperature || graph.rain || graph.altitude)),
-    options: GRAPH_PANELS.filter((panel) => panel !== "altitude" || graph?.hasAltitude).map(
-      (panel) => ({ panel, label: t(PANEL_LABELS[panel]), checked: panels.includes(panel) }),
-    ),
+    // Altitude once there are heights to draw, or while it is ticked, so it can be unticked.
+    options: GRAPH_PANELS.filter(
+      (panel) => panel !== "altitude" || graph?.hasAltitude || panels.includes(panel),
+    ).map((panel) => ({ panel, label: t(PANEL_LABELS[panel]), checked: panels.includes(panel) })),
     toggle: graphPanelsStore.toggle,
   };
 }

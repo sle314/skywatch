@@ -10,8 +10,6 @@ import type { DayStripView } from "@/trip/days/day-strip.helpers";
 import type { setAsideNotes, TripDay } from "@/trip/days/trip-days.helpers";
 import type { DayLeaveChange } from "@/trip/days/use-day-leave";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
-import { HighlightPicker } from "@/trip/stops/highlight-picker";
-import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { RowFieldsMenu } from "@/trip/stops/row-fields-menu";
 import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
@@ -50,7 +48,6 @@ import {
 import { StopRow } from "@/trip/stops/stop-row";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
 import type { TripNight } from "@/trip/trip-url";
-import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
 
 /** A day of the trip, its foot's Remove ready to drop the night it ends at. */
@@ -79,7 +76,6 @@ export function StopList({
   oneDay,
   timed,
   rowFields,
-  highlights,
   drive,
   changeDrive,
   changeLeave,
@@ -113,11 +109,6 @@ export function StopList({
   timed: boolean;
   /** Which parts of a row its line shows, chosen by the button by the list. */
   rowFields: ComponentProps<typeof RowFieldsMenu>;
-  /** The Highlight checkboxes, null when the rows show no weather to colour. */
-  highlights: {
-    options: ReturnType<typeof highlightOptions>;
-    toggle: (type: Highlight) => void;
-  } | null;
   /** The hours driven each day, which each day's header sets. */
   drive: number[];
   changeDrive: (drive: number[]) => void;
@@ -142,7 +133,7 @@ export function StopList({
   forecastLoading: boolean;
   forecastFailed: boolean;
   retryForecast: () => void;
-  /** The route's heights, for each stop's altitude and each day's highest point. */
+  /** The route's heights, for each stop's altitude. */
   heightsLoading: boolean;
   heightsFailed: boolean;
   retryHeights: () => void;
@@ -159,7 +150,6 @@ export function StopList({
       </StopsHeading>
       <StopsTools>
         <RowFieldsMenu {...rowFields} />
-        {highlights && <HighlightPicker options={highlights.options} toggle={highlights.toggle} />}
       </StopsTools>
       {loading && <ListSpinner label={t("findingTowns")} />}
       {failed && (

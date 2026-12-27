@@ -2,13 +2,13 @@ import type { Translate } from "@/i18n";
 import { clockTime, instantDate, instantDay, weekdayTime } from "@/i18n/format";
 import type { RoutePoint } from "@/routing/types";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
-import { type AltitudeText, altitudeView } from "@/trip/graph/route-altitude.helpers";
+import { type AltitudeText, altitudeView, hasHeights } from "@/trip/graph/route-altitude.helpers";
 import { stopName } from "@/trip/stops/stop-rows.helpers";
 import { type Stop, weatherAt } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
 import { conditionKind } from "@/weather/conditions";
 import { chanceMark, conditionText, rainAmount, rainText } from "@/weather/describe";
-import { type Highlight, highlightsOf } from "@/weather/highlights";
+import { HIGHLIGHTS, type Highlight, highlightsOf } from "@/weather/highlights";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -70,10 +70,10 @@ export interface GraphFrame {
   panels: readonly GraphPanel[];
 }
 
-/** The narrowest drawing: a 40rem box, where a phone scrolls it, at `TEXT_REM`. */
-export const MIN_GRAPH_WIDTH = 540;
 /** How tall the drawing's 10-unit text is on screen, in rem. */
 const TEXT_REM = 0.75;
+/** The narrowest drawing: a 40rem box, where a phone scrolls it, at `TEXT_REM`. */
+export const MIN_GRAPH_WIDTH = Math.round((40 * 10) / TEXT_REM);
 export const FULL_FRAME: GraphFrame = { width: 720, panels: GRAPH_PANELS };
 const MARGIN = { left: 48, right: 12, top: 20, dayRow: 12, gap: 6, title: 12, titleRoom: 20 };
 const PANEL_HEIGHT: Record<GraphPanel, number> = { temperature: 80, rain: 58, altitude: 52 };
@@ -201,6 +201,7 @@ export function graphPoints(
 /** Where each stop is across the graph, and the runs of stops the temperature line joins. */
 interface GraphAxis {
   stretches: { first: number; last: number }[];
+  band: number;
   stopX(index: number): number;
 }
 
@@ -456,10 +457,11 @@ export function routeGraph(
   road: RoutePoint[] = [],
   zones: (string | undefined)[] = [],
   frame: GraphFrame = FULL_FRAME,
+  ticked: readonly Highlight[] = [],
 ) {
   const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t, zones);
   if (points.length === 0) return null;
-  const layout = graphLayout(frame);
+  const layout = graphLayout(drawableFrame(frame, road));
   const axis = timeAxis(timeline, times, layout);
   // A point of the road is reached between the stops either side of it, in proportion to the
   // driving time between them, so the profile keeps to the time axis and skips the nights.
@@ -513,6 +515,12 @@ export function routeGraph(
     days,
     nights,
     nightLabels,
+    watched: watchedRuns(points, axis, layout, ticked, (index) => {
+      const leaves = times.leaves[index];
+      const at =
+        leaves == null ? null : weatherAt(forecast.hours[index] ?? [], leaves, forecast.days);
+      return at?.status === "found" ? highlightsOf(at.weather) : [];
+    }),
     ...weatherMarks(
       stops,
       points,
@@ -574,6 +582,7 @@ export function kmAxis(stops: Stop[], layout: GraphLayout = GRAPH_LAYOUT): Graph
   const scale = length > 0 ? layout.plotWidth / length : 0;
   return {
     stretches: [{ first: 0, last: stops.length - 1 }],
+    band: 0,
     stopX: (index) => round(layout.left + ((stops[index]?.km ?? from) - from) * scale),
   };
 }
@@ -599,7 +608,7 @@ export function routeGraphNow(
     t,
   );
   if (points.length === 0) return null;
-  const layout = graphLayout(frame);
+  const layout = graphLayout(drawableFrame(frame, road));
   const km = (index: number) => t("trip.kmFromStart", { km: stops[index]?.km ?? 0 });
   const summary = graphSummary(points, t, timeZone, {
     now: true,
@@ -616,6 +625,7 @@ export function routeGraphNow(
     ),
     nights: [],
     nightLabels: [],
+    watched: [],
     ...weatherMarks(stops, points, kmAxis(stops, layout), layout, new Set(), km, t),
     ...roadProfile(road, kmX(stops, layout), layout, caption, t),
     positionHeading: t("trip.graphDistance"),
@@ -672,9 +682,7 @@ function weatherMarks(
     }),
     layout.right,
   );
-  const barWidth = round(
-    Math.min(BAR.most, Math.max(BAR.least, (BAR.share * layout.plotWidth) / points.length)),
-  );
+  const barSize = barWidth(layout, points.length);
   const wet = wetPoints(points);
   return {
     towns,
@@ -699,9 +707,9 @@ function weatherMarks(
         const y = rain.y(point.rain);
         return {
           id: `${point.index}`,
-          x: round(axis.stopX(point.index) - barWidth / 2),
+          x: round(axis.stopX(point.index) - barSize / 2),
           y,
-          width: barWidth,
+          width: barSize,
           height: round(rainPlace.bottom - y),
           snow: point.snow,
         };
@@ -709,6 +717,91 @@ function weatherMarks(
       snow: wet.some((point) => point.snow),
     },
   };
+}
+
+/** The frame without the altitude panel until the road's heights are in, so no empty panel is
+ * left for it. */
+const drawableFrame = (frame: GraphFrame, road: RoutePoint[]): GraphFrame =>
+  hasHeights(road)
+    ? frame
+    : { ...frame, panels: frame.panels.filter((panel) => panel !== "altitude") };
+
+/** The rain bars' width: a share of the plot per point, within bounds. */
+const barWidth = (layout: GraphLayout, count: number) =>
+  round(Math.min(BAR.most, Math.max(BAR.least, (BAR.share * layout.plotWidth) / count)));
+
+const percent = (part: number, whole: number) => round((part / whole) * 100);
+
+/** Where the drawing's icons line up from a band's right instead, so they stay inside it. */
+const ICONS_FROM_RIGHT = 50;
+
+type Watched = { index: number; from: number; to: number; kinds: Highlight[]; opens: boolean };
+
+/** A band over each run of stops bringing weather ticked, naming every kind met, so a stretch of
+ * rain reads as one, as on the strips and the map. A night's stop counts on arrival and again on
+ * leaving, past its band, and no run crosses a night, which would read as weather all night. */
+function watchedRuns(
+  points: GraphPoint[],
+  axis: GraphAxis,
+  layout: GraphLayout,
+  ticked: readonly Highlight[],
+  leaving: (index: number) => Highlight[],
+) {
+  const half = barWidth(layout, points.length) / 2;
+  const met = (kinds: readonly Highlight[]) =>
+    HIGHLIGHTS.filter((kind) => ticked.includes(kind) && kinds.includes(kind));
+  const nights = new Set(axis.stretches.slice(0, -1).map((stretch) => stretch.last));
+  const marks: Watched[] = points.flatMap((point) => {
+    const x = axis.stopX(point.index);
+    const arrival = { index: point.index, from: x - half, to: x + half, opens: false };
+    if (!nights.has(point.index)) return [{ ...arrival, kinds: met(point.highlights) }];
+    const morning = x + axis.band;
+    return [
+      { ...arrival, kinds: met(point.highlights) },
+      {
+        index: point.index,
+        from: morning - half,
+        to: morning + half,
+        opens: true,
+        kinds: met(leaving(point.index)),
+      },
+    ];
+  });
+  const runs: (Watched & { last: number })[] = [];
+  let previous: Watched | undefined;
+  for (const mark of marks) {
+    const run = runs.at(-1);
+    const joins =
+      run !== undefined &&
+      previous !== undefined &&
+      run.last === previous.index &&
+      previous.kinds.length > 0 &&
+      !mark.opens &&
+      mark.index === previous.index + 1 &&
+      (previous.opens || !nights.has(previous.index));
+    previous = mark;
+    if (mark.kinds.length === 0) continue;
+    if (joins && run) {
+      run.last = mark.index;
+      run.to = mark.to;
+      run.kinds = HIGHLIGHTS.filter(
+        (kind) => run.kinds.includes(kind) || mark.kinds.includes(kind),
+      );
+    } else runs.push({ ...mark, last: mark.index });
+  }
+  return runs.map((run) => {
+    const from = Math.max(run.from, 0);
+    const to = Math.min(run.to, layout.width);
+    return {
+      id: `${run.index}${run.opens ? "-morning" : ""}`,
+      kinds: run.kinds,
+      left: percent(from, layout.width),
+      width: percent(to - from, layout.width),
+      top: percent(layout.bandY, layout.height),
+      height: percent(layout.bandHeight, layout.height),
+      fromRight: percent((from + to) / 2, layout.width) > ICONS_FROM_RIGHT,
+    };
+  });
 }
 
 /** The table's rows, one per point, `position` saying when or where it is. */
@@ -745,12 +838,16 @@ function nightBandLabels(
     }),
     layout.right,
   );
-  return labels.map((label) => ({
-    ...label,
-    y,
-    // Upright text along the band, reading upwards from its foot.
-    transform: `rotate(-90 ${label.textX} ${y})`,
-  }));
+  // Upright, a name runs down the band: one longer than the panels shown would cross the towns.
+  const fits = (name: string) => name.length * CHAR_WIDTH <= layout.bandHeight - 4;
+  return labels
+    .filter((label) => fits(label.name))
+    .map((label) => ({
+      ...label,
+      y,
+      // Upright text along the band, reading upwards from its foot.
+      transform: `rotate(-90 ${label.textX} ${y})`,
+    }));
 }
 
 /** Which towns get a label first when there is no room for all: the ends, the via, the rest. */

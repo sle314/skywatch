@@ -116,6 +116,29 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const canAddNight = nights.length < DRIVE_HOURS.days;
   // The weather to point out along the way, kept in the browser and, signed in, the account.
   const ticked = useStore(highlightsStore);
+  // One function per change of what it draws, so the graph's own memo holds between renders.
+  const drawGraph = useMemo(
+    () =>
+      stops && weather
+        ? (frame: GraphFrame) =>
+            times
+              ? routeGraph(
+                  stops,
+                  timeline,
+                  times,
+                  weather,
+                  t,
+                  // Its days by the start's clock, each stop's time by its own.
+                  stopZones[0] ?? timeZone,
+                  road ?? [],
+                  stopZones,
+                  frame,
+                  ticked,
+                )
+              : routeGraphNow(stops, thisHour, weather, t, timeZone, road ?? [], frame)
+        : null,
+    [stops, weather, times, timeline, t, stopZones, timeZone, road, thisHour, ticked],
+  );
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
   useEffect(() => preferencesSync.start(), []);
@@ -330,6 +353,12 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       },
     },
     tools: {
+      // Only a timed trip's rows show weather to colour; kept while the towns reload, so the
+      // graphs and map under it hold still.
+      highlights:
+        timed && (towns.status === "loading" || (stops && canHighlight(forecast.status, rows)))
+          ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
+          : null,
       routesRef,
       actionsRef: routesGoneRef,
       routes: {
@@ -344,24 +373,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
         cards: routeCards(found, selected, t),
         select: (index: number) => go({ ...current, route: index }),
       },
-      graph:
-        stops && weather
-          ? (frame: GraphFrame) =>
-              times
-                ? routeGraph(
-                    stops,
-                    timeline,
-                    times,
-                    weather,
-                    t,
-                    // Its days by the start's clock, each stop's time by its own.
-                    stopZones[0] ?? timeZone,
-                    road ?? [],
-                    stopZones,
-                    frame,
-                  )
-                : routeGraphNow(stops, thisHour, weather, t, timeZone, road ?? [], frame)
-          : null,
+      graph: drawGraph,
       // The answer's own array, so the map refits only on a new search.
       map: routeMapView(
         {
@@ -434,11 +446,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       oneDay: days.length <= 1,
       timed,
       rowFields,
-      // Only a timed trip's rows show weather to colour.
-      highlights:
-        timed && stops && canHighlight(forecast.status, rows)
-          ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
-          : null,
       drive: shownDrive,
       changeDrive,
       changeLeave,

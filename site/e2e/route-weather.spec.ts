@@ -157,6 +157,11 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("columnheader", { name: trip.graphRain, exact: true })).toHaveCount(
     1,
   );
+  // The choice outlasts a reload, the graphs closed again until asked for.
+  await page.reload();
+  await wholeRoute.click();
+  await expect(rain).not.toBeChecked();
+  await expect(altitude).toBeChecked();
   await rain.click();
   await altitude.click();
   await expect(drawing).toHaveAccessibleName(summary);
@@ -403,7 +408,7 @@ test.describe("highlights", () => {
     await expect(highlightGroup(page)).toHaveCount(0);
   });
 
-  test("marks the highlighted stops on each day's strip", async ({ page }) => {
+  test("marks the highlighted stops on each day's strip and the graphs", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await page.goto(highlighted);
@@ -422,6 +427,25 @@ test.describe("highlights", () => {
       await expect(day.locator("[data-mark]")).toHaveAttribute("data-mark", "rain");
     }
     await expect(dayOn(page, "Sun, Dec 20").locator("[data-mark]")).toHaveCount(0);
+
+    // The graphs mark them too, opening under the checkboxes, the row fields under both.
+    await page.getByRole("button", { name: trip.wholeRoute }).click();
+    const graph = page.getByRole("figure").filter({ hasText: trip.graph });
+    await expect(graph.locator("[data-mark]").first()).toHaveAttribute("data-mark", "rain");
+    const rain = highlightGroup(page).getByRole("checkbox", {
+      name: trip.highlight.rain,
+      exact: true,
+    });
+    await rain.uncheck();
+    await expect(graph.locator("[data-mark]")).toHaveCount(0);
+    await rain.check();
+    const [checkboxes, drawing, rowFields] = await Promise.all(
+      [highlightGroup(page), graph, page.getByRole("button", { name: trip.rowFieldsButton })].map(
+        (part) => part.boundingBox(),
+      ),
+    );
+    expect(checkboxes?.y ?? 0).toBeLessThan(drawing?.y ?? 0);
+    expect((drawing?.y ?? 0) + (drawing?.height ?? 0)).toBeLessThan(rowFields?.y ?? 0);
   });
 
   test("highlights only the stops reached in the rain, and counts them", async ({ page }) => {

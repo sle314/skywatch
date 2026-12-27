@@ -4,6 +4,7 @@ import { messages } from "@/i18n/messages";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
 import {
   CHAR_WIDTH,
+  FULL_FRAME,
   GRAPH_LAYOUT,
   type GraphPoint,
   graphLayout,
@@ -21,6 +22,7 @@ import {
 import type { Stop } from "@/trip/stops/stops";
 import { everyStopBetween, hourlyStops } from "@/trip/stops/stops.fixture";
 import { rainText } from "@/weather/describe";
+import type { Highlight } from "@/weather/highlights";
 import { hourWeather } from "@/weather/hour-weather.fixture";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
@@ -489,6 +491,52 @@ describe("routeGraphNow", () => {
         ZONE,
       ),
     ).toBeNull();
+  });
+});
+
+describe("watched runs", () => {
+  it("bands each run of stops in weather ticked, naming the kinds met, none with nothing ticked", () => {
+    const stops = hourlyStops(10);
+    const { timeline, times, forecast } = trip(stops, [], (index) => ({
+      precipitation: index >= 2 && index <= 4 ? 1.5 : 0,
+      code: index >= 2 && index <= 4 ? 61 : 0,
+      temperature: 10,
+    }));
+    const draw = (ticked: Highlight[]) =>
+      routeGraph(stops, timeline, times, forecast, t, ZONE, [], [], FULL_FRAME, ticked);
+    expect(draw([])?.watched).toEqual([]);
+    const [run, ...more] = draw(["rain", "fog"])?.watched ?? [];
+    expect(more).toEqual([]);
+    expect(run?.kinds).toEqual(["rain"]);
+    // Over Town 2 to Town 4, of the 10 stops evenly spread across the plot.
+    const axis = timeAxis(timeline, times);
+    const middle = (((run?.left ?? 0) + (run?.width ?? 0) / 2) / 100) * GRAPH_LAYOUT.width;
+    expect(middle).toBeCloseTo(axis.stopX(3), 0);
+  });
+});
+
+describe("watched runs across a night", () => {
+  it("ends a run at the night, the next opening with the night's stop's weather on leaving", () => {
+    const stops = hourlyStops(8);
+    const rainy = (index: number) => index >= 3 && index <= 5;
+    const { timeline, times, forecast } = trip(stops, [4], (index) => ({
+      precipitation: rainy(index) ? 1.5 : 0,
+      code: rainy(index) ? 61 : 0,
+    }));
+    // Rain on arrival at the night's town, fog by the morning.
+    const leaves = times.leaves[4] ?? 0;
+    forecast.hours[4]?.push(hourWeather(nearestHour(leaves), { code: 45 }));
+    const graph = routeGraph(stops, timeline, times, forecast, t, ZONE, [], [], FULL_FRAME, [
+      "rain",
+      "fog",
+    ]);
+    const [evening, morning, ...more] = graph?.watched ?? [];
+    expect(more).toEqual([]);
+    expect(evening).toMatchObject({ id: "3", kinds: ["rain"] });
+    expect(morning).toMatchObject({ id: "4-morning", kinds: ["rain", "fog"] });
+    expect(morning?.left ?? 0).toBeGreaterThan((evening?.left ?? 0) + (evening?.width ?? 0));
+    // Altitude asked for, but no heights in: no empty panel kept for it.
+    expect(graph?.frame.altitude).toBeNull();
   });
 });
 

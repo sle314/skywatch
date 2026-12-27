@@ -19,7 +19,7 @@ export function StopsHeading({ children }: { children: ReactNode }) {
   );
 }
 
-/** The buttons and checkboxes that change how the list shows, under its heading. */
+/** What changes how the list shows, under its heading. */
 export function StopsTools({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">{children}</div>;
 }

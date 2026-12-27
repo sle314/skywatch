@@ -19,17 +19,22 @@ import {
   ToolsRow,
 } from "@/trip/route-tools.style";
 import { SaveRouteList } from "@/trip/save-list/save-route-list";
+import { HighlightPicker } from "@/trip/stops/highlight-picker";
+import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { useRouteTools } from "@/trip/use-route-tools";
+import type { Highlight } from "@/weather/highlights";
 
 const ADVICE_ID = "route-advice";
 const GRAPH_ID = "route-graph";
 const MAP_ID = "route-map";
 
 /** The routes to choose from, and once they are found, the tools beside them: When to leave?,
- * Save as city list, Graphs and Map, each kept in place while the stops reload; the advice,
- * the chart and the map open full width under the row, the chart and map only while there are
- * routes to draw. */
+ * Save as city list, Graphs and Map, each kept in place while the stops reload; under the row the
+ * Highlight checkboxes over the graphs and the map that mark the weather they tick, then the
+ * advice, the graphs and the map, full width, the graphs and map only while there are routes to
+ * draw. */
 export function RouteTools({
+  highlights,
   routes,
   advice,
   graph,
@@ -39,6 +44,11 @@ export function RouteTools({
   routesRef,
   actionsRef,
 }: {
+  /** The Highlight checkboxes, null when the stops show no weather to colour. */
+  highlights: {
+    options: ReturnType<typeof highlightOptions>;
+    toggle: (type: Highlight) => void;
+  } | null;
   routes: Omit<ComponentProps<typeof RoutePicker>, "ref">;
   advice: DepartureAdviceTrip | null;
   graph: GraphDraw | null;
@@ -87,6 +97,7 @@ export function RouteTools({
           </ToolsActions>
         )}
       </ToolsRow>
+      {highlights && <HighlightPicker options={highlights.options} toggle={highlights.toggle} />}
       {tools.advice && (
         <AdvicePanel ref={tools.advise.panelRef} id={ADVICE_ID} advice={tools.advice} />
       )}

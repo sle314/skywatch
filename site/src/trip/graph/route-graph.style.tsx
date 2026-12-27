@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
-import { Checkbox } from "@/shared/ui/checkbox";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
+import type { Highlight } from "@/weather/highlights";
 
 const SNOW_PATTERN = "route-graph-snow";
 
@@ -42,6 +43,45 @@ export function GraphScroll({
   );
 }
 
+/** The drawing and the marks laid over it; never narrower than 40rem (MIN_GRAPH_WIDTH's box),
+ * where a phone scrolls. */
+export function GraphCanvas({ children }: { children: ReactNode }) {
+  return <div className="relative min-w-[40rem]">{children}</div>;
+}
+
+/** A run of stops bringing weather ticked to watch for: a tinted band down through the panels,
+ * headed by an icon for each kind met, as on the days' strips (`fromRight` lines them up from its
+ * right, so a band near the end keeps them inside the drawing). Placed in percent of it. */
+export function GraphMark({
+  left,
+  width,
+  top,
+  height,
+  kinds,
+  fromRight,
+}: {
+  left: number;
+  width: number;
+  top: number;
+  height: number;
+  kinds: readonly Highlight[];
+  fromRight: boolean;
+}) {
+  return (
+    <div
+      data-mark={kinds.join(" ")}
+      className={`pointer-events-none absolute flex items-start rounded-sm bg-highlight/15 ${fromRight ? "justify-end" : ""}`}
+      style={{ left: `${left}%`, width: `${width}%`, top: `${top}%`, height: `${height}%` }}
+    >
+      <span className="flex h-4 items-center gap-0.5 px-0.5">
+        {kinds.map((kind) => (
+          <HighlightIcon key={kind} type={kind} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
 /** The drawing, scaled to its box; its texts are in the caption and the table, so it is one
  * image to assistive technology. */
 export function GraphFrame({
@@ -60,9 +100,9 @@ export function GraphFrame({
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label={label}
-      // Drawing units, as CHAR_WIDTH assumes; the rem minimum width grows it with the font.
+      // Drawing units, as CHAR_WIDTH assumes.
       fontSize={10}
-      className="block h-auto w-full min-w-[40rem] select-none"
+      className="block h-auto w-full select-none"
     >
       {children}
     </svg>
@@ -235,35 +275,6 @@ export function TownLabel({
     >
       {children}
     </text>
-  );
-}
-
-/** Which graphs show, one checkbox each, wrapping on a narrow screen. */
-export function GraphPanels({ legend, children }: { legend: string; children: ReactNode }) {
-  return (
-    <fieldset className="min-w-0 px-1">
-      <legend className="float-left mr-3 py-0.5 text-xs font-medium text-muted-foreground">
-        {legend}
-      </legend>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">{children}</div>
-    </fieldset>
-  );
-}
-
-export function GraphPanelOption({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  children: string;
-}) {
-  return (
-    <label className="flex items-center gap-1.5 text-xs">
-      <Checkbox checked={checked} onCheckedChange={onChange} />
-      {children}
-    </label>
   );
 }
 

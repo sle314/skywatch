@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
-import { HighlightGroup, HighlightOption } from "@/trip/stops/highlight-picker.style";
+import { CheckGroup, CheckOption } from "@/shared/check-group";
 import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
 import type { Highlight } from "@/weather/highlights";
 
 /** The kinds of weather a driver can tick to have the stops bringing them stand out. */
@@ -13,17 +14,17 @@ export function HighlightPicker({
 }) {
   const t = useTranslations("trip");
   return (
-    <HighlightGroup legend={t("highlightLegend")}>
+    <CheckGroup legend={t("highlightLegend")}>
       {options.map((option) => (
-        <HighlightOption
+        <CheckOption
           key={option.type}
-          type={option.type}
           checked={option.checked}
           onChange={() => toggle(option.type)}
         >
+          <HighlightIcon type={option.type} />
           {option.label}
-        </HighlightOption>
+        </CheckOption>
       ))}
-    </HighlightGroup>
+    </CheckGroup>
   );
 }

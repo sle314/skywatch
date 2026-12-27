@@ -58,7 +58,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   out, its scale's warmest and coldest figures on its left, the rain's top on its right and the
   day's first and last hour under its ends, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
-  "Highlight" over the days (while some of the trip has a forecast) ticks the weather to watch for: rain (drizzle, rain, showers and
+  "Highlight" under the routes, over the graphs and the map it marks (while some of the trip has a
+  forecast, and while the towns load), ticks the weather to watch for: rain (drizzle, rain, showers and
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
   wind (gusts or the wind itself over 50 km/h), fog and heat
   (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
@@ -124,8 +125,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Graphs** (in the route view, behind Graphs in the row beside the routes, closed until
   opened; it says when the forecast is still loading or holds none of the trip's days): above the
-  stops and as wide as the page, the panels ticked under Show (Temperature and Rain at first,
-  Altitude once the road's heights are in), one under another: the temperature at each stop as a
+  stops and as wide as the page, the panels ticked under Show (Temperature and Rain at first;
+  none ticked, only the caption and the table), one under another: the temperature at each stop as a
   line, the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight
   starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
@@ -136,9 +137,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the current hour along a km axis (each town named with its km from the start), from today's
   forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
   the wettest stop without an hour; the table gives each stop's km instead of its arrival.
-  Altitude, off at first, adds the road's height as a panel under the weather on the same axis,
-  its highest point named. The choice is kept in the browser; the table lists every figure
-  whatever is ticked.
+  Altitude, off at first and offered once the road's heights are in, adds the road's height as a
+  panel under the weather on the same axis, its highest point named. The choice is kept in the
+  browser; the table lists every figure whatever is ticked. With a departure, each run of stops
+  bringing weather ticked under Highlight gets a tinted band down the panels headed by each kind's
+  icon, as on the days' strips: a night's stop judged on arrival, then on leaving at the night
+  band's far side, a run never crossing a night.
 - **Map** (in the route view, behind Map in the row beside the routes, closed until opened, so
   no map is loaded before): the route on OpenStreetMap's map, every route found drawn, the
   chosen one solid on top and the others faint and dashed, framed to fit on opening and on a
