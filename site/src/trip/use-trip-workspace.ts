@@ -15,7 +15,12 @@ import {
   leaveAtWith,
 } from "@/trip/departure/departure-field.helpers";
 import { useDepartureField } from "@/trip/departure/use-departure-field";
-import { type GraphText, routeGraph, routeGraphNow } from "@/trip/graph/route-graph.helpers";
+import {
+  type GraphFrame,
+  type GraphText,
+  routeGraph,
+  routeGraphNow,
+} from "@/trip/graph/route-graph.helpers";
 import { type MapText, routeMapView } from "@/trip/map/route-map.helpers";
 import { nightsOnFind } from "@/trip/nights/trip-nights.helpers";
 import { useTripNights } from "@/trip/nights/use-trip-nights";
@@ -341,19 +346,21 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       },
       graph:
         stops && weather
-          ? times
-            ? routeGraph(
-                stops,
-                timeline,
-                times,
-                weather,
-                t,
-                // Its days by the start's clock, each stop's time by its own.
-                stopZones[0] ?? timeZone,
-                road ?? [],
-                stopZones,
-              )
-            : routeGraphNow(stops, thisHour, weather, t, timeZone, road ?? [])
+          ? (frame: GraphFrame) =>
+              times
+                ? routeGraph(
+                    stops,
+                    timeline,
+                    times,
+                    weather,
+                    t,
+                    // Its days by the start's clock, each stop's time by its own.
+                    stopZones[0] ?? timeZone,
+                    road ?? [],
+                    stopZones,
+                    frame,
+                  )
+                : routeGraphNow(stops, thisHour, weather, t, timeZone, road ?? [], frame)
           : null,
       // The answer's own array, so the map refits only on a new search.
       map: routeMapView(

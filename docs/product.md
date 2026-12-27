@@ -122,9 +122,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   one that finds the account out of reach, or the list no longer between the same ends or
   keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Route graph** (in the route view, behind Whole route in the row beside the routes, closed until
-  opened; it says when the forecast is still loading or holds none of the trip's days): above the stops,
-  the temperature at each stop as a line over the rain as bars (snow hatched), on one time axis
+- **Graphs** (in the route view, behind Graphs in the row beside the routes, closed until
+  opened; it says when the forecast is still loading or holds none of the trip's days): above the
+  stops and as wide as the page, the panels ticked under Show (Temperature and Rain at first,
+  Altitude once the road's heights are in), one under another: the temperature at each stop as a
+  line, the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight
   starts a new day. Its caption sums it up ("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C",
   ending "; forecast until Lyon" when the forecast stops short of the trip's end, and "; 2 stops
@@ -134,8 +136,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the current hour along a km axis (each town named with its km from the start), from today's
   forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
   the wettest stop without an hour; the table gives each stop's km instead of its arrival.
-  Road altitude, off at first, adds the road's height as a panel under the weather on the same
-  axis, its highest point named.
+  Altitude, off at first, adds the road's height as a panel under the weather on the same axis,
+  its highest point named. The choice is kept in the browser; the table lists every figure
+  whatever is ticked.
 - **Map** (in the route view, behind Map in the row beside the routes, closed until opened, so
   no map is loaded before): the route on OpenStreetMap's map, every route found drawn, the
   chosen one solid on top and the others faint and dashed, framed to fit on opening and on a

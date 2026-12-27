@@ -1,16 +1,47 @@
-import { useState } from "react";
-import { GRAPH_LAYOUT as LAYOUT, type RouteGraphView } from "@/trip/graph/route-graph.helpers";
+import { type RefCallback, useCallback, useMemo, useState } from "react";
+import type { Translate } from "@/i18n";
+import { useStore } from "@/shared/use-store";
+import { graphPanelsStore } from "@/trip/graph/graph-panels-store";
+import {
+  FULL_FRAME,
+  GRAPH_PANELS,
+  type GraphDraw,
+  type GraphPanel,
+  graphWidth,
+} from "@/trip/graph/route-graph.helpers";
 
-/** The road's altitude starts folded away, under its own toggle, as the weather comes first. */
-export function useRouteGraph(graph: RouteGraphView | null) {
-  const [altitudeOn, setAltitudeOn] = useState(false);
-  const altitude = altitudeOn ? (graph?.altitude ?? null) : null;
+const PANEL_LABELS = {
+  temperature: "trip.graphTemperature",
+  rain: "trip.graphRain",
+  altitude: "trip.graphAltitude",
+} as const satisfies Record<GraphPanel, string>;
+
+export type RouteGraphText = Translate<(typeof PANEL_LABELS)[GraphPanel]>;
+
+/** The graphs drawn as wide as their box, so they fill it at any screen size, with the panels
+ * ticked; the altitude's box only once the road's heights are in. */
+export function useRouteGraph(draw: GraphDraw, t: RouteGraphText) {
+  const panels = useStore(graphPanelsStore);
+  const [width, setWidth] = useState(FULL_FRAME.width);
+  const measure = useCallback<RefCallback<HTMLElement>>((box) => {
+    if (!box) return;
+    const update = () => {
+      const remPixels = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setWidth(graphWidth(box.clientWidth, remPixels || 16));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  const graph = useMemo(() => draw({ width, panels }), [draw, width, panels]);
   return {
-    canShowAltitude: Boolean(graph?.altitude),
-    altitudeOn,
-    toggleAltitude: () => setAltitudeOn((on) => !on),
-    altitude,
-    height: altitude ? LAYOUT.altitude.height : LAYOUT.height,
-    label: altitude && graph ? graph.labelWithAltitude(altitude.summary) : (graph?.summary ?? ""),
+    graph,
+    measure,
+    drawn: Boolean(graph && (graph.temperature || graph.rain || graph.altitude)),
+    options: GRAPH_PANELS.filter((panel) => panel !== "altitude" || graph?.hasAltitude).map(
+      (panel) => ({ panel, label: t(PANEL_LABELS[panel]), checked: panels.includes(panel) }),
+    ),
+    toggle: graphPanelsStore.toggle,
   };
 }

@@ -4,7 +4,7 @@ import type { CityListDraft } from "@/cities/city-lists";
 import { AdvicePanel } from "@/trip/departure/departure-advice";
 import type { DepartureAdviceTrip } from "@/trip/departure/use-departure-advice";
 import { RouteGraph } from "@/trip/graph/route-graph";
-import type { RouteGraphView } from "@/trip/graph/route-graph.helpers";
+import type { GraphDraw } from "@/trip/graph/route-graph.helpers";
 import { RouteMap } from "@/trip/map/route-map";
 import type { RouteMapView } from "@/trip/map/route-map.helpers";
 import { RoutePicker } from "@/trip/route-picker";
@@ -26,7 +26,7 @@ const GRAPH_ID = "route-graph";
 const MAP_ID = "route-map";
 
 /** The routes to choose from, and once they are found, the tools beside them: When to leave?,
- * Save as city list, Whole route and Map, each kept in place while the stops reload; the advice,
+ * Save as city list, Graphs and Map, each kept in place while the stops reload; the advice,
  * the chart and the map open full width under the row, the chart and map only while there are
  * routes to draw. */
 export function RouteTools({
@@ -41,7 +41,7 @@ export function RouteTools({
 }: {
   routes: Omit<ComponentProps<typeof RoutePicker>, "ref">;
   advice: DepartureAdviceTrip | null;
-  graph: RouteGraphView | null;
+  graph: GraphDraw | null;
   /** Null until routes are found. */
   map: RouteMapView | null;
   /** The routes, stops or forecast on the way, or the forecast failed. */
@@ -92,7 +92,7 @@ export function RouteTools({
       )}
       {routes.found && tools.graph.open && (
         <GraphPanel id={GRAPH_ID}>
-          <RouteGraph graph={tools.graph.view} />
+          {tools.graph.draw && <RouteGraph draw={tools.graph.draw} />}
           <GraphNote busy={tools.graph.busy}>{tools.graph.note && t(tools.graph.note)}</GraphNote>
         </GraphPanel>
       )}

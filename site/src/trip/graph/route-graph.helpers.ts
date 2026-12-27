@@ -60,30 +60,89 @@ type RainyPoint = GraphPoint & { rain: number };
 const wetPoints = (points: GraphPoint[]): RainyPoint[] =>
   points.filter((point): point is RainyPoint => point.rain !== null && rainAmount(point.rain) > 0);
 
-/** The drawing's size in SVG units; it scales to the width it is given. */
-export const GRAPH = {
-  width: 720,
-  height: 240,
-  left: 48,
-  right: 12,
-  dayRow: 12,
-  temperatureTitle: 32,
-  temperatureTop: 40,
-  temperatureBottom: 120,
-  rainTitle: 138,
-  rainTop: 146,
-  rainBottom: 204,
-  townTick: 208,
-  townName: 219,
-  townTime: 231,
-  /** The road's altitude, drawn below the towns only while shown. */
-  altitudeTitle: 254,
-  altitudeTop: 264,
-  altitudeBottom: 316,
-  heightWithAltitude: 322,
-} as const;
+/** The graphs that can be drawn, top to bottom, on one axis. */
+export const GRAPH_PANELS = ["temperature", "rain", "altitude"] as const;
+export type GraphPanel = (typeof GRAPH_PANELS)[number];
 
-const PLOT_WIDTH = GRAPH.width - GRAPH.left - GRAPH.right;
+/** How wide the drawing is, in its units, and which of its panels it shows. */
+export interface GraphFrame {
+  width: number;
+  panels: readonly GraphPanel[];
+}
+
+/** The narrowest drawing: a 40rem box, where a phone scrolls it, at `TEXT_REM`. */
+export const MIN_GRAPH_WIDTH = 540;
+/** How tall the drawing's 10-unit text is on screen, in rem. */
+const TEXT_REM = 0.75;
+export const FULL_FRAME: GraphFrame = { width: 720, panels: GRAPH_PANELS };
+const MARGIN = { left: 48, right: 12, top: 20, dayRow: 12, gap: 6, title: 12, titleRoom: 20 };
+const PANEL_HEIGHT: Record<GraphPanel, number> = { temperature: 80, rain: 58, altitude: 52 };
+/** The towns' ticks, names and times under the last panel. */
+const TOWN_ROWS = { tick: 4, name: 15, time: 27, foot: 36 };
+const SNOW_KEY_INSET = 40;
+
+/** A shown panel's title and edges, in the drawing's units. */
+export interface PanelPlace {
+  titleY: number;
+  top: number;
+  bottom: number;
+}
+
+/** Where everything sits in a drawing of `frame`'s width: the panels it shows, stacked in
+ * `GRAPH_PANELS` order (null for one not shown), the towns under the last, the nights' bands
+ * down through all of them. */
+export function graphLayout({ width, panels }: GraphFrame) {
+  const right = width - MARGIN.right;
+  let cursor = MARGIN.top;
+  const place = (panel: GraphPanel): PanelPlace | null => {
+    if (!panels.includes(panel)) return null;
+    const top = cursor + MARGIN.titleRoom;
+    const placed = { titleY: cursor + MARGIN.title, top, bottom: top + PANEL_HEIGHT[panel] };
+    cursor = placed.bottom + MARGIN.gap;
+    return placed;
+  };
+  const temperature = place("temperature");
+  const rain = place("rain");
+  const altitude = place("altitude");
+  const top = (temperature ?? rain ?? altitude)?.top ?? MARGIN.top;
+  const bottom = (altitude ?? rain ?? temperature)?.bottom ?? MARGIN.top;
+  return {
+    width,
+    height: bottom + TOWN_ROWS.foot,
+    left: MARGIN.left,
+    right,
+    plotWidth: right - MARGIN.left,
+    tickX: MARGIN.left - 6,
+    dayY: MARGIN.dayRow,
+    bandY: top,
+    bandHeight: bottom - top,
+    temperature,
+    rain,
+    altitude,
+    snowKey: rain && {
+      x: right - SNOW_KEY_INSET,
+      y: rain.titleY - 9,
+      labelX: right - SNOW_KEY_INSET + 14,
+    },
+    town: {
+      tickFrom: bottom,
+      tickTo: bottom + TOWN_ROWS.tick,
+      nameY: bottom + TOWN_ROWS.name,
+      timeY: bottom + TOWN_ROWS.time,
+    },
+  };
+}
+
+export type GraphLayout = ReturnType<typeof graphLayout>;
+
+/** Every panel at the usual width: what tests and a scale without a drawing go by. */
+export const GRAPH_LAYOUT = graphLayout(FULL_FRAME);
+
+/** The drawing's width for a box `pixels` wide, so its 10-unit text is `TEXT_REM` at the
+ * browser's font size `remPixels`, never under the narrowest. */
+export const graphWidth = (pixels: number, remPixels: number) =>
+  Math.max(MIN_GRAPH_WIDTH, Math.round((pixels * 10) / (TEXT_REM * remPixels)));
+
 /** Each night's band, as a share of the plot; nights never take more than half of it. */
 const NIGHT_SHARE = 0.04;
 const MAX_NIGHTS_SHARE = 0.5;
@@ -105,36 +164,6 @@ const LABEL_GAP = 6;
 const DAY_LABEL_INSET = 3;
 
 const round = (value: number) => Math.round(value * 10) / 10;
-
-const PLOT_RIGHT = GRAPH.width - GRAPH.right;
-const SNOW_KEY_X = PLOT_RIGHT - 40;
-
-/** The fixed places of the drawing's frame, axes and titles. */
-export const GRAPH_LAYOUT = {
-  width: GRAPH.width,
-  height: GRAPH.height,
-  left: GRAPH.left,
-  right: PLOT_RIGHT,
-  tickX: GRAPH.left - 6,
-  dayY: GRAPH.dayRow,
-  bandY: GRAPH.temperatureTop,
-  bandHeight: GRAPH.rainBottom - GRAPH.temperatureTop,
-  temperature: { titleY: GRAPH.temperatureTitle, bottom: GRAPH.temperatureBottom },
-  rain: { titleY: GRAPH.rainTitle, bottom: GRAPH.rainBottom },
-  snowKey: { x: SNOW_KEY_X, y: GRAPH.rainTitle - 9, labelX: SNOW_KEY_X + 14 },
-  altitude: {
-    titleY: GRAPH.altitudeTitle,
-    top: GRAPH.altitudeTop,
-    bottom: GRAPH.altitudeBottom,
-    height: GRAPH.heightWithAltitude,
-  },
-  town: {
-    tickFrom: GRAPH.rainBottom,
-    tickTo: GRAPH.townTick,
-    nameY: GRAPH.townName,
-    timeY: GRAPH.townTime,
-  },
-} as const;
 
 /** The stops with weather found at their arrival, in trip order; stops before or past the
  * forecast's hours are left out. */
@@ -188,7 +217,12 @@ interface Stretch {
 
 /** Trip time along the graph, each night (a stop where the car waits for the morning)
  * squeezed to a narrow band, so a 12 h night doesn't take half the width. */
-export function timeAxis(timeline: TimelineStop[], times: StopTimes) {
+export function timeAxis(
+  timeline: TimelineStop[],
+  times: StopTimes,
+  layout: GraphLayout = GRAPH_LAYOUT,
+) {
+  const plotWidth = layout.plotWidth;
   const last = times.arrivals.length - 1;
   const nightStops = timeline.flatMap((stop, index) => {
     const arrival = times.arrivals[index];
@@ -213,10 +247,10 @@ export function timeAxis(timeline: TimelineStop[], times: StopTimes) {
   const driving = spans.reduce((sum, span) => sum + span.to - span.from, 0);
   const band =
     nightStops.length > 0
-      ? Math.min(NIGHT_SHARE, MAX_NIGHTS_SHARE / nightStops.length) * PLOT_WIDTH
+      ? Math.min(NIGHT_SHARE, MAX_NIGHTS_SHARE / nightStops.length) * plotWidth
       : 0;
-  const scale = driving > 0 ? (PLOT_WIDTH - band * nightStops.length) / driving : 0;
-  let x = GRAPH.left;
+  const scale = driving > 0 ? (plotWidth - band * nightStops.length) / driving : 0;
+  let x = layout.left;
   const stretches: Stretch[] = spans.map((span) => {
     const stretch = { ...span, x };
     x += (span.to - span.from) * scale + band;
@@ -229,12 +263,12 @@ export function timeAxis(timeline: TimelineStop[], times: StopTimes) {
     /** Where stop `index` is reached on the graph. */
     stopX(index: number): number {
       const stretch = stretches.find((each) => index <= each.last) ?? stretches.at(-1);
-      return stretch ? xAt(stretch, times.arrivals[index] ?? stretch.from) : GRAPH.left;
+      return stretch ? xAt(stretch, times.arrivals[index] ?? stretch.from) : layout.left;
     },
     /** Where a moment while driving is on the graph. */
     timeX(time: number): number {
       const stretch = stretches.find((each) => time <= each.to) ?? stretches.at(-1);
-      return stretch ? xAt(stretch, Math.max(time, stretch.from)) : GRAPH.left;
+      return stretch ? xAt(stretch, Math.max(time, stretch.from)) : layout.left;
     },
   };
 }
@@ -249,7 +283,7 @@ export interface PanelEdges {
  * drawn between `panel`'s edges (the graph's own rain panel by default). */
 export function rainScale(
   points: GraphPoint[],
-  panel: PanelEdges = { top: GRAPH.rainTop, bottom: GRAPH.rainBottom },
+  panel: PanelEdges = GRAPH_LAYOUT.rain ?? { top: 0, bottom: 0 },
 ) {
   const peak = Math.max(0, ...points.map((point) => point.rain ?? 0));
   const top =
@@ -267,7 +301,7 @@ export function rainScale(
  * graph's own temperature panel by default). */
 export function temperatureScale(
   points: GraphPoint[],
-  panel: PanelEdges = { top: GRAPH.temperatureTop, bottom: GRAPH.temperatureBottom },
+  panel: PanelEdges = GRAPH_LAYOUT.temperature ?? { top: 0, bottom: 0 },
 ) {
   const values = points.map((point) => point.temperature);
   let low = Math.min(...values);
@@ -300,6 +334,7 @@ export function temperatureScale(
  * text is anchored; `x` stays at the mark it names. */
 function placeLabels<T extends { x: number; width: number; anchor: "start" | "middle" | "end" }>(
   labels: T[],
+  right: number,
 ): (T & { textX: number })[] {
   const placed: { from: number; to: number }[] = [];
   const kept: (T & { textX: number })[] = [];
@@ -310,7 +345,7 @@ function placeLabels<T extends { x: number; width: number; anchor: "start" | "mi
         : label.anchor === "end"
           ? label.x - label.width
           : label.x - label.width / 2;
-    const from = Math.min(natural, PLOT_RIGHT - label.width);
+    const from = Math.min(natural, right - label.width);
     const to = from + label.width;
     if (placed.some((other) => from < other.to + LABEL_GAP && to > other.from - LABEL_GAP)) {
       continue;
@@ -420,10 +455,12 @@ export function routeGraph(
   timeZone?: string,
   road: RoutePoint[] = [],
   zones: (string | undefined)[] = [],
+  frame: GraphFrame = FULL_FRAME,
 ) {
   const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t, zones);
   if (points.length === 0) return null;
-  const axis = timeAxis(timeline, times);
+  const layout = graphLayout(frame);
+  const axis = timeAxis(timeline, times, layout);
   // A point of the road is reached between the stops either side of it, in proportion to the
   // driving time between them, so the profile keeps to the time axis and skips the nights.
   const roadX = (point: RoutePoint) => {
@@ -446,7 +483,7 @@ export function routeGraph(
     x: axis.stopX(stretch.last),
     width: axis.band,
   }));
-  const nightLabels = axis.band < FONT_SIZE ? [] : nightBandLabels(nights, stops, t);
+  const nightLabels = axis.band < FONT_SIZE ? [] : nightBandLabels(nights, stops, layout, t);
   const midnights = nights.length === 0 ? midnightsBetween(departure, end, timeZone) : [];
   // The departure's label comes last, so a new day starting just after it keeps its own.
   const dayStarts = [
@@ -456,10 +493,11 @@ export function routeGraph(
           x: round(stretch.x),
         }))
       : midnights.map((midnight) => ({ time: midnight, x: axis.timeX(midnight) }))),
-    { time: departure, x: GRAPH.left },
+    { time: departure, x: layout.left },
   ];
   const days = placeLabels(
     dayStarts.map((start) => dayLabel(`${start.time}`, start.x, instantDay(start.time, timeZone))),
+    layout.right,
   );
   const last = stops.length - 1;
   const lastPoint = points.at(-1);
@@ -469,6 +507,7 @@ export function routeGraph(
     unshown: lastPoint ? lastPoint.index + 1 - points.length : 0,
   });
   return {
+    frame: layout,
     summary,
     breaks: nights.length === 0 ? midnights.map((midnight) => axis.timeX(midnight)) : [],
     days,
@@ -478,13 +517,12 @@ export function routeGraph(
       stops,
       points,
       axis,
+      layout,
       new Set(nights.map((night) => night.index)),
       (index) => clockTime(times.arrivals[index] ?? departure, zones[index] ?? timeZone),
       t,
     ),
-    altitude: altitudeView(road, roadX, ALTITUDE_PANEL, t),
-    labelWithAltitude: (altitude: string) =>
-      t("trip.graphWithAltitude", { weather: summary, altitude }),
+    ...roadProfile(road, roadX, layout, summary, t),
     positionHeading: t("trip.graphArrival"),
     rows: graphRows(
       points,
@@ -496,29 +534,47 @@ export function routeGraph(
 
 export type RouteGraphView = NonNullable<ReturnType<typeof routeGraph>>;
 
-const ALTITUDE_PANEL = {
-  left: GRAPH.left,
-  right: PLOT_RIGHT,
-  top: GRAPH.altitudeTop,
-  bottom: GRAPH.altitudeBottom,
-};
+/** Draws the graphs for a frame, or null when no stop has weather to show. */
+export type GraphDraw = (frame: GraphFrame) => RouteGraphView | null;
+
+/** The road's altitude where its panel is shown (null until the road's heights are in), whether
+ * it could be shown, and the drawing's name for assistive technology, which tells it too. */
+function roadProfile(
+  road: RoutePoint[],
+  xOf: (point: RoutePoint) => number,
+  layout: GraphLayout,
+  summary: string,
+  t: GraphText,
+) {
+  const panel = layout.altitude ?? GRAPH_LAYOUT.altitude;
+  const altitude =
+    panel && altitudeView(road, xOf, { ...panel, left: layout.left, right: layout.right }, t);
+  const shown = layout.altitude && altitude && { ...altitude, ...layout.altitude };
+  return {
+    altitude: shown,
+    hasAltitude: altitude !== null,
+    label: shown
+      ? t("trip.graphWithAltitude", { weather: summary, altitude: shown.summary })
+      : summary,
+  };
+}
 
 /** Where a point of the road is on the km axis. */
-const kmX = (stops: Stop[]) => {
+const kmX = (stops: Stop[], layout: GraphLayout) => {
   const from = stops[0]?.km ?? 0;
   const length = (stops.at(-1)?.km ?? from) - from;
   return (point: RoutePoint) =>
-    length > 0 ? GRAPH.left + ((point.km - from) / length) * PLOT_WIDTH : GRAPH.left;
+    length > 0 ? layout.left + ((point.km - from) / length) * layout.plotWidth : layout.left;
 };
 
 /** Distance along the graph from the first stop to the last, for weather all at one moment. */
-export function kmAxis(stops: Stop[]): GraphAxis {
+export function kmAxis(stops: Stop[], layout: GraphLayout = GRAPH_LAYOUT): GraphAxis {
   const from = stops[0]?.km ?? 0;
   const length = (stops.at(-1)?.km ?? from) - from;
-  const scale = length > 0 ? PLOT_WIDTH / length : 0;
+  const scale = length > 0 ? layout.plotWidth / length : 0;
   return {
     stretches: [{ first: 0, last: stops.length - 1 }],
-    stopX: (index) => round(GRAPH.left + ((stops[index]?.km ?? from) - from) * scale),
+    stopX: (index) => round(layout.left + ((stops[index]?.km ?? from) - from) * scale),
   };
 }
 
@@ -533,6 +589,7 @@ export function routeGraphNow(
   t: GraphText,
   timeZone?: string,
   road: RoutePoint[] = [],
+  frame: GraphFrame = FULL_FRAME,
 ): RouteGraphView | null {
   const points = graphPoints(
     stops,
@@ -542,23 +599,25 @@ export function routeGraphNow(
     t,
   );
   if (points.length === 0) return null;
+  const layout = graphLayout(frame);
   const km = (index: number) => t("trip.kmFromStart", { km: stops[index]?.km ?? 0 });
   const summary = graphSummary(points, t, timeZone, {
     now: true,
     unshown: stops.length - points.length,
   });
+  const caption = t("trip.graphNowSummary", { summary });
   return {
-    summary: t("trip.graphNowSummary", { summary }),
+    frame: layout,
+    summary: caption,
     breaks: [],
-    days: placeLabels([
-      dayLabel("now", GRAPH.left, t("trip.graphNow", weekdayTime(now, timeZone))),
-    ]),
+    days: placeLabels(
+      [dayLabel("now", layout.left, t("trip.graphNow", weekdayTime(now, timeZone)))],
+      layout.right,
+    ),
     nights: [],
     nightLabels: [],
-    ...weatherMarks(stops, points, kmAxis(stops), new Set(), km, t),
-    altitude: altitudeView(road, kmX(stops), ALTITUDE_PANEL, t),
-    labelWithAltitude: (altitude: string) =>
-      t("trip.graphWithAltitude", { weather: summary, altitude }),
+    ...weatherMarks(stops, points, kmAxis(stops, layout), layout, new Set(), km, t),
+    ...roadProfile(road, kmX(stops, layout), layout, caption, t),
     positionHeading: t("trip.graphDistance"),
     rows: graphRows(points, (point) => km(point.index), t),
   };
@@ -579,12 +638,15 @@ function weatherMarks(
   stops: Stop[],
   points: GraphPoint[],
   axis: GraphAxis,
+  layout: GraphLayout,
   unnamed: Set<number>,
   position: (index: number) => string,
   t: GraphText,
 ) {
-  const rain = rainScale(points);
-  const temperature = temperatureScale(points);
+  const rainPlace = layout.rain;
+  const temperaturePlace = layout.temperature;
+  const rain = rainPlace && rainScale(points, rainPlace);
+  const temperature = temperaturePlace && temperatureScale(points, temperaturePlace);
   const last = stops.length - 1;
   const townOrder = stops
     .map((stop, index) => ({ stop, index }))
@@ -608,24 +670,26 @@ function weatherMarks(
         position: shown,
       };
     }),
+    layout.right,
   );
   const barWidth = round(
-    Math.min(BAR.most, Math.max(BAR.least, (BAR.share * PLOT_WIDTH) / points.length)),
+    Math.min(BAR.most, Math.max(BAR.least, (BAR.share * layout.plotWidth) / points.length)),
   );
-  const line = temperatureLine(points, axis, temperature.y);
   const wet = wetPoints(points);
   return {
     towns,
-    temperature: {
+    temperature: temperature && {
+      ...temperaturePlace,
       ticks: temperature.ticks.map((value) => ({
         value,
         y: temperature.y(value),
         label: t("day.degrees", { value }),
       })),
-      path: line.path,
-      dots: line.dots,
+      ...temperatureLine(points, axis, temperature.y),
     },
-    rain: {
+    rain: rain && {
+      ...rainPlace,
+      snowKey: layout.snowKey,
       ticks: rain.ticks.map((value) => ({
         value,
         y: rain.y(value),
@@ -638,7 +702,7 @@ function weatherMarks(
           x: round(axis.stopX(point.index) - barWidth / 2),
           y,
           width: barWidth,
-          height: round(GRAPH.rainBottom - y),
+          height: round(rainPlace.bottom - y),
           snow: point.snow,
         };
       }),
@@ -664,9 +728,10 @@ const graphRows = (points: GraphPoint[], position: (point: GraphPoint) => string
 function nightBandLabels(
   nights: { id: string; index: number; x: number; width: number }[],
   stops: Stop[],
+  layout: GraphLayout,
   t: TripText,
 ) {
-  const y = GRAPH.temperatureTop + 4;
+  const y = layout.bandY + 4;
   const labels = placeLabels(
     nights.map((night) => {
       const stop = stops[night.index];
@@ -678,6 +743,7 @@ function nightBandLabels(
         name: stop ? stopName(stop, t) : "",
       };
     }),
+    layout.right,
   );
   return labels.map((label) => ({
     ...label,

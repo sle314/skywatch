@@ -1,6 +1,5 @@
-import { Mountain } from "lucide-react";
-import type { ReactNode } from "react";
-import { Button } from "@/shared/ui/button";
+import type { ReactNode, Ref } from "react";
+import { Checkbox } from "@/shared/ui/checkbox";
 
 const SNOW_PATTERN = "route-graph-snow";
 
@@ -26,10 +25,18 @@ export function GraphSummary({ children }: { children: string }) {
 
 /** Scrolls sideways on narrow screens rather than squashing the labels; a tab stop so the
  * keyboard can scroll it too. */
-export function GraphScroll({ label, children }: { label: string; children: ReactNode }) {
+export function GraphScroll({
+  ref,
+  label,
+  children,
+}: {
+  ref: Ref<HTMLElement>;
+  label: string;
+  children: ReactNode;
+}) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: Safari can't scroll a region by keyboard unless it takes focus.
-    <section aria-label={label} tabIndex={0} className="overflow-x-auto">
+    <section ref={ref} aria-label={label} tabIndex={0} className="overflow-x-auto">
       {children}
     </section>
   );
@@ -55,7 +62,7 @@ export function GraphFrame({
       aria-label={label}
       // Drawing units, as CHAR_WIDTH assumes; the rem minimum width grows it with the font.
       fontSize={10}
-      className="block h-auto w-full max-w-4xl min-w-[40rem] select-none"
+      className="block h-auto w-full min-w-[40rem] select-none"
     >
       {children}
     </svg>
@@ -231,28 +238,32 @@ export function TownLabel({
   );
 }
 
-/** Shows or folds away the road's altitude under the weather. */
-export function AltitudeToggle({
-  pressed,
-  onClick,
+/** Which graphs show, one checkbox each, wrapping on a narrow screen. */
+export function GraphPanels({ legend, children }: { legend: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0 px-1">
+      <legend className="float-left mr-3 py-0.5 text-xs font-medium text-muted-foreground">
+        {legend}
+      </legend>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">{children}</div>
+    </fieldset>
+  );
+}
+
+export function GraphPanelOption({
+  checked,
+  onChange,
   children,
 }: {
-  pressed: boolean;
-  onClick: () => void;
+  checked: boolean;
+  onChange: () => void;
   children: string;
 }) {
   return (
-    <div className="px-1">
-      <Button
-        variant={pressed ? "secondary" : "outline"}
-        size="sm"
-        aria-pressed={pressed}
-        onClick={onClick}
-      >
-        <Mountain aria-hidden="true" />
-        {children}
-      </Button>
-    </div>
+    <label className="flex items-center gap-1.5 text-xs">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
+      {children}
+    </label>
   );
 }
 

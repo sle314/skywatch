@@ -139,17 +139,25 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("row").nth(1)).toContainText("Zagreb");
   await expect(table.getByRole("row").last()).toContainText("2.4 mm");
 
-  // The road's altitude is folded away until its toggle shows it under the weather, named in
-  // the drawing's description too.
-  const altitude = graph.getByRole("button", { name: trip.graphAltitude });
-  await expect(altitude).toHaveAttribute("aria-pressed", "false");
+  // The road's altitude shows once ticked, under the weather, named in the drawing's description
+  // too; rain unticked leaves its panel out, the table still whole.
+  const altitude = graph.getByRole("checkbox", { name: trip.graphAltitude });
+  await expect(altitude).not.toBeChecked();
   await expect(drawing.getByText(trip.graphAltitude, { exact: true })).toHaveCount(0);
   await altitude.click();
-  await expect(altitude).toHaveAttribute("aria-pressed", "true");
+  await expect(altitude).toBeChecked();
   await expect(drawing.getByText(trip.graphAltitude, { exact: true })).toBeVisible();
   await expect(drawing).toHaveAccessibleName(
     /The road runs between [\d,]+ and [\d,]+ m above sea level$/,
   );
+  const rain = graph.getByRole("checkbox", { name: trip.graphRain });
+  await rain.click();
+  await expect(drawing.getByText(trip.graphRain, { exact: true })).toHaveCount(0);
+  await expect(drawing.getByText(trip.graphTemperature, { exact: true })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: trip.graphRain, exact: true })).toHaveCount(
+    1,
+  );
+  await rain.click();
   await altitude.click();
   await expect(drawing).toHaveAccessibleName(summary);
 
@@ -172,7 +180,7 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(page.getByRole("list", { name: trip.stops })).not.toContainText(/\d mm/);
 });
 
-test("keeps the whole route's chart open as the route and spacing change", async ({ page }) => {
+test("keeps the graphs open as the route and spacing change", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);

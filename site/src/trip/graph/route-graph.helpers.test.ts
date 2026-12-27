@@ -4,12 +4,14 @@ import { messages } from "@/i18n/messages";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
 import {
   CHAR_WIDTH,
-  GRAPH,
   GRAPH_LAYOUT,
   type GraphPoint,
+  graphLayout,
   graphPoints,
   graphSummary,
+  graphWidth,
   kmAxis,
+  MIN_GRAPH_WIDTH,
   rainScale,
   routeGraph,
   routeGraphNow,
@@ -22,6 +24,10 @@ import { rainText } from "@/weather/describe";
 import { hourWeather } from "@/weather/hour-weather.fixture";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
+
+const NO_PANEL = { titleY: 0, top: 0, bottom: 0 };
+const RAIN = GRAPH_LAYOUT.rain ?? NO_PANEL;
+const TEMPERATURE = GRAPH_LAYOUT.temperature ?? NO_PANEL;
 
 const t = createTranslator({ locale: "en", messages });
 const ZONE = "UTC";
@@ -69,8 +75,8 @@ describe("rainScale", () => {
     const light = rainScale([point({ rain: 0.4 })]);
     expect(light.top).toBe(2);
     expect(light.ticks).toEqual([0, 1, 2]);
-    expect(light.y(0)).toBe(GRAPH.rainBottom);
-    expect(light.y(2)).toBe(GRAPH.rainTop);
+    expect(light.y(0)).toBe(RAIN.bottom);
+    expect(light.y(2)).toBe(RAIN.top);
     expect(rainScale([point({ rain: 5 }), point({ rain: 1 })]).top).toBe(5);
     const top = (rain: number) => rainScale([point({ rain })]).top;
     expect([2.4, 3.1, 7.3, 12, 27, 140].map(top)).toEqual([3, 4, 8, 15, 30, 200]);
@@ -99,8 +105,8 @@ describe("temperatureScale", () => {
     const points = [point({ temperature: 4.2 }), point({ temperature: 11.6 })];
     const scale = temperatureScale(points);
     expect(scale.ticks).toEqual([4, 6, 8, 10, 12]);
-    expect(scale.y(4)).toBe(GRAPH.temperatureBottom);
-    expect(scale.y(12)).toBe(GRAPH.temperatureTop);
+    expect(scale.y(4)).toBe(TEMPERATURE.bottom);
+    expect(scale.y(12)).toBe(TEMPERATURE.top);
     const wide = temperatureScale([point({ temperature: -12 }), point({ temperature: 31 })]);
     expect(wide.ticks).toEqual([-20, 0, 20, 40]);
     // At least 4 degrees when every stop is as warm.
@@ -119,8 +125,8 @@ describe("timeAxis", () => {
     const { timeline, times } = trip(hourlyStops(10), [4, 8]);
     const axis = timeAxis(timeline, times);
     expect(axis.stretches.map((stretch) => stretch.last)).toEqual([4, 8, 9]);
-    expect(axis.stopX(0)).toBe(GRAPH.left);
-    const plot = GRAPH_LAYOUT.right - GRAPH.left;
+    expect(axis.stopX(0)).toBe(GRAPH_LAYOUT.left);
+    const plot = GRAPH_LAYOUT.right - GRAPH_LAYOUT.left;
     expect(axis.band).toBeCloseTo(plot * 0.04, 1);
     const hourWidth = axis.stopX(4) - axis.stopX(3);
     expect(hourWidth).toBeCloseTo((plot - 2 * plot * 0.04) / 9, 0);
@@ -133,7 +139,7 @@ describe("timeAxis", () => {
     // 0.5 h a day over 30 h: a night at every stop.
     const { timeline, times } = trip(hourlyStops(31), everyStopBetween(hourlyStops(31)));
     const axis = timeAxis(timeline, times);
-    const plot = GRAPH_LAYOUT.right - GRAPH.left;
+    const plot = GRAPH_LAYOUT.right - GRAPH_LAYOUT.left;
     // The band is drawn to a tenth of a unit.
     expect(axis.band * (axis.stretches.length - 1)).toBeCloseTo(plot / 2, -1);
     expect(axis.stopX(30)).toBeCloseTo(GRAPH_LAYOUT.right, 0);
@@ -237,10 +243,10 @@ describe("routeGraph", () => {
     expect(pastNight).toBeLessThan(axis.stopX(5));
     expect(graph?.nightLabels.map((label) => label.name)).toEqual(["Town 4", "Town 8"]);
     // Two stretches of several stops each are lines; the last, Lisbon alone, is a dot.
-    expect(graph?.temperature.path.match(/M/g)).toHaveLength(2);
+    expect(graph?.temperature?.path.match(/M/g)).toHaveLength(2);
     // Zagreb at 0 °C on a 0 to 10 °C scale: the line starts at the panel's foot.
-    expect(graph?.temperature.path).toMatch(/^M48 120 L/);
-    expect(graph?.temperature.dots).toHaveLength(1);
+    expect(graph?.temperature?.path).toMatch(/^M48 120 L/);
+    expect(graph?.temperature?.dots).toHaveLength(1);
     // Driving per day: the nights are the day breaks, each next day named after its band.
     expect(graph?.breaks).toEqual([]);
     expect(graph?.days.map((day) => day.label)).toEqual([
@@ -250,12 +256,12 @@ describe("routeGraph", () => {
     ]);
     // 1.5 mm on a 2 mm scale, centred on Town 6.
     const centre = timeAxis(timeline, times).stopX(6);
-    const [bar] = graph?.rain.bars ?? [];
-    expect(graph?.rain.bars).toHaveLength(1);
+    const [bar] = graph?.rain?.bars ?? [];
+    expect(graph?.rain?.bars).toHaveLength(1);
     expect(bar).toMatchObject({ id: "6", snow: true, y: rainScale([point({ rain: 1.5 })]).y(1.5) });
     expect((bar?.x ?? 0) + (bar?.width ?? 0) / 2).toBeCloseTo(centre, 1);
-    expect(bar?.height).toBeCloseTo(0.75 * (GRAPH.rainBottom - GRAPH.rainTop), 1);
-    expect(graph?.rain.snow).toBe(true);
+    expect(bar?.height).toBeCloseTo(0.75 * (RAIN.bottom - RAIN.top), 1);
+    expect(graph?.rain?.snow).toBe(true);
     expect(graph?.rows).toHaveLength(10);
     expect(graph?.rows[6]).toEqual({
       id: "6",
@@ -275,7 +281,7 @@ describe("routeGraph", () => {
       precipitationProbability: index === 2 ? null : 5,
     }));
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
-    expect(graph?.rain.bars.map((bar) => bar.id)).toEqual(["0", "2"]);
+    expect(graph?.rain?.bars.map((bar) => bar.id)).toEqual(["0", "2"]);
     expect(graph?.rows.map((row) => row.rain)).toEqual(["1.5 mm", "", "1.5 mm"]);
     expect(graph?.rows.map((row) => row.chance)).toEqual(["5%", "5%", ""]);
     expect(graph?.summary).toMatch(/^Wettest: 1\.5 mm at Zagreb/);
@@ -303,11 +309,11 @@ describe("routeGraph", () => {
       code: 73,
     }));
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
-    expect(graph?.temperature.path).toBe("");
-    expect(graph?.temperature.dots).toEqual([{ x: GRAPH.left, y: expect.any(Number) }]);
+    expect(graph?.temperature?.path).toBe("");
+    expect(graph?.temperature?.dots).toEqual([{ x: GRAPH_LAYOUT.left, y: expect.any(Number) }]);
     expect(graph?.towns).toEqual([expect.objectContaining({ name: "Zagreb", anchor: "start" })]);
-    expect(graph?.rain.bars).toEqual([]);
-    expect(graph?.rain.snow).toBe(false);
+    expect(graph?.rain?.bars).toEqual([]);
+    expect(graph?.rain?.snow).toBe(false);
     expect(graph?.summary).toBe("No rain on the way; 10 °C all the way");
   });
 
@@ -317,8 +323,8 @@ describe("routeGraph", () => {
     const graph = routeGraph(stops, timeline, times, forecast, t, ZONE);
     expect(graph?.nights).toEqual([]);
     // Leaving at 08:00, midnight comes 16 h in.
-    const plot = GRAPH_LAYOUT.right - GRAPH.left;
-    expect(graph?.breaks).toEqual([expect.closeTo(GRAPH.left + (16 / 19) * plot, 0)]);
+    const plot = GRAPH_LAYOUT.right - GRAPH_LAYOUT.left;
+    expect(graph?.breaks).toEqual([expect.closeTo(GRAPH_LAYOUT.left + (16 / 19) * plot, 0)]);
     expect(graph?.days.map((day) => day.label)).toEqual(["Sat, Dec 19", "Sun, Dec 20"]);
   });
 
@@ -381,7 +387,7 @@ describe("routeGraph", () => {
       return { from, to: from + town.width };
     });
     for (const [index, extent] of extents.entries()) {
-      expect(extent.from).toBeGreaterThanOrEqual(GRAPH.left);
+      expect(extent.from).toBeGreaterThanOrEqual(GRAPH_LAYOUT.left);
       expect(extent.to).toBeLessThanOrEqual(GRAPH_LAYOUT.right);
       expect(extent.from).toBeGreaterThan(extents[index - 1]?.to ?? -Infinity);
     }
@@ -411,9 +417,12 @@ describe("kmAxis", () => {
   it("places each stop by its km from the first, across the plot", () => {
     const stops = hourlyStops(5);
     const axis = kmAxis(stops);
-    expect(axis.stopX(0)).toBe(GRAPH.left);
+    expect(axis.stopX(0)).toBe(GRAPH_LAYOUT.left);
     expect(axis.stopX(4)).toBe(GRAPH_LAYOUT.right);
-    expect(axis.stopX(1)).toBeCloseTo(GRAPH.left + (GRAPH_LAYOUT.right - GRAPH.left) / 4, 1);
+    expect(axis.stopX(1)).toBeCloseTo(
+      GRAPH_LAYOUT.left + (GRAPH_LAYOUT.right - GRAPH_LAYOUT.left) / 4,
+      1,
+    );
     expect(axis.stretches).toEqual([{ first: 0, last: 4 }]);
   });
 });
@@ -446,10 +455,14 @@ describe("routeGraphNow", () => {
     expect(graph?.breaks).toEqual([]);
     expect(graph?.positionHeading).toBe("From the start");
     // One unbroken line, the town names along the foot with their km.
-    expect(graph?.temperature.path.match(/M/g)).toHaveLength(1);
-    expect(graph?.towns[0]).toMatchObject({ name: "Zagreb", position: "0 km", x: GRAPH.left });
+    expect(graph?.temperature?.path.match(/M/g)).toHaveLength(1);
+    expect(graph?.towns[0]).toMatchObject({
+      name: "Zagreb",
+      position: "0 km",
+      x: GRAPH_LAYOUT.left,
+    });
     expect(graph?.towns.at(-1)).toMatchObject({ name: "Lisbon", position: "400 km" });
-    const [bar] = graph?.rain.bars ?? [];
+    const [bar] = graph?.rain?.bars ?? [];
     expect((bar?.x ?? 0) + (bar?.width ?? 0) / 2).toBeCloseTo(kmAxis(stops).stopX(2), 1);
     expect(graph?.rows[2]).toMatchObject({ name: "Town 2", position: "200 km", rain: "1.2 mm" });
   });
@@ -476,5 +489,20 @@ describe("routeGraphNow", () => {
         ZONE,
       ),
     ).toBeNull();
+  });
+});
+
+describe("graphLayout", () => {
+  it("stacks the panels shown in order, the towns under the last, across the width given", () => {
+    const layout = graphLayout({ width: 1200, panels: ["altitude", "rain"] });
+    expect(layout.temperature).toBeNull();
+    expect(layout.rain?.top).toBe(GRAPH_LAYOUT.temperature?.top);
+    expect(layout.altitude?.top).toBeGreaterThan(layout.rain?.bottom ?? 0);
+    expect(layout.town.tickFrom).toBe(layout.altitude?.bottom);
+    expect(layout.bandY + layout.bandHeight).toBe(layout.altitude?.bottom);
+    expect(layout.right).toBe(1188);
+    expect(graphWidth(1200, 16)).toBe(1000);
+    expect(graphWidth(1200, 32)).toBe(MIN_GRAPH_WIDTH);
+    expect(graphWidth(300, 16)).toBe(MIN_GRAPH_WIDTH);
   });
 });

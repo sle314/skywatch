@@ -1,10 +1,9 @@
 import { useTranslations } from "next-intl";
-import { GRAPH_LAYOUT as LAYOUT, type RouteGraphView } from "@/trip/graph/route-graph.helpers";
+import type { GraphDraw } from "@/trip/graph/route-graph.helpers";
 import {
   AltitudeArea,
   AltitudeLine,
   AltitudePeak,
-  AltitudeToggle,
   Axis,
   AxisLabel,
   DayBreak,
@@ -16,6 +15,8 @@ import {
   GraphFigure,
   GraphFrame,
   GraphHeadCell,
+  GraphPanelOption,
+  GraphPanels,
   GraphPlaceCell,
   GraphRow,
   GraphScroll,
@@ -38,152 +39,162 @@ import {
 } from "@/trip/graph/route-graph.style";
 import { useRouteGraph } from "@/trip/graph/use-route-graph";
 
-/** The rain and temperature at each stop along the trip, on one time axis with the nights
- * squeezed (or by km, with the weather now, without a departure), summed up in its caption and
- * listed in a table for those who can't see it; the road's altitude below, on the same axis,
- * when its toggle is on. */
-export function RouteGraph({ graph }: { graph: RouteGraphView | null }) {
+/** The weather and the road along the trip, on one time axis with the nights squeezed (or by
+ * km, with the weather now, without a departure): the panels ticked (temperature, rain, the road's
+ * altitude) one under another, summed up in the caption and listed in a table for those who can't
+ * see them, the table always whole. */
+export function RouteGraph({ draw }: { draw: GraphDraw }) {
   const t = useTranslations("trip");
-  const { canShowAltitude, altitudeOn, toggleAltitude, altitude, height, label } =
-    useRouteGraph(graph);
+  const tr = useTranslations();
+  const { graph, measure, drawn, options, toggle } = useRouteGraph(draw, tr);
   if (!graph) return null;
+  const { frame } = graph;
   return (
     <GraphFigure>
       <GraphCaption>
         <GraphTitle>{t("graph")}</GraphTitle>
         <GraphSummary>{graph.summary}</GraphSummary>
       </GraphCaption>
-      {canShowAltitude && (
-        <AltitudeToggle pressed={altitudeOn} onClick={toggleAltitude}>
-          {t("graphAltitude")}
-        </AltitudeToggle>
-      )}
-      <GraphScroll label={t("graph")}>
-        <GraphFrame width={LAYOUT.width} height={height} label={label}>
-          <SnowPattern />
-          {graph.nights.map((night) => (
-            <NightBand
-              key={night.id}
-              x={night.x}
-              y={LAYOUT.bandY}
-              width={night.width}
-              height={LAYOUT.bandHeight}
-            />
-          ))}
-          {graph.temperature.ticks.map((tick) => (
-            <GridLine key={tick.value} x1={LAYOUT.left} x2={LAYOUT.right} y={tick.y} />
-          ))}
-          {graph.rain.ticks.map((tick) => (
-            <GridLine key={tick.value} x1={LAYOUT.left} x2={LAYOUT.right} y={tick.y} />
-          ))}
-          <Axis x1={LAYOUT.left} x2={LAYOUT.right} y={LAYOUT.temperature.bottom} />
-          <Axis x1={LAYOUT.left} x2={LAYOUT.right} y={LAYOUT.rain.bottom} />
-          {graph.breaks.map((x) => (
-            <DayBreak key={x} x={x} y1={LAYOUT.bandY} y2={LAYOUT.rain.bottom} />
-          ))}
-          {graph.days.map((day) => (
-            <DayLabel key={day.id} x={day.textX} y={LAYOUT.dayY}>
-              {day.label}
-            </DayLabel>
-          ))}
-          {graph.nightLabels.map((label) => (
-            <NightLabel key={label.id} x={label.textX} y={label.y} transform={label.transform}>
-              {label.name}
-            </NightLabel>
-          ))}
-          <PanelTitle x={LAYOUT.left} y={LAYOUT.temperature.titleY}>
-            {t("graphTemperature")}
-          </PanelTitle>
-          {graph.temperature.ticks.map((tick) => (
-            <AxisLabel key={tick.value} x={LAYOUT.tickX} y={tick.y}>
-              {tick.label}
-            </AxisLabel>
-          ))}
-          <TempLine path={graph.temperature.path} />
-          {graph.temperature.dots.map((dot) => (
-            <TempDot key={dot.x} x={dot.x} y={dot.y} />
-          ))}
-          <PanelTitle x={LAYOUT.left} y={LAYOUT.rain.titleY}>
-            {t("graphRain")}
-          </PanelTitle>
-          {graph.rain.snow && <SnowKey x={LAYOUT.snowKey.x} y={LAYOUT.snowKey.y} />}
-          {graph.rain.snow && (
-            <SnowKeyLabel x={LAYOUT.snowKey.labelX} y={LAYOUT.rain.titleY}>
-              {t("graphSnow")}
-            </SnowKeyLabel>
-          )}
-          {graph.rain.ticks.map((tick) => (
-            <AxisLabel key={tick.value} x={LAYOUT.tickX} y={tick.y}>
-              {tick.label}
-            </AxisLabel>
-          ))}
-          {graph.rain.bars.map((bar) => (
-            <RainBar
-              key={bar.id}
-              x={bar.x}
-              y={bar.y}
-              width={bar.width}
-              height={bar.height}
-              snow={bar.snow}
-            />
-          ))}
-          {graph.towns.map((town) => (
-            <TownTick key={town.id} x={town.x} y1={LAYOUT.town.tickFrom} y2={LAYOUT.town.tickTo} />
-          ))}
-          {graph.towns.map((town) => (
-            <TownLabel
-              key={town.id}
-              x={town.textX}
-              y={LAYOUT.town.nameY}
-              anchor={town.anchor}
-              strong
-            >
-              {town.name}
-            </TownLabel>
-          ))}
-          {graph.towns.map((town) => (
-            <TownLabel key={town.id} x={town.textX} y={LAYOUT.town.timeY} anchor={town.anchor}>
-              {town.position}
-            </TownLabel>
-          ))}
-          {altitude && (
-            <>
-              {graph.nights.map((night) => (
-                <NightBand
-                  key={night.id}
-                  x={night.x}
-                  y={LAYOUT.altitude.top}
-                  width={night.width}
-                  height={LAYOUT.altitude.bottom - LAYOUT.altitude.top}
-                />
-              ))}
-              <PanelTitle x={LAYOUT.left} y={LAYOUT.altitude.titleY}>
-                {t("graphAltitude")}
-              </PanelTitle>
-              {altitude.ticks.map((tick) => (
-                <GridLine key={tick.value} x1={LAYOUT.left} x2={LAYOUT.right} y={tick.y} />
-              ))}
-              {altitude.ticks.map((tick) => (
-                <AxisLabel key={tick.value} x={LAYOUT.tickX} y={tick.y}>
-                  {tick.label}
-                </AxisLabel>
-              ))}
-              <AltitudeArea path={altitude.area} />
-              <AltitudeLine path={altitude.line} />
-              <Axis x1={LAYOUT.left} x2={LAYOUT.right} y={LAYOUT.altitude.bottom} />
-              {altitude.peak && (
-                <AltitudePeak
-                  x={altitude.peak.x}
-                  y={altitude.peak.y}
-                  labelX={altitude.peak.labelX}
-                  anchor={altitude.peak.labelAnchor}
-                >
-                  {altitude.peak.label}
-                </AltitudePeak>
-              )}
-            </>
-          )}
-        </GraphFrame>
+      <GraphPanels legend={t("graphPanels")}>
+        {options.map((option) => (
+          <GraphPanelOption
+            key={option.panel}
+            checked={option.checked}
+            onChange={() => toggle(option.panel)}
+          >
+            {option.label}
+          </GraphPanelOption>
+        ))}
+      </GraphPanels>
+      <GraphScroll ref={measure} label={t("graph")}>
+        {drawn && (
+          <GraphFrame width={frame.width} height={frame.height} label={graph.label}>
+            <SnowPattern />
+            {graph.nights.map((night) => (
+              <NightBand
+                key={night.id}
+                x={night.x}
+                y={frame.bandY}
+                width={night.width}
+                height={frame.bandHeight}
+              />
+            ))}
+            {graph.breaks.map((x) => (
+              <DayBreak key={x} x={x} y1={frame.bandY} y2={frame.town.tickFrom} />
+            ))}
+            {graph.days.map((day) => (
+              <DayLabel key={day.id} x={day.textX} y={frame.dayY}>
+                {day.label}
+              </DayLabel>
+            ))}
+            {graph.nightLabels.map((label) => (
+              <NightLabel key={label.id} x={label.textX} y={label.y} transform={label.transform}>
+                {label.name}
+              </NightLabel>
+            ))}
+            {graph.temperature && (
+              <>
+                <PanelTitle x={frame.left} y={graph.temperature.titleY}>
+                  {t("graphTemperature")}
+                </PanelTitle>
+                {graph.temperature.ticks.map((tick) => (
+                  <GridLine key={tick.value} x1={frame.left} x2={frame.right} y={tick.y} />
+                ))}
+                {graph.temperature.ticks.map((tick) => (
+                  <AxisLabel key={tick.value} x={frame.tickX} y={tick.y}>
+                    {tick.label}
+                  </AxisLabel>
+                ))}
+                <Axis x1={frame.left} x2={frame.right} y={graph.temperature.bottom} />
+                <TempLine path={graph.temperature.path} />
+                {graph.temperature.dots.map((dot) => (
+                  <TempDot key={dot.x} x={dot.x} y={dot.y} />
+                ))}
+              </>
+            )}
+            {graph.rain && (
+              <>
+                <PanelTitle x={frame.left} y={graph.rain.titleY}>
+                  {t("graphRain")}
+                </PanelTitle>
+                {graph.rain.snow && graph.rain.snowKey && (
+                  <>
+                    <SnowKey x={graph.rain.snowKey.x} y={graph.rain.snowKey.y} />
+                    <SnowKeyLabel x={graph.rain.snowKey.labelX} y={graph.rain.titleY}>
+                      {t("graphSnow")}
+                    </SnowKeyLabel>
+                  </>
+                )}
+                {graph.rain.ticks.map((tick) => (
+                  <GridLine key={tick.value} x1={frame.left} x2={frame.right} y={tick.y} />
+                ))}
+                {graph.rain.ticks.map((tick) => (
+                  <AxisLabel key={tick.value} x={frame.tickX} y={tick.y}>
+                    {tick.label}
+                  </AxisLabel>
+                ))}
+                <Axis x1={frame.left} x2={frame.right} y={graph.rain.bottom} />
+                {graph.rain.bars.map((bar) => (
+                  <RainBar
+                    key={bar.id}
+                    x={bar.x}
+                    y={bar.y}
+                    width={bar.width}
+                    height={bar.height}
+                    snow={bar.snow}
+                  />
+                ))}
+              </>
+            )}
+            {graph.altitude && (
+              <>
+                <PanelTitle x={frame.left} y={graph.altitude.titleY}>
+                  {t("graphAltitude")}
+                </PanelTitle>
+                {graph.altitude.ticks.map((tick) => (
+                  <GridLine key={tick.value} x1={frame.left} x2={frame.right} y={tick.y} />
+                ))}
+                {graph.altitude.ticks.map((tick) => (
+                  <AxisLabel key={tick.value} x={frame.tickX} y={tick.y}>
+                    {tick.label}
+                  </AxisLabel>
+                ))}
+                <AltitudeArea path={graph.altitude.area} />
+                <AltitudeLine path={graph.altitude.line} />
+                <Axis x1={frame.left} x2={frame.right} y={graph.altitude.bottom} />
+                {graph.altitude.peak && (
+                  <AltitudePeak
+                    x={graph.altitude.peak.x}
+                    y={graph.altitude.peak.y}
+                    labelX={graph.altitude.peak.labelX}
+                    anchor={graph.altitude.peak.labelAnchor}
+                  >
+                    {graph.altitude.peak.label}
+                  </AltitudePeak>
+                )}
+              </>
+            )}
+            {graph.towns.map((town) => (
+              <TownTick key={town.id} x={town.x} y1={frame.town.tickFrom} y2={frame.town.tickTo} />
+            ))}
+            {graph.towns.map((town) => (
+              <TownLabel
+                key={town.id}
+                x={town.textX}
+                y={frame.town.nameY}
+                anchor={town.anchor}
+                strong
+              >
+                {town.name}
+              </TownLabel>
+            ))}
+            {graph.towns.map((town) => (
+              <TownLabel key={town.id} x={town.textX} y={frame.town.timeY} anchor={town.anchor}>
+                {town.position}
+              </TownLabel>
+            ))}
+          </GraphFrame>
+        )}
       </GraphScroll>
       <GraphDetails>
         <GraphDetailsToggle>{t("graphTable")}</GraphDetailsToggle>

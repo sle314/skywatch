@@ -47,6 +47,12 @@ function thinned<T>(points: T[], peak: number) {
 const LABEL_GAP = 5;
 const LABEL_ROOM = 60;
 
+const withHeight = (road: RoutePoint[]) =>
+  road.filter((point): point is RoutePoint & { altitude: number } => point.altitude != null);
+
+/** Whether the road's heights are in: two at least, to draw a line between. */
+export const hasHeights = (road: RoutePoint[]) => withHeight(road).length >= 2;
+
 /**
  * The road's height along the trip, drawn under the weather on the same axis (`xOf` places a
  * point of the road on it): its line and the area under it, a scale of round metres, and its
@@ -58,9 +64,7 @@ export function altitudeView(
   panel: AltitudePanel,
   t: AltitudeText,
 ) {
-  const all = road.filter(
-    (point): point is RoutePoint & { altitude: number } => point.altitude != null,
-  );
+  const all = withHeight(road);
   if (all.length < 2) return null;
   const heights = all.map((point) => point.altitude);
   const low = Math.min(...heights);

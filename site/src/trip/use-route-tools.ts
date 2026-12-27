@@ -1,15 +1,15 @@
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useMemo, useRef, useState } from "react";
 import type { AdviceText } from "@/trip/departure/departure-advice.helpers";
 import {
   type DepartureAdviceTrip,
   useDepartureAdvice,
 } from "@/trip/departure/use-departure-advice";
-import type { RouteGraphView } from "@/trip/graph/route-graph.helpers";
+import { FULL_FRAME, type GraphDraw } from "@/trip/graph/route-graph.helpers";
 import { GRAPH_NOTES, graphPanelState } from "@/trip/route-tools.helpers";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 
-/** The row of tools over the stops: When to leave?, opening its panel, Whole route, opening the
- * chart, and Map, opening the map, each closed until asked for and kept so while this view stays. */
+/** The row of tools over the stops: When to leave?, opening its panel, Graphs, opening the
+ * graphs, and Map, opening the map, each closed until asked for and kept so while this view stays. */
 export function useRouteTools(
   {
     advice: trip,
@@ -18,7 +18,7 @@ export function useRouteTools(
     routesRef,
   }: {
     advice: DepartureAdviceTrip | null;
-    graph: RouteGraphView | null;
+    graph: GraphDraw | null;
     forecast: { loading: boolean; failed: boolean };
     routesRef: RefObject<HTMLElement | null>;
   },
@@ -28,7 +28,8 @@ export function useRouteTools(
   const [graphOpen, setGraphOpen] = useState(false);
   // Closed at first, so no tile is asked of OpenStreetMap until someone wants the map.
   const [mapOpen, setMapOpen] = useState(false);
-  const graphState = graphPanelState({ drawn: graph !== null, ...forecast });
+  const drawn = useMemo(() => graph?.(FULL_FRAME) != null, [graph]);
+  const graphState = graphPanelState({ drawn, ...forecast });
 
   // When the panel closes under the focus (Leave then, the stops reloading, a new forecast day),
   // focus goes back to When to leave?, or to the routes when the button went with them (routes
@@ -60,7 +61,7 @@ export function useRouteTools(
     graph: {
       open: graphOpen,
       toggle: () => setGraphOpen((open) => !open),
-      view: graph,
+      draw: graph,
       note: GRAPH_NOTES[graphState],
       busy: graphState === "loading",
     },
