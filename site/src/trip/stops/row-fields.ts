@@ -78,6 +78,10 @@ export function toggleField(choice: RowChoice, field: RowField): RowChoice {
     : placed([...choice.row, field], choice.details);
 }
 
+/** Whether `choice` is the usual one, which an account holding none shows anyway. */
+export const isDefaultRowChoice = (choice: RowChoice) =>
+  JSON.stringify(choice) === JSON.stringify(DEFAULT_ROW_CHOICE);
+
 /** The parts only a trip with a departure has: its weather and times. */
 const TIMED_FIELDS = new Set<RowField>([
   "condition",

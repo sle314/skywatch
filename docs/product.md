@@ -47,8 +47,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   rest waiting in its details, which then list only what the row has (no chevron with none);
   the time, place, weather icon, temperature and night and bed buttons always stay; without a
   departure the weather and time parts are dimmed, as there are none to show. The choice is
-  the browser's own, across trips. The mm or the chance is left out where the forecast gives none. Each stop's name opens its forecast in
-  a dialog, the Single city view with the hour the car gets there marked (and the next
+  kept in the browser across trips and, signed in, in the account, so it follows the visitor to
+  another device (the account's wins when the page opens, unless they tick meanwhile). The mm or
+  the chance is left out where the forecast gives none. Each stop's name opens its forecast in a
+  dialog, the Single city view with the hour the car gets there marked (and the next
   morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in
   the town's with the viewer's beside it when they differ.
   Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows

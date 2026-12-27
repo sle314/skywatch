@@ -99,6 +99,19 @@ likes the site shown, today only `rowFields` (which parts of a stop's row its li
 - Their own limits: 300 reads and 300 writes an hour per owner (`PREFERENCES_LIMITS`).
 - A typed `PreferencesAnswer`: the preferences ({} for none) or a reason, with the fingerprint.
 
+The browser's side is `trip/stops/row-fields-sync.ts`, started once by the route view:
+
+- The first time the page is signed in (at once if the header has already said so), it reads the
+  account's preferences, once per page load. The account's row choice is taken, unless the
+  visitor ticked meanwhile: a tick before the read is sent instead, one during it keeps its own
+  send. An account holding none is sent this browser's choice when it isn't the usual one.
+- Each tick (only the visitor's own, never a choice taken from the account or another tab) is sent
+  a second after the last, one call at a time, and only while signed in, with the page's
+  fingerprint.
+- A failed read or send is logged; the next tick sends again, so a tick never sent can lose to the
+  account's choice on the next visit. An answer signed out or for another account expires the
+  page, as the draft sync's do.
+
 ## The browser's draft sync
 
 The kept trip is the route view's last address query, saved per tab in `sessionStorage` and per

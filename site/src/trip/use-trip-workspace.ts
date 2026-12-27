@@ -1,4 +1,4 @@
-import { startTransition, use, useMemo, useRef } from "react";
+import { startTransition, use, useEffect, useMemo, useRef } from "react";
 import { browser } from "react-dom";
 import { useTownOpener } from "@/forecast/use-town-dialog";
 import { ferrySpans } from "@/routing/geometry";
@@ -25,6 +25,7 @@ import { routeListDraft } from "@/trip/save-list/route-list.helpers";
 import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { rowFieldOptions } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
+import { rowFieldsSync } from "@/trip/stops/row-fields-sync";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
 import { filledZones, stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
@@ -110,8 +111,9 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const canAddNight = nights.length < DRIVE_HOURS.days;
   // The weather to point out along the way, this browser's own choice across trips.
   const ticked = useStore(highlightsStore);
-  // Which parts of a stop's row its line shows, this browser's own choice across trips.
+  // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
+  useEffect(() => rowFieldsSync.start(), []);
   const rowFields = useMemo(
     () => ({
       options: rowFieldOptions(rowChoice, timed, t),
