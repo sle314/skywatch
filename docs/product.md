@@ -41,8 +41,13 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   shows only the time, the place, its km into the day, its night and bed buttons, the condition
   with its icon, the temperature, the rain in mm where it rains and an icon where weather watched
   for is met; its chevron opens the rest in place (km into the trip, height, chance of rain, wind, the weather watched for in
-  words), each row on its own. The mm or the chance is left out where the forecast gives
-  none. Each stop's name opens its forecast in
+  words), each row on its own. That split is the default: Row fields, by the list and in the
+  settings, ticks which of those parts (country, km today and from the start, height, the
+  condition, rain, chance, wind, the start's time, the watched-weather icon) the row shows, the
+  rest waiting in its details, which then list only what the row has (no chevron with none);
+  the time, place, weather icon, temperature and night and bed buttons always stay; without a
+  departure the weather and time parts are dimmed, as there are none to show. The choice is
+  the browser's own, across trips. The mm or the chance is left out where the forecast gives none. Each stop's name opens its forecast in
   a dialog, the Single city view with the hour the car gets there marked (and the next
   morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in
   the town's with the viewer's beside it when they differ.

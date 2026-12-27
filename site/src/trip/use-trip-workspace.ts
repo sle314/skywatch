@@ -23,7 +23,8 @@ import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import { useTripPlaces } from "@/trip/places/use-trip-places";
 import { routeListDraft } from "@/trip/save-list/route-list.helpers";
 import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
-import { DEFAULT_ROW_CHOICE } from "@/trip/stops/row-fields";
+import { rowFieldOptions } from "@/trip/stops/row-fields";
+import { rowFieldsStore } from "@/trip/stops/row-fields-store";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
 import { filledZones, stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
@@ -109,6 +110,16 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const canAddNight = nights.length < DRIVE_HOURS.days;
   // The weather to point out along the way, this browser's own choice across trips.
   const ticked = useStore(highlightsStore);
+  // Which parts of a stop's row its line shows, this browser's own choice across trips.
+  const rowChoice = useStore(rowFieldsStore);
+  const rowFields = useMemo(
+    () => ({
+      options: rowFieldOptions(rowChoice, timed, t),
+      untimed: !timed,
+      toggle: rowFieldsStore.toggle,
+    }),
+    [rowChoice, timed, t],
+  );
   const { rows, days } = useMemo(
     () =>
       stopDaysView(
@@ -123,7 +134,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
           leaveAt,
           road: road ?? [],
           ticked,
-          rowChoice: DEFAULT_ROW_CHOICE,
+          rowChoice,
           timeZone,
         },
         t,
@@ -139,6 +150,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       leaveAt,
       road,
       ticked,
+      rowChoice,
       timeZone,
       t,
     ],
@@ -292,6 +304,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       // Picking places never searches by itself (each search costs), so say Find is waited for.
       unsearched: routesFound && ready && changed,
       canStartOver: holdsTrip(settings) || holdsTrip(draft) || waiting !== null,
+      rowFields,
       startOver: () => {
         forget();
         places.clear();
@@ -414,6 +427,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       days: listedDays,
       oneDay: days.length <= 1,
       timed,
+      rowFields,
       // Only a timed trip's rows show weather to colour.
       highlights:
         timed && stops && canHighlight(forecast.status, rows)

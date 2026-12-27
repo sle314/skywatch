@@ -450,6 +450,21 @@
     "removeNight": "Remove the night at {place}",
     "removeNightText": "Remove night",
     "longDay": "Long day: {duration} driving",
+    "rowFieldsLegend": "Show on each row",
+    "rowFieldsButton": "Row fields",
+    "rowFieldsUntimed": "Weather and times show once a departure time is set.",
+    "rowFieldLabels": {
+      "country": "Country",
+      "dayKm": "Km today",
+      "condition": "Weather in words",
+      "rain": "Rain amount",
+      "zoneTime": "Start's time in another zone",
+      "watched": "Watched weather icon",
+      "tripKm": "Km from start",
+      "altitude": "Altitude",
+      "chance": "Chance of rain",
+      "wind": "Wind"
+    },
     "highlightLegend": "Highlight",
     "highlightLead": "Watch for: ",
     "highlight": {

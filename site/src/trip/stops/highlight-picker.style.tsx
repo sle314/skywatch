@@ -7,7 +7,7 @@ import type { Highlight } from "@/weather/highlights";
  * 6rem wide, so where that won't fit beside the legend, as at a large font, they go under it. */
 export function HighlightGroup({ legend, children }: { legend: string; children: ReactNode }) {
   return (
-    <fieldset className="min-w-0 px-1">
+    <fieldset className="min-w-0">
       <legend className="float-left mr-3 py-0.5 text-xs font-medium text-muted-foreground">
         {legend}
       </legend>

@@ -120,6 +120,29 @@ test("ends each day near its driving hours", async ({ page }) => {
   await expect(second.getByText(/^Arrives /)).toBeVisible();
 });
 
+test("moves a part of each stop's row into its details, kept for the next visit", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  const country = stops(page).first().getByText("Croatia", { exact: true });
+  await expect(country).toBeVisible();
+  await stopsRegion(page).getByRole("button", { name: trip.rowFieldsButton }).click();
+  await page.getByRole("checkbox", { name: trip.rowFieldLabels.country }).click();
+  await page.keyboard.press("Escape");
+  await expect(country).toBeHidden();
+  await stops(page).first().getByRole("button", { name: "Details for Zagreb" }).click();
+  await expect(stops(page).first().getByText("Croatia", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(stops(page).first().getByText("From start", { exact: true })).toBeAttached();
+  await expect(stops(page).first().getByText("Croatia", { exact: true })).toBeHidden();
+  const settings = await openSettings(page);
+  await expect(
+    settings.getByRole("checkbox", { name: trip.rowFieldLabels.country }),
+  ).not.toBeChecked();
+});
+
 test("shows each stop's height and each day's highest point", async ({ page }) => {
   const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);

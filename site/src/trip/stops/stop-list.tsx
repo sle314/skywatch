@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import type { RefCallback, RefObject } from "react";
+import type { ComponentProps, RefCallback, RefObject } from "react";
 import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
 import { Button } from "@/shared/ui/button";
@@ -12,6 +12,7 @@ import type { DayLeaveChange } from "@/trip/days/use-day-leave";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
 import { HighlightPicker } from "@/trip/stops/highlight-picker";
 import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import { RowFieldsMenu } from "@/trip/stops/row-fields-menu";
 import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   DayFact,
@@ -42,6 +43,7 @@ import {
   StopsSection,
   StopsSummary,
   StopsTitle,
+  StopsTools,
   TownsCredit,
   TownsSourceLink,
 } from "@/trip/stops/stop-list.style";
@@ -76,6 +78,7 @@ export function StopList({
   days,
   oneDay,
   timed,
+  rowFields,
   highlights,
   drive,
   changeDrive,
@@ -108,6 +111,8 @@ export function StopList({
   days: ListedDay[];
   oneDay: boolean;
   timed: boolean;
+  /** Which parts of a row its line shows, chosen by the button by the list. */
+  rowFields: ComponentProps<typeof RowFieldsMenu>;
   /** The Highlight checkboxes, null when the rows show no weather to colour. */
   highlights: {
     options: ReturnType<typeof highlightOptions>;
@@ -152,7 +157,10 @@ export function StopList({
         <StopsTitle>{t("stops")}</StopsTitle>
         <StopsSummary>{summary}</StopsSummary>
       </StopsHeading>
-      {highlights && <HighlightPicker options={highlights.options} toggle={highlights.toggle} />}
+      <StopsTools>
+        <RowFieldsMenu {...rowFields} />
+        {highlights && <HighlightPicker options={highlights.options} toggle={highlights.toggle} />}
+      </StopsTools>
       {loading && <ListSpinner label={t("findingTowns")} />}
       {failed && (
         <ListError message={t("townsFailed")}>

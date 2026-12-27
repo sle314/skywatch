@@ -1,5 +1,6 @@
 import type { Translate } from "@/i18n";
 import type { RoutingError, TownsSource } from "@/routing/types";
+import type { RowField } from "@/trip/stops/row-fields";
 import type { ConditionText } from "@/weather/describe";
 import type { Highlight } from "@/weather/highlights";
 
@@ -26,6 +27,7 @@ export type TripText = ConditionText &
     | "trip.kmMark"
     | "town.forecastFor"
     | "trip.kmFromStart"
+    | `trip.rowFieldLabels.${RowField}`
     | "trip.detailsCountry"
     | "trip.detailsToday"
     | "trip.detailsFromStart"
