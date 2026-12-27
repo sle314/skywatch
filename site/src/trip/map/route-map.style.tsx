@@ -4,26 +4,16 @@ import { cn } from "@/shared/utils";
 import type { LegendMark } from "@/trip/map/route-map.helpers";
 
 export function MapRegion({
-  ref,
-  id,
   label,
   describedBy,
   children,
 }: {
-  ref: Ref<HTMLElement>;
-  id: string;
   label: string;
   describedBy: string;
   children: ReactNode;
 }) {
   return (
-    <section
-      ref={ref}
-      id={id}
-      aria-label={label}
-      aria-describedby={describedBy}
-      className="flex flex-col gap-2"
-    >
+    <section aria-label={label} aria-describedby={describedBy} className="flex flex-col gap-2">
       {children}
     </section>
   );

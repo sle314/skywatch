@@ -1,6 +1,5 @@
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import type { Ref } from "react";
 import { errorMessage } from "@/shared/error-message";
 import type { RouteMapView } from "@/trip/map/route-map.helpers";
 import {
@@ -40,21 +39,13 @@ const RouteMapCanvas = dynamic<RouteMapCanvasProps>(
   { ssr: false },
 );
 
-/** The route on a map, beside the stop list, which stays the full account of the same places;
+/** The route on a map, the Days tab staying the full account of the same places;
  * its legend names only the marks it shows. */
-export function RouteMap({
-  ref,
-  id,
-  map,
-}: {
-  ref: Ref<HTMLElement>;
-  id: string;
-  map: RouteMapView;
-}) {
+export function RouteMap({ map }: { map: RouteMapView }) {
   const t = useTranslations();
   const { endRef, skipMap, load, setLoad } = useRouteMap();
   return (
-    <MapRegion ref={ref} id={id} label={t("trip.mapRegion")} describedBy={ASIDE_ID}>
+    <MapRegion label={t("trip.mapRegion")} describedBy={ASIDE_ID}>
       <SkipLink href={END_HREF} onClick={skipMap}>
         {t("trip.mapSkip")}
       </SkipLink>

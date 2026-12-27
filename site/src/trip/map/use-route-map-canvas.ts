@@ -25,7 +25,10 @@ const FIT_PADDING: L.PointExpression = [24, 24];
 const FOCUS_PADDING: L.PointExpression = [40, 40];
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-type Bounds = ReturnType<typeof routeBounds>;
+/** The view the map last had, for the search it showed. Outside the component, as the map is
+ * made again both when the route view shows again and when its tab opens again, and either way
+ * comes back as it was unless a new search came meanwhile. */
+let keptView: { found: RouteMapView["found"]; center: L.LatLng; zoom: number } | null = null;
 
 export type MapCanvasText = Translate<"trip.mapZoomIn" | "trip.mapZoomOut"> & {
   markup: (
@@ -51,10 +54,7 @@ export function useRouteMapCanvas(
   const zoomOutTitle = t("trip.mapZoomOut");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  // Leaving the route view for another only hides it, re-making the map on coming back: the
-  // view it had then is put back, unless the routes changed meanwhile.
-  const framed = useRef<Bounds>(null);
-  const keptView = useRef<{ bounds: Bounds; center: L.LatLng; zoom: number } | null>(null);
+  const framed = useRef<RouteMapView["found"] | null>(null);
   // The pin whose forecast it opened, which gets the focus back once the forecast closes.
   const openedFrom = useRef<string | null>(null);
   const [health, setHealth] = useState<TileHealth>("fine");
@@ -155,7 +155,9 @@ export function useRouteMapCanvas(
       container.removeEventListener("focusin", focusIn);
       container.removeEventListener("focusout", focusOut);
       document.removeEventListener("keydown", keyOutside, { capture: true });
-      keptView.current = { bounds: framed.current, center: map.getCenter(), zoom: map.getZoom() };
+      if (framed.current) {
+        keptView = { found: framed.current, center: map.getCenter(), zoom: map.getZoom() };
+      }
       map.remove();
       mapRef.current = null;
     };
@@ -164,12 +166,11 @@ export function useRouteMapCanvas(
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const kept = keptView.current;
-    if (kept && kept.bounds === bounds) map.setView(kept.center, kept.zoom, { animate: false });
+    if (keptView?.found === found) map.setView(keptView.center, keptView.zoom, { animate: false });
     else if (bounds) map.fitBounds(bounds, { padding: FIT_PADDING, animate: false });
-    framed.current = bounds;
+    framed.current = found;
     setZoom(map.getZoom());
-  }, [bounds]);
+  }, [found, bounds]);
 
   useEffect(() => {
     const map = mapRef.current;

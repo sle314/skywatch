@@ -6,6 +6,7 @@ import {
   daySections,
   nightLine,
   openSettings,
+  routeStatus,
   saveDialog,
   saveRoute,
   sharedTrip,
@@ -153,7 +154,7 @@ test("shows each stop's height, its heights asked once", async ({ page }) => {
   await details.click();
   await expect(details).toHaveAttribute("aria-expanded", "true");
   await expect(distance).toBeVisible();
-  await expect(stopsRegion(page).getByText(trip.loadingHeights)).toHaveCount(0);
+  await expect(routeStatus(page).getByText(trip.loadingHeights)).toHaveCount(0);
   // The route's 91 points fit one request, asked once whatever the hours.
   expect(calls.elevations).toBe(1);
   await daySections(page)
@@ -175,7 +176,7 @@ test("says when the road's heights can't be loaded, and tries again", async ({ p
     failing ? route.fulfill({ status: 500, body: "{}" }) : route.fallback(),
   );
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
-  const failed = stopsRegion(page).getByText(trip.heightsFailed);
+  const failed = routeStatus(page).getByText(trip.heightsFailed);
   await expect(failed).toBeVisible();
   // The stops are still listed, without heights.
   await expect(stops(page).first()).toBeVisible();
@@ -307,7 +308,7 @@ test("asks nothing again for hours per day seen before, nor the advice for the t
   const openMeteo = await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&drive=8`);
-  const loading = stopsRegion(page).getByText(trip.loadingForecast);
+  const loading = routeStatus(page).getByText(trip.loadingForecast);
   await expect(stops(page).first()).toContainText("Clear");
   const settings = await openSettings(page);
   const day1 = settings.getByRole("textbox", { name: "Hours driven on day 1" });

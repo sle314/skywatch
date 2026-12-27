@@ -80,7 +80,7 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   link; `/api/routes` and `/api/towns` keep their per-IP hourly limits. Tests fake `fetch`; e2e
   answers `/api/*` with `page.route` (`e2e/routes-api.ts`).
 - OpenStreetMap tiles (detail in `docs/map.md`): only from `site/src/map/osm-tiles.ts`'s one
-  URL, and the map mounts only once Map is pressed; Leaflet only through `next/dynamic` with
+  URL, and the map mounts only while the Map tab is open; Leaflet only through `next/dynamic` with
   `ssr: false` (`trip/leaflet-imports.test.ts` checks). Keep the attribution visible and the
   Referrer-Policy sending the origin; never prefetch tiles, raise `keepBuffer` or cache them
   offline. e2e answers the tile host with `e2e/fixtures/tile.png`.

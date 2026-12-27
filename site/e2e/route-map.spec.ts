@@ -2,14 +2,14 @@ import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
-import { sharedTrip, stops, trip } from "./route.helpers";
+import { sharedTrip, stops, trip, viewTab } from "./route.helpers";
 import { fakeRouteApi, TILE_HOST } from "./routes-api";
 import { entryGone } from "./town-dialog";
 
 /** The routes fixture's count of routes between Zagreb and Lisbon. */
 const ROUTES_FOUND = 2;
 
-const mapButton = (page: Page) => page.getByRole("button", { name: trip.mapButton, exact: true });
+const mapTab = (page: Page) => viewTab(page, trip.tabMap);
 const mapRegion = (page: Page) => page.getByRole("region", { name: trip.mapRegion });
 const mapCanvas = (page: Page) => page.getByRole("group", { name: trip.mapKeys });
 
@@ -22,10 +22,19 @@ function watchTiles(page: Page) {
   return urls;
 }
 
+/** The stops the Days tab lists, the Map tab opened again after. */
+async function listedStops(page: Page) {
+  await viewTab(page, trip.tabDays).click();
+  await expect(stops(page).first()).toBeVisible();
+  const count = await stops(page).count();
+  await mapTab(page).click();
+  return count;
+}
+
 /** Opens the map on the shared trip, once its routes are found. */
 async function openMap(page: Page, query = "") {
   await page.goto(`${sharedTrip}${query}`);
-  await mapButton(page).click();
+  await mapTab(page).click();
   await expect(mapCanvas(page)).toBeVisible();
 }
 
@@ -90,11 +99,9 @@ const shownPins = (page: Page) => mapCanvas(page).getByRole("button", { name: /^
 /** A stop's pin, shown or not, by its place; found by CSS, as a modal dialog hides the map's
  * region from role queries. */
 const pinOf = (page: Page, place: string) =>
-  page
-    .locator("#route-map")
-    .locator(
-      `[data-pin][aria-label^="Forecast for ${place},"], [data-pin][aria-label="Forecast for ${place}"]`,
-    );
+  page.locator(
+    `[data-pin][aria-label^="Forecast for ${place},"], [data-pin][aria-label="Forecast for ${place}"]`,
+  );
 /** The Leaflet marker holding a pin, which keeps its box while the pin is hidden. */
 const markerOf = (pin: Locator) => pin.locator("xpath=..");
 const townDialog = (page: Page, name: string) => page.getByRole("dialog", { name });
@@ -155,12 +162,12 @@ test.describe("the route's map", () => {
     await fakeRouteApi(page);
     const tiles = watchTiles(page);
     await page.goto(sharedTrip);
-    await expect(mapButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(mapTab(page)).toHaveAttribute("aria-selected", "false");
     await expect(page.getByRole("list", { name: trip.routes, exact: true })).toBeVisible();
     expect(tiles).toEqual([]);
 
-    await mapButton(page).click();
-    await expect(mapButton(page)).toHaveAttribute("aria-expanded", "true");
+    await mapTab(page).click();
+    await expect(mapTab(page)).toHaveAttribute("aria-selected", "true");
     await expect(mapRegion(page)).toBeVisible();
     await expect.poll(() => tiles.length).toBeGreaterThan(0);
     for (const url of tiles) expect(url).toMatch(/^https:\/\/tile\.openstreetmap\.org\//);
@@ -183,7 +190,7 @@ test.describe("the route's map", () => {
     // The tiles' note, empty, yet ready to be announced.
     await expect(mapRegion(page).getByRole("status")).toHaveText("");
 
-    await mapButton(page).click();
+    await viewTab(page, trip.tabDays).click();
     await expect(mapRegion(page)).toHaveCount(0);
   });
 
@@ -216,26 +223,36 @@ test.describe("the route's map", () => {
     await page.keyboard.press("NumpadAdd");
     const zoomed = await lineInMap(page);
     expect(zoomed.width / fitted.width).toBeCloseTo(2, 1);
+    const sameView = async () => {
+      await expect(mapCanvas(page)).toBeVisible();
+      // Where it was, to the pixel: refitted, it would be half as wide.
+      await expect
+        .poll(async () => {
+          const back = await lineInMap(page);
+          return Math.max(
+            ...(["x", "y", "width"] as const).map((key) => Math.abs(back[key] - zoomed[key])),
+          );
+        })
+        .toBeLessThan(1);
+    };
+    // Days and back to Map: the map made again, as it was.
+    await viewTab(page, trip.tabDays).click();
+    await expect(mapCanvas(page)).toHaveCount(0);
+    await mapTab(page).click();
+    await sameView();
+    // Another page and back through the Route link: the Map tab open again, as it was.
     await page.getByRole("link", { name: messages.views.compare }).click();
     await expect(mapCanvas(page)).toBeHidden();
     await page.getByRole("link", { name: messages.views.route }).click();
-    await expect(mapCanvas(page)).toBeVisible();
-    // Where it was, to the pixel: refitted, it would be half as wide.
-    await expect
-      .poll(async () => {
-        const back = await lineInMap(page);
-        return Math.max(
-          ...(["x", "y", "width"] as const).map((key) => Math.abs(back[key] - zoomed[key])),
-        );
-      })
-      .toBeLessThan(1);
+    await expect(mapTab(page)).toHaveAttribute("aria-selected", "true");
+    await sameView();
   });
 
   test("takes the pins away while another route's stops load", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await openMap(page);
-    await expect(allPins(page)).toHaveCount(await stops(page).count());
+    await expect(allPins(page)).toHaveCount(await listedStops(page));
     let listTowns = () => {};
     const listed = new Promise<void>((resolve) => {
       listTowns = resolve;
@@ -252,15 +269,17 @@ test.describe("the route's map", () => {
     await expect(allPins(page)).toHaveCount(0);
     await expect(mapRegion(page).locator(".leaflet-marker-icon")).toHaveCount(0);
     listTowns();
-    await expect(stops(page).first()).toBeVisible();
-    await expect(allPins(page)).toHaveCount(await stops(page).count());
+    // The map left open puts its pins back, as many as the stops listed.
+    await expect(allPins(page).first()).toBeAttached();
+    const pins = await allPins(page).count();
+    expect(pins).toBe(await listedStops(page));
   });
 
   test("says the map couldn't load where it said it was loading", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await page.goto(sharedTrip);
-    await expect(mapButton(page)).toBeVisible();
+    await expect(mapTab(page)).toBeVisible();
     let fail = () => {};
     const failing = new Promise<void>((resolve) => {
       fail = resolve;
@@ -274,7 +293,7 @@ test.describe("the route's map", () => {
     page.on("console", (message) => {
       if (message.type() === "warning") warnings.push(message.text());
     });
-    await mapButton(page).click();
+    await mapTab(page).click();
     const status = mapRegion(page).getByRole("status");
     await expect(status).toHaveText(trip.mapLoading);
     const loading = await status.elementHandle();
@@ -285,7 +304,7 @@ test.describe("the route's map", () => {
     expect(warnings.some((text) => text.startsWith("route_map_load_failed"))).toBe(true);
   });
 
-  test("puts focus on Map or the routes when the map goes with the routes", async ({ page }) => {
+  test("puts focus on the routes when the map goes with them", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await openMap(page);
@@ -300,7 +319,7 @@ test.describe("the route's map", () => {
       ),
     );
     await expect(mapRegion(page)).toHaveCount(0);
-    await expect(mapButton(page)).toHaveCount(0);
+    await expect(page.getByRole("tablist")).toHaveCount(0);
     await expect(page.getByRole("region", { name: trip.routes })).toBeFocused();
   });
 
@@ -373,7 +392,7 @@ test.describe("the route's map", () => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await openMap(page);
-    await expect(allPins(page)).toHaveCount(await stops(page).count());
+    await expect(allPins(page)).toHaveCount(await listedStops(page));
     // Zoomed out, only the ends show; the towns would pile up.
     await expect(shownPins(page)).toHaveCount(2);
     await expect(shownPins(page).first()).toHaveAccessibleName(/^Forecast for Zagreb, /);
@@ -505,6 +524,8 @@ test.describe("the route's map", () => {
 
     const rain = page.getByRole("checkbox", { name: trip.highlight.rain, exact: true });
     await rain.check();
+    // Counted on the Days tab, then back to the map.
+    await viewTab(page, trip.tabDays).click();
     const highlightedRows = page
       .getByRole("region", { name: trip.stops })
       .locator("[data-highlighted]");
@@ -518,6 +539,7 @@ test.describe("the route's map", () => {
           ),
         ).size,
     );
+    await mapTab(page).click();
     await expect(watched).toHaveCount(towns);
     // Zoomed out, some of them show, standing apart rather than in a pile.
     const shownWatched = await watched.evaluateAll((pins) =>
@@ -584,8 +606,9 @@ test.describe("the route's map on a touch screen", () => {
     const before = await scrollTop();
     const lineBefore = await lineInMap(page);
     const start = await barePoint(page, centre(await mapCanvas(page).boundingBox()));
-    await swipe(page, start, { x: 0, y: -120 });
-    await expect.poll(scrollTop).toBeGreaterThan(before);
+    // Downwards, as the map's tab ends the page, which can't scroll further down.
+    await swipe(page, start, { x: 0, y: 120 });
+    await expect.poll(scrollTop).toBeLessThan(before);
     await settled(scrollTop);
     expect(await lineInMap(page)).toEqual(lineBefore);
     await expect(mapCanvas(page)).not.toBeFocused();

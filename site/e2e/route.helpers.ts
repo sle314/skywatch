@@ -30,6 +30,12 @@ export const routeCards = (page: Page) =>
 
 export const stopsRegion = (page: Page) => page.getByRole("region", { name: trip.stops });
 
+/** A tab of the route view: Days, Graphs or Map. */
+export const viewTab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+
+/** The line under the tabs telling what still loads or failed. */
+export const routeStatus = (page: Page) => page.getByRole("status", { name: trip.routeStatus });
+
 /** Every row of every day, a night's stop counted again as the next day's first (not the
  * links to places to stay under a night). */
 export const stops = (page: Page) =>

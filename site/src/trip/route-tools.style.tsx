@@ -1,11 +1,4 @@
-import {
-  CalendarClock,
-  ChartSpline,
-  ChevronDown,
-  LoaderCircle,
-  type LucideIcon,
-  MapIcon,
-} from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -67,69 +60,5 @@ export function AdviseButton({
       <CalendarClock aria-hidden="true" />
       {children}
     </Button>
-  );
-}
-
-export function GraphToggle(props: PanelToggleProps) {
-  return <PanelToggle icon={ChartSpline} {...props} />;
-}
-
-export function MapToggle(props: PanelToggleProps) {
-  return <PanelToggle icon={MapIcon} {...props} />;
-}
-
-interface PanelToggleProps {
-  ref?: Ref<HTMLButtonElement>;
-  expanded: boolean;
-  controls: string;
-  onClick: () => void;
-  children: string;
-}
-
-/** A button opening a panel under the row, its chevron turning as it opens. */
-function PanelToggle({
-  icon: Icon,
-  ref,
-  expanded,
-  controls,
-  onClick,
-  children,
-}: PanelToggleProps & { icon: LucideIcon }) {
-  return (
-    <Button
-      ref={ref}
-      variant="outline"
-      size="sm"
-      aria-expanded={expanded}
-      aria-controls={controls}
-      onClick={onClick}
-    >
-      <Icon aria-hidden="true" />
-      {children}
-      <ChevronDown
-        aria-hidden="true"
-        className={cn("transition-transform", expanded && "rotate-180")}
-      />
-    </Button>
-  );
-}
-
-export function GraphPanel({ id, children }: { id: string; children: ReactNode }) {
-  return <div id={id}>{children}</div>;
-}
-
-/** Mounted with the panel, so each later note is announced; empty, it takes no room. */
-export function GraphNote({ busy, children }: { busy: boolean; children: string | null }) {
-  return (
-    <p
-      role="status"
-      className={cn(
-        children &&
-          "flex items-center gap-2 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10",
-      )}
-    >
-      {busy && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
-      {children}
-    </p>
   );
 }

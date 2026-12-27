@@ -58,8 +58,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   out, its scale's warmest and coldest figures on its left, the rain's top on its right and the
   day's first and last hour under its ends, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
-  "Highlight" under the routes, over the graphs and the map it marks (while some of the trip has a
-  forecast, and while the towns load), ticks the weather to watch for: rain (drizzle, rain, showers and
+  "Highlight" under the routes, over the Days, Graphs and Map tabs it marks (while some of the trip has a
+  forecast, and while a route's towns first load; while they reload it stays as it was, so the
+  tabs under it hold still), ticks the weather to watch for: rain (drizzle, rain, showers and
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
   wind (gusts or the wind itself over 50 km/h), fog and heat
   (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
@@ -123,9 +124,16 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   one that finds the account out of reach, or the list no longer between the same ends or
   keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Graphs** (in the route view, behind Graphs in the row beside the routes, closed until
-  opened; it says when the forecast is still loading or holds none of the trip's days): above the
-  stops and as wide as the page, the panels ticked under Show (Temperature and Rain at first;
+- **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs and
+  Map, under the Highlight checkboxes, which stay put whichever tab is open. The open tab is in
+  the address (`&view=graphs` or `map`), so a link, a reload and Back keep it, each choice a step
+  Back goes through (Back to an earlier tab also goes back to the trip as it was then: a route
+  picked or a setting changed since is undone); a change to the trip keeps it, coming back through the Route link reopens
+  it, and New trip forgets it. Between the tab list and the tab, one place says what still
+  loads or failed (the towns, the forecast, the road's heights), each failure with its Try
+  again where trying again can help.
+- **Graphs** (the Graphs tab; it says when the forecast holds none of the trip's days): as wide
+  as the page, the panels ticked under Show (Temperature and Rain at first;
   none ticked, only the caption and the table), one under another: the temperature at each stop as a
   line, the rain as bars (snow hatched), on one time axis
   where each night is a narrow band named for its town and, driving without stops, midnight
@@ -143,11 +151,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   bringing weather ticked under Highlight gets a tinted band down the panels headed by each kind's
   icon, as on the days' strips: a night's stop judged on arrival, then on leaving at the night
   band's far side, a run never crossing a night.
-- **Map** (in the route view, behind Map in the row beside the routes, closed until opened, so
-  no map is loaded before): the route on OpenStreetMap's map, every route found drawn, the
-  chosen one solid on top and the others faint and dashed, framed to fit on opening and on a
-  new search (choosing another route, panning, or going to another page and back keeps the
-  view). Each stop is a pin showing
+- **Map** (the Map tab, so no map is loaded before it is opened, and the map going when another
+  tab opens, its view kept for the same routes): the route on OpenStreetMap's map, every route found drawn, the
+  chosen one solid on top and the others faint and dashed, framed to fit on first opening and on a
+  new search (choosing another route, panning, another tab or another page and back keeps the
+  view, as does going back to the last search the map showed). Each stop is a pin showing
   its weather on arrival with its row's icon (past the forecast a hollow dashed disc; without a
   departure or before the forecast is in, a plain dot), the start, places passed and destination
   bigger with a ring, nights with a moon, and a stop meeting weather ticked under Highlight (on
@@ -166,7 +174,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the dark theme the map is darkened, the line keeping its colours. When the map's images can't
   load (none of the latest loading), it says so and still draws the route; when the map itself
   can't load, it says to reload; when the forecast can't load, a note under it says so and
-  points to Try again in the stop list.
+  points to Try again above the map.
 - **When to leave** (in the route view, in the row beside the routes, working once the stops are
   listed; pressed again, it closes the advice): "When to leave?" asks for the
   whole 16-day forecast at every stop, once, and compares departures every 2 hours from 06:00
@@ -207,8 +215,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   it leaves and when it arrives, then its km and driving time. Each stop's row tells the road's
   height there (from the road's heights, asked of Open-Meteo's free Elevation API every 3 km along
   the chosen route, further apart past about 900 km, at most 300 points, 3 requests, once per
-  route and only for the route shown; while they load the list says so, and if they can't be
-  loaded it says that with a Retry, the stops listed without heights), and the day ends with
+  route and only for the route shown; while they load the status under the tabs says so, and if
+  they can't be loaded it says that with a Retry, the stops listed without heights), and the day ends with
   "Night in Lyon" with the next morning's departure at its foot; under it, "Stay:" and links to look for a bed there on Booking.com, Google Maps and
   Airbnb (opening in a new tab, Booking.com and Airbnb with that night's dates: in on the
   arrival's day, or the day before for an arrival before 06:00, out on the leaving day; at a km

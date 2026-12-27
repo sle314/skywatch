@@ -2,7 +2,6 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
 import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
-import { Button } from "@/shared/ui/button";
 import { DayHours } from "@/trip/days/day-hours";
 import { DayLeave } from "@/trip/days/day-leave";
 import { DayStrip } from "@/trip/days/day-strip";
@@ -23,8 +22,6 @@ import {
   DaySection,
   DayTitle,
   DayWarning,
-  ListError,
-  ListSpinner,
   NightNote,
   NightNotes,
   NightNoteText,
@@ -66,11 +63,6 @@ type ListedDay = Omit<TripDay, "removeNight" | "rows"> & {
 /** The places along the chosen route, a section per day of driving, each with its arrival time
  * and the weather then, or the places alone for a trip without a departure. */
 export function StopList({
-  shown,
-  loading,
-  failed,
-  retryable,
-  retry,
   summary,
   days,
   oneDay,
@@ -90,19 +82,8 @@ export function StopList({
   addNight,
   sleepElsewhere,
   credit,
-  forecastLoading,
-  forecastFailed,
-  retryForecast,
-  heightsLoading,
-  heightsFailed,
-  retryHeights,
   openTown,
 }: {
-  shown: boolean;
-  loading: boolean;
-  failed: boolean;
-  retryable: boolean;
-  retry: () => void;
   summary: string;
   days: ListedDay[];
   oneDay: boolean;
@@ -130,18 +111,10 @@ export function StopList({
   /** Spends a stop's night in a town off the route instead; null without a route. */
   sleepElsewhere: SleepElsewhereActions | null;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
-  forecastLoading: boolean;
-  forecastFailed: boolean;
-  retryForecast: () => void;
-  /** The route's heights, for each stop's altitude. */
-  heightsLoading: boolean;
-  heightsFailed: boolean;
-  retryHeights: () => void;
   /** Opens the forecast of the stop at an index, focus going back to `opener` on close. */
   openTown: (index: number, opener: HTMLElement) => void;
 }) {
   const t = useTranslations("trip");
-  if (!shown) return null;
   return (
     <StopsSection label={t("stops")}>
       <StopsHeading>
@@ -151,32 +124,6 @@ export function StopList({
       <StopsTools>
         <RowFieldsMenu {...rowFields} />
       </StopsTools>
-      {loading && <ListSpinner label={t("findingTowns")} />}
-      {failed && (
-        <ListError message={t("townsFailed")}>
-          {retryable && (
-            <Button size="sm" variant="outline" onClick={retry}>
-              {t("retry")}
-            </Button>
-          )}
-        </ListError>
-      )}
-      {forecastLoading && <ListSpinner label={t("loadingForecast")} />}
-      {forecastFailed && (
-        <ListError message={t("forecastFailed")}>
-          <Button size="sm" variant="outline" onClick={retryForecast}>
-            {t("retry")}
-          </Button>
-        </ListError>
-      )}
-      {heightsLoading && <ListSpinner label={t("loadingHeights")} />}
-      {heightsFailed && (
-        <ListError message={t("heightsFailed")}>
-          <Button size="sm" variant="outline" onClick={retryHeights}>
-            {t("retry")}
-          </Button>
-        </ListError>
-      )}
       {setAside[0] && (
         <NightNotes>
           {setAside.map((note) => (

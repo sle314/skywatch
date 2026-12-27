@@ -1,4 +1,4 @@
-import { startTransition, use, useEffect, useMemo, useRef } from "react";
+import { startTransition, use, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useTownOpener } from "@/forecast/use-town-dialog";
 import { ferrySpans } from "@/routing/geometry";
@@ -16,6 +16,7 @@ import {
 } from "@/trip/departure/departure-field.helpers";
 import { useDepartureField } from "@/trip/departure/use-departure-field";
 import {
+  FULL_FRAME,
   type GraphFrame,
   type GraphText,
   routeGraph,
@@ -27,6 +28,7 @@ import { useTripNights } from "@/trip/nights/use-trip-nights";
 import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import { useTripPlaces } from "@/trip/places/use-trip-places";
 import { preferencesSync } from "@/trip/preferences-sync";
+import { type StatusText, statusNotes } from "@/trip/route-status.helpers";
 import { routeListDraft } from "@/trip/save-list/route-list.helpers";
 import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { rowFieldOptions } from "@/trip/stops/row-fields";
@@ -53,7 +55,7 @@ import { useSettingsFold } from "@/trip/use-settings-fold";
 import { useTripAddress } from "@/trip/use-trip-address";
 import { highlightsStore } from "@/weather/highlights-store";
 
-export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapText) {
+export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapText & StatusText) {
   // The departure defaults to the next hour where the viewer is, so only the browser can render.
   use(browser("The departure time defaults to the next hour in the viewer's time zone."));
   // Moves on each hour, so the default departure on a page left open isn't in the past.
@@ -139,6 +141,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
         : null,
     [stops, weather, times, timeline, t, stopZones, timeZone, road, thisHour, ticked],
   );
+  const graphDrawn = useMemo(() => drawGraph?.(FULL_FRAME) != null, [drawGraph]);
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
   useEffect(() => preferencesSync.start(), []);
@@ -184,6 +187,15 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     ],
   );
   const routesRef = useRef<HTMLElement>(null);
+  // Only a timed trip's rows show weather to colour. While the towns reload the checkboxes stay
+  // as they were, shown or not, so the tabs under them hold still; on a route's first load, with
+  // nothing to go by yet, they show.
+  const settledHighlights =
+    towns.status === "loading" ? null : Boolean(stops && canHighlight(forecast.status, rows));
+  const [heldHighlights, setHeldHighlights] = useState<boolean | null>(null);
+  const nextHeld = route === null ? null : (settledHighlights ?? heldHighlights);
+  if (nextHeld !== heldHighlights) setHeldHighlights(nextHeld);
+  const showsHighlights = Boolean(timed) && (settledHighlights ?? heldHighlights ?? true);
   const town = useTownOpener();
   // The stop list's buttons and the map's pins open the same forecast.
   const openTown = (index: number, opener: HTMLElement) => {
@@ -353,12 +365,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       },
     },
     tools: {
-      // Only a timed trip's rows show weather to colour; kept while the towns reload, so the
-      // graphs and map under it hold still.
-      highlights:
-        timed && (towns.status === "loading" || (stops && canHighlight(forecast.status, rows)))
-          ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
-          : null,
       routesRef,
       actionsRef: routesGoneRef,
       routes: {
@@ -372,30 +378,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
         found: routesFound,
         cards: routeCards(found, selected, t),
         select: (index: number) => go({ ...current, route: index }),
-      },
-      graph: drawGraph,
-      // The answer's own array, so the map refits only on a new search.
-      map: routeMapView(
-        {
-          found: routes.status === "done" ? routes.value : null,
-          selected,
-          stops,
-          rows,
-          overnights: placed?.overnights ?? [],
-          spacingKm: settings.spacing,
-          forecastFailed: forecast.status === "failed",
-          openTown,
-        },
-        t,
-      ),
-      // The routes or stops being found count as the forecast on its way: it can't be asked for
-      // before.
-      forecast: {
-        loading:
-          routes.status === "loading" ||
-          towns.status === "loading" ||
-          forecast.status === "loading",
-        failed: forecast.status === "failed",
       },
       advice: stops
         ? {
@@ -432,15 +414,60 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
           )
         : null,
     },
+    views: {
+      shown: route !== null,
+      highlights: showsHighlights
+        ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
+        : null,
+      status: statusNotes(
+        {
+          towns: {
+            loading: towns.status === "loading",
+            failed: towns.status === "failed",
+            // Only a finder that didn't answer may answer on a second try.
+            retry: towns.status === "failed" && towns.error === "unavailable" ? towns.retry : null,
+          },
+          forecast: {
+            loading: forecast.status === "loading",
+            failed: forecast.status === "failed",
+            retry: forecast.retry,
+          },
+          heights: {
+            loading: heights.status === "loading",
+            failed: heights.status === "failed",
+            retry: heights.retry,
+          },
+        },
+        t,
+      ),
+      // Nothing drawn, nothing on its way and the forecast not failed: it holds none of the trip's
+      // days. The stops being found count as the forecast on its way.
+      graphNoForecast:
+        !graphDrawn &&
+        towns.status !== "loading" &&
+        forecast.status !== "loading" &&
+        forecast.status !== "failed",
+      graph: drawGraph,
+      // The answer's own array, so the map refits only on a new search.
+      map: routeMapView(
+        {
+          found: routes.status === "done" ? routes.value : null,
+          selected,
+          stops,
+          rows,
+          overnights: placed?.overnights ?? [],
+          spacingKm: settings.spacing,
+          forecastFailed: forecast.status === "failed",
+          openTown,
+        },
+        t,
+      ),
+      routesRef,
+    },
     // Outside the stop list, so an opening outlives the route going (the address changed under
     // it) and never comes back open with the route.
     town: { town: town.town, open: town.open, onClose: town.close, onClosed: town.closed },
     stops: {
-      shown: route !== null,
-      loading: towns.status === "loading",
-      failed: towns.status === "failed",
-      retryable: towns.status === "failed" && towns.error === "unavailable",
-      retry: towns.retry,
       summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
       days: listedDays,
       oneDay: days.length <= 1,
@@ -464,12 +491,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       addNight: tripNights.addNight,
       sleepElsewhere: tripNights.sleepElsewhere,
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
-      forecastLoading: forecast.status === "loading",
-      forecastFailed: forecast.status === "failed",
-      retryForecast: forecast.retry,
-      heightsLoading: heights.status === "loading",
-      heightsFailed: heights.status === "failed",
-      retryHeights: heights.retry,
       openTown,
     },
   };

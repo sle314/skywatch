@@ -6,12 +6,14 @@ import {
   daySections,
   openSettings,
   routeCards,
+  routeStatus,
   saveDialog,
   sharedTrip,
   stops,
   stopsRegion,
   summaryLine,
   trip,
+  viewTab,
 } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -45,10 +47,10 @@ test("a shared trip loads by itself, and says where the forecast ends, in the wh
   await expect(evening).not.toContainText("%");
   await expect(stops(page).last()).toContainText(trip.beyond);
 
-  // A trip wholly past the forecast says so in the whole route's chart.
+  // A trip wholly past the forecast says so on the Graphs tab.
   await page.goto(`${sharedTrip}&depart=2026-12-30T10%3A00`);
   await expect(stops(page).last()).toContainText(trip.beyond);
-  await page.getByRole("button", { name: trip.wholeRoute }).click();
+  await viewTab(page, trip.tabGraphs).click();
   await expect(page.getByText(trip.graphNoForecast)).toBeVisible();
 });
 
@@ -113,13 +115,14 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
   const graph = page.getByRole("figure").filter({ hasText: trip.graph });
-  const wholeRoute = page.getByRole("button", { name: trip.wholeRoute });
+  const graphsTab = viewTab(page, trip.tabGraphs);
   await expect(stops(page).last()).toContainText("2.4 mm");
-  // Closed until asked for.
+  // The days show first, the graphs on their own tab.
   await expect(graph).toHaveCount(0);
-  await expect(wholeRoute).toHaveAttribute("aria-expanded", "false");
-  await wholeRoute.click();
-  await expect(wholeRoute).toHaveAttribute("aria-expanded", "true");
+  await expect(graphsTab).toHaveAttribute("aria-selected", "false");
+  await graphsTab.click();
+  await expect(graphsTab).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/view=graphs/);
   await expect(graph).toBeVisible();
   const summary = /^Wettest: 2\.4 mm at .+, Mon \d{2}:\d{2}; 8 to 13 °C$/;
   await expect(graph.getByText(summary)).toBeVisible();
@@ -157,9 +160,9 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("columnheader", { name: trip.graphRain, exact: true })).toHaveCount(
     1,
   );
-  // The choice outlasts a reload, the graphs closed again until asked for.
+  // The choice outlasts a reload, as does the tab.
   await page.reload();
-  await wholeRoute.click();
+  await expect(graphsTab).toHaveAttribute("aria-selected", "true");
   await expect(rain).not.toBeChecked();
   await expect(altitude).toBeChecked();
   await rain.click();
@@ -170,8 +173,7 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await openSettings(page);
   await page.getByRole("checkbox", { name: trip.timed }).uncheck();
   await expect(page).toHaveURL(/depart=none/);
-  await expect(stops(page)).toHaveCount(55);
-  await expect(wholeRoute).toHaveAttribute("aria-expanded", "true");
+  await expect(graphsTab).toHaveAttribute("aria-selected", "true");
   const now = "Weather now, not when you get there: No rain on the way; 13 °C all the way";
   await expect(graph.getByText(now, { exact: true })).toBeVisible();
   await expect(drawing).toHaveAccessibleName(now);
@@ -182,18 +184,20 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("row").nth(2)).toContainText("City 4");
   await expect(table.getByRole("row").nth(2)).toContainText("55 km");
   // The stops themselves still list no weather.
-  await expect(page.getByRole("list", { name: trip.stops })).not.toContainText(/\d mm/);
+  await viewTab(page, trip.tabDays).click();
+  await expect(stops(page)).toHaveCount(55);
+  await expect(stopsRegion(page)).not.toContainText(/\d mm/);
 });
 
-test("keeps the graphs open as the route and spacing change", async ({ page }) => {
+test("keeps the Graphs tab open as the route and spacing change", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
   const graph = page.getByRole("figure").filter({ hasText: trip.graph });
-  const wholeRoute = page.getByRole("button", { name: trip.wholeRoute });
+  const graphsTab = viewTab(page, trip.tabGraphs);
   const advise = page.getByRole("button", { name: trip.adviseButton });
   const save = page.getByRole("button", { name: trip.saveList });
-  await wholeRoute.click();
+  await graphsTab.click();
   await expect(graph).toBeVisible();
 
   // The tools stay where they are while the other route's towns load, and work once listed.
@@ -206,14 +210,16 @@ test("keeps the graphs open as the route and spacing change", async ({ page }) =
     await route.fallback();
   });
   const boxes = async () =>
-    Promise.all([advise, save, wholeRoute].map((button) => button.boundingBox()));
+    Promise.all([advise, save, graphsTab].map((control) => control.boundingBox()));
   const before = await boxes();
   await routeCards(page).nth(1).click();
   await expect(advise).toHaveAttribute("aria-disabled", "true");
   expect(await boxes()).toEqual(before);
   listTowns();
-  await expect(stops(page).last()).toContainText("2,811 km");
   await expect(graph).toBeVisible();
+  await viewTab(page, trip.tabDays).click();
+  await expect(stops(page).last()).toContainText("2,811 km");
+  await graphsTab.click();
   await save.click();
   await expect(saveDialog(page)).toBeVisible();
   await page.keyboard.press("Escape");
@@ -222,12 +228,52 @@ test("keeps the graphs open as the route and spacing change", async ({ page }) =
   await page.getByRole("slider", { name: trip.spacing }).focus();
   await page.keyboard.press("End");
   await expect(page).toHaveURL(/spacing=200/);
-  await expect(wholeRoute).toHaveAttribute("aria-expanded", "true");
-  await expect(stopsRegion(page).getByText(/, one about every 200 km$/)).toBeVisible();
+  await expect(graphsTab).toHaveAttribute("aria-selected", "true");
   await expect(graph).toBeVisible();
+  await viewTab(page, trip.tabDays).click();
+  await expect(stopsRegion(page).getByText(/, one about every 200 km$/)).toBeVisible();
 });
 
-test("tells the whole route's loading and failure in one live region", async ({ page }) => {
+test("keeps the open tab in the address, Back and forward moving between tabs", async ({
+  page,
+}) => {
+  const calls = await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
+  const daysTab = viewTab(page, trip.tabDays);
+  const graphsTab = viewTab(page, trip.tabGraphs);
+  await expect(daysTab).toHaveAttribute("aria-selected", "true");
+  await expect(stops(page).last()).toContainText("2.4 mm");
+  const forecasts = calls.forecasts;
+  await graphsTab.click();
+  const temperature = page.getByRole("checkbox", { name: trip.graphTemperature });
+  await temperature.focus();
+  // Back closes the tab under the focus, which goes to the tab now open.
+  await page.goBack();
+  await expect(daysTab).toHaveAttribute("aria-selected", "true");
+  await expect(daysTab).toBeFocused();
+  await expect(page).not.toHaveURL(/view=/);
+  await page.goForward();
+  await expect(graphsTab).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/view=graphs/);
+  // Only the tab changed, not the trip: no forecast was asked again.
+  expect(calls.forecasts).toBe(forecasts);
+  // Back to the earlier tab is back to the trip as it was then: the route picked since goes.
+  await routeCards(page).nth(1).click();
+  await expect(page).toHaveURL(/route=1.*view=graphs|view=graphs.*route=1/);
+  await page.goBack();
+  await expect(daysTab).toHaveAttribute("aria-selected", "true");
+  await expect(page).not.toHaveURL(/route=1/);
+  // New trip forgets the tab with the trip.
+  await openSettings(page);
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/view=/);
+});
+
+test("tells the route's loading and failure in one live region under the tabs", async ({
+  page,
+}) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   let answer = () => {};
@@ -239,13 +285,17 @@ test("tells the whole route's loading and failure in one live region", async ({ 
     await route.fulfill({ status: 500, body: "{}" });
   });
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
-  await page.getByRole("button", { name: trip.wholeRoute }).click();
-  const note = page.locator("#route-graph").getByRole("status");
-  await expect(note).toHaveText(trip.loadingForecast);
+  const note = routeStatus(page);
+  await expect(note).toContainText(trip.loadingForecast);
   // Marked, so a new element taking its place would fail the check below.
   await note.evaluate((element) => element.setAttribute("data-first", ""));
   answer();
-  await expect(note).toHaveText(trip.forecastFailed);
+  await expect(note).toContainText(trip.forecastFailed);
+  await expect(note).not.toContainText(trip.loadingForecast);
+  await expect(note).toHaveAttribute("data-first", "");
+  // The same on every tab, above them.
+  await viewTab(page, trip.tabMap).click();
+  await expect(note).toContainText(trip.forecastFailed);
   await expect(note).toHaveAttribute("data-first", "");
 });
 
@@ -258,7 +308,7 @@ test("puts the settings on top, the routes and their tools in one row, the days 
   await page.goto(`${sharedTrip}&drive=8`);
   await expect(daySections(page)).toHaveCount(4);
   const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
-  for (const name of [trip.adviseButton, trip.saveList, trip.wholeRoute, trip.mapButton]) {
+  for (const name of [trip.adviseButton, trip.saveList]) {
     const button = await page.getByRole("button", { name }).boundingBox();
     expect(
       routes &&
@@ -404,7 +454,7 @@ test.describe("highlights", () => {
       route.fulfill({ status: 500, body: "{}" }),
     );
     await page.goto(highlighted);
-    await expect(stopsRegion(page).getByText(trip.forecastFailed)).toBeVisible();
+    await expect(routeStatus(page)).toContainText(trip.forecastFailed);
     await expect(highlightGroup(page)).toHaveCount(0);
   });
 
@@ -428,8 +478,8 @@ test.describe("highlights", () => {
     }
     await expect(dayOn(page, "Sun, Dec 20").locator("[data-mark]")).toHaveCount(0);
 
-    // The graphs mark them too, opening under the checkboxes, the row fields under both.
-    await page.getByRole("button", { name: trip.wholeRoute }).click();
+    // The graphs mark them too, the checkboxes staying above the tabs.
+    await viewTab(page, trip.tabGraphs).click();
     const graph = page.getByRole("figure").filter({ hasText: trip.graph });
     await expect(graph.locator("[data-mark]").first()).toHaveAttribute("data-mark", "rain");
     const rain = highlightGroup(page).getByRole("checkbox", {
@@ -439,13 +489,13 @@ test.describe("highlights", () => {
     await rain.uncheck();
     await expect(graph.locator("[data-mark]")).toHaveCount(0);
     await rain.check();
-    const [checkboxes, drawing, rowFields] = await Promise.all(
-      [highlightGroup(page), graph, page.getByRole("button", { name: trip.rowFieldsButton })].map(
-        (part) => part.boundingBox(),
-      ),
-    );
-    expect(checkboxes?.y ?? 0).toBeLessThan(drawing?.y ?? 0);
-    expect((drawing?.y ?? 0) + (drawing?.height ?? 0)).toBeLessThan(rowFields?.y ?? 0);
+    const checkboxes = await highlightGroup(page).boundingBox();
+    expect(checkboxes?.y ?? 0).toBeLessThan((await graph.boundingBox())?.y ?? 0);
+    // The days' row fields sit on the Days tab, the same checkboxes above them.
+    await viewTab(page, trip.tabDays).click();
+    const rowFields = page.getByRole("button", { name: trip.rowFieldsButton });
+    expect(checkboxes?.y ?? 0).toBeLessThan((await rowFields.boundingBox())?.y ?? 0);
+    expect(await highlightGroup(page).boundingBox()).toEqual(checkboxes);
   });
 
   test("highlights only the stops reached in the rain, and counts them", async ({ page }) => {

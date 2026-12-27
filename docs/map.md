@@ -17,8 +17,8 @@ under `site/src/` unless they say otherwise.
 
 - The attribution, OpenStreetMap's alone (Leaflet's English prefix is off), stays visible on the
   map.
-- The map is mounted only once Map is pressed, and nothing prefetches tiles, raises `keepBuffer`
-  or caches them for offline use.
+- The map is mounted only while the Map tab is open, and nothing prefetches tiles, raises
+  `keepBuffer` or caches them for offline use.
 - The Referrer-Policy must keep sending the origin, as the policy asks for a Referer.
 
 ## Content security policy

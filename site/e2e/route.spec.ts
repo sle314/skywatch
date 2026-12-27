@@ -8,11 +8,13 @@ import {
   openSettings,
   pointNames,
   routeCards,
+  routeStatus,
   sharedTrip,
   stops,
   stopsRegion,
   summaryLine,
   trip,
+  viewTab,
 } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -149,7 +151,7 @@ test("folds the settings into one line once routes are found", async ({ page }) 
   await expect(edit).toBeFocused();
 });
 
-test("fits the folded settings and the stops on a 360 px phone set to a large font", async ({
+test("fits the folded settings, the tabs and the stops on a 360 px phone set to a large font", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -159,7 +161,16 @@ test("fits the folded settings and the stops on a 360 px phone set to a large fo
   await useLargeFont(page);
   await expect(stops(page).first()).toBeVisible();
   const summary = page.getByRole("button", { name: trip.editTrip }).locator("..");
-  await expectFitsCards(page, summary.or(stopsRegion(page)));
+  const tabs = page.getByRole("tablist");
+  await expectFitsCards(page, summary.or(tabs).or(stopsRegion(page)));
+  // However the tabs wrap, the lowest stays above the tab's content rather than running over it.
+  const lowest = Math.max(
+    ...(await tabs
+      .getByRole("tab")
+      .evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().bottom))),
+  );
+  const panel = await page.getByRole("tabpanel").boundingBox();
+  expect(lowest).toBeLessThanOrEqual(panel?.y ?? 0);
 });
 
 test("keeps places chosen but not searched in an open form across a reload", async ({ page }) => {
@@ -339,16 +350,22 @@ test("warns past 5 places to pass, still finding the route through them all", as
   await expect(routeCards(page)).toHaveCount(1);
 });
 
-test("puts focus on the routes when Edit or a tool beside them goes with them", async ({
+test("puts focus on the routes when Edit, a tool beside them or a tab goes with them", async ({
   page,
 }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   const hold = () => {};
-  for (const name of [trip.editTrip, trip.adviseButton, trip.saveList, trip.wholeRoute]) {
+  const controls = [
+    ["button", trip.editTrip],
+    ["button", trip.adviseButton],
+    ["button", trip.saveList],
+    ["tab", trip.tabGraphs],
+  ] as const;
+  for (const [role, name] of controls) {
     await page.unroute("**/api/routes", hold);
     await page.goto(sharedTrip);
-    const control = page.getByRole("button", { name, exact: true });
+    const control = page.getByRole(role, { name, exact: true });
     await control.focus();
     // Another trip's routes, held on their way, take the summary and the tools with the old ones.
     await page.route("**/api/routes", hold);
@@ -416,15 +433,19 @@ test("lists places by km when towns can't be looked up, and retries", async ({ p
   await fakeOpenMeteo(page);
   await fakeRouteApi(page, { failTownsOnce: true });
   await page.goto(sharedTrip);
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(trip.townsFailed);
+  await expect(routeStatus(page)).toContainText(trip.townsFailed);
   await expect(stops(page)).toHaveCount(55);
   await expect(stops(page).nth(1)).toContainText("Km 50");
   await expect(stops(page).nth(1)).toContainText("Clear");
   // The km marks' forecast loads, so the whole route is drawn, not said to lie past the forecast.
-  await page.getByRole("button", { name: trip.wholeRoute }).click();
-  await expect(page.locator("#route-graph").getByRole("figure")).toBeVisible();
+  await viewTab(page, trip.tabGraphs).click();
+  await expect(
+    page.getByRole("tabpanel", { name: trip.tabGraphs }).getByRole("figure"),
+  ).toBeVisible();
   await expect(page.getByText(trip.graphNoForecast)).toHaveCount(0);
-  await page.getByRole("button", { name: trip.retry }).click();
+  // The retry sits under the tab list, so any tab can ask again.
+  await routeStatus(page).getByRole("button", { name: trip.retry }).click();
+  await expect(routeStatus(page)).toHaveText("");
+  await viewTab(page, trip.tabDays).click();
   await expect(stops(page).nth(1)).toContainText("City 4");
-  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });

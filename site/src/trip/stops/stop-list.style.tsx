@@ -1,4 +1,3 @@
-import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -30,30 +29,6 @@ export function StopsTitle({ children }: { children: string }) {
 
 export function StopsSummary({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
-export function ListSpinner({ label }: { label: string }) {
-  return (
-    <p
-      role="status"
-      className="flex items-center justify-center gap-2 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"
-    >
-      <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-      {label}
-    </p>
-  );
-}
-
-export function ListError({ message, children }: { message: string; children: ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10"
-    >
-      <p className="text-sm text-destructive">{message}</p>
-      {children}
-    </div>
-  );
 }
 
 /** The days of driving, up to four side by side as the results get wide enough (by their own

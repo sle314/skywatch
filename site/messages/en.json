@@ -515,16 +515,19 @@
     "openInCompare": "Open in Compare cities",
     "graph": "The whole route",
     "graphPanels": "Show",
-    "wholeRoute": "Graphs",
-    "mapButton": "Map",
+    "views": "Route views",
+    "tabDays": "Days",
+    "tabGraphs": "Graphs",
+    "tabMap": "Map",
+    "routeStatus": "Route status",
     "mapRegion": "Map of the route",
-    "mapAside": "The list of stops below has the same places and weather.",
+    "mapAside": "The Days tab has the same places and weather.",
     "mapKeys": "Map: arrow keys move it, plus and minus zoom",
     "mapSkip": "Skip the map",
     "mapLoading": "Loading the map…",
     "mapFailed": "The map couldn't load. Reload the page to try again.",
     "mapTilesFailed": "The map's background couldn't load; the route and stops are still shown.",
-    "mapForecastFailed": "The weather couldn't load, so the pins show none. Try again in the list of stops below.",
+    "mapForecastFailed": "The weather couldn't load, so the pins show none. Try again above the map.",
     "mapAttribution": "© <link>OpenStreetMap</link> contributors",
     "mapZoomIn": "Zoom in",
     "mapZoomOut": "Zoom out",
@@ -612,7 +615,7 @@
     },
     "services": {
       "heading": "Services the site uses",
-      "text": "Forecasts come from <openMeteo>Open-Meteo</openMeteo>: your browser asks it directly for the weather at the places you look at. Routes are planned by <graphHopper>GraphHopper</graphHopper>: when you search for a route, Skywatch's server sends it the start, destination and any place you pass through. These services receive the coordinates of those places, and Open-Meteo also sees your browser's IP address, as with any website. When you open a route's map, your browser loads its images from <osm>OpenStreetMap</osm>'s tile servers, which see your IP address and the area shown."
+      "text": "Forecasts come from <openMeteo>Open-Meteo</openMeteo>: your browser asks it directly for the weather at the places you look at. Routes are planned by <graphHopper>GraphHopper</graphHopper>: when you search for a route, Skywatch's server sends it the start, destination and any place you pass through. These services receive the coordinates of those places, and Open-Meteo also sees your browser's IP address, as with any website. When a route's map is shown (opened by you, or by a link that opens on it), your browser loads its images from <osm>OpenStreetMap</osm>'s tile servers, which see your IP address and the area shown."
     },
     "hosting": {
       "heading": "Hosting",
