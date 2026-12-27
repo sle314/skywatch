@@ -130,11 +130,6 @@ export function SettingsDrive({ children }: { children: ReactNode }) {
   return <div className="@4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">{children}</div>;
 }
 
-/** How the stop list shows its rows, apart from the search: under it, across the panel. */
-export function SettingsRowFields({ children }: { children: ReactNode }) {
-  return <div className="border-t pt-3 @4xl:col-span-3">{children}</div>;
-}
-
 /** Under the places once they change: searching waits for a press, which this asks for there,
  * as the form's own Find button may be out of sight below. */
 export function FindPrompt({

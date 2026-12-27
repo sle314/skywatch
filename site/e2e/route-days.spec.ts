@@ -137,10 +137,8 @@ test("moves a part of each stop's row into its details, kept for the next visit"
   await page.reload();
   await expect(stops(page).first().getByText("From start", { exact: true })).toBeAttached();
   await expect(stops(page).first().getByText("Croatia", { exact: true })).toBeHidden();
-  const settings = await openSettings(page);
-  await expect(
-    settings.getByRole("checkbox", { name: trip.rowFieldLabels.country }),
-  ).not.toBeChecked();
+  await stopsRegion(page).getByRole("button", { name: trip.rowFieldsButton }).click();
+  await expect(page.getByRole("checkbox", { name: trip.rowFieldLabels.country })).not.toBeChecked();
 });
 
 test("shows each stop's height and each day's highest point", async ({ page }) => {

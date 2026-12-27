@@ -4,7 +4,6 @@ import { DriveDays } from "@/trip/days/drive-days";
 import type { DepartureFieldView } from "@/trip/departure/use-departure-field";
 import { PlaceField } from "@/trip/places/place-field";
 import { ViaList } from "@/trip/places/via-list";
-import { RowFieldsPicker } from "@/trip/stops/row-fields-picker";
 import {
   DepartureHint,
   DepartureInput,
@@ -20,7 +19,6 @@ import {
   SettingsOptions,
   SettingsPanel,
   SettingsPlaces,
-  SettingsRowFields,
   SettingsSummary,
   SettingsVias,
   SpacingSlider,
@@ -74,7 +72,6 @@ export function TripSettingsForm({
   unsearched,
   find,
   canStartOver,
-  rowFields,
   startOver,
 }: {
   summary: string | null;
@@ -103,8 +100,6 @@ export function TripSettingsForm({
   unsearched: boolean;
   find: () => void;
   canStartOver: boolean;
-  /** Which parts of a stop's row its line shows, as the button by the stop list sets too. */
-  rowFields: ComponentProps<typeof RowFieldsPicker>;
   startOver: () => void;
 }) {
   const t = useTranslations("trip");
@@ -188,9 +183,6 @@ export function TripSettingsForm({
             </FindButton>
             {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
           </SettingsActions>
-          <SettingsRowFields>
-            <RowFieldsPicker {...rowFields} />
-          </SettingsRowFields>
         </SettingsOptions>
       </SettingsPanel>
     </SettingsArea>

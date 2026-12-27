@@ -39,10 +39,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   by the start's; the
   departure and leave times set stay in the viewer's clock, which the note under the list names) and the forecast then. A row
   shows only the time, the place, its km into the day, its night and bed buttons, the condition
-  with its icon, the temperature, the rain in mm where it rains and an icon where weather watched
-  for is met; its chevron opens the rest in place (km into the trip, height, chance of rain, wind, the weather watched for in
-  words), each row on its own. That split is the default: Row fields, by the list and in the
-  settings, ticks which of those parts (country, km today and from the start, height, the
+  with its icon, the temperature, the rain in mm where it rains and the red icon of each kind of
+  weather watched for that is met; its chevron opens the rest in place (km into the trip, height, chance of rain, wind, the weather watched for in
+  words), each row on its own. That split is the default: Row fields, by the list, ticks which of those parts (country, km today and from the start, height, the
   condition, rain, chance, wind, the start's time, the watched-weather icon) the row shows, the
   rest waiting in its details, which then list only what the row has (no chevron with none);
   the time, place, weather icon, temperature and night and bed buttons always stay; without a

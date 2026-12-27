@@ -306,7 +306,6 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       // Picking places never searches by itself (each search costs), so say Find is waited for.
       unsearched: routesFound && ready && changed,
       canStartOver: holdsTrip(settings) || holdsTrip(draft) || waiting !== null,
-      rowFields,
       startOver: () => {
         forget();
         places.clear();
