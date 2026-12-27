@@ -92,6 +92,7 @@ export type TripText = ConditionText &
     | "trip.highlightLeaving"
     | `trip.highlightCount.${Highlight}`
     | "trip.highlightCountUntil"
+    | "trip.highlightUntil"
     | "trip.driveEndsAt"
     | "trip.driveDayHoursChosen"
     | "trip.nightAtStart"

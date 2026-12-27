@@ -21,8 +21,11 @@ const ICONS: Record<Highlight, { icon: LucideIcon; color: string }> = {
   heat: { icon: ThermometerSun, color: "text-orange-500" },
 };
 
-/** A kind of weather to watch for, by the same icon wherever it is shown. */
-export function HighlightIcon({ type }: { type: Highlight }) {
+/** A kind of weather to watch for, by the same icon wherever it is shown: in the warning colour
+ * where the weather was found, so each kind found reads at a glance. */
+export function HighlightIcon({ type, found = false }: { type: Highlight; found?: boolean }) {
   const { icon: Icon, color } = ICONS[type];
-  return <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${color}`} />;
+  return (
+    <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${found ? "text-highlight" : color}`} />
+  );
 }

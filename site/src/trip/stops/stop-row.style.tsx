@@ -1,7 +1,9 @@
-import { ChevronDown, Moon, TriangleAlert } from "lucide-react";
+import { ChevronDown, Moon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
+import type { Highlight } from "@/weather/highlights";
 
 const COLUMNS = {
   timed:
@@ -173,12 +175,22 @@ export function WeatherFigure({ children }: { children: string }) {
   return <span className="font-mono tabular-nums">{children}</span>;
 }
 
-/** That the stop brings weather ticked to watch for: an icon on the row, its words read out and
- * shown on hover, and in full in the details. */
-export function StopHighlightHint({ lead, children }: { lead: string; children: string }) {
+/** The weather ticked to watch for that the stop brings: each kind's icon on the row, its words
+ * read out and shown on hover, and in full in the details. */
+export function StopHighlightHint({
+  lead,
+  types,
+  children,
+}: {
+  lead: string;
+  types: readonly Highlight[];
+  children: string;
+}) {
   return (
-    <span data-highlight title={children} className="text-highlight">
-      <TriangleAlert aria-hidden="true" className="size-3.5" />
+    <span data-highlight title={children} className="flex items-center gap-1">
+      {types.map((type) => (
+        <HighlightIcon key={type} type={type} found />
+      ))}
       <span className="sr-only">
         {lead}
         {children}
@@ -272,11 +284,19 @@ export function Detail({ term, children }: { term: string; children: ReactNode }
   );
 }
 
-/** The weather ticked to watch for that the stop brings, in words. */
-export function StopHighlight({ children }: { children: string }) {
+/** The weather ticked to watch for that the stop brings, in words, after each kind's icon. */
+export function StopHighlight({
+  types,
+  children,
+}: {
+  types: readonly Highlight[];
+  children: string;
+}) {
   return (
     <span className="flex items-center gap-1 font-medium text-highlight">
-      <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+      {types.map((type) => (
+        <HighlightIcon key={type} type={type} found />
+      ))}
       {children}
     </span>
   );

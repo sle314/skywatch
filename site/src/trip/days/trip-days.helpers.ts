@@ -33,23 +33,31 @@ type DayRow = StopRow & {
   dayKm: string | null;
 };
 
-/** How many of a day's rows bring each kind of weather ticked ("3 stops with rain and 1 stop in
- * fog"), with the last stop judged when the forecast ends within the day ("…; forecast until
- * Lyon"), or null when none does. The rows hold only the kinds ticked. */
+/** How many of a day's rows bring each kind of weather ticked, kind by kind in order, with the
+ * last stop judged when the forecast ends within the day, and all of it in words ("3 stops with
+ * rain and 1 stop in fog; forecast until Lyon"); null when no row does. The rows hold only the
+ * kinds ticked. */
 function highlightCount(
   rows: Pick<StopRow, "weather" | "highlight" | "beyondForecast" | "name">[],
   t: TripText,
-): string | null {
-  const counts = HIGHLIGHTS.flatMap((type) => {
+) {
+  const kinds = HIGHLIGHTS.flatMap((type) => {
     const count = rows.filter((row) => row.highlight?.types.includes(type)).length;
-    return count > 0 ? [t(`trip.highlightCount.${type}`, { count })] : [];
+    return count > 0 ? [{ type, count }] : [];
   });
-  if (counts.length === 0) return null;
+  if (kinds.length === 0) return null;
+  const counts = listText(
+    kinds.map(({ type, count }) => t(`trip.highlightCount.${type}`, { count })),
+  );
   const judged = rows.findLastIndex((row) => row.weather !== null || row.highlight !== null);
   const lastJudged = rows[judged];
-  return lastJudged && rows.slice(judged + 1).some((row) => row.beyondForecast)
-    ? t("trip.highlightCountUntil", { counts: listText(counts), place: lastJudged.name })
-    : listText(counts);
+  const until =
+    lastJudged && rows.slice(judged + 1).some((row) => row.beyondForecast) ? lastJudged.name : null;
+  return {
+    kinds,
+    until: until && t("trip.highlightUntil", { place: until }),
+    text: until ? t("trip.highlightCountUntil", { counts, place: until }) : counts,
+  };
 }
 
 /** The first and last stop of each day of driving, the night's stop closing one day and

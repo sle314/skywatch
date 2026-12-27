@@ -228,7 +228,8 @@ describe("tripDays", () => {
       expect(morning[1]?.rows[0]?.highlight).toEqual({ types: ["rain"], text: "Rain on leaving" });
     });
 
-    const counts = (days: ReturnType<typeof daysOf>) => days.map((day) => day.header.highlights);
+    const counts = (days: ReturnType<typeof daysOf>) =>
+      days.map((day) => day.header.highlights?.text ?? null);
 
     it("counts each day's stops per kind ticked, in order, one stop under each of its kinds", () => {
       const wet = { code: 61, windGusts: 70 };
@@ -238,6 +239,13 @@ describe("tripDays", () => {
         "2 stops with rain and 2 stops with strong wind",
         "2 stops with rain and 2 stops with strong wind",
       ]);
+      expect(both[0]?.header.highlights).toMatchObject({
+        kinds: [
+          { type: "rain", count: 2 },
+          { type: "wind", count: 2 },
+        ],
+        until: null,
+      });
       const mixed = (instant: number) =>
         instant === Date.parse("2026-12-19T22:00Z")
           ? { code: 45 }
@@ -282,6 +290,7 @@ describe("tripDays", () => {
       );
       expect(counts(days)[1]).not.toMatch(/forecast until/);
       expect(counts(shortened)[1]).toBe("1 stop with rain; forecast until Ljubljana");
+      expect(shortened[1]?.header.highlights?.until).toBe("forecast until Ljubljana");
     });
   });
 

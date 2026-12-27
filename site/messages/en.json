@@ -484,6 +484,7 @@
       "heat": "{count, plural, one {# stop in heat} other {# stops in heat}}"
     },
     "highlightCountUntil": "{counts}; forecast until {place}",
+    "highlightUntil": "forecast until {place}",
     "highlightRow": {
       "rain": "rain",
       "snow": "snow",

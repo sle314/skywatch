@@ -1,7 +1,9 @@
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
+import type { Highlight } from "@/weather/highlights";
 
 export function StopsSection({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -119,12 +121,31 @@ export function DayWarning({ children }: { children: string }) {
   return <span className="text-xs font-medium text-destructive">{children}</span>;
 }
 
-/** How many of the day's stops bring weather ticked to watch for. */
-export function DayHighlight({ children }: { children: string }) {
+/** How many of the day's stops bring each kind of weather watched for, as each kind's icon and
+ * count, with `until` where the forecast ends; read out as `label`, which says it all in words. */
+export function DayHighlight({
+  label,
+  kinds,
+  until,
+}: {
+  label: string;
+  kinds: readonly { type: Highlight; count: number }[];
+  until: string | null;
+}) {
   return (
-    <p className="flex items-center gap-1 text-xs font-medium text-highlight">
-      <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-      {children}
+    <p title={label} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+      <span className="sr-only">{label}</span>
+      {kinds.map(({ type, count }) => (
+        <span key={type} aria-hidden="true" className="flex items-center gap-1 text-highlight">
+          <HighlightIcon type={type} found />
+          <span className="font-mono tabular-nums">{count}</span>
+        </span>
+      ))}
+      {until && (
+        <span aria-hidden="true" className="font-normal text-muted-foreground">
+          {until}
+        </span>
+      )}
     </p>
   );
 }

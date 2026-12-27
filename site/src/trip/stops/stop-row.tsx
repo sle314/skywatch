@@ -50,7 +50,9 @@ export function StopRow({
   const { line, details, hasDetails } = row.view;
   const { open, toggle, detailsId } = useStopRow(hasDetails);
   const hint = line.watched && (
-    <StopHighlightHint lead={t("highlightLead")}>{line.watched.text}</StopHighlightHint>
+    <StopHighlightHint lead={t("highlightLead")} types={line.watched.types}>
+      {line.watched.text}
+    </StopHighlightHint>
   );
   return (
     <StopItem
@@ -84,7 +86,9 @@ export function StopRow({
                 </Detail>
               ))}
             </DetailList>
-            {row.highlight && <StopHighlight>{row.highlight.text}</StopHighlight>}
+            {row.highlight && (
+              <StopHighlight types={row.highlight.types}>{row.highlight.text}</StopHighlight>
+            )}
           </StopDetails>
         )
       }
