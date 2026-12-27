@@ -3,9 +3,9 @@
 Skywatch shows the weather along a driving route (its start page) and the coming days' weather for
 many cities side by side, from Open-Meteo's free forecast. It runs in the browser (cities and
 lists in `localStorage`); the only server code is the routing and towns handlers, Google sign-in
-(Better Auth at `/api/auth`) and the Server Actions for a signed-in visitor's saved lists and
-route draft (see Accounts). What it is for: `docs/product.md`; how to run it: `README.md`; ideas
-for later: `docs/ideas.md`.
+(Better Auth at `/api/auth`) and the Server Actions for a signed-in visitor's saved lists, route
+draft and preferences (see Accounts). What it is for: `docs/product.md`; how to run it:
+`README.md`; ideas for later: `docs/ideas.md`.
 
 | Part    | What    | Stack                                                            |
 | ------- | ------- | ---------------------------------------------------------------- |
@@ -92,19 +92,19 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 
 ## Accounts
 
-Signed-in visitors' saved city lists and route draft live in their account (Neon Postgres);
-everything else stays in the browser. The detail behind each rule is in `docs/accounts.md`.
+Signed-in visitors' saved city lists, route draft and preferences live in their account (Neon
+Postgres); everything else stays in the browser. The detail behind each rule is in `docs/accounts.md`.
 
 - Off (no sign-in button, every `/api/auth` route 404, lists in the browser) unless
   `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `DATABASE_URL` are all set;
   production also needs the site's address (`accountSettings`).
 - Every export of a `"use server"` file is a public POST endpoint: export only the actions
-  (`accounts/list-actions.ts`, `accounts/route-draft-actions.ts`), take arguments as `unknown`
-  and check them, and answer typed results, never a thrown error or the owner id (the account's
-  fingerprint instead). Add an action only through `ownerActions` (`accounts/owner-action.ts`:
-  the page's fingerprint on a write, the per-owner limit): each action asks `currentOwner()`
-  first and, signed out, answers `{ signedIn: false }` touching nothing; each actions file's
-  test calls every export signed out.
+  (`accounts/list-actions.ts`, `accounts/route-draft-actions.ts`,
+  `accounts/preferences-actions.ts`), take arguments as `unknown` and check them, and answer
+  typed results, never a thrown error or the owner id (the account's fingerprint instead). Add
+  an action only through `ownerActions` (`accounts/owner-action.ts`: the page's fingerprint on a
+  write, the per-owner limit): each action asks `currentOwner()` first and, signed out, answers
+  `{ signedIn: false }` touching nothing; each actions file's test calls every export signed out.
 - A route draft write is based on the revision the browser last had and lands only while the
   account still holds it, else it is a clash; the browser's sync (`trip/sync/draft-sync.ts`)
   never sends a trip that isn't this account's, and nothing is sent or read signed out.

@@ -38,7 +38,7 @@ pnpm dev            # http://localhost:3000
 | `pnpm build && pnpm e2e` | Playwright against a production build (Open-Meteo faked from `e2e/fixtures`) |
 | `pnpm format` | Biome fixes |
 | `scripts/check.sh` | everything CI runs but `db-check.sh` (`--quick` skips build and e2e) |
-| `scripts/db-check.sh` | the account list store against a real Postgres in Docker (see below) |
+| `scripts/db-check.sh` | the account stores against a real Postgres in Docker (see below) |
 | `pnpm db:logins` | makes the database's two logins, as its owner (see Accounts database) |
 | `pnpm db:migrate` | applies new migrations as the migrator at `MIGRATE_DATABASE_URL` |
 
@@ -145,9 +145,9 @@ Once per database:
 
 `scripts/db-check.sh` (needs Docker) runs the same setup against a throwaway
 `postgres:17-alpine` container, as an owner made as Neon makes one (`neondb_owner`, in a
-`neon_superuser` group, not a superuser, owning the database `neondb`), applies `site/db/migrations` as the migrator, and runs the list
-store's contract (`site/src/accounts/list-store.contract.ts`) as the site's login, through the
-store's own code and SQL, via `psql` inside the container; it also checks what each login must
+`neon_superuser` group, not a superuser, owning the database `neondb`), applies `site/db/migrations` as the migrator, and runs the list,
+route draft and preferences stores' contracts (`site/src/accounts/*-store.contract.ts`) as the
+site's login, through each store's own code and SQL, via `psql` inside the container; it also checks what each login must
 not be able to do. Not part of `scripts/check.sh`; CI runs it on every run.
 
 A migration is a new `site/db/migrations/NNNN_name.sql`, applied in name order, each in its own

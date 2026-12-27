@@ -1,6 +1,6 @@
 // Run by `scripts/db-check.sh` against a throwaway Postgres: the logins' setup as an owner made as
-// Neon makes one (not a superuser), the migrations as the migrator, then the list store's and the
-// route draft store's shared contracts as the site's login, through each store's own code and SQL,
+// Neon makes one (not a superuser), the migrations as the migrator, then the list, route draft and
+// preferences stores' shared contracts as the site's login, through each store's own code and SQL,
 // as on Neon, and what each login must not be able to do.
 import { beforeAll, describe, expect, it } from "vitest";
 import { listStoreContract } from "../../src/accounts/list-store.contract.ts";
@@ -14,7 +14,9 @@ import {
 } from "../../src/accounts/logins.ts";
 import { migrate } from "../../src/accounts/migrations.ts";
 import { sqlListStore } from "../../src/accounts/neon-list-store.ts";
+import { sqlPreferencesStore } from "../../src/accounts/neon-preferences-store.ts";
 import { sqlRouteDraftStore } from "../../src/accounts/neon-route-draft-store.ts";
+import { preferencesStoreContract } from "../../src/accounts/preferences-store.contract.ts";
 import { routeDraftStoreContract } from "../../src/accounts/route-draft-store.contract.ts";
 import { checked } from "../../src/cities/checked-list.fixture.ts";
 import { migrationFiles } from "../migration-files.ts";
@@ -50,6 +52,18 @@ const emptyTable = async () => {
 const emptyDrafts = async () => {
   await db.query("delete from route_drafts", []);
   return sqlRouteDraftStore(db);
+};
+
+const emptyPreferences = async () => {
+  await db.query("delete from account_preferences", []);
+  return sqlPreferencesStore(db);
+};
+
+const putPreferences = async (owner: string, value: unknown) => {
+  await db.query(
+    "insert into account_preferences (owner, preferences) values ($1::text, $2::jsonb) on conflict (owner) do update set preferences = excluded.preferences",
+    [owner, JSON.stringify(value)],
+  );
 };
 
 let passwordsBefore: unknown[] = [];
@@ -180,6 +194,23 @@ describe("route draft store on Postgres", () => {
   });
 });
 
+describe("preferences store on Postgres", () => {
+  preferencesStoreContract(emptyPreferences, (_store, owner, value) =>
+    putPreferences(owner, value),
+  );
+
+  it("keeps a stored key a save doesn't name", async () => {
+    const store = await emptyPreferences();
+    await putPreferences("alice", { later: true });
+    await store.save("alice", { rowFields: { row: ["wind"], details: [] } });
+    const [row] = await db.query(
+      "select preferences ? 'later' as kept from account_preferences where owner = $1::text",
+      ["alice"],
+    );
+    expect(row).toEqual({ kept: true });
+  });
+});
+
 describe("logins", () => {
   it("are set up by an owner without a superuser's powers, as on Neon", async () => {
     const [role] = await owner.db.query(
@@ -198,6 +229,7 @@ describe("logins", () => {
   it("hands the migrator the tables, and keeps the migration record with the owner", async () => {
     expect(await ownerOf("city_lists")).toEqual({ tableowner: MIGRATOR });
     expect(await ownerOf("route_drafts")).toEqual({ tableowner: MIGRATOR });
+    expect(await ownerOf("account_preferences")).toEqual({ tableowner: MIGRATOR });
     expect(await ownerOf("made_before")).toEqual({ tableowner: MIGRATOR });
     const [others] = await owner.db.query(
       "select (select typowner::regrole::text from pg_type where typname = 'mood') as type, (select proowner::regrole::text from pg_proc where proname = 'made_before_fn') as routine",
@@ -223,6 +255,9 @@ describe("logins", () => {
       "truncate route_drafts",
       "alter table route_drafts add column extra integer",
       "drop table route_drafts",
+      "truncate account_preferences",
+      "alter table account_preferences add column extra integer",
+      "drop table account_preferences",
     ]) {
       await expect(db.query(statement, [])).rejects.toMatchObject(PERMISSION_DENIED);
     }

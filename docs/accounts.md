@@ -1,8 +1,8 @@
-# Accounts: saved lists, route drafts, the database and sign-in
+# Accounts: saved lists, route drafts, preferences, the database and sign-in
 
-Signed-in visitors' saved city lists, and their route draft, live in their account; everyone
-else's, and everyone's working cities, stay in the browser. The rules an agent must follow are in
-`AGENTS.md` (Accounts); this is the detail behind them. Paths are under `site/src/` unless they
+Signed-in visitors' saved city lists, their route draft and their preferences live in their
+account; everyone else's, and everyone's working cities, stay in the browser. The rules an agent
+must follow are in `AGENTS.md` (Accounts); this is the detail behind them. Paths are under `site/src/` unless they
 say otherwise.
 
 ## Off unless configured
@@ -78,6 +78,26 @@ signed out.
 - A typed `RouteDraftAnswer` (`accounts/route-draft.ts`): the draft (`{ address, revision }` or
   null), a clash or a reason, with the account's fingerprint.
 - Never the address in a log.
+
+## Preferences actions
+
+`accounts/preferences-actions.ts` (`"use server"`) exports only `accountPreferences` (a read, no
+fingerprint) and `saveAccountPreferences(preferences, account)`. Preferences are how the account
+likes the site shown, today only `rowFields` (which parts of a stop's row its line shows,
+`trip/stops/row-fields.ts`).
+
+- A save is checked strictly (`checkedPreferences` in `accounts/preferences.ts`: an object of
+  known keys, each as this version writes it), so only what this version sends is kept.
+- A read is tolerant (`readPreferences`): unknown keys are ignored and a part that doesn't read
+  is left out, so a value a newer version stored still reads after a rollback.
+- One row per account in `account_preferences` (`owner`, `preferences` jsonb, `updated_at`),
+  through `PreferencesStore` (`preferences-store.ts`, SQL in `preferences-sql.ts`,
+  `serverPreferencesStore()` null with accounts off, behaviour shared in
+  `preferences-store.contract.ts`). A save merges its keys over the stored ones (`||`), so a key it
+  doesn't name, written by another version, stays; the last write of a key wins, with no revisions,
+  as a display choice isn't worth a clash.
+- Their own limits: 300 reads and 300 writes an hour per owner (`PREFERENCES_LIMITS`).
+- A typed `PreferencesAnswer`: the preferences ({} for none) or a reason, with the fingerprint.
 
 ## The browser's draft sync
 
@@ -207,7 +227,7 @@ Unit tests hand `createListSource` fake actions; the action tests mock `accounts
 
 ## The database
 
-Neon Postgres, for account lists and route drafts: server only, through
+Neon Postgres, for account lists, route drafts and preferences: server only, through
 `@neondatabase/serverless`'s HTTP driver behind the small `Db` port in `accounts/db.ts`
 (`neon-db.ts` builds it, an 8 s timeout per call).
 
