@@ -1,4 +1,5 @@
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { citiesStore } from "@/cities/cities-store";
 import type { SavedCityList } from "@/cities/list-validation";
 import { type ListLibraryText, useListLibrary } from "@/cities/use-list-library";
@@ -7,6 +8,7 @@ import { draftIds, keepDraft } from "@/lists/list-drafts";
 import { editHref } from "@/lists/list-editor.helpers";
 import { type ListsPageText, listsPageView } from "@/lists/lists-workspace.helpers";
 import { tabStorage } from "@/shared/page-storage";
+import { preferencesSync } from "@/trip/preferences-sync";
 import { routeOpenings } from "@/trip/route-opening";
 import { listRouteOpening } from "@/trip/save-list/route-list.helpers";
 import { tieTo } from "@/trip/save-list/route-list-tie";
@@ -20,6 +22,9 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
   const router = useRouter();
   const editing = useSearchParams().get("edit");
   const library = useListLibrary(t, { active: true, withReport: true });
+  // Started here too, so a route list's ticks opened from this page count as the visitor's,
+  // not to be replaced by the account's when the route view reads it.
+  useEffect(() => preferencesSync.start(), []);
   return {
     library,
     editing,
@@ -40,7 +45,7 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
     openRoute: (list: SavedCityList) => {
       const opening = listRouteOpening(list, new Date());
       if (opening === null) return;
-      if (opening.highlights) highlightsStore.set(opening.highlights);
+      if (opening.highlights) highlightsStore.choose(opening.highlights);
       const trip = opening.href.slice("/?".length);
       routeOpenings.open(tieTo(list, opening.start, highlightsStore.getSnapshot(), trip));
       router.push(opening.href);

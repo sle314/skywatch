@@ -60,6 +60,11 @@ describe("preferences actions", () => {
     });
     expect(await saveAccountPreferences(windOnRow, account())).toEqual(answer(windOnRow));
     expect(await accountPreferences()).toEqual(answer(windOnRow));
+    // A save names only what changed; the rest stays, highlights in their own order.
+    const both = { ...windOnRow, highlights: ["rain", "fog"] };
+    expect(await saveAccountPreferences({ highlights: ["fog", "rain"] }, account())).toEqual(
+      answer(both),
+    );
     // Signed in as another since, in another tab.
     expect(await saveAccountPreferences(windOnRow, "another")).toEqual({ signedIn: false });
     const invalid = { signedIn: true, account: account(), ok: false, error: "invalid" };
@@ -68,6 +73,8 @@ describe("preferences actions", () => {
       {},
       { rowFields: { row: ["nope"], details: [] } },
       { ...windOnRow, extra: 1 },
+      { highlights: ["rain", "rain"] },
+      { highlights: ["hail"] },
     ]) {
       expect(await saveAccountPreferences(bad, account())).toEqual(invalid);
     }

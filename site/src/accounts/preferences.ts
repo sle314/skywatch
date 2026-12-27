@@ -1,27 +1,56 @@
 import { HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
 import { type RowChoice, rowChoiceOf, strictRowChoice } from "@/trip/stops/row-fields";
+import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 
 /** How an account likes the site shown; a key it never set is left to the browser's own. */
 export interface Preferences {
   rowFields?: RowChoice;
+  highlights?: readonly Highlight[];
 }
 
-/** Preferences as stored, read as this version can: unknown keys ignored, so a value a newer
- * version wrote still reads, and a part that doesn't read left out. */
+export type PreferenceKey = keyof Preferences;
+
+const isHighlight = (value: unknown): value is Highlight => HIGHLIGHTS.includes(value as Highlight);
+
+/** Preferences as stored, read as this version can: unknown keys and kinds ignored, so a value a
+ * newer version wrote still reads, and a part that doesn't read left out. */
 export function readPreferences(value: unknown): Preferences {
   if (!isRecord(value)) return {};
+  const read: Preferences = {};
   const rowFields = rowChoiceOf(value.rowFields);
-  return rowFields ? { rowFields } : {};
+  if (rowFields) read.rowFields = rowFields;
+  const { highlights } = value;
+  if (Array.isArray(highlights)) read.highlights = HIGHLIGHTS.filter((h) => highlights.includes(h));
+  return read;
 }
 
-/** Preferences sent to be kept, or null unless exactly as this version writes them. */
+/** Highlights sent to be kept, in their own order, or null unless known kinds, each once. */
+function strictHighlights(value: unknown): Highlight[] | null {
+  if (!Array.isArray(value) || !value.every(isHighlight)) return null;
+  if (new Set(value).size !== value.length) return null;
+  return HIGHLIGHTS.filter((type) => value.includes(type));
+}
+
+/** Preferences sent to be kept: at least one known key, each exactly as this version writes it;
+ * else null. */
 export function checkedPreferences(value: unknown): Preferences | null {
   if (!isRecord(value)) return null;
-  const { rowFields, ...rest } = value;
-  if (Object.keys(rest).length > 0 || rowFields === undefined) return null;
-  const choice = strictRowChoice(rowFields);
-  return choice ? { rowFields: choice } : null;
+  const { rowFields, highlights, ...rest } = value;
+  if (Object.keys(rest).length > 0) return null;
+  if (rowFields === undefined && highlights === undefined) return null;
+  const checked: Preferences = {};
+  if (rowFields !== undefined) {
+    const choice = strictRowChoice(rowFields);
+    if (!choice) return null;
+    checked.rowFields = choice;
+  }
+  if (highlights !== undefined) {
+    const ticked = strictHighlights(highlights);
+    if (!ticked) return null;
+    checked.highlights = ticked;
+  }
+  return checked;
 }
 
 /** Why a preferences action refused. */

@@ -83,8 +83,9 @@ signed out.
 
 `accounts/preferences-actions.ts` (`"use server"`) exports only `accountPreferences` (a read, no
 fingerprint) and `saveAccountPreferences(preferences, account)`. Preferences are how the account
-likes the site shown, today only `rowFields` (which parts of a stop's row its line shows,
-`trip/stops/row-fields.ts`).
+likes the site shown: `rowFields` (which parts of a stop's row its line shows,
+`trip/stops/row-fields.ts`) and `highlights` (the weather ticked under Highlight,
+`weather/highlights.ts`). A save names only the keys it changes.
 
 - A save is checked strictly (`checkedPreferences` in `accounts/preferences.ts`: an object of
   known keys, each as this version writes it), so only what this version sends is kept.
@@ -99,18 +100,21 @@ likes the site shown, today only `rowFields` (which parts of a stop's row its li
 - Their own limits: 300 reads and 300 writes an hour per owner (`PREFERENCES_LIMITS`).
 - A typed `PreferencesAnswer`: the preferences ({} for none) or a reason, with the fingerprint.
 
-The browser's side is `trip/stops/row-fields-sync.ts`, started once by the route view:
+The browser's side is `trip/preferences-sync.ts`, started once by the route or lists view (opening a
+route list there chooses its ticks, a tick the sync then keeps and sends). Each key goes its own
+way, through its store (`shared/ticked-choice.ts`, which tells the visitor's ticks from a value
+taken elsewhere):
 
 - The first time the page is signed in (at once if the header has already said so), it reads the
-  account's preferences, once per page load. The account's row choice is taken, unless the
-  visitor ticked meanwhile: a tick before the read is sent instead, one during it keeps its own
-  send. An account holding none is sent this browser's choice when it isn't the usual one.
-- Each tick (only the visitor's own, never a choice taken from the account or another tab) is sent
-  a second after the last, one call at a time, and only while signed in, with the page's
-  fingerprint.
-- A failed read or send is logged; the next tick sends again, so a tick never sent can lose to the
-  account's choice on the next visit. An answer signed out or for another account expires the
-  page, as the draft sync's do.
+  account's preferences, once per page load. Each key the account holds is taken, unless it
+  changed meanwhile, ticked here (then sent instead) or in another tab. A key the account
+  lacks is sent from this browser when it isn't the usual one.
+- Each tick (only the visitor's own, never a value taken from the account or another tab) is sent
+  a second after the last, with only the keys ticked since the last send, one call at a time,
+  and only while signed in, with the page's fingerprint.
+- A failed read or send is logged; a key not sent goes with the next send, so a tick never sent
+  can lose to the account's on the next visit. An answer signed out or for another account
+  expires the page, as the draft sync's do.
 
 ## The browser's draft sync
 

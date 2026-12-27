@@ -21,11 +21,11 @@ import { nightsOnFind } from "@/trip/nights/trip-nights.helpers";
 import { useTripNights } from "@/trip/nights/use-trip-nights";
 import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import { useTripPlaces } from "@/trip/places/use-trip-places";
+import { preferencesSync } from "@/trip/preferences-sync";
 import { routeListDraft } from "@/trip/save-list/route-list.helpers";
 import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { rowFieldOptions } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
-import { rowFieldsSync } from "@/trip/stops/row-fields-sync";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
 import { filledZones, stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
@@ -109,11 +109,11 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     [placed, t],
   );
   const canAddNight = nights.length < DRIVE_HOURS.days;
-  // The weather to point out along the way, this browser's own choice across trips.
+  // The weather to point out along the way, kept in the browser and, signed in, the account.
   const ticked = useStore(highlightsStore);
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
-  useEffect(() => rowFieldsSync.start(), []);
+  useEffect(() => preferencesSync.start(), []);
   const rowFields = useMemo(
     () => ({
       options: rowFieldOptions(rowChoice, timed, t),

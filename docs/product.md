@@ -68,7 +68,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   each run of them, stops one after another, with a tinted band headed by an icon for each ticked
   kind met in it, its bars keeping their own colours (a day whose own stops are past the forecast
   but whose morning is marked shows that mark alone, still saying there is no forecast yet). Nothing is ticked at
-  first; the ticks are kept in this browser, across trips. The whole trip is in the
+  first; the ticks are kept in this browser across trips and, signed in, in the account, as the
+  row fields are. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure the forecast no longer
   covers moves to the next full hour), and, signed in with Google, in the account, so another

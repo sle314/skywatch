@@ -1,16 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PreferencesAnswer } from "@/accounts/preferences";
+import type { Preferences, PreferencesAnswer } from "@/accounts/preferences";
 import { createSignedInStore, type SignedInStore } from "@/accounts/signed-in-store";
 import { memoryStorage } from "@/shared/storage.fixture";
 import { createStoredChoice } from "@/shared/stored-choice";
+import { tickedChoice } from "@/shared/ticked-choice";
+import { createPreferencesSync, type PreferencesActions } from "@/trip/preferences-sync";
 import {
   DEFAULT_ROW_CHOICE,
+  isDefaultRowChoice,
   parseRowChoice,
   type RowChoice,
   toggleField,
 } from "@/trip/stops/row-fields";
-import { createRowFieldsStore, type RowFieldsStore } from "@/trip/stops/row-fields-store";
-import { createRowFieldsSync, type PreferencesActions } from "@/trip/stops/row-fields-sync";
+import type { RowFieldsStore } from "@/trip/stops/row-fields-store";
+import { HIGHLIGHTS, type Highlight, highlightsParam, parseHighlights } from "@/weather/highlights";
+import type { HighlightsStore } from "@/weather/highlights-store";
 
 vi.mock("@/accounts/preferences-actions", () => ({
   accountPreferences: vi.fn(),
@@ -19,14 +23,16 @@ vi.mock("@/accounts/preferences-actions", () => ({
 
 const ACCOUNT = "fingerprint";
 const windOnRow = toggleField(DEFAULT_ROW_CHOICE, "wind");
-const held = (rowFields?: RowChoice): PreferencesAnswer => ({
+const answer = (preferences: Preferences): PreferencesAnswer => ({
   signedIn: true,
   account: ACCOUNT,
   ok: true,
-  preferences: rowFields ? { rowFields } : {},
+  preferences,
 });
+const held = (rowFields?: RowChoice) => answer(rowFields ? { rowFields } : {});
 
 let store: RowFieldsStore;
+let highlights: HighlightsStore;
 let signedIn: SignedInStore;
 let actions: {
   accountPreferences: ReturnType<typeof vi.fn>;
@@ -35,8 +41,11 @@ let actions: {
 
 function start(read: Promise<PreferencesAnswer> | PreferencesAnswer = held()) {
   actions.accountPreferences.mockReturnValue(Promise.resolve(read));
-  createRowFieldsSync({
-    store,
+  createPreferencesSync({
+    synced: {
+      rowFields: { store, isDefault: isDefaultRowChoice },
+      highlights: { store: highlights, isDefault: (ticked) => ticked.length === 0 },
+    },
     signedIn,
     actions: actions as PreferencesActions,
     delayMs: 10,
@@ -48,7 +57,7 @@ const sent = () => actions.saveAccountPreferences.mock.calls.map(([body]) => bod
 beforeEach(() => {
   vi.useFakeTimers();
   const storage = memoryStorage();
-  store = createRowFieldsStore(
+  store = tickedChoice(
     createStoredChoice({
       key: "row-fields",
       parse: parseRowChoice,
@@ -58,11 +67,27 @@ beforeEach(() => {
       storage: () => storage,
       events: null,
     }),
+    toggleField,
+  );
+  highlights = tickedChoice(
+    createStoredChoice<readonly Highlight[]>({
+      key: "highlights",
+      parse: parseHighlights,
+      format: highlightsParam,
+      empty: [],
+      logEvents: { readFailed: "read", saveFailed: "save" },
+      storage: () => storage,
+      events: null,
+    }),
+    (ticked, type) =>
+      ticked.includes(type)
+        ? ticked.filter((each) => each !== type)
+        : HIGHLIGHTS.filter((each) => each === type || ticked.includes(each)),
   );
   signedIn = createSignedInStore();
   actions = {
     accountPreferences: vi.fn(),
-    saveAccountPreferences: vi.fn(async () => held(store.getSnapshot())),
+    saveAccountPreferences: vi.fn(async () => held()),
   };
 });
 
@@ -70,7 +95,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("row fields sync", () => {
+describe("preferences sync", () => {
   it("takes the account's choice once signed in, reading it only once", async () => {
     start(held(windOnRow));
     signedIn.publish(ACCOUNT);
@@ -156,5 +181,27 @@ describe("row fields sync", () => {
     await vi.runAllTimersAsync();
     expect(sent()).toHaveLength(2);
     expect(sent()[1]).toEqual({ rowFields: store.getSnapshot() });
+  });
+
+  it("takes the account's highlights as it does its row choice", async () => {
+    signedIn.publish(ACCOUNT);
+    start(answer({ highlights: ["snow"] }));
+    await vi.runAllTimersAsync();
+    expect(highlights.getSnapshot()).toEqual(["snow"]);
+    expect(sent()).toEqual([]);
+  });
+
+  it("keeps each preference on its own: takes what the account holds, sends what it lacks", async () => {
+    highlights.adopt(["fog"]);
+    signedIn.publish(ACCOUNT);
+    start(held(windOnRow));
+    await vi.runAllTimersAsync();
+    expect(store.getSnapshot()).toEqual(windOnRow);
+    expect(highlights.getSnapshot()).toEqual(["fog"]);
+    expect(sent()).toEqual([{ highlights: ["fog"] }]);
+    // A tick sends only what it changed.
+    highlights.toggle("rain");
+    await vi.runAllTimersAsync();
+    expect(sent()[1]).toEqual({ highlights: ["rain", "fog"] });
   });
 });
