@@ -56,7 +56,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
   a line under its heading summing up its weather, which opens a small strip folded away at first: its stops' temperature as a line over their rain as bars
   (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
-  out, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
+  out, its scale's warmest and coldest figures on its left, the rain's top on its right and the
+  day's first and last hour under its ends, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
   "Highlight" over the days (while some of the trip has a forecast) ticks the weather to watch for: rain (drizzle, rain, showers and
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
@@ -64,7 +65,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
   its left edge and says which ("Rain and strong wind (gusts 65 km/h)"); a later day's first
   row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Each day's header
-  counts them ("3 stops with rain and 1 stop in fog"; nothing when none; "…; forecast until Lyon" when the forecast ends within the day), and its strip marks
+  counts them, on a line of its own ("3 stops with rain and 1 stop in fog"; nothing when none; "…; forecast until Lyon" when the forecast ends within the day), and its strip marks
   each run of them, stops one after another, with a tinted band headed by an icon for each ticked
   kind met in it, its bars keeping their own colours (a day whose own stops are past the forecast
   but whose morning is marked shows that mark alone, still saying there is no forecast yet). Nothing is ticked at

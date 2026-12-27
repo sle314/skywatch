@@ -1,4 +1,5 @@
 import type { Translate } from "@/i18n";
+import { clockTime } from "@/i18n/format";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import { dayBounds } from "@/trip/days/trip-days.helpers";
 import {
@@ -26,6 +27,7 @@ export type StripText = TripText &
     | "trip.stripUntil"
     | "trip.beyond"
     | "day.millimetres"
+    | "day.degrees"
   >;
 
 /** A day's strip in its own units: it stretches to the card's box, so x and y scale apart, and
@@ -149,7 +151,12 @@ export function dayStrips(
   forecast: { days: Span; hours: TimedWeather[][] },
   t: StripText,
   ticked: readonly Highlight[] = [],
+  /** Each stop's own zone, whose clock the strip's ends are told by; `timeZone`, the start's, where
+   * not known. */
+  zones: (string | null)[] = [],
+  timeZone?: string,
 ) {
+  const clock = (time: number, index: number) => clockTime(time, zones[index] ?? timeZone);
   const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
   const bounds = dayBounds(timeline);
   // No scale without a point: a strip of an opening stop's mark alone needs none.
@@ -180,7 +187,9 @@ export function dayStrips(
         : [];
     if (dayPoints.length === 0 || !scales) {
       const marks = markRuns(opening);
-      return marks.length > 0 ? { summary: t("trip.beyond"), path: "", bars: [], marks } : null;
+      return marks.length > 0
+        ? { summary: t("trip.beyond"), path: "", bars: [], marks, axes: null }
+        : null;
     }
     const start = (day === 0 ? times.arrivals[first] : times.leaves[first]) ?? 0;
     const end = times.arrivals[last] ?? start;
@@ -228,6 +237,31 @@ export function dayStrips(
     });
     return {
       summary: stripSummary(dayPoints, last, t),
+      axes: {
+        from: clock(start, first),
+        to: clock(end, last),
+        // Temperature on the left and rain on the right, as their figures are too close to share a side.
+        ticks: [
+          {
+            id: "warmest",
+            side: "left" as const,
+            top: down(STRIP.temperature.top),
+            text: t("day.degrees", { value: scales.temperature.top }),
+          },
+          {
+            id: "coldest",
+            side: "left" as const,
+            top: down(STRIP.temperature.bottom),
+            text: t("day.degrees", { value: scales.temperature.bottom }),
+          },
+          {
+            id: "wettest",
+            side: "right" as const,
+            top: down(STRIP.rain.top),
+            text: t("day.millimetres", { value: scales.rain.top }),
+          },
+        ],
+      },
       path: line.map((spot, index) => `${index === 0 ? "M" : "L"}${spot.x} ${spot.y}`).join(" "),
       bars,
       marks,

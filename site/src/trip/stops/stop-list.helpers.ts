@@ -52,7 +52,19 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
   // Each day's strip, in the same order as the days; a trip without a departure has none, as its
   // rows show no weather.
   const strips =
-    stops && times && weather ? dayStrips(stops, timeline, times, weather, t, ticked) : null;
+    stops && times && weather
+      ? dayStrips(
+          stops,
+          timeline,
+          times,
+          weather,
+          t,
+          ticked,
+          rows.map((row) => row.zone),
+          // As the rows tell a town's time by the start's clock while its own zone isn't known.
+          rows[0]?.zone ?? timeZone,
+        )
+      : null;
   // A day the forecast doesn't reach keeps a strip's place, saying so, in line with its neighbours.
   const stripsMissing =
     strips && times && weather ? missingStrips(strips, timeline, times, weather.days, t) : null;

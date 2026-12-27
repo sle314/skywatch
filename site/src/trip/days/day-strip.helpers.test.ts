@@ -70,6 +70,9 @@ describe("dayStrips", () => {
     expect(Math.max(...warmY)).toBeLessThan(Math.min(...coldY));
     expect(Math.min(...warmY)).toBeGreaterThanOrEqual(STRIP.temperature.top);
     expect(Math.max(...coldY)).toBeLessThanOrEqual(STRIP.temperature.bottom);
+    // Both days label the one scale alike, the warmest level with the top of the line's band.
+    expect(warm?.axes?.ticks).toEqual(cold?.axes?.ticks);
+    expect(warm?.axes?.ticks[0]).toMatchObject({ id: "warmest", text: "20°" });
   });
 
   it("spans each day across the strip, from leaving to its last arrival", () => {
@@ -230,6 +233,7 @@ describe("dayStrips' highlights", () => {
       path: "",
       bars: [],
       marks: [{ id: "3", left: 0, width: expect.any(Number), kinds: ["fog"], fromRight: false }],
+      axes: null,
     };
     const firstDayOnly = (index: number) => (index <= 3 ? {} : null);
     expect(strips(firstDayOnly, ["fog"], foggyMorning)[1]).toEqual(leavingOnly);

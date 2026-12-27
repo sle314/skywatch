@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "@/shared/utils";
 import { HighlightIcon } from "@/weather/highlight-icon.style";
 import type { Highlight } from "@/weather/highlights";
 
@@ -13,8 +14,8 @@ export function StripFrame({ watching, children }: { watching: boolean; children
   return <div className={watching ? "relative pt-4" : "relative"}>{children}</div>;
 }
 
-/** The drawing's box; the line and the bars stretch to it. Its figures are in the caption beside
- * it, so assistive technology skips it. */
+/** The drawing's box; the line and the bars stretch to it. Its figures are in the summary line
+ * above it, so assistive technology skips it. */
 export function StripDrawing({ children }: { children: ReactNode }) {
   return (
     <div aria-hidden="true" className="relative h-10">
@@ -166,6 +167,7 @@ export function StripToggle({
   );
 }
 
+/** Gutters either side for the scale's figures, on every day alike so the days' drawings line up. */
 export function StripPanel({
   id,
   open,
@@ -176,8 +178,46 @@ export function StripPanel({
   children: ReactNode;
 }) {
   return (
-    <div id={id} hidden={!open}>
+    <div id={id} hidden={!open} className="pr-9 pl-7">
       {children}
+    </div>
+  );
+}
+
+const TICK_SIDE = { left: "right-full pr-1.5", right: "left-full pl-1.5" } as const;
+
+/** A figure of the scale, level with the height it names, in the gutter beside the drawing. */
+export function StripTick({
+  side,
+  top,
+  children,
+}: {
+  side: keyof typeof TICK_SIDE;
+  top: number;
+  children: string;
+}) {
+  return (
+    <span
+      style={{ top: `${top}%` }}
+      className={cn(
+        "absolute -translate-y-1/2 text-3xs whitespace-nowrap text-muted-foreground tabular-nums",
+        TICK_SIDE[side],
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** The day's first and last hour, under the drawing's two ends. */
+export function StripTimes({ from, to }: { from: string; to: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-0.5 flex justify-between text-3xs text-muted-foreground tabular-nums"
+    >
+      <span>{from}</span>
+      <span>{to}</span>
     </div>
   );
 }
