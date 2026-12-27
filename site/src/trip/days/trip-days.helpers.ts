@@ -30,6 +30,7 @@ type DayRow = StopRow & {
   heading: string | null;
   night: ReturnType<typeof nightChoice>;
   highlighted: boolean;
+  dayKm: string | null;
 };
 
 /** How many of a day's rows bring each kind of weather ticked ("3 stops with rain and 1 stop in
@@ -240,6 +241,10 @@ function dayLeaveField(
 export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
 
 /** "355 km · 2,455 km total": how far into its day a stop is, and into the trip. */
+/** How far into its day a stop lies, for the row itself; the day's first stop has none. */
+const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: TripText) =>
+  stop && dayStart ? t("trip.kmFromStart", { km: stop.km - dayStart.km }) : null;
+
 const dayKmText = (stop: Stop | undefined, dayStart: Stop | undefined, t: TripText) =>
   stop && dayStart ? t("trip.kmDayAndTrip", { day: stop.km - dayStart.km, total: stop.km }) : null;
 
@@ -297,6 +302,7 @@ export function tripDays(
             time: leavingClock(row)?.time ?? null,
             otherZone: otherZoneText(leavingClock(row), origin, t),
             km: dayKmText(stops[first], stops[first], t) ?? row.km,
+            dayKm: null,
             weather: null,
             note: null,
             highlight: row.leavingHighlight,
@@ -305,6 +311,7 @@ export function tripDays(
         : {
             ...row,
             km: day === 0 ? row.km : (dayKmText(stops[first + index], stops[first], t) ?? row.km),
+            dayKm: index === 0 ? null : drivenToday(stops[first + index], stops[first], t),
             night: choice(stops[first + index], first + index),
           },
     );

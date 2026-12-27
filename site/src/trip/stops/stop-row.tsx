@@ -10,6 +10,7 @@ import {
   NightButton,
   StopCondition,
   StopCountry,
+  StopDayKm,
   StopDetails,
   StopHighlight,
   StopHighlightHint,
@@ -92,6 +93,7 @@ export function StopRow({
           {row.name}
         </TownButton>
         <StopCountry>{row.country}</StopCountry>
+        {row.dayKm && <StopDayKm>{row.dayKm}</StopDayKm>}
         {row.night && (
           <NightButton
             ref={moonRef(row.id)}

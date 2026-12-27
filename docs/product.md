@@ -38,9 +38,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   150 km); the night's line, booking dates and the graph's times go by the same clocks, the graph's days
   by the start's; the
   departure and leave times set stay in the viewer's clock, which the note under the list names) and the forecast then. A row
-  shows only the time, the place, its night and bed buttons, the condition with its icon, the
-  temperature, the rain in mm where it rains and an icon where weather watched for is met; its
-  chevron opens the rest in place (km, height, chance of rain, wind, the weather watched for in
+  shows only the time, the place, its km into the day, its night and bed buttons, the condition
+  with its icon, the temperature, the rain in mm where it rains and an icon where weather watched
+  for is met; its chevron opens the rest in place (km into the trip, height, chance of rain, wind, the weather watched for in
   words), each row on its own. The mm or the chance is left out where the forecast gives
   none. Each stop's name opens its forecast in
   a dialog, the Single city view with the hour the car gets there marked (and the next

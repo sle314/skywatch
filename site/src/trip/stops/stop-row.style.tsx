@@ -76,14 +76,10 @@ export function StopTime({ children }: { children: string }) {
   return <span className="text-sm font-semibold">{children}</span>;
 }
 
-/** The start's time, short, under the row's: a warning colour, so the stop's own time isn't read
- * as the start's; read out, and shown on hover, in full. */
+/** The start's time, short, under the row's; read out, and shown on hover, in full. */
 export function StopZoneHint({ label, children }: { label: string; children: string }) {
   return (
-    <span
-      title={label}
-      className="text-2xs leading-tight text-amber-700 @md:text-xs dark:text-amber-400"
-    >
+    <span title={label} className="text-2xs leading-tight text-muted-foreground @md:text-xs">
       <span aria-hidden="true">{children}</span>
       <span className="sr-only">{label}</span>
     </span>
@@ -120,6 +116,10 @@ export function TownButton({
 
 export function StopCountry({ children }: { children: string }) {
   return <span className="truncate text-xs text-muted-foreground">{children}</span>;
+}
+
+export function StopDayKm({ children }: { children: string }) {
+  return <span className="text-xs whitespace-nowrap text-muted-foreground">{children}</span>;
 }
 
 /** Spends the night at a row's stop, a moon alone until pressed; a second press drops it. */

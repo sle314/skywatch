@@ -177,6 +177,7 @@ describe("tripDays", () => {
       "60\u00a0km · 200\u00a0km from start",
       "120\u00a0km · 260\u00a0km from start",
     ]);
+    expect(second?.rows.map((row) => row.dayKm)).toEqual([null, "60 km", "120 km"]);
   });
 
   it("tells a day by its own places' clocks, the start's beside them, once their zones are known", () => {
