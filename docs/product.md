@@ -21,15 +21,23 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   and removed with its buttons, a screen reader told each move, and passed in the order listed,
   past 5 a note saying to check that order; Swap reverses them with the ends), the departure (the next full hour by default;
   optional: without one the route is its list of towns, with no times, and its graph the weather now) and how far apart
-  the towns are (25 to 200 km, 50 by default), then find routes. Up to three alternative routes
+  the towns are (25 to 200 km, 50 by default), then find routes (a chosen place's name, like its
+  Clear, swaps it for the search; once a route shows, changing the places says under them that
+  they aren't searched yet, with a Search button, as nothing searches by itself). Up to three alternative routes
   (one when passing places) show as routes to choose from, in a row (distance, driving time, the roads that set each
   apart, the countries crossed);
   for the chosen one, towns about every N km are listed, spread evenly between the start, each
   place passed, each night and the end (each within 25% of N from its even spot, a bigger town a
   little further preferred over a small one on it, a km mark where none is near; never closer
-  than a third of N to the next of those) with the time the car gets
-  there (in the viewer's clock, the stop's own under it where that reads differently, once its
-  forecast is in) and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
+  than a third of N to the next of those), each with its km (from the second day, into its day
+  beside into the trip, "60 km · 200 km from start") and the time the car gets
+  there (by the stop's own clock once the forecast has told the zones, a stop past it going by
+  its country's where the stops known there share one; one in another zone than the start's says
+  so under its name, "Other time zone: 13:25 in Zagreb", one whose zone can't be told that its
+  time is the start's (in a country of several zones, a stop borrows only a known stop's within
+  150 km); the night's line, booking dates and the graph's times go by the same clocks, the graph's days
+  by the start's; the
+  departure and leave times set stay in the viewer's clock, which the note under the list names) and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
   or the chance left out where the forecast gives none). Each stop's name opens its forecast in
   a dialog, the Single city view with the hour the car gets there marked (and the next
   morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in
@@ -46,9 +54,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   its left edge and says which ("Rain and strong wind (gusts 65 km/h)"); a later day's first
   row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Each day's header
   counts them ("3 stops with rain and 1 stop in fog"; nothing when none; "…; forecast until Lyon" when the forecast ends within the day), and its strip marks
-  each with a faint column topped by a red tick, its bar red when the bar's own rain or snow is ticked (a fog, wind or heat stop
-  without rain gets the column alone; a day whose own stops are past the forecast but whose
-  morning is marked shows that mark alone, still saying there is no forecast yet). Nothing is ticked at
+  each run of them, stops one after another, with a tinted band headed by an icon for each ticked
+  kind met in it, its bars keeping their own colours (a day whose own stops are past the forecast
+  but whose morning is marked shows that mark alone, still saying there is no forecast yet). Nothing is ticked at
   first; the ticks are kept in this browser, across trips. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The
   trip is kept between views and visits, like the cities (a departure the forecast no longer
@@ -111,6 +119,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the current hour along a km axis (each town named with its km from the start), from today's
   forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
   the wettest stop without an hour; the table gives each stop's km instead of its arrival.
+  Road altitude, off at first, adds the road's height as a panel under the weather on the same
+  axis, its highest point named.
 - **Map** (in the route view, behind Map in the row beside the routes, closed until opened, so
   no map is loaded before): the route on OpenStreetMap's map, every route found drawn, the
   chosen one solid on top and the others faint and dashed, framed to fit on opening and on a
