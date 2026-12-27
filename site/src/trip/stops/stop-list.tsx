@@ -43,8 +43,8 @@ import {
   StopHighlight,
   StopItem,
   StopKm,
-  StopLocalTime,
   StopNote,
+  StopOtherZone,
   StopPlace,
   StopRowDate,
   Stops,
@@ -243,7 +243,6 @@ export function StopList({
                   {row.time && (
                     <StopTimes>
                       <StopTime>{row.time}</StopTime>
-                      {row.localTime && <StopLocalTime>{row.localTime}</StopLocalTime>}
                     </StopTimes>
                   )}
                   <StopPlace>
@@ -260,6 +259,7 @@ export function StopList({
                         <StopAltitude label={row.altitude.label}>{row.altitude.text}</StopAltitude>
                       )}
                     </StopFigures>
+                    {row.otherZone && <StopOtherZone>{row.otherZone}</StopOtherZone>}
                     {row.night && (
                       <NightButton
                         ref={moonRef(row.id)}

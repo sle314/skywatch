@@ -403,7 +403,10 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       drive: shownDrive,
       changeDrive,
       changeLeave,
-      timesIn: t("trip.timesIn", { zone: timeZone }),
+      // Each stop's own clock once the forecast has told the zones; the viewer's until then.
+      timesIn: weather?.zones?.some(Boolean)
+        ? t("trip.timesLocal", { zone: timeZone })
+        : t("trip.timesIn", { zone: timeZone }),
       drivingNote:
         driveNote(settings.drive, nightNames, departure, t, timeZone, leaveAt) ?? t("trip.nonStop"),
       setAside: placed ? setAsideNotes(placed.setAside, t) : [],

@@ -42,6 +42,7 @@ function daysOf(
   ferries: FerrySpan[] = [],
   weather: (instant: number) => Partial<TimedWeather> = () => ({}),
   ticked: readonly Highlight[] = [],
+  zones: (string | null)[] = [],
 ) {
   const timeline = dayTimeline(stops, overnights, ferries);
   const at = times(timeline);
@@ -60,7 +61,7 @@ function daysOf(
     const leaves = at?.leaves[index];
     return leaves == null ? [hour(arrival)] : [hour(arrival), hour(leaves)];
   });
-  const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours };
+  const forecast = { days: { from: 0, to: Date.parse("2027-01-01T00:00Z") }, hours, zones };
   return tripDays(
     {
       stops,
@@ -169,6 +170,22 @@ describe("tripDays", () => {
       ["Maribor", "00:00", "Mon, Dec 21"],
     ]);
     expect(second?.rows[0]).toMatchObject({ weather: null, note: null });
+  });
+
+  it("tells a day by its own places' clocks, the start's beside them, once their zones are known", () => {
+    // Zagreb on UTC here; from the night at Ljubljana, an hour ahead.
+    const zones = ["UTC", "Europe/Ljubljana", "Europe/Ljubljana", "Europe/Ljubljana"];
+    const noChoice = { nights: [], canChoose: true };
+    const [first, second] = daysOf(driven, [2], [1], leaving, noChoice, [], () => ({}), [], zones);
+    expect(first?.night).toBe("Night in Ljubljana · leaves Sun 23:00 local (22:00 in Zagreb)");
+    expect(second?.header.title).toBe("Day 2 · Sun, Dec 20");
+    expect(second?.header.times).toBe("Arrives 01:00 local (00:00 in Zagreb)");
+    // Celje is reached after midnight on its own clock, so it takes the date.
+    expect(second?.rows.map((row) => [row.time, row.heading, row.otherZone])).toEqual([
+      ["23:00", null, "Other time zone: 22:00 in Zagreb"],
+      ["00:30", "Mon, Dec 21", "Other time zone: 23:30 in Zagreb"],
+      ["01:00", null, "Other time zone: 00:00 in Zagreb"],
+    ]);
   });
 
   describe("highlights", () => {

@@ -2,13 +2,39 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
-import { stopRows, townOpening } from "@/trip/stops/stop-rows.helpers";
+import { filledZones, stopRows, townOpening } from "@/trip/stops/stop-rows.helpers";
 import type { Stop } from "@/trip/stops/stops";
 import type { Highlight } from "@/weather/highlights";
 import { nearestHour, placeKey } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });
+
+describe("filledZones", () => {
+  const at = (countryCode: string, km: number): Stop => ({
+    id: `${countryCode}-${km}`,
+    kind: "town",
+    name: "",
+    countryCode,
+    latitude: 0,
+    longitude: 0,
+    km,
+    seconds: km * 36,
+    altitude: null,
+  });
+
+  it("lends a one-zone country's zone anywhere in it, a several-zone one's only nearby", () => {
+    const stops = [at("SI", 0), at("SI", 400), at("US", 500), at("US", 600), at("US", 1500)];
+    const zones = ["Europe/Ljubljana", null, "America/New_York", null, null];
+    expect(filledZones(stops, zones)).toEqual([
+      "Europe/Ljubljana",
+      "Europe/Ljubljana",
+      "America/New_York",
+      "America/New_York",
+      null,
+    ]);
+  });
+});
 
 describe("stopRows", () => {
   const stop = (kind: Stop["kind"], name: string, km: number, seconds: number): Stop => ({
@@ -40,14 +66,20 @@ describe("stopRows", () => {
     windGusts: null,
   });
 
-  it("gives a stop's own clock beside the arrival only where it reads differently", () => {
+  it("tells each arrival by the stop's own clock, warning with the start's where they differ", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-20T23:00Z") };
     const zones = ["Europe/Zagreb", null, "Europe/Lisbon"];
     const rows = stopRows(
       { stops, times, forecast: { days, hours: [[], [], []], zones }, timeZone: "Europe/Zagreb" },
       t,
     );
-    expect(rows.map((row) => row.localTime)).toEqual([null, null, "00:00 local"]);
+    // The km mark has no zone of its own: it goes by Ljubljana's, the same country's.
+    expect(rows.map((row) => row.time)).toEqual(["23:00", "23:23", "00:00"]);
+    expect(rows.map((row) => row.otherZone)).toEqual([
+      null,
+      "Other time zone: 00:23 in Zagreb",
+      "Other time zone: 01:00 in Zagreb",
+    ]);
   });
 
   it("gives each stop its arrival and the weather then", () => {

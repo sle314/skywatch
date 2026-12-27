@@ -17,9 +17,8 @@ export type SleepSite = "booking" | "maps" | "airbnb";
 
 /** The booking dates for a night at a stop reached at `arrival` and left at `leaves`: in on the
  * arrival's day (the day before for an arrival in the small hours), out on the leaving day, at
- * least the day after. Counted on `timeZone`, the clock the whole trip is planned on (the
- * viewer's, as the departure and each day's leaving time are set on it, and a stop's own zone
- * isn't known), so the dates agree with the day headings and the "Night in" line. */
+ * least the day after. Counted on `timeZone`, the night's stop's own clock, as a hotel there
+ * counts the night, so the dates agree with its rows and the "Night in" line. */
 export function nightStay(arrival: number, leaves: number, timeZone?: string): NightStay {
   const arrivalDay = instantDate(arrival, timeZone);
   const early = Number(instantTime(arrival, timeZone).slice(0, 2)) < EARLY_ARRIVAL_HOUR;

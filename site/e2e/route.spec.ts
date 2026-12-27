@@ -71,11 +71,11 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   // The day is named at the first stop reached on it.
   await expect(stops(page).filter({ hasText: "Sun, Dec 20" })).toHaveCount(1);
   const end = stops(page).last();
-  await expect(end).toContainText("11:40");
   await expect(end).toContainText("Lisbon");
-  // Portugal keeps an hour behind the departure's clock, so its stops also give their own.
-  await expect(end).toContainText("10:40 local");
-  await expect(start).not.toContainText("local");
+  // Each stop by its own clock: Portugal keeps an hour behind the start's, which it also gives.
+  await expect(end).toContainText("10:40");
+  await expect(end).toContainText("Other time zone: 11:40 in Zagreb");
+  await expect(start).not.toContainText("Other time zone");
   await expect(end).toContainText("2,693 km");
   await expect(page.getByRole("link", { name: "GeoNames" })).toHaveAttribute(
     "href",

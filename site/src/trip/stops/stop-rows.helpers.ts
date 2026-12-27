@@ -38,18 +38,84 @@ const UNJUDGED: {
 export const stopName = (stop: Stop, t: TripText) =>
   stop.kind === "mark" ? t("trip.kmMark", { km: stop.km }) : stop.name;
 
-/** "15:30 local" for an instant at a stop in `zone`, or null when its clock reads the same as
- * `timeZone`'s (the times shown) or its zone isn't known. */
-export function localTimeText(
-  at: number,
-  zone: string | null,
+/** The trip's start, whose clock a time in another zone is also given by. Until the start's own
+ * zone is known the viewer's stands in, named as theirs. `known` once any stop's zone is: before
+ * that every time is the viewer's, as the note under the list says. */
+interface Origin {
+  zone?: string;
+  name: string;
+  known: boolean;
+}
+
+export const originOf = (
+  rows: { zone: string | null; name: string }[],
   t: TripText,
   timeZone?: string,
-): string | null {
-  if (zone === null) return null;
-  const local = clockTime(at, zone);
-  return local === clockTime(at, timeZone) ? null : t("town.localTime", { time: local });
+): Origin => {
+  const own = rows[0]?.zone;
+  return {
+    zone: own ?? timeZone,
+    name: own ? (rows[0]?.name ?? "") : t("trip.yourZone"),
+    known: rows.some((row) => row.zone !== null),
+  };
+};
+
+/** An instant by the clock where it happens, as a driver there reads it, and the start's time
+ * where that reads otherwise (`atOrigin`), so a zone crossed never goes unnoticed. A place whose
+ * zone isn't known goes by the start's, flagged `unsure`. */
+export function stopClock(at: number, zone: string | null, origin: Origin) {
+  const atOrigin = clockTime(at, origin.zone);
+  const time = zone === null ? atOrigin : clockTime(at, zone);
+  return { time, atOrigin: time === atOrigin ? null : atOrigin, unsure: zone === null };
 }
+
+/** How many zones a country has, where the browser can tell (not every one can). */
+function zoneCount(country: string): number | null {
+  const locale = new Intl.Locale("und", { region: country }) as Intl.Locale & {
+    getTimeZones?: () => string[];
+    timeZones?: string[];
+  };
+  return (locale.getTimeZones?.() ?? locale.timeZones)?.length ?? null;
+}
+
+/** Along the road, how far a stop in a country of several zones may borrow a zone. */
+const NEAR_KM = 150;
+
+/** Each stop's zone, as the forecast gave it, or else, for a stop past it, the zone of its
+ * country's stops when they all share one and the country has only that one; in a country of
+ * several (the US, or Portugal with the Azores), the nearest of its known stops' along the road,
+ * within NEAR_KM. Null where none is known. */
+export function filledZones(stops: Stop[], zones: readonly (string | null)[] = []) {
+  const known = stops.flatMap((stop, index) => {
+    const zone = zones[index];
+    return zone ? [{ stop, zone }] : [];
+  });
+  return stops.map((stop, index) => {
+    const own = zones[index];
+    if (own) return own;
+    const same = known.filter((entry) => entry.stop.countryCode === stop.countryCode);
+    const shared = new Set(same.map((entry) => entry.zone));
+    if (shared.size === 1 && zoneCount(stop.countryCode) === 1) return same[0]?.zone ?? null;
+    const nearest = same.reduce<{ zone: string; km: number } | null>((best, entry) => {
+      const km = Math.abs(entry.stop.km - stop.km);
+      return km <= NEAR_KM && (best === null || km < best.km) ? { zone: entry.zone, km } : best;
+    }, null);
+    return nearest?.zone ?? null;
+  });
+}
+
+/** "Other time zone: 13:00 in Zagreb", "Time in Zagreb: local time not known" where the stop's
+ * zone isn't known while others' are, or null in the start's or with no time. */
+export const otherZoneText = (
+  clock: ReturnType<typeof stopClock> | null,
+  origin: Origin,
+  t: TripText,
+) =>
+  clock?.unsure && origin.known
+    ? t("trip.zoneUnknown", { place: origin.name })
+    : clock?.atOrigin == null
+      ? null
+      : t("trip.otherZone", { time: clock.atOrigin, place: origin.name });
 
 /** A stop's row's id, kept while the stop stays where it is though the stops before it change
  * (a night dropped plans them again): a town the route comes back past is listed again, further
@@ -60,7 +126,8 @@ export const stopRowId = (stop: Stop) => `${stop.id}@${stop.km}`;
  * The list of stops: where, how far, when the car gets there and the weather then. `times`
  * holds the instants, null without a departure, when the rows are the places alone. `forecast`
  * holds each stop's hours and the days they were asked over, or null while loading, and each
- * stop's zone, so a row whose clock reads otherwise than `timeZone`'s also gives its own. A row's
+ * stop's zone: a row's time is its own place's, with the start's beside it where they differ
+ * (`timeZone`, the viewer's, stands in for the start's until that is known). A row's
  * `highlight` tells the `ticked` weather at its arrival; a night's stop's `leavingHighlight`,
  * the weather when it is left the next morning, which belongs to the next day.
  */
@@ -80,10 +147,17 @@ export function stopRows(
   },
   t: TripText,
 ) {
+  const zones = filledZones(stops, forecast?.zones);
+  const origin = originOf(
+    stops.map((stop, index) => ({ zone: zones[index] ?? null, name: stopName(stop, t) })),
+    t,
+    timeZone,
+  );
   return stops.map((stop, index) => {
     const name = stopName(stop, t);
-    const zone = forecast?.zones?.[index] ?? null;
+    const zone = zones[index] ?? null;
     const arrival = times?.arrivals[index];
+    const clock = arrival === undefined ? null : stopClock(arrival, zone, origin);
     const place = {
       id: stopRowId(stop),
       index,
@@ -97,7 +171,7 @@ export function stopRows(
       country: countryName(stop.countryCode),
       km: t("trip.kmFromStart", { km: stop.km }),
       zone,
-      localTime: arrival === undefined ? null : localTimeText(arrival, zone, t, timeZone),
+      otherZone: otherZoneText(clock, origin, t),
       altitude:
         stop.altitude === null
           ? null
@@ -115,7 +189,7 @@ export function stopRows(
     const leaving = forecast && leaves != null ? weatherAt(hours, leaves, forecast.days) : null;
     return {
       ...place,
-      time: clockTime(arrival, timeZone),
+      time: clock?.time ?? clockTime(arrival, origin.zone),
       weather: at?.status === "found" ? weatherView(at.weather, t) : null,
       note: at && at.status !== "found" ? t(`trip.${at.status}`) : null,
       beyondForecast: at?.status === "beyond",

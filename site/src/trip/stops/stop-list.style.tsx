@@ -1,4 +1,4 @@
-import { LoaderCircle, Moon, TriangleAlert } from "lucide-react";
+import { Globe, LoaderCircle, Moon, TriangleAlert } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -239,8 +239,15 @@ export function StopTime({ children }: { children: string }) {
   return <span className="text-sm font-semibold">{children}</span>;
 }
 
-export function StopLocalTime({ children }: { children: string }) {
-  return <span className="text-2xs text-muted-foreground">{children}</span>;
+/** The start's time for a stop in another zone, on a line of its own under the place: a
+ * warning, so the stop's own time isn't read as the start's. */
+export function StopOtherZone({ children }: { children: string }) {
+  return (
+    <span className="flex basis-full items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+      <Globe aria-hidden="true" className="size-3.5 shrink-0" />
+      {children}
+    </span>
+  );
 }
 
 export function StopPlace({ children }: { children: ReactNode }) {

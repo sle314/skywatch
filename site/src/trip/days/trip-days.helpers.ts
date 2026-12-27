@@ -1,19 +1,24 @@
 import {
-  clockTime,
   countryName,
   instantDate,
   instantDay,
   instantTime,
+  instantWeekday,
   listText,
   shortDate,
-  weekdayTime,
 } from "@/i18n/format";
 import { highestBetween } from "@/routing/geometry";
 import type { RoutePoint } from "@/routing/types";
 import { uniformHours } from "@/trip/days/drive-days.helpers";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/days/timeline";
 import { nightStay, sleepLinks } from "@/trip/nights/sleep-links.helpers";
-import { localTimeText, type StopRow, stopName } from "@/trip/stops/stop-rows.helpers";
+import {
+  originOf,
+  otherZoneText,
+  type StopRow,
+  stopClock,
+  stopName,
+} from "@/trip/stops/stop-rows.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops/stops";
 import { durationText, type TripText } from "@/trip/trip-text";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
@@ -61,13 +66,15 @@ export function dayBounds(timeline: TimelineStop[]): [number, number][] {
 function rowHeadings(
   arrivals: number[],
   opened: number | null,
-  timeZone?: string,
+  zones: (string | undefined)[],
 ): (string | null)[] {
+  // Each row's date by its own clock, as its time is told; the opening one by the first row's.
   return arrivals.map((arrival, index) => {
     const previous = index === 0 ? opened : (arrivals[index - 1] ?? null);
-    return previous !== null && instantDate(previous, timeZone) === instantDate(arrival, timeZone)
+    const before = zones[Math.max(index - 1, 0)];
+    return previous !== null && instantDate(previous, before) === instantDate(arrival, zones[index])
       ? null
-      : instantDay(arrival, timeZone);
+      : instantDay(arrival, zones[index]);
   });
 }
 
@@ -90,11 +97,11 @@ function nightLine(
   leaves: number | null | undefined,
   spent: { timed: boolean; chosen: boolean },
   t: TripText,
-  timeZone?: string,
+  when: (instant: number) => { day: string; time: string },
 ): string | null {
   if (!showsNight(arrival, leaves, spent)) return null;
   if (!spent.timed || leaves == null) return t("trip.nightIn", { place });
-  return t("trip.nightInLeaves", { place, ...weekdayTime(leaves, timeZone) });
+  return t("trip.nightInLeaves", { place, ...when(leaves) });
 }
 
 const SLEEP_SITES = {
@@ -274,14 +281,17 @@ export function tripDays(
   const choice = (stop: Stop | undefined, index: number) =>
     stop ? nightChoice(stop, nights.includes(index), canChoose, t) : null;
   const single = bounds.length === 1;
+  const origin = originOf(rows, t, timeZone);
   return bounds.map(([first, last], day) => {
     const leaves = times ? (day === 0 ? times.arrivals[0] : times.leaves[first]) : undefined;
+    const leavingClock = (row: StopRow) =>
+      leaves == null ? null : stopClock(leaves, row.zone, origin);
     const dayRows = rows.slice(first, last + 1).map((row, index) =>
       index === 0 && day > 0
         ? {
             ...row,
-            time: leaves == null ? null : clockTime(leaves, timeZone),
-            localTime: leaves == null ? null : localTimeText(leaves, row.zone, t, timeZone),
+            time: leavingClock(row)?.time ?? null,
+            otherZone: otherZoneText(leavingClock(row), origin, t),
             weather: null,
             note: null,
             highlight: row.leavingHighlight,
@@ -290,11 +300,14 @@ export function tripDays(
         : { ...row, night: choice(stops[first + index], first + index) },
     );
     const arrivals = times ? times.arrivals.slice(first, last + 1) : null;
+    const dayZones = rows.slice(first, last + 1).map((row) => row.zone ?? origin.zone);
+    // The night's stop the day leaves from, by whose clock it leaves.
+    const leavingZone = dayZones[0];
     const headings = arrivals
       ? rowHeadings(
           leaves == null ? arrivals : [leaves, ...arrivals.slice(1)],
           single ? null : (leaves ?? null),
-          timeZone,
+          dayZones,
         )
       : [];
     const start = stops[first];
@@ -309,8 +322,24 @@ export function tripDays(
         ? null
         : dayLeaveField(day + 1, departure, leaveAt, t);
     const top = start && end ? highestBetween(points, start.km, end.km) : null;
-    const arrives =
-      leaves == null || !times ? null : clockTime(times.arrivals[last] ?? leaves, timeZone);
+    // By the clock where the day ends, with the start's where that differs, as its last row.
+    const arrivalClock =
+      leaves == null || !times
+        ? null
+        : stopClock(times.arrivals[last] ?? leaves, rows[last]?.zone ?? null, origin);
+    const zonedTime = (clock: ReturnType<typeof stopClock> | null) =>
+      clock &&
+      (clock.unsure && origin.known
+        ? t("trip.timeAtOrigin", { time: clock.time, place: origin.name })
+        : clock.atOrigin === null
+          ? clock.time
+          : t("trip.arrivesOtherZone", {
+              time: clock.time,
+              atOrigin: clock.atOrigin,
+              place: origin.name,
+            }));
+    const arrives = zonedTime(arrivalClock);
+    const nightZone = rows[last]?.zone ?? origin.zone;
     // Leaving the shortest rest after the night's arrival: the rest set when, not the day's time.
     const rested =
       day > 0 &&
@@ -323,7 +352,7 @@ export function tripDays(
         ? null
         : leaves == null
           ? t("trip.drivingDay", { day: day + 1 })
-          : t("trip.dayHeading", { day: day + 1, date: instantDay(leaves, timeZone) }),
+          : t("trip.dayHeading", { day: day + 1, date: instantDay(leaves, leavingZone) }),
       route: named ? t("trip.dayRoute", { from: stopName(start, t), to: stopName(end, t) }) : null,
       drive: t("trip.dayDrive", {
         km: (end?.km ?? 0) - (start?.km ?? 0),
@@ -337,7 +366,7 @@ export function tripDays(
           : leave?.value === instantTime(leaves, timeZone)
             ? t("trip.dayArrives", { arrives })
             : t("trip.dayTimes", {
-                leaves: clockTime(leaves, timeZone),
+                leaves: zonedTime(stopClock(leaves, rows[first]?.zone ?? null, origin)) ?? "",
                 arrives,
                 rest: rested ? MIN_REST_HOURS : 0,
               }),
@@ -370,7 +399,10 @@ export function tripDays(
             times?.leaves[last],
             { timed: times !== null, chosen: chosenEnd },
             t,
-            timeZone,
+            (instant) => ({
+              day: instantWeekday(instant, nightZone),
+              time: zonedTime(stopClock(instant, rows[last]?.zone ?? null, origin)) ?? "",
+            }),
           )
         : null,
       sleep:
@@ -381,7 +413,7 @@ export function tripDays(
               times?.leaves[last],
               { timed: times !== null, chosen: chosenEnd },
               t,
-              timeZone,
+              nightZone,
             )
           : null,
       removeNight:
