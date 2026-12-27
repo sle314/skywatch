@@ -56,6 +56,7 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
     ...day,
     strip: strips?.[index] ?? null,
     stripMissing: stripsMissing?.[index] ?? null,
+    stripWatching: ticked.length > 0,
   }));
   return { rows, days };
 }

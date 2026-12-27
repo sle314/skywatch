@@ -10,7 +10,7 @@ import {
 import { type Stop, weatherAt } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
 import { rainAmount, rainText } from "@/weather/describe";
-import { type Highlight, highlightsOf } from "@/weather/highlights";
+import { HIGHLIGHTS, type Highlight, highlightsOf } from "@/weather/highlights";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -29,8 +29,7 @@ export type StripText = TripText &
   >;
 
 /** A day's strip in its own units: it stretches to the card's box, so x and y scale apart, and
- * the bars are placed in percent of both, so they stretch with the line whatever the font size.
- * The line keeps below the top band, where a highlighted stop's tick is drawn. */
+ * the bars are placed in percent of both, so they stretch with the line whatever the font size. */
 export const STRIP = {
   width: 300,
   height: 40,
@@ -52,12 +51,39 @@ const down = percentOf(STRIP.height);
 
 type WetPoint = GraphPoint & { rain: number };
 
-const meets = (found: readonly Highlight[], ticked: readonly Highlight[]) =>
-  found.some((type) => ticked.includes(type));
+/** The ticked kinds an hour brings, in `HIGHLIGHTS` order. */
+const kindsMet = (found: readonly Highlight[], ticked: readonly Highlight[]) =>
+  HIGHLIGHTS.filter((type) => found.includes(type) && ticked.includes(type));
 
-/** What a stop's bar draws, hatched snow or rain: only that kind ticked turns it red, so a
- * wind-only tick never reddens a shower. */
-const barKind = (point: GraphPoint): Highlight => (point.snow ? "snow" : "rain");
+/** A run centred past the strip's middle lines its icons up from its right, so up to six icons
+ * stay inside a phone's strip whichever end the run is near. */
+const ICONS_FROM_RIGHT = 50;
+
+type MarkedStop = { index: number; left: number; width: number; kinds: Highlight[] };
+
+/** Stops one after another in the trip, each in weather ticked, as one band naming every kind
+ * met in it, so a stretch of rain reads as one stretch. */
+function markRuns(stops: MarkedStop[]) {
+  const runs: (MarkedStop & { last: number })[] = [];
+  for (const stop of stops) {
+    if (stop.kinds.length === 0) continue;
+    const run = runs.at(-1);
+    if (run && run.last === stop.index - 1) {
+      run.width = round(stop.left + stop.width - run.left);
+      run.kinds = HIGHLIGHTS.filter(
+        (type) => run.kinds.includes(type) || stop.kinds.includes(type),
+      );
+      run.last = stop.index;
+    } else runs.push({ ...stop, last: stop.index });
+  }
+  return runs.map(({ index, left, width, kinds }) => ({
+    id: `${index}`,
+    left,
+    width,
+    kinds,
+    fromRight: left + width / 2 > ICONS_FROM_RIGHT,
+  }));
+}
 
 /** A day's bars' width, narrower the more stops share the strip. */
 const barWidthOf = (count: number) =>
@@ -111,10 +137,9 @@ export function stripSummary(points: GraphPoint[], last: number, t: StripText): 
  * rain as bars (placed in percent of the drawing), across the day from leaving to its last arrival,
  * on one scale for every day so a cold day sits low; and its summary. A day after the first
  * leaves out its opening stop, the night before's, whose weather is that day's.
- * `marks` are the columns of the stops bringing weather `ticked`, a bar among them
- * `highlighted`; a later day's opening stop is marked at its start when the hour it is left
- * brings some, as its row is. A day with no stop of its own in the forecast is null, or, when its
- * opening stop is marked, a strip of that mark alone saying the rest has no forecast yet, so
+ * `marks` are the runs of stops bringing weather `ticked`, each with the kinds met in it; a later
+ * day's opening stop is marked at its start when the hour it is left brings some, as its row is.
+ * A day with no stop of its own in the forecast is null, or, when its opening stop is marked, a strip of that mark alone saying the rest has no forecast yet, so
  * every highlighted row has its mark.
  */
 export function dayStrips(
@@ -141,19 +166,21 @@ export function dayStrips(
     const leaving = day === 0 ? undefined : times.leaves[first];
     const morning =
       leaving == null ? null : weatherAt(forecast.hours[first] ?? [], leaving, forecast.days);
-    const openingMarked =
-      morning?.status === "found" && meets(highlightsOf(morning.weather), ticked);
     const barWidth = barWidthOf(dayPoints.length);
-    const opening = openingMarked ? [{ id: `${first}`, left: 0, width: across(barWidth) }] : [];
+    const opening: MarkedStop[] =
+      morning?.status === "found"
+        ? [
+            {
+              index: first,
+              left: 0,
+              width: across(barWidth),
+              kinds: kindsMet(highlightsOf(morning.weather), ticked),
+            },
+          ]
+        : [];
     if (dayPoints.length === 0 || !scales) {
-      return openingMarked
-        ? {
-            summary: t("trip.beyond"),
-            path: "",
-            bars: [],
-            marks: opening,
-          }
-        : null;
+      const marks = markRuns(opening);
+      return marks.length > 0 ? { summary: t("trip.beyond"), path: "", bars: [], marks } : null;
     }
     const start = (day === 0 ? times.arrivals[first] : times.leaves[first]) ?? 0;
     const end = times.arrivals[last] ?? start;
@@ -173,17 +200,17 @@ export function dayStrips(
         : spots;
     const leftOf = (time: number) =>
       across(clamp(x(time) - barWidth / 2, 0, STRIP.width - barWidth));
-    const marks = [
+    const marks = markRuns([
       ...opening,
-      ...dayPoints.flatMap((point) =>
-        meets(point.highlights, ticked)
-          ? [{ id: `${point.index}`, left: leftOf(point.time), width: across(barWidth) }]
-          : [],
-      ),
-    ];
+      ...dayPoints.map((point) => ({
+        index: point.index,
+        left: leftOf(point.time),
+        width: across(barWidth),
+        kinds: kindsMet(point.highlights, ticked),
+      })),
+    ]);
     const bars = dayPoints.flatMap((point) => {
       if (point.rain === null || rainAmount(point.rain) <= 0) return [];
-      const kind = barKind(point);
       const height = down(
         Math.max(round(STRIP.rain.bottom - scales.rain.y(point.rain)), LEAST_BAR_HEIGHT),
       );
@@ -196,7 +223,6 @@ export function dayStrips(
           top: round(down(STRIP.rain.bottom) - height),
           height,
           snow: point.snow,
-          highlighted: point.highlights.includes(kind) && ticked.includes(kind),
         },
       ];
     });

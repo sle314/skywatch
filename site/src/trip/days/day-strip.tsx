@@ -5,6 +5,7 @@ import {
   StripBlock,
   StripCaption,
   StripDrawing,
+  StripFrame,
   StripLine,
   StripMark,
   StripPlaceholder,
@@ -17,31 +18,41 @@ export function DayStrip({
   strip,
   missing,
   loading,
+  watching,
 }: {
   strip: DayStripView | null;
   missing: string | null;
   loading: boolean;
+  /** Whether any weather is ticked to watch for, so every strip makes room for its icons. */
+  watching: boolean;
 }) {
   if (strip) {
     return (
       <StripBlock>
-        <StripDrawing>
+        <StripFrame watching={watching}>
           {strip.marks.map((mark) => (
-            <StripMark key={mark.id} left={mark.left} width={mark.width} />
-          ))}
-          {strip.bars.map((bar) => (
-            <StripBar
-              key={bar.id}
-              left={bar.left}
-              width={bar.width}
-              top={bar.top}
-              height={bar.height}
-              snow={bar.snow}
-              highlighted={bar.highlighted}
+            <StripMark
+              key={mark.id}
+              left={mark.left}
+              width={mark.width}
+              kinds={mark.kinds}
+              fromRight={mark.fromRight}
             />
           ))}
-          <StripLine width={STRIP.width} height={STRIP.height} path={strip.path} />
-        </StripDrawing>
+          <StripDrawing>
+            {strip.bars.map((bar) => (
+              <StripBar
+                key={bar.id}
+                left={bar.left}
+                width={bar.width}
+                top={bar.top}
+                height={bar.height}
+                snow={bar.snow}
+              />
+            ))}
+            <StripLine width={STRIP.width} height={STRIP.height} path={strip.path} />
+          </StripDrawing>
+        </StripFrame>
         <StripCaption>{strip.summary}</StripCaption>
       </StripBlock>
     );
@@ -49,10 +60,10 @@ export function DayStrip({
   if (missing) {
     return (
       <StripBlock>
-        <StripBlank />
+        <StripBlank watching={watching} />
         <StripCaption>{missing}</StripCaption>
       </StripBlock>
     );
   }
-  return loading ? <StripPlaceholder /> : null;
+  return loading ? <StripPlaceholder watching={watching} /> : null;
 }

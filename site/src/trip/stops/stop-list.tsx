@@ -72,10 +72,12 @@ import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 type ListedDay = Omit<TripDay, "removeNight"> & {
   removeNight: (NonNullable<TripDay["removeNight"]> & { remove: () => void }) | null;
   /** The day's rain and temperature, null without one; `stripLoading` while its forecast loads,
-   * `stripMissing` saying why the forecast in has none for it. */
+   * `stripMissing` saying why the forecast in has none for it, `stripWatching` when weather is
+   * ticked to watch for. */
   strip: DayStripView | null;
   stripMissing: string | null;
   stripLoading: boolean;
+  stripWatching: boolean;
 };
 
 /** The places along the chosen route, a section per day of driving, each with its arrival time
@@ -223,7 +225,12 @@ export function StopList({
                 <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
               </DayFacts>
             </DayHeader>
-            <DayStrip strip={day.strip} missing={day.stripMissing} loading={day.stripLoading} />
+            <DayStrip
+              strip={day.strip}
+              missing={day.stripMissing}
+              loading={day.stripLoading}
+              watching={day.stripWatching}
+            />
             <Stops label={day.label}>
               {day.rows.map((row) => (
                 <StopItem

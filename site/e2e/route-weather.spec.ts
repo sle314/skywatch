@@ -386,19 +386,18 @@ test.describe("highlights", () => {
     await fakeRouteApi(page);
     await page.goto(highlighted);
     await expect(daySections(page)).toHaveCount(4);
-    const stripMarks = stopsRegion(page).locator("[data-mark], [data-highlighted-bar]");
-    await expect(stripMarks).toHaveCount(0);
+    await expect(stopsRegion(page).locator("[data-mark]")).toHaveCount(0);
 
-    await highlightGroup(page)
-      .getByRole("checkbox", { name: trip.highlight.rain, exact: true })
-      .check();
-    // A mark for each highlighted row, the opening one's (left that morning) included.
+    for (const kind of [trip.highlight.rain, trip.highlight.wind])
+      await highlightGroup(page).getByRole("checkbox", { name: kind, exact: true }).check();
+    // Every row is highlighted, the opening one's (left that morning) included, so the strip
+    // draws one band over the whole day, naming the kind met: rain, not the wind none bring.
     for (const date of ["Mon, Dec 21", "Tue, Dec 22"]) {
       const day = dayOn(page, date);
       const rows = await dayRows(day).count();
       await expect(day.locator("[data-highlighted]")).toHaveCount(rows);
-      await expect(day.locator("[data-mark]")).toHaveCount(rows);
-      await expect(day.locator("[data-highlighted-bar]")).not.toHaveCount(0);
+      await expect(day.locator("[data-mark]")).toHaveCount(1);
+      await expect(day.locator("[data-mark]")).toHaveAttribute("data-mark", "rain");
     }
     await expect(dayOn(page, "Sun, Dec 20").locator("[data-mark]")).toHaveCount(0);
   });

@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
+import type { Highlight } from "@/weather/highlights";
 
 export function StripBlock({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-1 px-3 py-2 @md:px-4">{children}</div>;
+}
+
+/** The drawing and the bands behind it; with something ticked to watch for, a row above it for
+ * the bands' icons, on every day alike so the days' rows still start level. */
+export function StripFrame({ watching, children }: { watching: boolean; children: ReactNode }) {
+  return <div className={watching ? "relative pt-4" : "relative"}>{children}</div>;
 }
 
 /** The drawing's box; the line and the bars stretch to it. Its figures are in the caption beside
@@ -49,54 +57,69 @@ const BAR_FILL = {
   // Diagonal stripes, as in the whole route's chart; a CSS fill, so they never stretch with
   // the card as an svg pattern under `preserveAspectRatio="none"` would.
   snow: "bg-[repeating-linear-gradient(45deg,var(--chart-1)_0_1.5px,transparent_1.5px_3px)]",
-  rainHighlighted: "bg-highlight",
-  snowHighlighted:
-    "bg-[repeating-linear-gradient(45deg,var(--color-highlight)_0_1.5px,transparent_1.5px_3px)]",
 } as const;
 
-/** A stop's rain, placed in percent of the drawing; `highlighted` in the warning colour. */
+/** A stop's rain, placed in percent of the drawing, in its own colour whatever is ticked. */
 export function StripBar({
   left,
   width,
   top,
   height,
   snow,
-  highlighted,
 }: {
   left: number;
   width: number;
   top: number;
   height: number;
   snow: boolean;
-  highlighted: boolean;
 }) {
-  const fill = `${snow ? "snow" : "rain"}${highlighted ? "Highlighted" : ""}` as const;
   return (
     <div
-      // Not the rows' `data-highlighted`: the strip sits in the same day card as its rows.
-      data-highlighted-bar={highlighted || undefined}
-      className={`absolute ${BAR_FILL[fill]}`}
+      className={`absolute ${BAR_FILL[snow ? "snow" : "rain"]}`}
       style={{ left: `${left}%`, width: `${width}%`, top: `${top}%`, height: `${height}%` }}
     />
   );
 }
 
-/** A stop bringing weather ticked to watch for: a faint column the drawing's height, topped by
- * a solid tick above the line, the shape that tells it without the colour. */
-export function StripMark({ left, width }: { left: number; width: number }) {
+/** A run of stops bringing weather ticked to watch for: a tinted band the frame's height, headed
+ * by an icon for each kind met, which tell the kinds apart where the tint can't. Icons that
+ * don't fit the band run past it, toward the strip's middle (`fromRight` lines them up from the
+ * band's right). */
+export function StripMark({
+  left,
+  width,
+  kinds,
+  fromRight,
+}: {
+  left: number;
+  width: number;
+  kinds: Highlight[];
+  fromRight: boolean;
+}) {
   return (
     <div
-      data-mark
-      className="absolute inset-y-0 border-t-[3px] border-highlight bg-highlight/15"
+      data-mark={kinds.join(" ")}
+      className={`absolute inset-y-0 flex items-start rounded-sm bg-highlight/15 ${fromRight ? "justify-end" : ""}`}
       style={{ left: `${left}%`, width: `${width}%` }}
-    />
+    >
+      <span className="flex h-4 items-center gap-0.5 px-0.5">
+        {kinds.map((kind) => (
+          <HighlightIcon key={kind} type={kind} />
+        ))}
+      </span>
+    </div>
   );
 }
 
 /** The drawing's place on a day with nothing to draw, its height so the day's rows line up with
  * its neighbours'. */
-export function StripBlank() {
-  return <div aria-hidden="true" className="h-10 rounded-md border border-dashed" />;
+export function StripBlank({ watching }: { watching: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`rounded-md border border-dashed ${watching ? "h-14" : "h-10"}`}
+    />
+  );
 }
 
 /** Always two lines high, so every day's strip is of one height and the rows below start level;
@@ -112,10 +135,10 @@ export function StripCaption({ children }: { children: string }) {
 
 /** Holds the strip's place while the forecast loads: the drawing's and the caption's two lines'
  * heights, so nothing moves when it lands. */
-export function StripPlaceholder() {
+export function StripPlaceholder({ watching }: { watching: boolean }) {
   return (
     <div className="flex animate-pulse flex-col gap-1 px-3 py-2 @md:px-4">
-      <div className="h-10 rounded-md bg-muted" />
+      <div className={`rounded-md bg-muted ${watching ? "h-14" : "h-10"}`} />
       <div className="flex h-8 flex-col justify-center gap-1.5">
         <div className="h-3 w-1/2 rounded-sm bg-muted" />
         <div className="h-3 w-1/3 rounded-sm bg-muted" />

@@ -166,33 +166,43 @@ describe("dayStrips", () => {
 describe("dayStrips' highlights", () => {
   const ids = (marks: { id: string }[] | undefined) => marks?.map((mark) => mark.id);
 
-  it("marks a stop in weather ticked, a wet one coloured and marked at its bar's place", () => {
+  it("marks a stop in weather ticked with the kinds it meets, its bar keeping its colour", () => {
     const [foggy] = strips((index) => (index === 2 ? { code: 45 } : {}), ["fog"]);
-    expect(ids(foggy?.marks)).toEqual(["2"]);
+    expect(foggy?.marks).toMatchObject([{ id: "2", kinds: ["fog"], fromRight: true }]);
     expect(foggy?.bars).toEqual([]);
 
-    const wet = (index: number) => (index === 2 ? { code: 61, precipitation: 2 } : {});
-    const [first] = strips(wet, ["rain"]);
-    const [bar] = first?.bars ?? [];
-    expect(bar).toMatchObject({ id: "2", highlighted: true });
-    expect(first?.marks).toEqual([{ id: "2", left: bar?.left, width: bar?.width }]);
-
-    const [unticked] = strips(wet, ["snow"]);
-    expect(unticked?.bars).toEqual([expect.objectContaining({ id: "2", highlighted: false })]);
-    expect(unticked?.marks).toEqual([]);
-    expect(strips(wet)[0]?.marks).toEqual([]);
-  });
-
-  it("colours a bar only for its own kind ticked, rain or the hatched snow", () => {
     const showery = (index: number) =>
       index === 2 ? { code: 80, precipitation: 2, windGusts: 70 } : {};
-    const snowy = (index: number) => (index === 2 ? { code: 73, precipitation: 2 } : {});
-    const barOf = (all: ReturnType<typeof strips>) => all[0]?.bars[0];
-    expect(barOf(strips(showery, ["wind"]))).toMatchObject({ snow: false, highlighted: false });
-    expect(strips(showery, ["wind"])[0]?.marks).toHaveLength(1);
-    expect(barOf(strips(showery, ["rain"]))).toMatchObject({ snow: false, highlighted: true });
-    expect(barOf(strips(snowy, ["snow"]))).toMatchObject({ snow: true, highlighted: true });
-    expect(barOf(strips(snowy, ["rain"]))).toMatchObject({ snow: true, highlighted: false });
+    const [first] = strips(showery, ["wind", "rain"]);
+    const [bar] = first?.bars ?? [];
+    expect(bar).not.toHaveProperty("highlighted");
+    expect(first?.marks).toEqual([
+      { id: "2", left: bar?.left, width: bar?.width, kinds: ["rain", "wind"], fromRight: true },
+    ]);
+    expect(strips(showery, ["snow"])[0]?.marks).toEqual([]);
+    expect(strips(showery)[0]?.marks).toEqual([]);
+  });
+
+  it("joins stops one after another into one band, naming every kind met in it", () => {
+    const wet = (index: number) =>
+      index === 1
+        ? { code: 61, precipitation: 2 }
+        : index === 2
+          ? { code: 73, precipitation: 2 }
+          : {};
+    const [day] = strips(wet, ["rain", "snow"]);
+    const [rainy, snowy] = day?.bars ?? [];
+    expect(day?.marks).toEqual([
+      {
+        id: "1",
+        left: rainy?.left,
+        width: snowy && rainy && Math.round((snowy.left + snowy.width - rainy.left) * 10) / 10,
+        kinds: ["rain", "snow"],
+        fromRight: false,
+      },
+    ]);
+    const apart = (index: number) => (index === 1 || index === 3 ? { code: 45 } : {});
+    expect(ids(strips(apart, ["fog"])[0]?.marks)).toEqual(["1", "3"]);
   });
 
   it("marks a later day's opening stop at its start by the hour it is left", () => {
@@ -202,7 +212,7 @@ describe("dayStrips' highlights", () => {
       (index) => (index === 3 ? { code: 45 } : {}),
     );
     expect(ids(foggyMorning[0]?.marks)).toEqual([]);
-    expect(foggyMorning[1]?.marks).toEqual([{ id: "3", left: 0, width: expect.any(Number) }]);
+    expect(foggyMorning[1]?.marks).toMatchObject([{ id: "3", left: 0, kinds: ["fog"] }]);
 
     const foggyEvening = strips(
       (index) => (index === 3 ? { code: 45 } : {}),
@@ -219,7 +229,7 @@ describe("dayStrips' highlights", () => {
       summary: "No forecast yet",
       path: "",
       bars: [],
-      marks: [{ id: "3", left: 0, width: expect.any(Number) }],
+      marks: [{ id: "3", left: 0, width: expect.any(Number), kinds: ["fog"], fromRight: false }],
     };
     const firstDayOnly = (index: number) => (index <= 3 ? {} : null);
     expect(strips(firstDayOnly, ["fog"], foggyMorning)[1]).toEqual(leavingOnly);

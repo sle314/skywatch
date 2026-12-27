@@ -1,28 +1,7 @@
-import {
-  CloudFog,
-  CloudRain,
-  type LucideIcon,
-  Snowflake,
-  ThermometerSnowflake,
-  ThermometerSun,
-  Wind,
-} from "lucide-react";
 import type { ReactNode } from "react";
 import { Checkbox } from "@/shared/ui/checkbox";
-import { cn } from "@/shared/utils";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
 import type { Highlight } from "@/weather/highlights";
-import { LOOKS } from "@/weather/weather-looks";
-
-// The weather's own colours where a condition has one: the warning colour is kept for what was
-// found along the way, not for the controls.
-const ICONS: Record<Highlight, { icon: LucideIcon; color: string }> = {
-  rain: { icon: CloudRain, color: LOOKS.rain.color },
-  snow: { icon: Snowflake, color: LOOKS.snow.color },
-  ice: { icon: ThermometerSnowflake, color: LOOKS.snow.color },
-  wind: { icon: Wind, color: "text-muted-foreground" },
-  fog: { icon: CloudFog, color: LOOKS.fog.color },
-  heat: { icon: ThermometerSun, color: "text-orange-500" },
-};
 
 /** The checkboxes as one group, named by `legend`, wrapping on a narrow screen. Kept at least
  * 6rem wide, so where that won't fit beside the legend, as at a large font, they go under it. */
@@ -50,11 +29,10 @@ export function HighlightOption({
   onChange: () => void;
   children: string;
 }) {
-  const { icon: Icon, color } = ICONS[type];
   return (
     <label className="flex items-center gap-1.5 text-xs">
       <Checkbox checked={checked} onCheckedChange={onChange} />
-      <Icon aria-hidden="true" className={cn("size-3.5", color)} />
+      <HighlightIcon type={type} />
       {children}
     </label>
   );
