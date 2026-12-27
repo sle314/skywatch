@@ -5,6 +5,7 @@ import { holdsRoutes } from "@/routing/route-api";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
 import { useStore } from "@/shared/use-store";
 import { routeOpenings } from "@/trip/route-opening";
+import { routeViewOf, withReturningView } from "@/trip/route-views.helpers";
 import { keepTieFor, saveTie } from "@/trip/save-list/route-list-tie";
 import { draftSync } from "@/trip/sync/draft-sync";
 import {
@@ -29,7 +30,7 @@ import {
   stillRestoring,
   type TripStores,
 } from "@/trip/trip-storage";
-import { holdsTrip, parseTrip, restoredQuery, tripQuery } from "@/trip/trip-url";
+import { holdsTrip, parseTrip, restoredQuery, tripParamsQuery, tripQuery } from "@/trip/trip-url";
 
 const tripStores = (): TripStores => ({ tab: tabStorage(), browser: pageStorage() });
 
@@ -55,7 +56,9 @@ export function useKeptTrip() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const address = useMemo(() => parseTrip(searchParams), [searchParams]);
+  // Parsed from the trip's keys alone, so a tab change makes no new trip for effects to follow.
+  const tripParams = tripParamsQuery(searchParams);
+  const address = useMemo(() => parseTrip(new URLSearchParams(tripParams)), [tripParams]);
   const inAddress = holdsTrip(address);
   // Also read on mount, so a returning trip has no empty first render; shown until its address
   // commits.
@@ -78,6 +81,11 @@ export function useKeptTrip() {
     () => (restored === null ? address : parseTrip(new URLSearchParams(restored))),
     [restored, address],
   );
+
+  // The tab last shown, which a trip coming back (on showing again, or through the Route link)
+  // reopens.
+  const view = routeViewOf(searchParams);
+  const shownView = useRef(view);
 
   // Leaving the view only hides it (Activity), and its effects re-run, restoring, only once it
   // shows again: kept as restoring now, the trip comes back with it rather than after a render
@@ -108,9 +116,8 @@ export function useKeptTrip() {
   function showRestore(restore: Restore) {
     setRestored(restore.query);
     setWaiting(restore.waiting);
-    router.replace(restoredAddress(pathname, restore.query, new URLSearchParams(searchParams)), {
-      scroll: false,
-    });
+    const current = withReturningView(new URLSearchParams(searchParams), shownView.current);
+    router.replace(restoredAddress(pathname, restore.query, current), { scroll: false });
   }
 
   const restoreKept = useEffectEvent(() => {
@@ -151,6 +158,10 @@ export function useKeptTrip() {
     namedBefore.current = named;
     if (returns) restoreKept();
   }, [named]);
+  // After the restores above, so they reopen the tab shown before the address moved.
+  useEffect(() => {
+    shownView.current = view;
+  }, [view]);
 
   // The kept query as the view opened, the restore's even before its address commits: only a
   // change from it is a change to send.

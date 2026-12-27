@@ -127,6 +127,17 @@ export const TRIP_PARAMS = [
   "leave",
 ] as const;
 
+const TRIP_KEYS: ReadonlySet<string> = new Set(TRIP_PARAMS);
+
+export const isTripKey = (key: string) => TRIP_KEYS.has(key);
+
+/** The trip's own keys of an address, so what reads the trip can ignore the rest. */
+export function tripParamsQuery(params: Iterable<[string, string]>): string {
+  const trip = new URLSearchParams();
+  for (const [key, value] of params) if (isTripKey(key)) trip.append(key, value);
+  return trip.toString();
+}
+
 const DEPART = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 // Date reads years 0–99 as 19xx, and the trip's day arithmetic breaks on years under four

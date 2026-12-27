@@ -15,6 +15,7 @@ import {
   SPACING_KM,
   TRIP_PARAMS,
   type TripSettings,
+  tripParamsQuery,
   tripQuery,
 } from "@/trip/trip-url";
 
@@ -102,6 +103,13 @@ describe("routePoints", () => {
     ]);
     expect(routePoints({ from: zagreb, vias: [lisbon], to: null })).toBeNull();
     expect(routePoints({ from: null, vias: [], to: lisbon })).toBeNull();
+  });
+});
+
+describe("tripParamsQuery", () => {
+  it("keeps only the trip's own keys of an address", () => {
+    const address = new URLSearchParams("from=A%2Cx%2C1%2C2&view=map&signin=failed&spacing=75");
+    expect(tripParamsQuery(address)).toBe("from=A%2Cx%2C1%2C2&spacing=75");
   });
 });
 

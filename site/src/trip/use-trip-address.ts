@@ -1,5 +1,6 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useOptimistic, useState } from "react";
+import { routeViewOf, withRouteView } from "@/trip/route-views.helpers";
 import { type TripSettings, tripQuery } from "@/trip/trip-url";
 
 /** The trip's settings as shown until the address has them, and the writer of the address. */
@@ -28,7 +29,9 @@ export function useTripAddress(settings: TripSettings) {
   /** Writes `next` to the address, in place, or as a new page (`push`) where Back should bring
    * the trip before it back. */
   const go = (next: TripSettings, how: "replace" | "push" = "replace") => {
-    const query = tripQuery(next);
+    // The open tab as the address has it now: a tab chosen a moment ago may not be rendered yet.
+    const view = routeViewOf(new URLSearchParams(window.location.search));
+    const query = withRouteView(tripQuery(next), view);
     router[how](query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 

@@ -4,10 +4,10 @@ import type { KeyStorage } from "@/shared/page-storage";
 import { asText, storedValue } from "@/shared/stored-value";
 import {
   holdsTrip,
+  isTripKey,
   parseTrip,
   restoredQuery,
   routePoints,
-  TRIP_PARAMS,
   type TripSettings,
   tripQuery,
 } from "@/trip/trip-url";
@@ -74,8 +74,7 @@ export function queryToRestore(
  * address was showing. */
 export function restoredAddress(pathname: string, keptQuery: string, current: URLSearchParams) {
   const params = new URLSearchParams(keptQuery);
-  const tripKeys: readonly string[] = TRIP_PARAMS;
-  for (const [key, value] of current) if (!tripKeys.includes(key)) params.append(key, value);
+  for (const [key, value] of current) if (!isTripKey(key)) params.append(key, value);
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;
 }
