@@ -18,7 +18,8 @@ export function SettingsArea({ children }: { children: ReactNode }) {
 }
 
 /** The trip searched, in one line, with the button that opens its settings beside it, or under
- * it once the line would be too narrow to read, as at a large font. */
+ * it once the line would be too narrow to read, as at a large font. A click anywhere on it
+ * presses that button. */
 export function SettingsSummary({
   ref,
   children,
@@ -29,7 +30,7 @@ export function SettingsSummary({
   return (
     <div
       ref={ref}
-      className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10"
+      className="relative flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10 hover:bg-muted/50"
     >
       {children}
     </div>
@@ -61,6 +62,9 @@ export function EditButton({
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onClick}
+      // Stretched over the whole summary, so it is one button to a screen reader and the keyboard;
+      // no press nudge, as a translated button would pull the stretch back mid-click.
+      className="after:absolute after:inset-0 after:rounded-xl active:translate-none!"
     >
       {children}
       {expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}

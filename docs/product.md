@@ -102,7 +102,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the results follow it full width, the days up to four side by side on a wide screen. Once the routes are found, the settings fold
   into one line telling the trip searched ("Zagreb → Lisbon · Sat, Dec 19, 10:00 · 8 h a day · a
   town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
-  which also keep it open as routes load, after a reload too), which Edit opens again and closes;
+  which also keep it open as routes load, after a reload too), which Edit (or a click anywhere on the line) opens again and closes;
   they stay open on an empty page, while searching
   and after a failed search, and stay open once found when entered during the search. Save as city list, in the row beside the routes, keeps the named towns (not km
   marks) as a city list, each place on the day it is reached in the viewer's calendar and the

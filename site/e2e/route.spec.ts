@@ -149,6 +149,9 @@ test("folds the settings into one line once routes are found", async ({ page }) 
   await page.getByRole("button", { name: trip.find }).click();
   await expect(settings).toHaveCount(0);
   await expect(edit).toBeFocused();
+  // A click anywhere on the line opens it too: Edit lies over it, so the click lands on Edit.
+  await summaryLine(page).click({ position: { x: 5, y: 5 }, force: true });
+  await expect(settings).toBeVisible();
 });
 
 test("fits the folded settings, the tabs and the stops on a 360 px phone set to a large font", async ({
