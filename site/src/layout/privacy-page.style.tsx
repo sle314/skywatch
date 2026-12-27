@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function PrivacyArticle({ children }: { children: ReactNode }) {
   return (
-    <article className="mx-auto w-full max-w-2xl space-y-6 overflow-y-auto px-4 py-10 text-sm leading-relaxed">
+    <article className="relative mx-auto w-full max-w-2xl space-y-6 overflow-y-auto px-4 py-10 text-sm leading-relaxed">
       {children}
     </article>
   );

@@ -43,7 +43,7 @@ export function ReverseButton({
 }
 
 export function PanelList({ children }: { children: ReactNode }) {
-  return <ul className="min-h-0 flex-1 overflow-y-auto">{children}</ul>;
+  return <ul className="relative min-h-0 flex-1 overflow-y-auto">{children}</ul>;
 }
 
 export function PanelEmpty({ children }: { children: string }) {

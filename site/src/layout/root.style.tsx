@@ -53,7 +53,7 @@ export function SkipLink({ children }: { children: string }) {
 
 export function ProblemPage({ children }: { children: ReactNode }) {
   return (
-    <section className="mx-auto w-full max-w-6xl space-y-3 overflow-y-auto px-4 py-16 text-center">
+    <section className="relative mx-auto w-full max-w-6xl space-y-3 overflow-y-auto px-4 py-16 text-center">
       {children}
     </section>
   );

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+/** The page's one scroller. `relative` so the screen-reader-only texts (absolutely placed) are
+ * clipped by it: placed by the body instead, they stretched the page into a second scroll. */
 export function WorkspaceLayout({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>;
+  return <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>;
 }
 
 export function WorkspaceHeader({ children }: { children: ReactNode }) {

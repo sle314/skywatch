@@ -18,6 +18,20 @@ test("switches theme, or picks one from the menu", async ({ page }) => {
   await expect(html).not.toHaveClass(/dark/);
 });
 
+test("a long trip scrolls in the page's one scroller, never the whole document too", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`/?${zagrebToLisbon}&depart=2026-12-21T06%3A00&drive=8`);
+  await expect(page.getByRole("listitem").filter({ hasText: "Lisbon" }).first()).toBeAttached();
+  const { scrollHeight, clientHeight } = await page.evaluate(() => {
+    const { scrollHeight, clientHeight } = document.documentElement;
+    return { scrollHeight, clientHeight };
+  });
+  expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+});
+
 test("the start page is the route view", async ({ page }) => {
   await fakeOpenMeteo(page);
   await page.goto("/");

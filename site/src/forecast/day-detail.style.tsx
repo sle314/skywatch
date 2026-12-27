@@ -15,7 +15,7 @@ import type { ConditionKind } from "@/weather/conditions";
 import { washOf } from "@/weather/weather-looks";
 
 export function DetailPanel({ children }: { children: ReactNode }) {
-  return <section className="flex-1 overflow-y-auto">{children}</section>;
+  return <section className="relative flex-1 overflow-y-auto">{children}</section>;
 }
 
 export function DetailHeader({ children }: { children: ReactNode }) {

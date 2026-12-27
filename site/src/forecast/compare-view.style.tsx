@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
 
 export function ComparePanel({ children }: { children: ReactNode }) {
-  return <section className="flex flex-1 flex-col overflow-y-auto">{children}</section>;
+  return <section className="relative flex flex-1 flex-col overflow-y-auto">{children}</section>;
 }
 
 export function DayStepper({ children }: { children: ReactNode }) {

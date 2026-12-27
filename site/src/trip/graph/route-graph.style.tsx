@@ -244,7 +244,7 @@ export function GraphDetailsToggle({ children }: { children: string }) {
 export function GraphTableScroll({ label, children }: { label: string; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: Safari can't scroll a region by keyboard unless it takes focus.
-    <section aria-label={label} tabIndex={0} className="mt-2 max-h-80 overflow-auto">
+    <section aria-label={label} tabIndex={0} className="relative mt-2 max-h-80 overflow-auto">
       {children}
     </section>
   );
