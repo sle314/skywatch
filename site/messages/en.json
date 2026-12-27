@@ -81,8 +81,7 @@
     "leave": "Leave {time}",
     "arriveOn": "You get here {day} at {time}",
     "leaveOn": "You leave {day} at {time}",
-    "withLocal": "{time} ({local} local)",
-    "localTime": "{time} local",
+    "withYours": "{local} ({time} your time)",
     "pastForecast": "{when}: no forecast that far yet",
     "beforeForecast": "{when}, before this forecast's first day"
   },

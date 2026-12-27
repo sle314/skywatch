@@ -43,22 +43,22 @@ test.describe("a stop's forecast in a dialog", () => {
     const { local, hour } = townClock(time);
     // Below the dialog's first screen, under the day's summaries, so the scroll shows.
     expect(Number(hour)).toBeGreaterThanOrEqual(10);
-    const arrive = `Arrive ${time} (${local} local)`;
+    const arrive = `Arrive ${local} (${time} your time)`;
     // Big enough to tap, the row no taller for it.
     expect((await opener.boundingBox())?.height).toBeGreaterThanOrEqual(32);
 
     await opener.click();
     const dialog = page.getByRole("dialog", { name: "City 4" });
     await expect(dialog).toHaveAccessibleDescription(
-      new RegExp(`You get here \\w{3}, Dec \\d+ at ${literal(`${time} (${local} local)`)}`),
+      new RegExp(`You get here \\w{3}, Dec \\d+ at ${literal(`${local} (${time} your time)`)}`),
     );
     const card = dialog.getByRole("button", {
       name: new RegExp(`^Details for .*, ${literal(arrive)}$`),
     });
     await expect(card).toHaveCount(1);
-    // The card's tag is short, in the town's clock alone, as its day is the town's; both
-    // clocks are in the lines above and on the hour.
-    await expect(dialog.getByText(`Arrive ${local} local`, { exact: true })).toBeVisible();
+    // The card's tag is short, in the town's clock alone; both clocks are in the lines above
+    // and on the hour.
+    await expect(dialog.getByText(`Arrive ${local}`, { exact: true })).toBeVisible();
     await card.click();
     const marked = markedHour(dialog, arrive);
     await expect(marked).toHaveCount(1);
@@ -125,7 +125,7 @@ test.describe("a stop's forecast in a dialog", () => {
     await expect(
       dialog.getByRole("button", { name: /^Details for Dec 19, 2026, Arrive / }),
     ).toHaveCount(1);
-    const leave = `Leave ${time} (${local} local)`;
+    const leave = `Leave ${local} (${time} your time)`;
     const card = dialog.getByRole("button", { name: `Details for Dec 20, 2026, ${leave}` });
     await card.click();
     const marked = markedHour(dialog, leave);

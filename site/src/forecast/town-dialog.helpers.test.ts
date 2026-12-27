@@ -152,7 +152,7 @@ describe("townDialogView", () => {
     const early = townDialogView(before, newYork, viewer(3600, "Europe/Zagreb"), t);
     expect(early.marks).toEqual([]);
     expect(early.lines).toEqual([
-      "town.beforeForecast:town.arriveOn:Sun, Dec 20|town.withLocal:01:00|19:00",
+      "town.beforeForecast:town.arriveOn:Sat, Dec 19|town.withYours:19:00|01:00",
     ]);
   });
 });
@@ -171,10 +171,10 @@ describe("hourMarks", () => {
         mark: {
           date: "2026-12-19",
           hour: 10,
-          label: "town.arrive:town.withLocal:10:40|09:40",
-          tag: "town.arrive:town.localTime:09:40",
+          label: "town.arrive:town.withYours:09:40|10:40",
+          tag: "town.arrive:09:40",
         },
-        line: "town.arriveOn:Sat, Dec 19|town.withLocal:10:40|09:40",
+        line: "town.arriveOn:Sat, Dec 19|town.withYours:09:40|10:40",
       },
     ]);
   });
@@ -190,8 +190,8 @@ describe("hourMarks", () => {
     expect(place?.mark).toEqual({
       date: "2026-12-20",
       hour: 2,
-      label: "town.arrive:town.withLocal:23:30|01:30",
-      tag: "town.arrive:town.localTime:01:30",
+      label: "town.arrive:town.withYours:01:30|23:30",
+      tag: "town.arrive:01:30",
     });
     // 00:10 Sunday in Zagreb is 23:10 Saturday in Lisbon.
     const [late] = hourMarks(
@@ -273,8 +273,8 @@ describe("hourMarks", () => {
       expect(place?.mark).toEqual({
         date: "2027-03-29",
         hour: 9,
-        label: "town.arrive:town.withLocal:10:40|09:40",
-        tag: "town.arrive:town.localTime:09:40",
+        label: "town.arrive:town.withYours:09:40|10:40",
+        tag: "town.arrive:09:40",
       });
     });
 
@@ -285,7 +285,7 @@ describe("hourMarks", () => {
         t,
         berlin,
       );
-      expect(place?.line).toBe("town.arriveOn:Mon, Mar 29|town.withLocal:10:40|09:40");
+      expect(place?.line).toBe("town.arriveOn:Mon, Mar 29|town.withYours:09:40|10:40");
     });
   });
 
@@ -298,7 +298,7 @@ describe("hourMarks", () => {
       zagreb,
     );
     expect(place?.mark).toMatchObject({ date: "2026-12-19", hour: 16 });
-    expect(place?.line).toBe("town.arriveOn:Sat, Dec 19|town.withLocal:11:05|15:35");
+    expect(place?.line).toBe("town.arriveOn:Sat, Dec 19|town.withYours:15:35|11:05");
   });
 
   it("marks nothing before the forecast's first day or after its last", () => {
@@ -314,7 +314,7 @@ describe("hourMarks", () => {
     expect(past).toEqual({
       status: "past",
       mark: null,
-      line: "town.pastForecast:town.arriveOn:Fri, Jan 8|town.withLocal:10:40|09:40",
+      line: "town.pastForecast:town.arriveOn:Fri, Jan 8|town.withYours:09:40|10:40",
     });
   });
 
@@ -332,7 +332,7 @@ describe("hourMarks", () => {
     expect(late).toEqual({
       status: "past",
       mark: null,
-      line: "town.pastForecast:town.arriveOn:Sun, Jan 3|town.withLocal:20:40|19:40",
+      line: "town.pastForecast:town.arriveOn:Sun, Jan 3|town.withYours:19:40|20:40",
     });
     const [inTime] = hourMarks(
       arrive(Date.UTC(2027, 0, 3, 14, 40)),
@@ -349,7 +349,7 @@ describe("hourMarks", () => {
     expect(missing).toEqual({
       status: "unplaced",
       mark: null,
-      line: "town.arriveOn:Sat, Dec 19|town.withLocal:10:10|09:10",
+      line: "town.arriveOn:Sat, Dec 19|town.withYours:09:10|10:10",
     });
   });
 

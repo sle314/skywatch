@@ -26,14 +26,19 @@ describe("cityViewView", () => {
     const label = (key: string, values?: Record<string, string | number>) =>
       `${key} ${values?.day}${values?.marks ? ` | ${values.marks}` : ""}`;
     const marks = [
-      { date: "2026-12-20", hour: 10, label: "Arrive 10:40 (09:40 local)", tag: "Arrive 10:40" },
-      { date: "2026-12-20", hour: 18, label: "Leave 18:00 (17:00 local)", tag: "Leave 18:00" },
+      {
+        date: "2026-12-20",
+        hour: 10,
+        label: "Arrive 09:40 (10:40 your time)",
+        tag: "Arrive 10:40",
+      },
+      { date: "2026-12-20", hour: 18, label: "Leave 17:00 (18:00 your time)", tag: "Leave 18:00" },
     ];
     const cards = cityViewView(done, 2, null, label, marks).cards;
     expect(cards?.map((card) => card.marks)).toEqual([[], ["Arrive 10:40", "Leave 18:00"]]);
     expect(cards?.map((card) => card.label)).toEqual([
       "forecast.openDay Dec 19, 2026",
-      "forecast.openDayMarked Dec 20, 2026 | Arrive 10:40 (09:40 local), Leave 18:00 (17:00 local)",
+      "forecast.openDayMarked Dec 20, 2026 | Arrive 09:40 (10:40 your time), Leave 17:00 (18:00 your time)",
     ]);
     expect(cityViewView(done, 2, "2026-12-20", label, marks).detailMarks).toEqual(marks);
     expect(cityViewView(done, 2, "2026-12-19", label, marks).detailMarks).toEqual([]);

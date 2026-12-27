@@ -51,8 +51,7 @@ export type TownDialogText = Translate<
   | "town.leave"
   | "town.arriveOn"
   | "town.leaveOn"
-  | "town.withLocal"
-  | "town.localTime"
+  | "town.withYours"
   | "town.pastForecast"
   | "town.beforeForecast"
 >;
@@ -71,9 +70,9 @@ export type MarkPlace =
  * (`utcOffsetSeconds`), so an instant moved by it and read as UTC is the row's label, even past
  * a daylight saving change the rows don't follow; rounded to the nearest of them (15:35 in a
  * +05:30 town is 16:00, which rounding the instant first would put at 15:00), though never past
- * its day's 23:00. Labels are the viewer's clock, as the stops are, with the town's real clock
- * (its zone, which does follow the change) beside it when that reads differently; a card's
- * tag, short, keeps one clock: the viewer's, or the town's when that reads differently.
+ * its day's 23:00. Labels are the town's real clock (its zone, which does follow the change), as
+ * the stops are, with the viewer's beside it when that reads differently; a card's tag, short,
+ * keeps the town's alone.
  */
 export function hourMarks(
   marks: TownMark[],
@@ -91,13 +90,14 @@ export function hourMarks(
     }
     const shifted = at + utcOffsetSeconds * 1000;
     const local = timeZone === null ? clockTime(shifted, "UTC") : clockTime(at, timeZone);
-    const time = local === viewer ? viewer : t("town.withLocal", { time: viewer, local });
+    const localDay = timeZone === null ? instantDay(shifted, "UTC") : instantDay(at, timeZone);
+    const time = local === viewer ? local : t("town.withYours", { local, time: viewer });
     // Rounding stops at the day's last row, so 23:40 stays on its own day's card (and on the
     // forecast's last day, rather than past it).
     const lastRow = Math.floor(shifted / DAY_MS) * DAY_MS + 23 * HOUR_MS;
     const hour = new Date(Math.min(Math.round(shifted / HOUR_MS) * HOUR_MS, lastRow));
     const date = hour.toISOString().slice(0, 10);
-    const when = t(`town.${kind}On`, { day, time });
+    const when = t(`town.${kind}On`, { day: localDay, time });
     if (date < first)
       return { status: "before", mark: null, line: t("town.beforeForecast", { when }) };
     const past = { status: "past", mark: null, line: t("town.pastForecast", { when }) } as const;
@@ -113,11 +113,7 @@ export function hourMarks(
       date,
       hour: row,
       label: t(`town.${kind}`, { time }),
-      // The card is the town's day: in the viewer's clock alone, a 00:30 arrival there could
-      // read "Arrive 22:30" on that next day's card.
-      tag: t(`town.${kind}`, {
-        time: local === viewer ? viewer : t("town.localTime", { time: local }),
-      }),
+      tag: t(`town.${kind}`, { time: local }),
     };
     return { status: "placed", mark, line: when };
   });
