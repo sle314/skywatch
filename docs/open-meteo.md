@@ -43,7 +43,7 @@ once none of them is.
 
 ## The road's heights
 
-- The stops' altitude and a day's highest point come from the Elevation API, 100 points a
+- The stops' altitude and the road's profile in the graphs come from the Elevation API, 100 points a
   request, asked only for the chosen route, once per route for the session
   (`trip/graph/route-heights.ts`).
 - Asked at the route's points `heightSamples` keeps, one every 3 km, spread so a route never asks

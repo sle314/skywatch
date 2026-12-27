@@ -100,7 +100,7 @@ export function DayHeader({ slim, children }: { slim: boolean; children: ReactNo
 }
 
 export function DayFacts({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">{children}</div>;
 }
 
 export function DayTitle({ children }: { children: string }) {
@@ -114,11 +114,11 @@ export function DayRoute({ children }: { children: string }) {
 }
 
 export function DayFact({ children }: { children: string }) {
-  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
+  return <p className="text-xs text-muted-foreground tabular-nums">{children}</p>;
 }
 
 export function DayWarning({ children }: { children: string }) {
-  return <span className="text-xs font-medium text-destructive">{children}</span>;
+  return <p className="text-xs font-medium text-destructive">{children}</p>;
 }
 
 /** How many of the day's stops bring each kind of weather watched for, as each kind's icon and

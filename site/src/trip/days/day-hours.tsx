@@ -21,19 +21,21 @@ export function DayHours(props: {
   const { field } = props;
   if (field.label === null) return <DayHoursFixed>{field.fixed}</DayHoursFixed>;
   return (
-    <DayHoursRow>
-      <DayHoursInput
-        label={field.label}
-        value={hours.value}
-        placeholder={field.placeholder}
-        errorId={hours.error ? hours.errorId : null}
-        onFocus={hours.focus}
-        onChange={hours.type}
-        onBlur={hours.leave}
-        onKeyDown={hours.commitOnEnter}
-      />
-      <DayHoursUnit>{field.unit}</DayHoursUnit>
+    <>
+      <DayHoursRow>
+        <DayHoursInput
+          label={field.label}
+          value={hours.value}
+          placeholder={field.placeholder}
+          errorId={hours.error ? hours.errorId : null}
+          onFocus={hours.focus}
+          onChange={hours.type}
+          onBlur={hours.leave}
+          onKeyDown={hours.commitOnEnter}
+        />
+        <DayHoursUnit>{field.unit}</DayHoursUnit>
+      </DayHoursRow>
       {hours.error && <DayHoursError id={hours.errorId}>{hours.error}</DayHoursError>}
-    </DayHoursRow>
+    </>
   );
 }

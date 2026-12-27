@@ -4,7 +4,6 @@ import {
   ferryAt,
   ferrySpans,
   haversineKm,
-  highestBetween,
   nearestInOrder,
   nearestPoint,
   pointAtKm,
@@ -156,18 +155,6 @@ describe("altitude between points", () => {
     expect(projectOnRoute(points, { latitude: 45.01, longitude: 15.05 })?.at).not.toHaveProperty(
       "altitude",
     );
-  });
-});
-
-describe("highestBetween", () => {
-  const high = (km: number, altitude: number): RoutePoint => ({ ...point(km), altitude });
-  const points = [high(0, 100), high(10, 1370), high(20, 300), high(30, 900)];
-
-  it("finds the highest point between two stops, with its km, or none without altitudes", () => {
-    expect(highestBetween(points, 0, 30)).toEqual({ altitude: 1370, km: 10 });
-    // From halfway down the pass: that end, interpolated, is the highest.
-    expect(highestBetween(points, 15, 25)).toEqual({ altitude: 835, km: 15 });
-    expect(highestBetween([point(0), point(10)], 0, 10)).toBeNull();
   });
 });
 

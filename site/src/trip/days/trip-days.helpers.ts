@@ -7,8 +7,6 @@ import {
   listText,
   shortDate,
 } from "@/i18n/format";
-import { highestBetween } from "@/routing/geometry";
-import type { RoutePoint } from "@/routing/types";
 import { uniformHours } from "@/trip/days/drive-days.helpers";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/days/timeline";
 import { nightStay, sleepLinks } from "@/trip/nights/sleep-links.helpers";
@@ -275,7 +273,6 @@ export function tripDays(
     canChoose,
     timeZone,
     leaveAt = [],
-    points = [],
   }: {
     stops: Stop[];
     timeline: TimelineStop[];
@@ -286,7 +283,6 @@ export function tripDays(
     canChoose: boolean;
     timeZone?: string;
     leaveAt?: readonly (string | null)[];
-    points?: RoutePoint[];
   },
   t: TripText,
 ) {
@@ -339,7 +335,6 @@ export function tripDays(
       single || leaves == null || departure === null
         ? null
         : dayLeaveField(day + 1, departure, leaveAt, t);
-    const top = start && end ? highestBetween(points, start.km, end.km) : null;
     // By the clock where the day ends, with the start's where that differs, as its last row.
     const arrivalClock =
       leaves == null || !times
@@ -389,7 +384,6 @@ export function tripDays(
                 rest: rested ? MIN_REST_HOURS : 0,
               }),
       leave,
-      highest: top && t("trip.dayHighest", { metres: top.altitude, km: top.km }),
       hours: dayHoursField(drive, day + 1, bounds.length, t),
       longDay:
         chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS

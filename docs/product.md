@@ -196,14 +196,13 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   really leaves, "after a 6 h rest"), or, after a day that crossed by ferry, its rest had on
   board, on arrival if that is later. The stops are split into a section per day
   ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
-  wide enough and stacked on phones, each with its from → to, km and driving time, the times it
-  leaves and arrives, its highest point on the road ("Highest point about 1,370 m at km 390",
-  from the road's heights, asked of Open-Meteo's free Elevation API every 3 km along the chosen
-  route (further apart past about 900 km, at most 300 points, 3 requests), once per route and only
-  for the route shown, so a pass between two towns counts; each stop's row also gives the road's
-  height there after its km, "540 m alt."; while they load the list says so, and if they can't
-  be loaded it says that with a Retry, the stops listed without heights), its hours, and "Night in Lyon" with the next morning's departure at its
-  foot; under it, "Stay:" and links to look for a bed there on Booking.com, Google Maps and
+  wide enough and stacked on phones, each with its from → to, then one line with its hours, when
+  it leaves and when it arrives, then its km and driving time. Each stop's row tells the road's
+  height there (from the road's heights, asked of Open-Meteo's free Elevation API every 3 km along
+  the chosen route, further apart past about 900 km, at most 300 points, 3 requests, once per
+  route and only for the route shown; while they load the list says so, and if they can't be
+  loaded it says that with a Retry, the stops listed without heights), and the day ends with
+  "Night in Lyon" with the next morning's departure at its foot; under it, "Stay:" and links to look for a bed there on Booking.com, Google Maps and
   Airbnb (opening in a new tab, Booking.com and Airbnb with that night's dates: in on the
   arrival's day, or the day before for an arrival before 06:00, out on the leaving day; at a km
   mark, Google Maps alone, near its spot; none where the car drives straight on); the next day

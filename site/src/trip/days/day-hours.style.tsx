@@ -38,7 +38,7 @@ export function DayHoursInput({
       onChange={onChange}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="h-7 w-20 rounded-md bg-background px-2 font-mono text-xs tabular-nums ring-1 ring-foreground/10 placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-2 aria-invalid:ring-destructive/50"
+      className="h-7 w-14 rounded-md bg-background px-1.5 font-mono text-xs tabular-nums ring-1 ring-foreground/10 placeholder:font-sans placeholder:text-2xs placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-2 aria-invalid:ring-destructive/50"
     />
   );
 }
@@ -51,9 +51,11 @@ export function DayHoursFixed({ children }: { children: ReactNode }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
+/** Last in the header's row and a line of its own, so the times beside the hours stay put while
+ * someone types. */
 export function DayHoursError({ id, children }: { id: string; children: string }) {
   return (
-    <span id={id} className="basis-full text-destructive">
+    <span id={id} className="order-last basis-full text-xs text-destructive">
       {children}
     </span>
   );

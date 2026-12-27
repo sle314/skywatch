@@ -141,7 +141,7 @@ test("moves a part of each stop's row into its details, kept for the next visit"
   await expect(page.getByRole("checkbox", { name: trip.rowFieldLabels.country })).not.toBeChecked();
 });
 
-test("shows each stop's height and each day's highest point", async ({ page }) => {
+test("shows each stop's height, its heights asked once", async ({ page }) => {
   const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
@@ -153,11 +153,6 @@ test("shows each stop's height and each day's highest point", async ({ page }) =
   await details.click();
   await expect(details).toHaveAttribute("aria-expanded", "true");
   await expect(distance).toBeVisible();
-  await expect(
-    daySections(page)
-      .first()
-      .getByText(/^Highest point about 1,370 m at km 390$/),
-  ).toBeVisible();
   await expect(stopsRegion(page).getByText(trip.loadingHeights)).toHaveCount(0);
   // The route's 91 points fit one request, asked once whatever the hours.
   expect(calls.elevations).toBe(1);
@@ -166,11 +161,9 @@ test("shows each stop's height and each day's highest point", async ({ page }) =
     .getByRole("textbox", { name: "Hours driven on day 1, in its section" })
     .fill("6");
   await expect(page).toHaveURL(/drive=6%2C8(&|$)/);
-  await expect(
-    daySections(page)
-      .first()
-      .getByText(/^Highest point /),
-  ).toBeVisible();
+  // The days drawn again for the new hours, the heights still there.
+  await expect(daySections(page).first()).not.toContainText("7 h 59 min driving");
+  await expect(stops(page).first()).toContainText("Altitude250 m");
   expect(calls.elevations).toBe(1);
 });
 
@@ -187,15 +180,10 @@ test("says when the road's heights can't be loaded, and tries again", async ({ p
   // The stops are still listed, without heights.
   await expect(stops(page).first()).toBeVisible();
   await expect(stopsRegion(page).getByText("Altitude", { exact: true })).toHaveCount(0);
-  await expect(stopsRegion(page).getByText(/^Highest point /)).toHaveCount(0);
   failing = false;
   await failed.locator("..").getByRole("button", { name: trip.retry }).click();
   await expect(failed).toHaveCount(0);
-  await expect(
-    daySections(page)
-      .first()
-      .getByText(/^Highest point about 1,370 m at km 390$/),
-  ).toBeVisible();
+  await expect(stops(page).first()).toContainText("Altitude250 m");
 });
 
 test("links each night to places to stay there, in a new tab", async ({ page }) => {

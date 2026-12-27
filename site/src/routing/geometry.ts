@@ -260,19 +260,3 @@ export function sampleRoute(points: RoutePoint[], spacingKm: number): RoutePoint
   samples.push(last);
   return samples;
 }
-
-/** The route's highest point from `fromKm` to `toKm`, its ends interpolated, with its km; null
- * when the points there carry no altitude. */
-export function highestBetween(
-  points: RoutePoint[],
-  fromKm: number,
-  toKm: number,
-): { altitude: number; km: number } | null {
-  let top: { altitude: number; km: number } | null = null;
-  for (const point of routeBetween(points, fromKm, toKm)) {
-    if (point.altitude !== undefined && (!top || point.altitude > top.altitude)) {
-      top = { altitude: point.altitude, km: point.km };
-    }
-  }
-  return top;
-}

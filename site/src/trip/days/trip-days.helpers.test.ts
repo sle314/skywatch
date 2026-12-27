@@ -103,7 +103,6 @@ describe("tripDays", () => {
       drive: "260 km · 3 h 0 min driving",
       times: null,
       leave: null,
-      highest: null,
       hours: {
         day: 1,
         days: 1,
@@ -425,41 +424,6 @@ describe("tripDays", () => {
       expect(second?.header.leave?.value).toBe("13:00");
       expect(second?.header.times).toBe("Leaves 20:00, after a 6 h rest, arrives 21:00");
     });
-  });
-
-  it("gives each day's header its highest point on the road, or none without heights", () => {
-    // A pass at km 100, on day 1 (to Ljubljana, km 140); day 2 climbs to Maribor.
-    const points = [0, 100, 140, 200, 260].map((km, index) => ({
-      latitude: 0,
-      longitude: 0,
-      km,
-      seconds: km * 36,
-      altitude: [120, 1370, 300, 250, 400][index] ?? 0,
-    }));
-    const timeline = dayTimeline(driven, [1]);
-    const days = tripDays(
-      {
-        stops: driven,
-        timeline,
-        times: null,
-        rows: stopRows({ stops: driven, times: null, forecast: null }, t),
-        drive: [2],
-        nights: [],
-        canChoose: true,
-        timeZone: "UTC",
-        leaveAt: [],
-        points,
-      },
-      t,
-    );
-    expect(days.map((day) => day.header.highest)).toEqual([
-      "Highest point about 1,370 m at km 100",
-      "Highest point about 400 m at km 260",
-    ]);
-    expect(daysOf(driven, [2], [1], () => null).map((day) => day.header.highest)).toEqual([
-      null,
-      null,
-    ]);
   });
 
   describe("each day's hours", () => {

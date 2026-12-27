@@ -1,4 +1,3 @@
-import type { RoutePoint } from "@/routing/types";
 import { dayStrips, missingStrips, type StripText } from "@/trip/days/day-strip.helpers";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import { tripDays } from "@/trip/days/trip-days.helpers";
@@ -21,7 +20,6 @@ export interface StopDaysInput {
   nightStops: number[];
   canAddNight: boolean;
   leaveAt: readonly (string | null)[];
-  road: RoutePoint[];
   ticked: readonly Highlight[];
   /** Which parts of a row its line shows, the rest waiting in its details. */
   rowChoice: RowChoice;
@@ -44,7 +42,6 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
           canChoose: input.canAddNight,
           timeZone,
           leaveAt: input.leaveAt,
-          points: input.road,
         },
         t,
       )

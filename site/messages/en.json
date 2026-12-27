@@ -421,7 +421,6 @@
     "dayDrive": "{km, number, integer} km · {duration} driving",
     "dayTimes": "Leaves {leaves}{rest, plural, =0 {} other {, after a # h rest}}, arrives {arrives}",
     "dayArrives": "Arrives {arrives}",
-    "dayHighest": "Highest point about {metres, number, integer} m at km {km, number, integer}",
     "altitude": "{metres, number, integer} m",
     "sleepIn": "Places to stay {near, select, true {near} other {in}} {place}",
     "sleepLead": "Stay:",

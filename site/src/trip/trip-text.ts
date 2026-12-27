@@ -58,7 +58,6 @@ export type TripText = ConditionText &
     | "trip.dayTimes"
     | "trip.dayArrives"
     | "trip.dayLeavesAt"
-    | "trip.dayHighest"
     | "trip.sleepIn"
     | "trip.sleepBooking"
     | "trip.sleepMaps"

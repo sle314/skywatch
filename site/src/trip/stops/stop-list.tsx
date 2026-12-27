@@ -208,13 +208,12 @@ export function StopList({
               {day.header.title && <DayTitle>{day.header.title}</DayTitle>}
               {day.header.route && <DayRoute>{day.header.route}</DayRoute>}
               <DayFacts>
-                <DayFact>{day.header.drive}</DayFact>
+                <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
                 {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
-                {day.header.highest && <DayFact>{day.header.highest}</DayFact>}
-                {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
-                <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
               </DayFacts>
+              <DayFact>{day.header.drive}</DayFact>
+              {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
               {day.header.highlights && (
                 <DayHighlight
                   label={day.header.highlights.text}
