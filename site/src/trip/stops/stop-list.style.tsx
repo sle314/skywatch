@@ -230,7 +230,7 @@ export function StopRowDate({ children }: { children: string }) {
   );
 }
 
-/** The row's time, with the stop's own clock under it when that reads differently. */
+/** The row's time. */
 export function StopTimes({ children }: { children: ReactNode }) {
   return <span className="flex flex-col font-mono tabular-nums">{children}</span>;
 }
@@ -286,20 +286,16 @@ export function StopKm({ children }: { children: string }) {
   return <span className="font-mono text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-/** A stop's km and height, kept on one line, so a wrap never starts a line with the dot; a card
- * too narrow for both, as at a large font, wraps them without it. */
+/** A stop's km and height, wrapping between them, or within the km at its "·", on a narrow card
+ * or at a large font. */
 export function StopFigures({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex items-baseline gap-x-2 whitespace-nowrap @max-[16rem]:flex-wrap">
-      {children}
-    </span>
-  );
+  return <span className="flex flex-wrap items-baseline gap-x-3">{children}</span>;
 }
 
 /** A stop's height, after its km; its visible text abbreviated, `label` read out in full. */
 export function StopAltitude({ label, children }: { label: string; children: string }) {
   return (
-    <span className="font-mono text-xs text-muted-foreground tabular-nums before:content-['·_'] @max-[16rem]:before:content-none">
+    <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
       <span aria-hidden="true">{children}</span>
       <span className="sr-only">{label}</span>
     </span>

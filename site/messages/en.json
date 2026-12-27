@@ -380,6 +380,7 @@
     "creditOpenStreetMap": "Town names © <link>OpenStreetMap contributors</link>",
     "kmMark": "Km {km, number, integer}",
     "kmFromStart": "{km, number, integer} km",
+    "kmDayAndTrip": "{day, number, integer}\u00a0km · {total, number, integer}\u00a0km from start",
     "loadingForecast": "Loading the forecast",
     "forecastFailed": "The forecast couldn't be loaded.",
     "loadingHeights": "Loading the road's heights",

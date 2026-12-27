@@ -239,6 +239,10 @@ function dayLeaveField(
 
 export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
 
+/** "355 km · 2,455 km total": how far into its day a stop is, and into the trip. */
+const dayKmText = (stop: Stop | undefined, dayStart: Stop | undefined, t: TripText) =>
+  stop && dayStart ? t("trip.kmDayAndTrip", { day: stop.km - dayStart.km, total: stop.km }) : null;
+
 /**
  * The stops split into the days of driving `timeline` gives them, each with its heading, from →
  * to, distance and driving time, the times it leaves and arrives (with `times`), the night that
@@ -292,12 +296,17 @@ export function tripDays(
             ...row,
             time: leavingClock(row)?.time ?? null,
             otherZone: otherZoneText(leavingClock(row), origin, t),
+            km: dayKmText(stops[first], stops[first], t) ?? row.km,
             weather: null,
             note: null,
             highlight: row.leavingHighlight,
             night: null,
           }
-        : { ...row, night: choice(stops[first + index], first + index) },
+        : {
+            ...row,
+            km: day === 0 ? row.km : (dayKmText(stops[first + index], stops[first], t) ?? row.km),
+            night: choice(stops[first + index], first + index),
+          },
     );
     const arrivals = times ? times.arrivals.slice(first, last + 1) : null;
     const dayZones = rows.slice(first, last + 1).map((row) => row.zone ?? origin.zone);

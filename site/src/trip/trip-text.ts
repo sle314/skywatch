@@ -35,6 +35,7 @@ export type TripText = ConditionText &
     | "trip.yourZone"
     | "trip.timeAtOrigin"
     | "trip.otherZone"
+    | "trip.kmDayAndTrip"
     | "trip.arrivesOtherZone"
     | "trip.nonStop"
     | "trip.drivingDay"
