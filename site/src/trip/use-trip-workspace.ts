@@ -23,6 +23,7 @@ import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import { useTripPlaces } from "@/trip/places/use-trip-places";
 import { routeListDraft } from "@/trip/save-list/route-list.helpers";
 import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import { DEFAULT_ROW_CHOICE } from "@/trip/stops/row-fields";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
 import { filledZones, stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
@@ -122,6 +123,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
           leaveAt,
           road: road ?? [],
           ticked,
+          rowChoice: DEFAULT_ROW_CHOICE,
           timeZone,
         },
         t,

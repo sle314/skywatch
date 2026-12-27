@@ -2,6 +2,8 @@ import type { RoutePoint } from "@/routing/types";
 import { dayStrips, missingStrips, type StripText } from "@/trip/days/day-strip.helpers";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import { tripDays } from "@/trip/days/trip-days.helpers";
+import type { RowChoice } from "@/trip/stops/row-fields";
+import { rowView } from "@/trip/stops/row-view.helpers";
 import { stopRows } from "@/trip/stops/stop-rows.helpers";
 import type { Stop } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
@@ -21,6 +23,8 @@ export interface StopDaysInput {
   leaveAt: readonly (string | null)[];
   road: RoutePoint[];
   ticked: readonly Highlight[];
+  /** Which parts of a row its line shows, the rest waiting in its details. */
+  rowChoice: RowChoice;
   timeZone: string;
 }
 
@@ -54,9 +58,13 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
     strips && times && weather ? missingStrips(strips, timeline, times, weather.days, t) : null;
   const days = drivingDays.map((day, index) => ({
     ...day,
+    rows: day.rows.map((row) => ({ ...row, view: rowView(row, input.rowChoice, t) })),
     strip: strips?.[index] ?? null,
     stripMissing: stripsMissing?.[index] ?? null,
     stripWatching: ticked.length > 0,
   }));
   return { rows, days };
 }
+
+/** A row of the stop list, with what its line shows and its details. */
+export type ListedRow = ReturnType<typeof stopDaysView>["days"][number]["rows"][number];

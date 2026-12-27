@@ -186,7 +186,7 @@ export function stopRows(
       name,
       townLabel: t("town.forecastFor", { place: name }),
       country: countryName(stop.countryCode),
-      km: t("trip.kmFromStart", { km: stop.km }),
+      tripKm: t("trip.kmFromStart", { km: stop.km }),
       zone,
       otherZone: otherZoneText(clock, origin, t),
       altitude: stop.altitude === null ? null : t("trip.altitude", { metres: stop.altitude }),

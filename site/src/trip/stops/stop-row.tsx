@@ -1,8 +1,8 @@
 import { useTranslations } from "next-intl";
 import type { RefCallback } from "react";
-import type { TripDay } from "@/trip/days/trip-days.helpers";
 import { SleepElsewhere } from "@/trip/nights/sleep-elsewhere";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
+import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   Detail,
   DetailList,
@@ -10,8 +10,8 @@ import {
   NightButton,
   StopCondition,
   StopCountry,
-  StopDayKm,
   StopDetails,
+  StopFact,
   StopHighlight,
   StopHighlightHint,
   StopItem,
@@ -22,14 +22,15 @@ import {
   StopTimes,
   StopWeather,
   StopZoneHint,
+  TogglePlace,
   TownButton,
   WeatherFigure,
 } from "@/trip/stops/stop-row.style";
 import { useStopRow } from "@/trip/stops/use-stop-row";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
-/** A stop: its time, place and weather at a glance, the rest (km, height, chance of rain, wind,
- * the weather watched for in words) in details it opens in place. */
+/** A stop: its time, place and weather at a glance, with the parts the visitor chose on its line
+ * and the rest (and the weather watched for, in words) in details it opens in place. */
 export function StopRow({
   row,
   timed,
@@ -38,7 +39,7 @@ export function StopRow({
   moonRef,
   sleepElsewhere,
 }: {
-  row: TripDay["rows"][number];
+  row: ListedRow;
   timed: boolean;
   openTown: (index: number, opener: HTMLElement) => void;
   toggleNight: (index: number) => void;
@@ -46,9 +47,10 @@ export function StopRow({
   sleepElsewhere: SleepElsewhereActions | null;
 }) {
   const t = useTranslations("trip");
-  const { open, toggle, detailsId } = useStopRow();
-  const hint = row.highlight && (
-    <StopHighlightHint lead={t("highlightLead")}>{row.highlight.text}</StopHighlightHint>
+  const { line, details, hasDetails } = row.view;
+  const { open, toggle, detailsId } = useStopRow(hasDetails);
+  const hint = line.watched && (
+    <StopHighlightHint lead={t("highlightLead")}>{line.watched.text}</StopHighlightHint>
   );
   return (
     <StopItem
@@ -57,34 +59,41 @@ export function StopRow({
       highlighted={row.highlighted}
       heading={row.heading && <StopRowDate>{row.heading}</StopRowDate>}
       toggle={
-        <DetailsToggle
-          label={t("rowDetails", { place: row.name })}
-          open={open}
-          controls={detailsId}
-          onClick={toggle}
-        />
+        hasDetails ? (
+          <DetailsToggle
+            label={t("rowDetails", { place: row.name })}
+            open={open}
+            controls={detailsId}
+            onClick={toggle}
+          />
+        ) : (
+          <TogglePlace />
+        )
       }
       details={
-        <StopDetails id={detailsId} open={open} timed={timed}>
-          <DetailList>
-            <Detail term={t("detailsDistance")}>{row.km}</Detail>
-            {row.altitude && <Detail term={t("detailsAltitude")}>{row.altitude}</Detail>}
-            {row.weather?.chance && (
-              <Detail term={t("detailsChance")}>
-                <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
-              </Detail>
-            )}
-            {row.weather && <Detail term={t("detailsWind")}>{row.weather.wind}</Detail>}
-          </DetailList>
-          {row.highlight && <StopHighlight>{row.highlight.text}</StopHighlight>}
-        </StopDetails>
+        hasDetails && (
+          <StopDetails id={detailsId} open={open} timed={timed}>
+            <DetailList>
+              {details.map((detail) => (
+                <Detail key={detail.field} term={detail.term}>
+                  {detail.chance ? (
+                    <Chance level={detail.chance.level}>{detail.chance.text}</Chance>
+                  ) : (
+                    detail.text
+                  )}
+                </Detail>
+              ))}
+            </DetailList>
+            {row.highlight && <StopHighlight>{row.highlight.text}</StopHighlight>}
+          </StopDetails>
+        )
       }
     >
       {row.time && (
         <StopTimes>
           <StopTime>{row.time}</StopTime>
-          {row.otherZone && (
-            <StopZoneHint label={row.otherZone.text}>{row.otherZone.short}</StopZoneHint>
+          {line.zoneTime && (
+            <StopZoneHint label={line.zoneTime.text}>{line.zoneTime.short}</StopZoneHint>
           )}
         </StopTimes>
       )}
@@ -92,8 +101,10 @@ export function StopRow({
         <TownButton label={row.townLabel} onOpen={(button) => openTown(row.index, button)}>
           {row.name}
         </TownButton>
-        <StopCountry>{row.country}</StopCountry>
-        {row.dayKm && <StopDayKm>{row.dayKm}</StopDayKm>}
+        {line.country && <StopCountry>{line.country}</StopCountry>}
+        {line.dayKm && <StopFact>{line.dayKm}</StopFact>}
+        {line.tripKm && <StopFact>{line.tripKm}</StopFact>}
+        {line.altitude && <StopFact>{line.altitude}</StopFact>}
         {row.night && (
           <NightButton
             ref={moonRef(row.id)}
@@ -116,11 +127,13 @@ export function StopRow({
       {row.weather ? (
         <StopWeather>
           <ConditionIcon kind={row.weather.kind} />
-          <StopCondition>{row.weather.condition}</StopCondition>
+          {line.condition && <StopCondition>{line.condition}</StopCondition>}
           <Temperature band={row.weather.temperature.band} size="sm">
             {row.weather.temperature.text}
           </Temperature>
-          {row.weather.rain && <WeatherFigure>{row.weather.rain}</WeatherFigure>}
+          {line.rain && <WeatherFigure>{line.rain}</WeatherFigure>}
+          {line.chance && <Chance level={line.chance.level}>{line.chance.text}</Chance>}
+          {line.wind && <WeatherFigure>{line.wind}</WeatherFigure>}
           {hint}
         </StopWeather>
       ) : (

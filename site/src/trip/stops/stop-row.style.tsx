@@ -118,7 +118,8 @@ export function StopCountry({ children }: { children: string }) {
   return <span className="truncate text-xs text-muted-foreground">{children}</span>;
 }
 
-export function StopDayKm({ children }: { children: string }) {
+/** A short fact on the row beside the place: its km, or its height. */
+export function StopFact({ children }: { children: string }) {
   return <span className="text-xs whitespace-nowrap text-muted-foreground">{children}</span>;
 }
 
@@ -223,6 +224,12 @@ export function DetailsToggle({
       />
     </Button>
   );
+}
+
+/** Keeps the toggle's place on a row with no details, so its columns line up with the rows'
+ * around it and nothing moves when details arrive (heights load on their own). */
+export function TogglePlace() {
+  return <span aria-hidden="true" className="size-7 shrink-0" />;
 }
 
 /** The row's details, lined up under its place; kept in the page while closed, so the toggle

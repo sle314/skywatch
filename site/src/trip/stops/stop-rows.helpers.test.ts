@@ -95,7 +95,7 @@ describe("stopRows", () => {
       { stops, times, forecast: { days, hours: forecast }, timeZone: "UTC" },
       t,
     );
-    expect(rows.map((row) => [row.name, row.country, row.km, row.time])).toEqual([
+    expect(rows.map((row) => [row.name, row.country, row.tripKm, row.time])).toEqual([
       ["Zagreb", "Croatia", "0 km", "22:00"],
       ["Km 150", "Slovenia", "150 km", "23:23"],
       ["Ljubljana", "Slovenia", "140 km", "00:00"],
@@ -280,7 +280,7 @@ describe("stopRows", () => {
     const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
     const hours = stops.map(() => [weather(departure)]);
     const rows = stopRows({ stops, times: null, forecast: { days, hours }, timeZone: "UTC" }, t);
-    expect(rows.map((row) => [row.name, row.country, row.km, row.chosen])).toEqual([
+    expect(rows.map((row) => [row.name, row.country, row.tripKm, row.chosen])).toEqual([
       ["Zagreb", "Croatia", "0 km", true],
       ["Km 150", "Slovenia", "150 km", false],
       ["Ljubljana", "Slovenia", "140 km", false],

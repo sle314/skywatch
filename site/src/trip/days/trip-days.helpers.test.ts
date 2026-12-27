@@ -170,14 +170,16 @@ describe("tripDays", () => {
       ["Maribor", "00:00", "Mon, Dec 21"],
     ]);
     expect(second?.rows[0]).toMatchObject({ weather: null, note: null });
-    // From the second day, each stop's km into its day beside its km into the trip.
-    expect(first?.rows.map((row) => row.km)).toEqual(["0 km", "140 km"]);
-    expect(second?.rows.map((row) => row.km)).toEqual([
-      "0\u00a0km · 140\u00a0km from start",
-      "60\u00a0km · 200\u00a0km from start",
-      "120\u00a0km · 260\u00a0km from start",
+    // Each stop's km into its day; a day's first stop has none.
+    expect(first?.rows.map((row) => [row.dayKm, row.tripKm])).toEqual([
+      [null, "0 km"],
+      ["140 km", "140 km"],
     ]);
-    expect(second?.rows.map((row) => row.dayKm)).toEqual([null, "60 km", "120 km"]);
+    expect(second?.rows.map((row) => [row.dayKm, row.tripKm])).toEqual([
+      [null, "140 km"],
+      ["60 km", "200 km"],
+      ["120 km", "260 km"],
+    ]);
   });
 
   it("tells a day by its own places' clocks, the start's beside them, once their zones are known", () => {

@@ -12,6 +12,7 @@ import type { DayLeaveChange } from "@/trip/days/use-day-leave";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
 import { HighlightPicker } from "@/trip/stops/highlight-picker";
 import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   DayFact,
   DayFacts,
@@ -51,7 +52,8 @@ import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
 
 /** A day of the trip, its foot's Remove ready to drop the night it ends at. */
-type ListedDay = Omit<TripDay, "removeNight"> & {
+type ListedDay = Omit<TripDay, "removeNight" | "rows"> & {
+  rows: ListedRow[];
   removeNight: (NonNullable<TripDay["removeNight"]> & { remove: () => void }) | null;
   /** The day's rain and temperature, null without one; `stripLoading` while its forecast loads,
    * `stripMissing` saying why the forecast in has none for it, `stripWatching` when weather is

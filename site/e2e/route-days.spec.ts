@@ -125,9 +125,9 @@ test("shows each stop's height and each day's highest point", async ({ page }) =
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
   // Zagreb, at the road's start, 250 m up, told in its details.
-  await expect(stops(page).first()).toContainText("Distance0 kmAltitude250 m");
+  await expect(stops(page).first()).toContainText("From start0 kmAltitude250 m");
   const details = stops(page).first().getByRole("button", { name: "Details for Zagreb" });
-  const distance = stops(page).first().getByText("Distance", { exact: true });
+  const distance = stops(page).first().getByText("From start", { exact: true });
   await expect(distance).toBeHidden();
   await details.click();
   await expect(details).toHaveAttribute("aria-expanded", "true");
