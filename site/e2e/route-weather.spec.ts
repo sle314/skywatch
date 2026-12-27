@@ -462,8 +462,13 @@ test("fits each day's strip in its card on a phone, keeping its place on a day t
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
   const day = daySections(page).first();
   const strip = day.locator('svg[preserveAspectRatio="none"]');
-  const caption = day.getByText(/^-?\d+( to -?\d+)? °C, /);
-  await expect(caption).toBeVisible();
+  // The day's summary, which opens the drawing folded away under it.
+  const caption = day.getByRole("button", { name: /^-?\d+( to -?\d+)? °C, / });
+  await expect(caption).toHaveAttribute("aria-expanded", "false");
+  await expect(strip).toBeHidden();
+  await caption.click();
+  await expect(caption).toHaveAttribute("aria-expanded", "true");
+  await expect(strip).toBeVisible();
   const [card, drawing, line] = await Promise.all(
     [day, strip, caption].map((each) => each.boundingBox()),
   );
@@ -476,10 +481,11 @@ test("fits each day's strip in its card on a phone, keeping its place on a day t
   // whole onto its second line, leaving the rows where they were.
   const firstRow = day.getByRole("listitem").first();
   const rowBefore = await firstRow.boundingBox();
-  await caption.evaluate((each) => {
+  const text = caption.locator("span");
+  await text.evaluate((each) => {
     each.textContent = "8 to 13 °C, 2.4 mm at City 148, snow at City 76; forecast until City 200";
   });
-  const lines = await caption.evaluate((each) => {
+  const lines = await text.evaluate((each) => {
     const range = document.createRange();
     range.selectNodeContents(each);
     return { count: range.getClientRects().length, cut: each.scrollHeight > each.clientHeight };
@@ -535,6 +541,8 @@ test("holds the strip's place while the forecast loads, its rain bars on the lin
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "20px";
   });
+  const summaries = stopsRegion(page).getByRole("button", { name: /^-?\d+( to -?\d+)? °C, / });
+  for (const summary of await summaries.all()) await summary.click();
   const drawings = stopsRegion(page).locator('div:has(> svg[preserveAspectRatio="none"])');
   await expect(drawings.locator("> div").first()).toBeVisible();
   // Every bar stands on the drawing's foot, the line's box growing with the font.

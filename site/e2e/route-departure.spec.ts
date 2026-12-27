@@ -173,7 +173,7 @@ test.describe("typing a departure into the field's parts", () => {
 
 test("lists only the towns without a departure, and keeps it so", async ({ page }) => {
   await page.goto(sharedTrip);
-  await expect(stops(page).first()).toContainText(/\d mm/);
+  await expect(stops(page).first()).toContainText(/\d km\/h/);
   await openSettings(page);
   const timed = page.getByRole("checkbox", { name: trip.timed });
   await expect(timed).toBeChecked();
@@ -185,7 +185,7 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   const list = page.getByRole("list", { name: trip.stops });
   await expect(list).not.toContainText("10:00");
   await expect(list).not.toContainText("Sat, Dec 19");
-  await expect(list).not.toContainText(/\d mm/);
+  await expect(list).not.toContainText(/\d km\/h/);
   await expect(stops(page).last()).toContainText("Lisbon");
   await expect(page.getByText(trip.nonStop)).toHaveCount(0);
   await expect(page.getByText(/^Times in /)).toHaveCount(0);
@@ -202,7 +202,7 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(page).toHaveURL(/to=Oslo.*depart=none/);
   await expect(prompt).toHaveCount(0);
   await expect(stops(page).last()).toContainText("Oslo");
-  await expect(list).not.toContainText(/\d mm/);
+  await expect(list).not.toContainText(/\d km\/h/);
 
   // Other places found, the form folds again.
   await openSettings(page);
@@ -210,5 +210,5 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(page).not.toHaveURL(/depart=/);
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-19T10:00");
   await expect(stops(page).first()).toContainText("10:00");
-  await expect(stops(page).first()).toContainText(/\d mm/);
+  await expect(stops(page).first()).toContainText(/\d km\/h/);
 });

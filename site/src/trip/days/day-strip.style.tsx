@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { HighlightIcon } from "@/weather/highlight-icon.style";
 import type { Highlight } from "@/weather/highlights";
@@ -111,17 +112,6 @@ export function StripMark({
   );
 }
 
-/** The drawing's place on a day with nothing to draw, its height so the day's rows line up with
- * its neighbours'. */
-export function StripBlank({ watching }: { watching: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`rounded-md border border-dashed ${watching ? "h-14" : "h-10"}`}
-    />
-  );
-}
-
 /** Always two lines high, so every day's strip is of one height and the rows below start level;
  * cut only past two (the full text stays in the page for assistive technology, and in a
  * tooltip). */
@@ -133,16 +123,61 @@ export function StripCaption({ children }: { children: string }) {
   );
 }
 
-/** Holds the strip's place while the forecast loads: the drawing's and the caption's two lines'
- * heights, so nothing moves when it lands. */
-export function StripPlaceholder({ watching }: { watching: boolean }) {
+/** Holds the caption's place while the forecast loads, so nothing moves when it lands. */
+export function StripPlaceholder() {
   return (
-    <div className="flex animate-pulse flex-col gap-1 px-3 py-2 @md:px-4">
-      <div className={`rounded-md bg-muted ${watching ? "h-14" : "h-10"}`} />
+    <div className="animate-pulse px-3 py-2 @md:px-4">
       <div className="flex h-8 flex-col justify-center gap-1.5">
         <div className="h-3 w-1/2 rounded-sm bg-muted" />
         <div className="h-3 w-1/3 rounded-sm bg-muted" />
       </div>
+    </div>
+  );
+}
+
+/** The day's summary, opening the strip's drawing under it; the drawing is folded away at
+ * first, so the day's stops come first. */
+export function StripToggle({
+  open,
+  controls,
+  onClick,
+  children,
+}: {
+  open: boolean;
+  controls: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      title={children}
+      onClick={onClick}
+      className="-mx-1 flex min-h-8 items-center gap-1.5 rounded-sm px-1 text-left text-xs text-muted-foreground hover:text-foreground"
+    >
+      <ChevronRight
+        aria-hidden="true"
+        className={`size-3.5 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+      />
+      <span className="line-clamp-2">{children}</span>
+    </button>
+  );
+}
+
+export function StripPanel({
+  id,
+  open,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div id={id} hidden={!open}>
+      {children}
     </div>
   );
 }

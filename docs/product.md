@@ -33,20 +33,24 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   beside into the trip, "60 km · 200 km from start") and the time the car gets
   there (by the stop's own clock once the forecast has told the zones, a stop past it going by
   its country's where the stops known there share one; one in another zone than the start's says
-  so under its name, "Other time zone: 13:25 in Zagreb", one whose zone can't be told that its
+  so small under its time, "13:25 Zagreb" (in full on hover and to a screen reader), one whose zone can't be told that its
   time is the start's (in a country of several zones, a stop borrows only a known stop's within
   150 km); the night's line, booking dates and the graph's times go by the same clocks, the graph's days
   by the start's; the
-  departure and leave times set stay in the viewer's clock, which the note under the list names) and the forecast then (condition, temperature, rain in mm and its chance, wind; the mm
-  or the chance left out where the forecast gives none). Each stop's name opens its forecast in
+  departure and leave times set stay in the viewer's clock, which the note under the list names) and the forecast then. A row
+  shows only the time, the place, its night and bed buttons, the condition with its icon, the
+  temperature, the rain in mm where it rains and an icon where weather watched for is met; its
+  chevron opens the rest in place (km, height, chance of rain, wind, the weather watched for in
+  words), each row on its own. The mm or the chance is left out where the forecast gives
+  none. Each stop's name opens its forecast in
   a dialog, the Single city view with the hour the car gets there marked (and the next
   morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in
   the town's with the viewer's beside it when they differ.
   Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
-  a small strip under its heading: its stops' temperature as a line over their rain as bars
+  a line under its heading summing up its weather, which opens a small strip folded away at first: its stops' temperature as a line over their rain as bars
   (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
-  out, summed up beneath in a line or two ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
-  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, an empty strip saying there is no forecast yet). With a departure,
+  out, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
+  for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
   "Highlight" over the days (while some of the trip has a forecast) ticks the weather to watch for: rain (drizzle, rain, showers and
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
   wind (gusts or the wind itself over 50 km/h), fog and heat

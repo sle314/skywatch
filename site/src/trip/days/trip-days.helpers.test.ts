@@ -188,11 +188,13 @@ describe("tripDays", () => {
     expect(second?.header.title).toBe("Day 2 · Sun, Dec 20");
     expect(second?.header.times).toBe("Arrives 01:00 local (00:00 in Zagreb)");
     // Celje is reached after midnight on its own clock, so it takes the date.
-    expect(second?.rows.map((row) => [row.time, row.heading, row.otherZone])).toEqual([
-      ["23:00", null, "Other time zone: 22:00 in Zagreb"],
-      ["00:30", "Mon, Dec 21", "Other time zone: 23:30 in Zagreb"],
-      ["01:00", null, "Other time zone: 00:00 in Zagreb"],
-    ]);
+    expect(second?.rows.map((row) => [row.time, row.heading, row.otherZone?.text ?? null])).toEqual(
+      [
+        ["23:00", null, "Other time zone: 22:00 in Zagreb"],
+        ["00:30", "Mon, Dec 21", "Other time zone: 23:30 in Zagreb"],
+        ["01:00", null, "Other time zone: 00:00 in Zagreb"],
+      ],
+    );
   });
 
   describe("highlights", () => {

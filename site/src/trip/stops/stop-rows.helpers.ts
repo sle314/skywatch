@@ -9,7 +9,13 @@ import {
 import { type Stop, weatherAt } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
 import { conditionKind } from "@/weather/conditions";
-import { chanceMark, conditionText, rainText, temperatureMark } from "@/weather/describe";
+import {
+  chanceMark,
+  conditionText,
+  rainAmount,
+  rainText,
+  temperatureMark,
+} from "@/weather/describe";
 import type { Highlight } from "@/weather/highlights";
 import { placeKey, type Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
@@ -19,7 +25,11 @@ function weatherView(weather: TimedWeather, t: TripText) {
     kind: conditionKind(weather.code),
     condition: conditionText(weather.code, t),
     temperature: temperatureMark(weather.temperature, t),
-    rain: weather.precipitation === null ? null : rainText(weather.precipitation, t),
+    // Only where it rains: a dry stop's row stays short.
+    rain:
+      weather.precipitation !== null && rainAmount(weather.precipitation) > 0
+        ? rainText(weather.precipitation, t)
+        : null,
     chance:
       weather.precipitationProbability === null
         ? null
@@ -104,18 +114,25 @@ export function filledZones(stops: Stop[], zones: readonly (string | null)[] = [
   });
 }
 
-/** "Other time zone: 13:00 in Zagreb", "Time in Zagreb: local time not known" where the stop's
- * zone isn't known while others' are, or null in the start's or with no time. */
+/** The start's time for a stop in another zone: in full, "Other time zone: 13:00 in Zagreb",
+ * and short for under the row's time, "13:00 Zagreb"; or that the stop's own zone isn't known
+ * while others' are. Null in the start's zone or with no time. */
 export const otherZoneText = (
   clock: ReturnType<typeof stopClock> | null,
   origin: Origin,
   t: TripText,
 ) =>
   clock?.unsure && origin.known
-    ? t("trip.zoneUnknown", { place: origin.name })
+    ? {
+        text: t("trip.zoneUnknown", { place: origin.name }),
+        short: t("trip.zoneUnknownShort", { place: origin.name }),
+      }
     : clock?.atOrigin == null
       ? null
-      : t("trip.otherZone", { time: clock.atOrigin, place: origin.name });
+      : {
+          text: t("trip.otherZone", { time: clock.atOrigin, place: origin.name }),
+          short: t("trip.otherZoneShort", { time: clock.atOrigin, place: origin.name }),
+        };
 
 /** A stop's row's id, kept while the stop stays where it is though the stops before it change
  * (a night dropped plans them again): a town the route comes back past is listed again, further
@@ -172,13 +189,7 @@ export function stopRows(
       km: t("trip.kmFromStart", { km: stop.km }),
       zone,
       otherZone: otherZoneText(clock, origin, t),
-      altitude:
-        stop.altitude === null
-          ? null
-          : {
-              text: t("trip.altitude", { metres: stop.altitude }),
-              label: t("trip.altitudeLabel", { metres: stop.altitude }),
-            },
+      altitude: stop.altitude === null ? null : t("trip.altitude", { metres: stop.altitude }),
     };
     if (arrival === undefined) {
       return { ...place, time: null, weather: null, note: null, ...UNJUDGED };

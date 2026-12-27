@@ -75,7 +75,7 @@ describe("stopRows", () => {
     );
     // The km mark has no zone of its own: it goes by Ljubljana's, the same country's.
     expect(rows.map((row) => row.time)).toEqual(["23:00", "23:23", "00:00"]);
-    expect(rows.map((row) => row.otherZone)).toEqual([
+    expect(rows.map((row) => row.otherZone?.text ?? null)).toEqual([
       null,
       "Other time zone: 00:23 in Zagreb",
       "Other time zone: 01:00 in Zagreb",
@@ -118,11 +118,7 @@ describe("stopRows", () => {
 
   it("gives each stop its height, when the route has one", () => {
     const high = [{ ...stop("town", "Brenner", 300, 10_000), altitude: 1370 }];
-    // "m" alone would read as a distance beside the km.
-    expect(stopRows({ stops: high, times: null, forecast: null }, t)[0]?.altitude).toEqual({
-      text: "1,370 m alt.",
-      label: "Road altitude 1,370 m",
-    });
+    expect(stopRows({ stops: high, times: null, forecast: null }, t)[0]?.altitude).toBe("1,370 m");
     expect(stopRows({ stops, times: null, forecast: null }, t).map((row) => row.altitude)).toEqual([
       null,
       null,
@@ -150,6 +146,8 @@ describe("stopRows", () => {
       condition: "Slight rain",
       rain: null,
     });
+    // A trace that rounds to 0 mm counts as dry.
+    expect(row({ precipitation: 0.03 })?.weather).toMatchObject({ rain: null });
   });
 
   it("says an hour left out of the answer has no forecast, not that it lies beyond", () => {

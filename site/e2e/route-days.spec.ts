@@ -124,9 +124,14 @@ test("shows each stop's height and each day's highest point", async ({ page }) =
   const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
-  // Zagreb, at the road's start, 250 m up.
-  await expect(stops(page).first()).toContainText("0 km250 m alt.");
-  await expect(stops(page).first().getByText("Road altitude 250 m")).toBeAttached();
+  // Zagreb, at the road's start, 250 m up, told in its details.
+  await expect(stops(page).first()).toContainText("Distance0 kmAltitude250 m");
+  const details = stops(page).first().getByRole("button", { name: "Details for Zagreb" });
+  const distance = stops(page).first().getByText("Distance", { exact: true });
+  await expect(distance).toBeHidden();
+  await details.click();
+  await expect(details).toHaveAttribute("aria-expanded", "true");
+  await expect(distance).toBeVisible();
   await expect(
     daySections(page)
       .first()
@@ -160,7 +165,7 @@ test("says when the road's heights can't be loaded, and tries again", async ({ p
   await expect(failed).toBeVisible();
   // The stops are still listed, without heights.
   await expect(stops(page).first()).toBeVisible();
-  await expect(stopsRegion(page).getByText(/ m alt\.$/)).toHaveCount(0);
+  await expect(stopsRegion(page).getByText("Altitude", { exact: true })).toHaveCount(0);
   await expect(stopsRegion(page).getByText(/^Highest point /)).toHaveCount(0);
   failing = false;
   await failed.locator("..").getByRole("button", { name: trip.retry }).click();

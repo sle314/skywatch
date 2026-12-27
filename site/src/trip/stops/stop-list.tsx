@@ -9,7 +9,6 @@ import { DayStrip } from "@/trip/days/day-strip";
 import type { DayStripView } from "@/trip/days/day-strip.helpers";
 import type { setAsideNotes, TripDay } from "@/trip/days/trip-days.helpers";
 import type { DayLeaveChange } from "@/trip/days/use-day-leave";
-import { SleepElsewhere } from "@/trip/nights/sleep-elsewhere";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
 import { HighlightPicker } from "@/trip/stops/highlight-picker";
 import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
@@ -26,7 +25,6 @@ import {
   DayWarning,
   ListError,
   ListSpinner,
-  NightButton,
   NightNote,
   NightNotes,
   NightNoteText,
@@ -36,17 +34,6 @@ import {
   SleepLink,
   SleepLinks,
   SleepStay,
-  StopAltitude,
-  StopCondition,
-  StopCountry,
-  StopFigures,
-  StopHighlight,
-  StopItem,
-  StopKm,
-  StopNote,
-  StopOtherZone,
-  StopPlace,
-  StopRowDate,
   Stops,
   StopsDays,
   StopsHeading,
@@ -54,19 +41,14 @@ import {
   StopsSection,
   StopsSummary,
   StopsTitle,
-  StopTime,
-  StopTimes,
-  StopWeather,
-  TownButton,
   TownsCredit,
   TownsSourceLink,
-  WeatherFigure,
 } from "@/trip/stops/stop-list.style";
+import { StopRow } from "@/trip/stops/stop-row";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
 import type { TripNight } from "@/trip/trip-url";
 import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
-import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
 /** A day of the trip, its foot's Remove ready to drop the night it ends at. */
 type ListedDay = Omit<TripDay, "removeNight"> & {
@@ -233,71 +215,15 @@ export function StopList({
             />
             <Stops label={day.label}>
               {day.rows.map((row) => (
-                <StopItem
+                <StopRow
                   key={row.id}
-                  chosen={row.chosen}
+                  row={row}
                   timed={timed}
-                  highlighted={row.highlighted}
-                >
-                  {row.heading && <StopRowDate>{row.heading}</StopRowDate>}
-                  {row.time && (
-                    <StopTimes>
-                      <StopTime>{row.time}</StopTime>
-                    </StopTimes>
-                  )}
-                  <StopPlace>
-                    <TownButton
-                      label={row.townLabel}
-                      onOpen={(button) => openTown(row.index, button)}
-                    >
-                      {row.name}
-                    </TownButton>
-                    <StopCountry>{row.country}</StopCountry>
-                    <StopFigures>
-                      <StopKm>{row.km}</StopKm>
-                      {row.altitude && (
-                        <StopAltitude label={row.altitude.label}>{row.altitude.text}</StopAltitude>
-                      )}
-                    </StopFigures>
-                    {row.otherZone && <StopOtherZone>{row.otherZone}</StopOtherZone>}
-                    {row.night && (
-                      <NightButton
-                        ref={moonRef(row.id)}
-                        label={row.night.label}
-                        pressed={row.night.pressed}
-                        disabled={row.night.disabled}
-                        onClick={() => toggleNight(row.index)}
-                      >
-                        {row.night.text}
-                      </NightButton>
-                    )}
-                    {row.night?.canSleepElsewhere && sleepElsewhere && (
-                      <SleepElsewhere
-                        index={row.index}
-                        label={row.night.sleepElsewhereLabel}
-                        actions={sleepElsewhere}
-                      />
-                    )}
-                  </StopPlace>
-                  {row.weather && (
-                    <StopWeather>
-                      <ConditionIcon kind={row.weather.kind} />
-                      <StopCondition>{row.weather.condition}</StopCondition>
-                      <Temperature band={row.weather.temperature.band} size="sm">
-                        {row.weather.temperature.text}
-                      </Temperature>
-                      {row.weather.rain && <WeatherFigure>{row.weather.rain}</WeatherFigure>}
-                      {row.weather.chance && (
-                        <Chance level={row.weather.chance.level}>{row.weather.chance.text}</Chance>
-                      )}
-                      <WeatherFigure>{row.weather.wind}</WeatherFigure>
-                    </StopWeather>
-                  )}
-                  {row.highlight && (
-                    <StopHighlight lead={t("highlightLead")}>{row.highlight.text}</StopHighlight>
-                  )}
-                  {row.note && <StopNote>{row.note}</StopNote>}
-                </StopItem>
+                  openTown={openTown}
+                  toggleNight={toggleNight}
+                  moonRef={moonRef}
+                  sleepElsewhere={sleepElsewhere}
+                />
               ))}
             </Stops>
             {(day.night || day.removeNight) && (
