@@ -1,11 +1,5 @@
-import {
-  type AskedPlace,
-  FAILED,
-  type Fetched,
-  fetchCardForecasts,
-  fetchForecasts,
-} from "@/weather/open-meteo";
-import { type CardDates, placeKey } from "@/weather/open-meteo.helpers";
+import { type AskedPlace, FAILED, type Fetched, fetchForecasts } from "@/weather/open-meteo";
+import { placeKey } from "@/weather/open-meteo.helpers";
 import {
   FRESH_MS,
   makeRoom,
@@ -14,14 +8,13 @@ import {
   settleAnswer,
   want,
 } from "@/weather/shared-request";
-import type { CardForecast, City, PlaceForecast } from "@/weather/types";
+import type { City, PlaceForecast } from "@/weather/types";
 
 /** A place's forecast being fetched or fetched. */
 type Entry<T> = { at: number; forecast: Promise<Fetched<T>>; request: Request };
 
 // Each place is asked once however many views show it; failures are forgotten so a retry asks.
 const cache = new Map<string, Entry<PlaceForecast>>();
-const cardCache = new Map<string, Entry<CardForecast>>();
 
 function whileFresh<T>(
   entries: Map<string, Entry<T>>,
@@ -76,9 +69,8 @@ const GATHER_MS = 50;
 
 const CALLED_OFF: Fetched<never> = { ok: false, aborted: true };
 
-/** Asks the places handed in within `GATHER_MS` of each other together through `ask`, then
- * calls `sent`. */
-function gatherer<T>(ask: (places: AskedPlace[]) => Promise<Fetched<T>>[], sent = () => {}) {
+/** Asks the places handed in within `GATHER_MS` of each other together through `ask`. */
+function gatherer<T>(ask: (places: AskedPlace[]) => Promise<Fetched<T>>[]) {
   let gathering: {
     place: Place;
     calledOff: AbortSignal;
@@ -96,7 +88,6 @@ function gatherer<T>(ask: (places: AskedPlace[]) => Promise<Fetched<T>>[], sent 
     asked.forEach(({ answer }, index) => {
       answer(forecasts[index] ?? FAILED);
     });
-    sent();
   }
 
   return (place: Place, calledOff: AbortSignal) =>
@@ -108,24 +99,6 @@ function gatherer<T>(ask: (places: AskedPlace[]) => Promise<Fetched<T>>[], sent 
 
 const gathered = gatherer(fetchForecasts);
 
-// One request carries one span of dates, so places are gathered per span, each gatherer going
-// once its places are sent, as the span moves on daily.
-const cardGatherers = new Map<string, ReturnType<typeof gatherer<CardForecast>>>();
-
-export const datesKey = (dates: CardDates) => `${dates.from}/${dates.to}`;
-
-function cardGathered(dates: CardDates) {
-  const key = datesKey(dates);
-  const known = cardGatherers.get(key);
-  if (known) return known;
-  const made = gatherer(
-    (places) => fetchCardForecasts(places, dates),
-    () => cardGatherers.delete(key),
-  );
-  cardGatherers.set(key, made);
-  return made;
-}
-
 /** A place's whole forecast, asked together with the other places asked for at the same time;
  * called off, while it waits, once every caller still waiting for it has aborted its `signal`
  * (a request shared with other places goes on while one of them is still wanted). */
@@ -134,16 +107,4 @@ export function loadForecast(
   { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
 ): Promise<Fetched<PlaceForecast>> {
   return whileFresh(cache, placeKey(place), now, (calledOff) => gathered(place, calledOff), signal);
-}
-
-/** What a place's day cards show over `dates`, asked and called off as `loadForecast`: a
- * lighter request than the whole forecast, for comparing many places. */
-export function loadCardForecast(
-  place: Place,
-  dates: CardDates,
-  { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
-): Promise<Fetched<CardForecast>> {
-  const key = `${placeKey(place)}@${datesKey(dates)}`;
-  const ask = cardGathered(dates);
-  return whileFresh(cardCache, key, now, (calledOff) => ask(place, calledOff), signal);
 }

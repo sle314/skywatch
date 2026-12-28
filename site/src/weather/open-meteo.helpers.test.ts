@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   allForecastDays,
-  CARD_HOURLY,
-  cardForecast,
-  cardForecastUrl,
   elevationUrl,
   FORECAST_PLACES_PER_REQUEST,
   firstForecastHour,
@@ -64,44 +61,6 @@ describe("forecastUrl", () => {
 
   it("escapes search text", () => {
     expect(new URL(searchUrl("São Paulo & co")).searchParams.get("name")).toBe("São Paulo & co");
-  });
-});
-
-describe("cardForecastUrl", () => {
-  it("asks only what a day card shows over the dates, and reads an answer lacking the rest", () => {
-    const url = new URL(
-      cardForecastUrl([{ latitude: 45.8, longitude: 16 }], {
-        from: "2026-12-20",
-        to: "2026-12-22",
-      }),
-    );
-    expect(url.searchParams.get("hourly")?.split(",")).toEqual(CARD_HOURLY);
-    expect(CARD_HOURLY.length).toBeLessThanOrEqual(10);
-    expect(url.searchParams.get("start_date")).toBe("2026-12-20");
-    expect(url.searchParams.get("end_date")).toBe("2026-12-22");
-    expect(url.searchParams.has("forecast_days")).toBe(false);
-
-    const parsed = parseForecast(hourly(["2026-12-20T06:00", "2026-12-20T07:00"], [3, 4]));
-    const card = parsed && cardForecast(parsed, Date.parse("2026-12-20T08:00Z"));
-    expect(card?.days).toEqual([
-      {
-        date: "2026-12-20",
-        periods: [expect.objectContaining({ hour: 6 })],
-        hours: [
-          expect.objectContaining({ hour: 6, temperature: 3 }),
-          expect.objectContaining({ hour: 7 }),
-        ],
-      },
-    ]);
-    expect(Object.keys(card?.days[0]?.hours[0] ?? {})).not.toContain("feelsLike");
-
-    // Asked from the viewer's date, which is already over a calendar day ahead.
-    const ahead = parseForecast({
-      ...hourly(["2026-12-19T23:00", "2026-12-20T06:00"], [3, 4]),
-      utc_offset_seconds: 13 * 3600,
-    });
-    const aheadCard = ahead && cardForecast(ahead, Date.parse("2026-12-19T12:00Z"));
-    expect(aheadCard?.days.map((day) => day.date)).toEqual(["2026-12-20"]);
   });
 });
 

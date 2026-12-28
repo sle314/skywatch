@@ -18,17 +18,7 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   time (a comparison's rows) together, 20 places a request.
 - A stop opened from the route asks that place's whole forecast, as a city does; so do a row's
   coming days, only once opened, one place, shared with that town's dialog.
-- The route's Compare tab asks each named town, only while it is open, a lighter request of its
-  own (`loadCardForecast`, `cardForecastUrl`): only the 7 variables a day card shows
-  (`CARD_HOURLY`), from the viewer's today through the 15th day (`routeCompareDates`), the same
-  days its stepper goes through, so moving the departure asks nothing again. At 15 days a town
-  weighs about 1.07 calls rather than the full forecast's 1.6. The dates (`start_date`/`end_date`)
-  are read as each town's own: never the forecast's 16th day, which a town behind the viewer's
-  clock may not have yet (Open-Meteo then refuses the whole request), and a town already a day
-  ahead drops its yesterday (`cardForecast`). Gathered 20 places a request per span of dates, and
-  cached by coordinates and dates, so not shared with the rows' coming days, the dialogs (a town
-  opened from the tab still asks its whole forecast) or the route's forecast: the tab costs as
-  many places as the route has named towns, once per `FRESH_MS`.
+- A town opened from the route's Compare tab asks its whole forecast, as a city does.
 
 ## The route's forecast
 
@@ -64,6 +54,11 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   up to 10 days (a 3-day trip asks 7 dates at most, a 10-day one 14), and a fourteenth of a call
   more for each day past that; the 16-day advice costs about 1.2.
 - The whole 16 days only when advice on when to leave is asked.
+- The route's Compare tab asks nothing: its day cards are drawn from this forecast
+  (`trip/views/route-compare.helpers.ts`, `weather/route-cards.helpers.ts`), each stop's hours
+  grouped onto the town's own calendar, so it holds only the trip's days. It refreshes with this
+  forecast (a new trip or departure, or a reload past 30 minutes), not every `FRESH_MS` on its
+  own, so it never disagrees with the Days tab or the graph.
 
 ## Calling off
 

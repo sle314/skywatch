@@ -1,13 +1,6 @@
 import { DAY_MS, HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
-import type {
-  CardForecast,
-  CardHour,
-  City,
-  HourForecast,
-  PlaceForecast,
-  TimedWeather,
-} from "@/weather/types";
+import type { City, HourForecast, PlaceForecast, TimedWeather } from "@/weather/types";
 
 /** Open-Meteo's longest forecast. A city's is fetched whole, so changing how many days are
  * shown never fetches again; a route asks only around its trip's days (`wholeLocalDates`). */
@@ -59,69 +52,6 @@ export function forecastUrl(places: Pick<City, "latitude" | "longitude">[]): str
     timezone: "auto",
   });
   return `https://api.open-meteo.com/v1/forecast?${params}`;
-}
-
-/** The variables a day card shows, which `CardHour` is made of: 7, under the 10 past which
- * Open-Meteo counts a place as more than one call. */
-export const CARD_FIELDS = [
-  "temperature",
-  "code",
-  "precipitationProbability",
-  "precipitation",
-  "windSpeed",
-  "windGusts",
-  "humidity",
-] as const satisfies (keyof HourForecast)[];
-
-export const CARD_HOURLY = CARD_FIELDS.map((field) => HOURLY[field]);
-
-/** The local dates, first and last, a card request asks. */
-export interface CardDates {
-  from: string;
-  to: string;
-}
-
-/** One request for what day cards show at up to `FORECAST_PLACES_PER_REQUEST` places over
- * `dates`, read as each place's own dates. */
-export function cardForecastUrl(
-  places: Pick<City, "latitude" | "longitude">[],
-  dates: CardDates,
-): string {
-  const params = new URLSearchParams({
-    ...coordinateParams(places),
-    hourly: CARD_HOURLY.join(","),
-    start_date: dates.from,
-    end_date: dates.to,
-    timezone: "auto",
-  });
-  return `https://api.open-meteo.com/v1/forecast?${params}`;
-}
-
-const cardHour = (hour: HourForecast): CardHour => ({
-  hour: hour.hour,
-  temperature: hour.temperature,
-  code: hour.code,
-  precipitationProbability: hour.precipitationProbability,
-  windSpeed: hour.windSpeed,
-  windGusts: hour.windGusts,
-  humidity: hour.humidity,
-});
-
-/** A forecast parsed from a card request, keeping only the fields it asked (the rest parse as
- * zeros, which must never be read) and only from the place's own today on: a place ahead of the
- * viewer's calendar was asked from its yesterday. */
-export function cardForecast(forecast: PlaceForecast, now: number): CardForecast {
-  const offset = forecast.utcOffsetSeconds;
-  const today = offset === null ? "" : utcDate(now + offset * 1000);
-  return {
-    days: forecast.days
-      .filter((day) => day.date >= today)
-      .map((day) => ({
-        date: day.date,
-        periods: day.periods.map(cardHour),
-        hours: day.hours.map(cardHour),
-      })),
-  };
 }
 
 export function searchUrl(query: string): string {
@@ -238,6 +168,7 @@ export function parseElevations(json: unknown, count: number): (number | null)[]
 }
 
 // Changing what is asked here changes what a tab keeps across a reload: bump `KEPT_VERSION`.
+// At most 10: past that, Open-Meteo counts a place as more than one call.
 const ROUTE_HOURLY = [
   "temperature_2m",
   "weather_code",
