@@ -89,6 +89,7 @@ export function StopList({
   drivingNote,
   setAside,
   toggleNight,
+  moveBack,
   removeNight,
   moonRef,
   searchRef,
@@ -121,6 +122,8 @@ export function StopList({
   setAside: ReturnType<typeof setAsideNotes>;
   /** Chooses the night at the stop at an index, or drops the nights ending the day there. */
   toggleNight: (index: number) => void;
+  /** Moves the stop at an index, and the stops before it in its day, into the day before. */
+  moveBack: (index: number) => void;
   removeNight: (night: TripNight) => void;
   /** Registers a stop's moon, by its row's id, so focus can move to it. */
   moonRef: (stop: string) => RefCallback<HTMLButtonElement>;
@@ -217,6 +220,7 @@ export function StopList({
                   townAt={townAt}
                   openTown={openTown}
                   toggleNight={toggleNight}
+                  moveBack={moveBack}
                   moonRef={moonRef}
                   sleepElsewhere={sleepElsewhere}
                 />

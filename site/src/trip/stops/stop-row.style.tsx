@@ -1,4 +1,4 @@
-import { CalendarRange, ChevronDown, Moon } from "lucide-react";
+import { ArrowUpToLine, CalendarRange, ChevronDown, Moon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -126,6 +126,32 @@ export function StopCountry({ children }: { children: string }) {
 /** A short fact on the row beside the place: its km, or its height. */
 export function StopFact({ children }: { children: string }) {
   return <span className="text-xs whitespace-nowrap text-muted-foreground">{children}</span>;
+}
+
+/** Moves the stop and the stops before it in its day into the day before; disabled, as the moon
+ * is, while no night may be chosen. */
+export function MoveBackButton({
+  label,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      size="icon-xs"
+      variant="ghost"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <ArrowUpToLine aria-hidden="true" />
+    </Button>
+  );
 }
 
 /** Spends the night at a row's stop, a moon alone until pressed; a second press drops it. */

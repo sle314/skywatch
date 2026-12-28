@@ -459,6 +459,7 @@
     "joinDayBack": "Join day {previous} and day {day} into one, dropping the night in {place}",
     "joinDayBackText": "Join day {previous}",
     "joinDayTooLong": "Day {previous} would drive {duration}, more than {max, number} h",
+    "moveBack": "Move {place} and the stops before it into day {previous}",
     "rowFieldsLegend": "Show on each row",
     "rowFieldsButton": "Row fields",
     "rowFieldsUntimed": "Weather and times show once a departure time is set.",

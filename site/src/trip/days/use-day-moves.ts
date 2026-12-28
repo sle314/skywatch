@@ -1,7 +1,10 @@
 import { type RefCallback, startTransition, useEffect, useRef, useState } from "react";
 import { type TripNight, type TripSettings, tripQuery } from "@/trip/address/trip-url";
 import type { PlannedStops } from "@/trip/days/day-ends";
-import { joinedDays } from "@/trip/days/day-moves.helpers";
+import { joinedDays, movedBack } from "@/trip/days/day-moves.helpers";
+import { stopNight } from "@/trip/nights/trip-nights.helpers";
+import type { ViaOnRoute } from "@/trip/stops/stops";
+import type { City } from "@/weather/types";
 
 interface DayMovesInput {
   /** What every change is written onto, its hours, nights and leaving times as shown. */
@@ -13,11 +16,14 @@ interface DayMovesInput {
   };
   go: (next: TripSettings) => void;
   placed: PlannedStops | null;
+  viaPlaces: ViaOnRoute[];
+  /** Moves focus to the moon of the stop ending a day at a place once the nights change. */
+  focusChosen: (place: City, newRoute: boolean) => void;
 }
 
 /** The actions that move stops from one day of driving to the day before, and where focus goes
  * after them. */
-export function useDayMoves({ current, show, go, placed }: DayMovesInput) {
+export function useDayMoves({ current, show, go, placed, viaPlaces, focusChosen }: DayMovesInput) {
   const dayCount = placed ? placed.overnights.length + 1 : 0;
   // The days' sections shift under their keys, so the pressed button may stay on the page for
   // another day: once the stops are planned for the join, focus the joined day's hours. Stops
@@ -48,6 +54,7 @@ export function useDayMoves({ current, show, go, placed }: DayMovesInput) {
     nights: current.nights,
     drive: current.drive,
     leaveAt: current.leaveAt,
+    viaPlaces,
   };
   const write = (next: Pick<TripSettings, "drive" | "nights" | "leaveAt">) =>
     startTransition(() => {
@@ -64,6 +71,15 @@ export function useDayMoves({ current, show, go, placed }: DayMovesInput) {
       if (!placed || !next) return;
       const joined = tripQuery({ ...current, ...next });
       if (joined !== trip) setWaiting({ day: day - 1, days: dayCount, placed, from: trip, joined });
+      write(next);
+    },
+    /** Moves the stop at `index` and the stops before it in its day into the day before. */
+    moveBack: (index: number) => {
+      const next = plan && movedBack(plan, index);
+      const stop = placed?.stops[index];
+      if (!next || !stop) return;
+      // The row moves into the day before's section, so focus would drop to the page.
+      focusChosen(stopNight(stop, viaPlaces).place, false);
       write(next);
     },
     /** Registers day `day`'s hours input, so focus can move to it. */

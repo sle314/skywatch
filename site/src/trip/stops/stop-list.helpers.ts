@@ -18,7 +18,8 @@ export interface StopDaysInput {
   /** The hours per day as shown. */
   drive: number[];
   nightStops: number[];
-  canAddNight: boolean;
+  /** How many more nights may be chosen. */
+  freeNights: number;
   leaveAt: readonly (string | null)[];
   ticked: readonly Highlight[];
   /** Which parts of a row its line shows, the rest waiting in its details. */
@@ -39,7 +40,7 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
           rows,
           drive: input.drive,
           nights: input.nightStops,
-          canChoose: input.canAddNight,
+          freeNights: input.freeNights,
           timeZone,
           leaveAt: input.leaveAt,
         },

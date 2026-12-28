@@ -2,7 +2,7 @@ import { countryName } from "@/i18n/format";
 import { projectOnRoute } from "@/routing/geometry";
 import type { Route } from "@/routing/types";
 import type { Waiting } from "@/trip/address/trip-storage";
-import type { TripNight, TripSettings } from "@/trip/address/trip-url";
+import { DRIVE_HOURS, type TripNight, type TripSettings } from "@/trip/address/trip-url";
 import { type Places, sameSpot, sameVias } from "@/trip/places/trip-places.helpers";
 import {
   legOfRoute,
@@ -108,15 +108,21 @@ export function searchedNight(
   return { place, leg: best?.leg ?? 0 };
 }
 
-/** The trip's nights with `night` added at stop `index`: those ending a day in route order,
+/** How many more nights may be chosen: a trip keeps one per day the address keeps hours for,
+ * nights set aside counted. */
+export const nightsFree = (nights: TripNight[]) => Math.max(0, DRIVE_HOURS.days - nights.length);
+
+/** Whether another night may be chosen (`nightsFree`). */
+export const canAddNight = (nights: TripNight[]) => nightsFree(nights) > 0;
+
+/** The trip's nights with those `added` at their stops: those ending a day in route order,
  * then those set aside, so the address reads in the trip's order. */
 export function nightsWith(
   ends: NightEnd[],
   setAside: SetAsideNight[],
-  night: TripNight,
-  index: number,
+  added: NightEnd[],
 ): TripNight[] {
-  const ordered = [...ends, { night, index }].sort((a, b) => a.index - b.index);
+  const ordered = [...ends, ...added].sort((a, b) => a.index - b.index);
   return [...ordered.map((end) => end.night), ...setAside.map((aside) => aside.night)];
 }
 

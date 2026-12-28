@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useStore } from "@/shared/use-store";
-import { DRIVE_HOURS } from "@/trip/address/trip-url";
+import { nightsFree } from "@/trip/nights/trip-nights.helpers";
 import { rowFieldOptions } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
@@ -11,7 +11,7 @@ import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 export function useTripDays(core: TripCore, t: WorkspaceText) {
   const { stops, timeline, times, weather, shownDrive, placed, nights, leaveAt, ticked } = core;
   const { timed, timeZone } = core;
-  const canAddNight = nights.length < DRIVE_HOURS.days;
+  const freeNights = nightsFree(nights);
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
   const rowFields = useMemo(
@@ -32,7 +32,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
           weather,
           drive: shownDrive,
           nightStops: placed?.nights ?? [],
-          canAddNight,
+          freeNights,
           leaveAt,
           ticked,
           rowChoice,
@@ -47,7 +47,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
       weather,
       shownDrive,
       placed,
-      canAddNight,
+      freeNights,
       leaveAt,
       ticked,
       rowChoice,
@@ -65,7 +65,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
         : [],
     [placed, t],
   );
-  return { canAddNight, rowFields, rows, days, nightNames };
+  return { canAddNight: freeNights > 0, rowFields, rows, days, nightNames };
 }
 
 export type TripDays = ReturnType<typeof useTripDays>;

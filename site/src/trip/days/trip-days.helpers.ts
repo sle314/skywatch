@@ -9,7 +9,12 @@ import {
 } from "@/i18n/format";
 import { HOUR_SECONDS } from "@/shared/clock";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/address/trip-url";
-import { type DayShape, joinOf, joinTooLong } from "@/trip/days/day-moves.helpers";
+import {
+  joinOf,
+  joinTooLong,
+  type MoveShape,
+  moveBackRefusal,
+} from "@/trip/days/day-moves.helpers";
 import { uniformHours } from "@/trip/days/drive-days.helpers";
 import {
   dayBounds,
@@ -32,10 +37,12 @@ import { durationText, type TripText } from "@/trip/trip-text";
 import { HIGHLIGHTS } from "@/weather/highlights";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its
- * button to spend the night there, `highlighted` when it shows weather ticked to watch for. */
+ * buttons to spend the night there and to move it into the day before, `highlighted` when it
+ * shows weather ticked to watch for. */
 type DayRow = StopRow & {
   heading: string | null;
   night: ReturnType<typeof nightChoice>;
+  moveBack: ReturnType<typeof moveBackButton>;
   highlighted: boolean;
   dayKm: string | null;
 };
@@ -246,7 +253,7 @@ export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
 
 /** Day `day`'s (from 1) button to join it to the day before, dropping the night between, with
  * why it can't when the joined day would drive too long; none where no join is offered. */
-function joinBackButton(shape: DayShape & { stops: Stop[] }, day: number, t: TripText) {
+function joinBackButton(shape: MoveShape, day: number, t: TripText) {
   const join = joinOf(shape, day);
   const night = join && shape.stops[join.own[0]];
   if (!join || !night) return null;
@@ -267,6 +274,18 @@ function joinBackButton(shape: DayShape & { stops: Stop[] }, day: number, t: Tri
   };
 }
 
+/** A row's button to move its stop, and the stops before it in its day, into the day before
+ * (`previous`, from 1), disabled while no night may be chosen; none where no move is offered. */
+function moveBackButton(shape: MoveShape, index: number, previous: number, t: TripText) {
+  const refusal = moveBackRefusal(shape, index);
+  const stop = shape.stops[index];
+  if (refusal === "notOffered" || !stop) return null;
+  return {
+    label: t("trip.moveBack", { place: stop.name, previous }),
+    disabled: refusal === "nightsFull",
+  };
+}
+
 /** How far into its day a stop lies, for the row itself; the day's first stop has none. */
 const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: TripText) =>
   stop && dayStart ? t("trip.kmFromStart", { km: stop.km - dayStart.km }) : null;
@@ -278,10 +297,11 @@ const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: Trip
  * (`stopRows`' for the same stops). A trip of one day has a slim header, its driving and hours
  * alone, and its rows dated as one list. A day after the first opens with the previous night's
  * stop again, at the time it leaves, with the weather it is left in.
- * `nights` are the stops chosen to end a day at (indexes), and `canChoose` whether another may
+ * `nights` are the stops chosen to end a day at (indexes), and `freeNights` how many more may
  * be: a town, stop on the way or night's own stop gets a button to choose or drop it, and a
  * day ending at one says how to drop it, and warns when it drives longer than its hours. Each day
- * after the first offers to join the day before (`joinOf`).
+ * after the first offers to join the day before (`joinOf`), and its towns to move into it
+ * with the stops before them (`moveBackRefusal`).
  */
 export function tripDays(
   {
@@ -291,7 +311,7 @@ export function tripDays(
     rows,
     drive,
     nights,
-    canChoose,
+    freeNights,
     timeZone,
     leaveAt = [],
   }: {
@@ -301,7 +321,7 @@ export function tripDays(
     rows: StopRow[];
     drive: number[];
     nights: number[];
-    canChoose: boolean;
+    freeNights: number;
     timeZone?: string;
     leaveAt?: readonly (string | null)[];
   },
@@ -309,9 +329,10 @@ export function tripDays(
 ) {
   const bounds = dayBounds(timeline);
   const choice = (stop: Stop | undefined, index: number) =>
-    stop ? nightChoice(stop, nights.includes(index), canChoose, t) : null;
+    stop ? nightChoice(stop, nights.includes(index), freeNights > 0, t) : null;
   const single = bounds.length === 1;
   const origin = originOf(rows, t, timeZone);
+  const shape = { stops, bounds, drive, chosen: nights, freeNights };
   return bounds.map(([first, last], day) => {
     const leaves = times ? (day === 0 ? times.arrivals[0] : times.leaves[first]) : undefined;
     const leavingClock = (row: StopRow) =>
@@ -326,11 +347,13 @@ export function tripDays(
             ...row.leaving,
             highlight: row.leavingHighlight,
             night: null,
+            moveBack: null,
           }
         : {
             ...row,
             dayKm: index === 0 ? null : drivenToday(stops[first + index], stops[first], t),
             night: choice(stops[first + index], first + index),
+            moveBack: moveBackButton(shape, first + index, day, t),
           },
     );
     const arrivals = times ? times.arrivals.slice(first, last + 1) : null;
@@ -405,7 +428,7 @@ export function tripDays(
               }),
       leave,
       hours: dayHoursField(drive, day + 1, bounds.length, t),
-      joinBack: joinBackButton({ stops, bounds, drive, chosen: nights }, day + 1, t),
+      joinBack: joinBackButton(shape, day + 1, t),
       longDay:
         chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS
           ? t("trip.longDay", { duration: durationText(seconds, t) })

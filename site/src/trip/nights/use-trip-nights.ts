@@ -62,7 +62,7 @@ export function useTripNights({
     changeNights(
       placed.nights.includes(index)
         ? nightsWithout(nights, placed.ends, index)
-        : nightsWith(placed.ends, placed.setAside, stopNight(stop, viaPlaces), index),
+        : nightsWith(placed.ends, placed.setAside, [{ night: stopNight(stop, viaPlaces), index }]),
     );
   };
   const sleepElsewhere: SleepElsewhereActions | null =
@@ -110,5 +110,6 @@ export function useTripNights({
     sleepElsewhere,
     moonRef: nightFocus.moonRef,
     searchRef: nightFocus.searchRef,
+    focusChosen: nightFocus.focusChosen,
   };
 }

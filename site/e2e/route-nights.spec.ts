@@ -399,6 +399,36 @@ test("runs day 1 on to day 2's first town chosen as its night, warning of the lo
   await expect(settings.getByText(new RegExp(`^Ends at ${name}: (8|9) h \\d+ min$`))).toBeVisible();
 });
 
+test("moves a town and the stops before it into the day before, its hours growing", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(daySections(page)).toHaveCount(4);
+  // Day 2's second town after its opening night, past day 1's 8 h and a tenth.
+  const move = daySections(page)
+    .nth(1)
+    .getByRole("listitem")
+    .nth(2)
+    .getByRole("button", { name: /^Move .+ and the stops before it into day 1$/ });
+  const label = (await move.getAttribute("aria-label")) ?? "";
+  const name = label.replace(/^Move (.+) and the stops before it into day 1$/, "$1");
+  await move.click();
+  await expect(page).toHaveURL(/night=/);
+  await expect(nightLine(page, 0)).toHaveText(new RegExp(`^Night in ${name} · leaves `));
+  const chosen = page.getByRole("button", { name: `Spend a night at ${name}`, exact: true });
+  await expect(chosen).toHaveAttribute("aria-pressed", "true");
+  await expect(chosen).toBeFocused();
+  // Day 1's hours grew to reach it, so it isn't a long day, and day 2 on keep their 8 h.
+  await expect(page).toHaveURL(/drive=(8\.5|9|9\.5|10|10\.5)%2C8(&|$)/);
+  await expect(
+    daySections(page)
+      .first()
+      .getByText(/^Long day: /),
+  ).toHaveCount(0);
+});
+
 test("keeps both nights chosen with two quick clicks", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);

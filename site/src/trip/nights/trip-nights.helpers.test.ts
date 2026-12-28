@@ -202,7 +202,7 @@ describe("choosing a stop's night", () => {
       { night: c, index: 9 },
     ];
     const setAside = [{ night: off, reason: "offRoute" as const, offRoadKm: 40 }];
-    expect(nightsWith(ends, setAside, b, 5)).toEqual([a, b, c, off]);
+    expect(nightsWith(ends, setAside, [{ night: b, index: 5 }])).toEqual([a, b, c, off]);
   });
 
   it("drops every night ending the day at a stop", () => {

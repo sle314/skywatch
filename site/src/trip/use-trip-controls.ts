@@ -44,7 +44,14 @@ export function useTripControls(core: TripCore, { days }: TripDays, t: Workspace
     routesFailed: core.routes.status === "failed",
     routesRef,
   });
-  const dayMoves = useDayMoves({ current, show: address.show, go, placed: core.placed });
+  const dayMoves = useDayMoves({
+    current,
+    show: address.show,
+    go,
+    placed: core.placed,
+    viaPlaces: core.viaPlaces,
+    focusChosen: tripNights.focusChosen,
+  });
   const changeDrive = (drive: number[]) =>
     startTransition(() => {
       address.show.drive(drive);

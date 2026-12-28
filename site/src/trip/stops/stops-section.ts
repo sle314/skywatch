@@ -50,6 +50,7 @@ export function stopsSection(
       t("trip.nonStop"),
     setAside: placed ? setAsideNotes(placed.setAside, t) : [],
     toggleNight: tripNights.toggleListedNight,
+    moveBack: dayMoves.moveBack,
     removeNight: tripNights.removeSetAsideNight,
     moonRef: tripNights.moonRef,
     searchRef: tripNights.searchRef,

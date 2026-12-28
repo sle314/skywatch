@@ -6,6 +6,7 @@ import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   Detail,
   DetailList,
+  MoveBackButton,
   NightButton,
   RowToggle,
   RowToggles,
@@ -40,6 +41,7 @@ export function StopRow({
   townAt,
   openTown,
   toggleNight,
+  moveBack,
   moonRef,
   sleepElsewhere,
 }: {
@@ -48,6 +50,7 @@ export function StopRow({
   townAt: TownAt;
   openTown: OpenTown;
   toggleNight: (index: number) => void;
+  moveBack: (index: number) => void;
   moonRef: (stop: string) => RefCallback<HTMLButtonElement>;
   sleepElsewhere: SleepElsewhereActions | null;
 }) {
@@ -140,6 +143,13 @@ export function StopRow({
         {line.dayKm && <StopFact>{line.dayKm}</StopFact>}
         {line.tripKm && <StopFact>{line.tripKm}</StopFact>}
         {line.altitude && <StopFact>{line.altitude}</StopFact>}
+        {row.moveBack && (
+          <MoveBackButton
+            label={row.moveBack.label}
+            disabled={row.moveBack.disabled}
+            onClick={() => moveBack(row.index)}
+          />
+        )}
         {row.night && (
           <NightButton
             ref={moonRef(row.id)}

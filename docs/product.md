@@ -260,7 +260,18 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   (without hours, the trip drives on between the nights). The day's footer, and its row in the
   settings ("Ends at Lyon: 7 h 40 min"), offer to remove it, and a day that drives to it more
   than a tenth past its hours (past 16 h without hours) says so ("Long day: 9 h 10 min
-  driving"). Nights are kept by place in the address (a `night=`
+  driving"). From day 2, each town, place passed or chosen place inside a day (not its first
+  row, the night's stop it leaves from, nor its last, which the header's join covers) has an
+  arrow button, "Move Lyon and the stops before it into day 1": the day before then ends there
+  with its night chosen, the night that ended it dropped, and its hours grow to reach it when
+  they fall short (rounded up to the half hour, so it isn't a long day; from day 14 on the hours
+  stay, as day 14's repeat), the day keeping its own hours from there. As a chosen night ends any
+  day within 16 h of its start, a day before that ends by its hours would otherwise run on to the
+  new night: the first stops of such days get their nights chosen too, so every day before keeps
+  its end (no button where one is a km mark). Like the moon, it is off while too few nights are
+  left for those it chooses, the one ending the day before giving way, and on a trip with hours
+  a stop more than 16 h after the day before's start has none. Focus goes to the moved stop's moon. Nights
+  are kept by place in the address (a `night=`
   each, up to 14), so they hold across spacings, route alternatives, places to pass added or removed
   and a swap, and are dropped for a new start or destination; a place found by search beside a
   town of its name within 5 km (or a place passed, when it is that place) is that
