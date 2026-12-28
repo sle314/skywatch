@@ -15,15 +15,18 @@ const OPENS =
 
 const MARKED = "ring-2 ring-primary";
 
+const TODAY = "ring-primary/40";
+
 /**
  * The card. When it opens the day's details, a button named `label` covers it, so the whole
  * card takes the click while its content stays readable as text rather than one long button
- * name. A `marked` day is ringed.
+ * name. A `marked` day is ringed, today more faintly; marked wins when it is both.
  */
 export function DayCardFrame({
   onOpen,
   label,
   marked = false,
+  today = false,
   compact = false,
   ref,
   children,
@@ -31,13 +34,16 @@ export function DayCardFrame({
   onOpen?: (button: HTMLButtonElement) => void;
   label?: string;
   marked?: boolean;
+  today?: boolean;
   /** As tall as a compact note, so a card that arrives in its place doesn't jump. */
   compact?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
   return (
-    <article className={cn(CARD, compact && "min-h-49", onOpen && OPENS, marked && MARKED)}>
+    <article
+      className={cn(CARD, compact && "min-h-49", onOpen && OPENS, today && TODAY, marked && MARKED)}
+    >
       {children}
       {onOpen && (
         <button
@@ -100,6 +106,9 @@ export function DaySummary({ children }: { children: ReactNode }) {
   );
 }
 
+const TAG =
+  "rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wider whitespace-nowrap uppercase";
+
 const TAGS = {
   snow: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
   rain: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
@@ -110,16 +119,11 @@ const TAGS = {
 };
 
 export function WeatherTag({ tag, children }: { tag: keyof typeof TAGS; children: string }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wider whitespace-nowrap uppercase",
-        TAGS[tag],
-      )}
-    >
-      {children}
-    </span>
-  );
+  return <span className={cn(TAG, TAGS[tag])}>{children}</span>;
+}
+
+export function TodayTag({ children }: { children: string }) {
+  return <span className={cn(TAG, "bg-primary/10 text-primary")}>{children}</span>;
 }
 
 export function RangeSeparator() {

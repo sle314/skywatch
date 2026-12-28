@@ -197,10 +197,15 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   if (nextHeld !== heldHighlights) setHeldHighlights(nextHeld);
   const showsHighlights = Boolean(timed) && (settledHighlights ?? heldHighlights ?? true);
   const town = useTownOpener();
-  // The stop list's buttons and the map's pins open the same forecast.
-  const openTown = (index: number, opener: HTMLElement) => {
+  const townAt = (index: number) => {
     const stop = stops?.[index];
-    if (stop) town.show(townOpening(stop, index, times, t, opener));
+    return stop ? townOpening(stop, index, times, t, null) : null;
+  };
+  // The stop list's buttons and the map's pins open the same forecast.
+  const openTown = (index: number, opener: HTMLElement, date?: string) => {
+    const opening = townAt(index);
+    if (!opening) return;
+    town.show(date ? { ...opening, opener, date, reach: date } : { ...opening, opener });
   };
   const ready = Boolean(draft.from && draft.to);
   const routesFound = found.length > 0;
@@ -491,6 +496,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       addNight: tripNights.addNight,
       sleepElsewhere: tripNights.sleepElsewhere,
       credit: towns.status === "done" ? TOWNS_CREDITS[towns.value.source] : null,
+      townAt,
       openTown,
     },
   };

@@ -1,4 +1,4 @@
-import { ChevronDown, Moon } from "lucide-react";
+import { CalendarRange, ChevronDown, Moon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -12,10 +12,10 @@ const COLUMNS = {
 } as const;
 
 /** A row of the stop list: its date when it starts one, its simple line (time, place, weather)
- * with the toggle for its details beside it, and the details under it. Without a departure there
- * is no time column, and on a card narrower than any phone's at a normal font the time sits over
- * the rest. A `highlighted` row, bringing weather ticked to watch for, gets a bar down its left
- * edge, a shape beside the colour. */
+ * with the toggles for its coming days and details beside it, and those under it. Without a
+ * departure there is no time column, and on a card narrower than any phone's at a normal font
+ * the time sits over the rest. A `highlighted` row, bringing weather ticked to watch for, gets a
+ * bar down its left edge, a shape beside the colour. */
 export function StopItem({
   chosen,
   timed,
@@ -23,6 +23,7 @@ export function StopItem({
   heading,
   toggle,
   details,
+  days,
   children,
 }: {
   chosen: boolean;
@@ -31,6 +32,7 @@ export function StopItem({
   heading: ReactNode;
   toggle: ReactNode;
   details: ReactNode;
+  days: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -56,6 +58,7 @@ export function StopItem({
         {toggle}
       </div>
       {details}
+      {days}
     </li>
   );
 }
@@ -183,13 +186,25 @@ export function StopNote({ children }: { children: string }) {
   );
 }
 
-/** Opens and closes the row's details; 28 px square, to be easy to tap. */
-export function DetailsToggle({
+/** The row's toggles, its details' at the right edge (or bottom) so the columns line up; stacked
+ * on a narrow card, where side by side they squeeze the place until it is cut. */
+export function RowToggles({ children }: { children: ReactNode }) {
+  return <span className="flex shrink-0 gap-1 @max-md:flex-col">{children}</span>;
+}
+
+/** Opens and closes the row's details or its coming days; 28 px square, above the 24 px least
+ * target size. The days' calendar has no turn to show it
+ * open, so it is filled while open. */
+export function RowToggle({
+  ref,
+  kind,
   label,
   open,
   controls,
   onClick,
 }: {
+  ref?: Ref<HTMLButtonElement>;
+  kind: "details" | "days";
   label: string;
   open: boolean;
   controls: string;
@@ -197,19 +212,24 @@ export function DetailsToggle({
 }) {
   return (
     <Button
+      ref={ref}
       type="button"
       size="icon-sm"
-      variant="ghost"
+      variant={kind === "days" && open ? "secondary" : "ghost"}
       aria-label={label}
       aria-expanded={open}
       aria-controls={controls}
       title={label}
       onClick={onClick}
     >
-      <ChevronDown
-        aria-hidden="true"
-        className={cn("transition-transform motion-reduce:transition-none", open && "rotate-180")}
-      />
+      {kind === "details" ? (
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("transition-transform motion-reduce:transition-none", open && "rotate-180")}
+        />
+      ) : (
+        <CalendarRange aria-hidden="true" />
+      )}
     </Button>
   );
 }
@@ -242,6 +262,24 @@ export function StopDetails({
         timed && "pl-[4.25rem] @max-[16rem]:pl-0 @xl:pl-[4.75rem]",
       )}
     >
+      {children}
+    </div>
+  );
+}
+
+/** The row's coming days, the row's full width so a card fits a phone; kept in the page while
+ * closed, so its toggle always has what it controls. */
+export function TownDaysPanel({
+  id,
+  open,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div id={id} hidden={!open}>
       {children}
     </div>
   );

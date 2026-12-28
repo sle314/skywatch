@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
-import { daySections, sharedTrip, stops } from "./route.helpers";
+import { daySections, routeStatus, sharedTrip, stops } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 import { entryGone } from "./town-dialog";
 
@@ -77,10 +77,66 @@ test.describe("a stop's forecast in a dialog", () => {
     await expect(marked).toBeInViewport();
   });
 
+  test("opens a stop's coming days on its arrival day, a card opening that day", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
+    await fakeRouteApi(page);
+    // Two days after the fixed clock's today, so the arrival's card starts off-screen.
+    await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00`);
+    const row = stops(page).filter({ has: townButton(page, "City 4") });
+    const time = (await row.getByText(/^\d\d:\d\d$/).textContent()) ?? "";
+    const { local, hour } = townClock(time);
+    const placeForecasts = () => calls.forecasts - calls.routeForecasts.length;
+    // Once the route's forecast is in, so a closed strip asking its own would have done so.
+    await expect.poll(() => calls.routeForecasts.length).toBeGreaterThan(0);
+    await expect(routeStatus(page)).not.toContainText(messages.trip.loadingForecast);
+    expect(placeForecasts()).toBe(0);
+    const name = messages.trip.townDaysFor.replace("{place}", "City 4");
+    await row.getByRole("button", { name }).click();
+    await expect.poll(placeForecasts).toBeGreaterThan(0);
+    const strip = row.getByRole("list", { name });
+    const cards = strip.getByRole("listitem");
+    const arrival = cards.filter({ hasText: `Arrive ${local}` });
+    await expect(arrival).toHaveCount(1);
+    await expect(arrival).toBeInViewport();
+    await expect(cards.first()).toContainText(messages.forecast.today);
+    await expect(cards.first()).not.toBeInViewport();
+
+    const scrolled = () => strip.evaluate((list) => list.scrollLeft);
+    const before = await scrolled();
+    await row.getByRole("button", { name: messages.trip.townDaysEarlier }).click();
+    await expect.poll(scrolled).toBeLessThan(before);
+
+    const card = arrival.getByRole("button");
+    await card.click();
+    const dialog = page.getByRole("dialog", { name: "City 4" });
+    const marked = markedHour(dialog, `Arrive ${local} (${time} your time)`);
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveText(startsWith(`${hour}:00`));
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toBeFocused();
+    await entryGone(page);
+  });
+
   test("retries a stop's forecast, then marks the arrival", async ({ page }) => {
     await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon", failForecasts: true });
     await fakeRouteApi(page);
     await page.goto(sharedTrip);
+    // The strip's Try again leaves the page when pressed, handing its focus on.
+    const row = stops(page).filter({ has: townButton(page, "City 4") });
+    const daysToggle = row.getByRole("button", {
+      name: messages.trip.townDaysFor.replace("{place}", "City 4"),
+    });
+    await daysToggle.click();
+    const failed = row.getByText(messages.forecast.loadFailed);
+    await expect(failed).toBeVisible();
+    await row.getByRole("button", { name: messages.forecast.retry }).click();
+    await expect(failed).toBeVisible();
+    await expect(daysToggle).toBeFocused();
+
     await townButton(page, "City 4").click();
     const dialog = page.getByRole("dialog", { name: "City 4" });
     await expect(dialog.getByText(messages.forecast.loadFailed)).toBeVisible();

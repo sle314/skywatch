@@ -26,6 +26,7 @@ import {
   PeriodTemperature,
   PeriodTime,
   RangeSeparator,
+  TodayTag,
   WeatherTag,
 } from "@/forecast/day-card.style";
 import type { DayForecast } from "@/weather/types";
@@ -111,22 +112,39 @@ export function DayCard({
   );
 }
 
-/** One day's five periods one under another, small enough to sit several to a row. */
+/** One day's five periods one under another, small enough to sit several to a row; `dated` heads
+ * it with its date, where nothing beside it tells the day. */
 export function CompactDayCard({
   day,
+  marks,
+  today = false,
+  dated = false,
   onOpen,
   openLabel,
 }: {
   day: DayForecast;
+  marks?: string[];
+  today?: boolean;
+  dated?: boolean;
   /** Called with the card's button, which focus can go back to. */
   onOpen: (button: HTMLButtonElement) => void;
   openLabel: string;
 }) {
   const t = useTranslations();
-  const view = dayCardView(day, t);
+  const view = dayCardView(day, t, marks);
   return (
-    <DayCardFrame onOpen={onOpen} label={openLabel} compact>
+    <DayCardFrame onOpen={onOpen} label={openLabel} marked={view.marked} today={today} compact>
       <DayCardHeader compact>
+        {dated && (
+          <DayHeading>
+            <DayName>{view.weekday}</DayName>
+            <DayDate>{view.date}</DayDate>
+          </DayHeading>
+        )}
+        {today && <TodayTag>{t("forecast.today")}</TodayTag>}
+        {view.marks.map((mark) => (
+          <HourMarkTag key={mark}>{mark}</HourMarkTag>
+        ))}
         <DayRange>
           <Temperature band={view.min.band} size="sm">
             {view.min.text}

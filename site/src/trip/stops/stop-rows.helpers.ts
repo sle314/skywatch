@@ -215,6 +215,13 @@ export function stopRows(
 
 export type StopRow = ReturnType<typeof stopRows>[number];
 
+/** What the town dialog would show for the stop at an index; null once it is gone. */
+export type TownAt = (index: number) => TownOpening | null;
+
+/** Opens the forecast of the stop at an index, on `date` when given, focus going back to `opener`
+ * on close. */
+export type OpenTown = (index: number, opener: HTMLElement, date?: string) => void;
+
 /** A stop opened in the town dialog: its forecast at its own spot, with when the car gets there
  * and, at a night's stop, leaves the next morning; the start is only left, and has no km or
  * arrival to tell. */

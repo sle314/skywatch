@@ -8,6 +8,7 @@ import {
   tileHealth,
   withOutcome,
 } from "@/map/osm-tiles.helpers";
+import { prefersReducedMotion } from "@/shared/reduced-motion";
 import {
   PIN_PIXELS,
   pinSize,
@@ -23,7 +24,6 @@ import { stopRowId } from "@/trip/stops/stop-rows.helpers";
 const FIT_PADDING: L.PointExpression = [24, 24];
 /** How far inside the map's edge a pin reached by Tab is brought. */
 const FOCUS_PADDING: L.PointExpression = [40, 40];
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /** The view the map last had, for the search it showed. Outside the component, as the map is
  * made again both when the route view shows again and when its tab opens again, and either way
@@ -73,7 +73,7 @@ export function useRouteMapCanvas(
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const still = matchMedia(REDUCED_MOTION).matches;
+    const still = prefersReducedMotion();
     // On a touch screen one finger scrolls the page past the map, and pinching zooms the page,
     // until the map is tapped, as the wheel does for a mouse.
     const touch = navigator.maxTouchPoints > 0;

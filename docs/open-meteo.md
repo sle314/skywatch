@@ -16,7 +16,8 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
 
 - `forecast-store.ts` shares one request per place, and asks for the places asked at the same
   time (a comparison's rows) together, 20 places a request.
-- A stop opened from the route asks that place's whole forecast, as a city does.
+- A stop opened from the route asks that place's whole forecast, as a city does; so do a row's
+  coming days, only once opened, one place, shared with that town's dialog.
 
 ## The route's forecast
 

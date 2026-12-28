@@ -43,6 +43,7 @@ import {
   TownsSourceLink,
 } from "@/trip/stops/stop-list.style";
 import { StopRow } from "@/trip/stops/stop-row";
+import type { OpenTown, TownAt } from "@/trip/stops/stop-rows.helpers";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
 import type { TripNight } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
@@ -82,6 +83,7 @@ export function StopList({
   addNight,
   sleepElsewhere,
   credit,
+  townAt,
   openTown,
 }: {
   summary: string;
@@ -111,8 +113,8 @@ export function StopList({
   /** Spends a stop's night in a town off the route instead; null without a route. */
   sleepElsewhere: SleepElsewhereActions | null;
   credit: (typeof TOWNS_CREDITS)[TownsSource] | null;
-  /** Opens the forecast of the stop at an index, focus going back to `opener` on close. */
-  openTown: (index: number, opener: HTMLElement) => void;
+  townAt: TownAt;
+  openTown: OpenTown;
 }) {
   const t = useTranslations("trip");
   return (
@@ -171,6 +173,7 @@ export function StopList({
                   key={row.id}
                   row={row}
                   timed={timed}
+                  townAt={townAt}
                   openTown={openTown}
                   toggleNight={toggleNight}
                   moonRef={moonRef}

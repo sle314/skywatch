@@ -51,7 +51,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the chance is left out where the forecast gives none. Each stop's name opens its forecast in a
   dialog, the Single city view with the hour the car gets there marked (and the next
   morning's leaving hour at a night's stop): the hours in the town's own clock, the arrival in
-  the town's with the viewer's beside it when they differ.
+  the town's with the viewer's beside it when they differ. A calendar button near the end of each
+  row's line, before its details' arrow (on km marks too), opens that town's coming days under the row: small dated cards side
+  by side, scrolled sideways or by arrows at their ends, opening on the day the car gets there
+  (its card ringed and tagged "Arrive 12:28"), the town's own today tagged and faintly ringed; a
+  card opens that day in the town's dialog. Rows open on their own, so several towns' days can
+  be compared one above another, each card saying its date; nothing is fetched for a closed row.
   Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
   a line under its heading summing up its weather, which opens a small strip folded away at first: its stops' temperature as a line over their rain as bars
   (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands

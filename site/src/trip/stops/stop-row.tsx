@@ -6,8 +6,9 @@ import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   Detail,
   DetailList,
-  DetailsToggle,
   NightButton,
+  RowToggle,
+  RowToggles,
   StopCondition,
   StopCountry,
   StopDetails,
@@ -23,16 +24,20 @@ import {
   StopZoneHint,
   TogglePlace,
   TownButton,
+  TownDaysPanel,
   WeatherFigure,
 } from "@/trip/stops/stop-row.style";
+import type { OpenTown, TownAt } from "@/trip/stops/stop-rows.helpers";
+import { TownDays } from "@/trip/stops/town-days";
 import { useStopRow } from "@/trip/stops/use-stop-row";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
-/** A stop: its time, place and weather at a glance, with the parts the visitor chose on its line
- * and the rest in details it opens in place. */
+/** A stop: its time, place and weather at a glance, with the parts the visitor chose on its line,
+ * the rest in details it opens in place, and its coming days opened beside. */
 export function StopRow({
   row,
   timed,
+  townAt,
   openTown,
   toggleNight,
   moonRef,
@@ -40,14 +45,16 @@ export function StopRow({
 }: {
   row: ListedRow;
   timed: boolean;
-  openTown: (index: number, opener: HTMLElement) => void;
+  townAt: TownAt;
+  openTown: OpenTown;
   toggleNight: (index: number) => void;
   moonRef: (stop: string) => RefCallback<HTMLButtonElement>;
   sleepElsewhere: SleepElsewhereActions | null;
 }) {
   const t = useTranslations("trip");
   const { line, details, detailsHighlight, hasDetails } = row.view;
-  const { open, toggle, detailsId } = useStopRow(hasDetails);
+  const { open, toggle, detailsId, daysOpen, toggleDays, daysId, daysToggle, daysToggleNow } =
+    useStopRow(hasDetails);
   const hint = line.watched && (
     <StopHighlight lead={t("highlightLead")} types={line.watched.types}>
       {line.watched.text}
@@ -60,16 +67,39 @@ export function StopRow({
       highlighted={row.highlighted}
       heading={row.heading && <StopRowDate>{row.heading}</StopRowDate>}
       toggle={
-        hasDetails ? (
-          <DetailsToggle
-            label={t("rowDetails", { place: row.name })}
-            open={open}
-            controls={detailsId}
-            onClick={toggle}
+        <RowToggles>
+          <RowToggle
+            ref={daysToggle}
+            kind="days"
+            label={t("townDaysFor", { place: row.name })}
+            open={daysOpen}
+            controls={daysId}
+            onClick={toggleDays}
           />
-        ) : (
-          <TogglePlace />
-        )
+          {hasDetails ? (
+            <RowToggle
+              kind="details"
+              label={t("rowDetails", { place: row.name })}
+              open={open}
+              controls={detailsId}
+              onClick={toggle}
+            />
+          ) : (
+            <TogglePlace />
+          )}
+        </RowToggles>
+      }
+      days={
+        <TownDaysPanel id={daysId} open={daysOpen}>
+          {daysOpen && (
+            <TownDays
+              index={row.index}
+              townAt={townAt}
+              openTown={openTown}
+              focusAfterRetry={daysToggleNow}
+            />
+          )}
+        </TownDaysPanel>
       }
       details={
         hasDetails && (

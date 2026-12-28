@@ -37,11 +37,11 @@ export const viewTab = (page: Page, name: string) => page.getByRole("tab", { nam
 export const routeStatus = (page: Page) => page.getByRole("status", { name: trip.routeStatus });
 
 /** Every row of every day, a night's stop counted again as the next day's first (not the
- * links to places to stay under a night). */
+ * links to places to stay under a night, nor the cards of a row's coming days). */
 export const stops = (page: Page) =>
   stopsRegion(page)
     .getByRole("list", { name: /^(Along the way|Day \d+ stops)$/ })
-    .getByRole("listitem");
+    .locator(":scope > li");
 
 /** A stop row's moon, which chooses its night; every row also holds its town's button. */
 export const moon = /^Spend a night at /;
