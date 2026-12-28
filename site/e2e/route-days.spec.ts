@@ -337,7 +337,7 @@ test("writes the hours driven each day to the address, and drives without stops 
   await expect(page.getByText(trip.nonStop)).toBeVisible();
 });
 
-test("asks nothing again for hours per day seen before, nor the advice for the trip's days", async ({
+test("asks nothing again for hours per day seen before, nor the advice for the trip's days, nor after a reload", async ({
   page,
 }) => {
   const openMeteo = await fakeOpenMeteo(page);
@@ -374,6 +374,13 @@ test("asks nothing again for hours per day seen before, nor the advice for the t
   for (const url of advice) {
     expect(filledDays(url).start).toBeGreaterThan(tripEnd);
   }
+
+  // Kept in this tab for 30 minutes, so a reload asks the trip's forecast nothing again.
+  const beforeReload = openMeteo.routeForecasts.length;
+  await page.reload();
+  await expect(stops(page).first()).toContainText("Clear");
+  await expect(loading).toHaveCount(0);
+  expect(openMeteo.routeForecasts.length).toBe(beforeReload);
 });
 
 test("moves the nights as hours are typed, without leaving the field or searching again", async ({

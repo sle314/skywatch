@@ -68,11 +68,12 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   across the page. Each place counts against the viewer's free limit, so ask only what is shown:
   for a route only the trip's whole UTC days (asked with a local day either side, for each
   stop's zone) and the stops reached or left within them, all 16 days only
-  when advice on when to leave is asked; the route's forecast is cached per place and UTC day
-  (`route-forecast-store.ts`); the road's heights are asked only once Altitude is ticked in the
-  graphs or moved onto the rows, and kept in the browser for good, per route
-  (`trip/graph/kept-heights.ts`). A forecast is called off once no view waits for it (`useLoaded`'s
-  signal). e2e serves `site/e2e/fixtures` (`e2e/open-meteo.ts`) and never reaches the network.
+  when advice on when to leave is asked; the route's forecast is cached per place and UTC day,
+  kept 30 minutes across reloads (`route-forecast-store.ts`); the road's heights are asked only
+  once Altitude is ticked in the graphs or moved onto the rows, and kept in the browser for good,
+  per route (`trip/graph/kept-heights.ts`). A forecast is called off once no view waits for it
+  (`useLoaded`'s signal). e2e serves `site/e2e/fixtures` (`e2e/open-meteo.ts`) and never reaches
+  the network.
 - Routing and towns (detail in `docs/routing.md`): through the server only, behind
   `site/src/routing/provider.ts`. To add a service: a server-only adapter in
   `routing/providers/` (its `.helpers.ts`, tests with a fake `fetch`), registered in

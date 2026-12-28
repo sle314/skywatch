@@ -167,6 +167,7 @@ export function parseElevations(json: unknown, count: number): (number | null)[]
   );
 }
 
+// Changing what is asked here changes what a tab keeps across a reload: bump `KeptSlots.v`.
 const ROUTE_HOURLY = [
   "temperature_2m",
   "weather_code",

@@ -47,16 +47,17 @@ export function want(request: Request, signal: AbortSignal | undefined, onCalled
   else signal?.addEventListener("abort", leave, { once: true });
 }
 
-/** Drops answered entries gone stale, then the least recently used answered ones beyond `room`
- * (a map's order is its use order); one still on its way has callers waiting for it, so it
- * stays. */
+/** Drops answered entries older than `fresh`, then the least recently used answered ones beyond
+ * `room` (a map's order is its use order); one still on its way has callers waiting for it, so
+ * it stays. */
 export function makeRoom<E extends { at: number; request: Request }>(
   entries: Map<string, E>,
   now: number,
   room: number,
+  fresh = FRESH_MS,
 ) {
   for (const [key, entry] of entries) {
-    if (entry.request.settled && now - entry.at >= FRESH_MS) entries.delete(key);
+    if (entry.request.settled && now - entry.at >= fresh) entries.delete(key);
   }
   let excess = entries.size - room;
   for (const [key, entry] of entries) {

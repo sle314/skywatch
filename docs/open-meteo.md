@@ -27,7 +27,15 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
 
 - `route-forecast-store.ts` caches a route's forecast per place and UTC day, so a change to the
   departure or the hours asks only the place-days not yet held, and asks the places lacking the
-  same days together.
+  same days together. A place-day is reused for 30 minutes (`ROUTE_FRESH_MS`; city forecasts
+  keep 10).
+- Kept across a reload in this tab's `sessionStorage` (key `weather-route-forecast`,
+  `route-forecast-keep.ts`) for those same 30 minutes, timed from when each was asked: in
+  columns, about 750 characters a place-day, at most 1,500 place-days (about 1.1 million
+  characters, leaving room for the trip and the list drafts in the same storage), the oldest
+  asked going first. Written once per batch of answers settling together (so a few times on a long trip with
+  its advice), read on the first load. Storage blocked or full: asked as before, and a refused
+  write drops the record.
 - As many places a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a
   few days, 31 over all 16 and the day before).
 - For a route, only the trip's whole UTC days and the stops reached within them, or left within

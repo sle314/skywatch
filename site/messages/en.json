@@ -608,14 +608,14 @@
   },
   "privacy": {
     "title": "Privacy",
-    "updated": "Last updated 24 December 2026",
+    "updated": "Last updated 28 December 2026",
     "summary": {
       "heading": "In short",
       "text": "Skywatch shows weather forecasts for the places you choose and along the drives you plan. It needs no account, shows no ads and uses no analytics or tracking. If you sign in with Google, your saved city lists and the trip you are planning are kept in your account so you have them on every device; nothing else is kept about you."
     },
     "browser": {
       "heading": "What stays in your browser",
-      "text": "Your cities, saved city lists, the trip you are planning and your light or dark theme are kept in your browser's own storage on your device, and you can remove them at any time by clearing this site's data in your browser. Signed out, none of them are sent to Skywatch's server. Signed in, your saved lists and the trip you are planning are also kept in your account (below). Signing in doesn't send the trip already in this browser, whether you planned it signed out or someone else left it, unless you pressed Sign in from its tab and it is unchanged when you come back. Once you are signed in, a change you make to that trip sends the whole trip to your account, including what was changed in it before."
+      "text": "Your cities, saved city lists, the trip you are planning and your light or dark theme are kept in your browser's own storage on your device, and you can remove them at any time by clearing this site's data in your browser. So that they aren't asked again, the forecast along a route is also kept in the open tab for 30 minutes, and the heights of the roads you looked at are kept in your browser, removed the same way. Signed out, none of them are sent to Skywatch's server. Signed in, your saved lists and the trip you are planning are also kept in your account (below). Signing in doesn't send the trip already in this browser, whether you planned it signed out or someone else left it, unless you pressed Sign in from its tab and it is unchanged when you come back. Once you are signed in, a change you make to that trip sends the whole trip to your account, including what was changed in it before."
     },
     "account": {
       "heading": "If you sign in with Google",

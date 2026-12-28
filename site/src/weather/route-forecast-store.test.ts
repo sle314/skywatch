@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOUR_MS } from "@/shared/clock";
+import { memoryStorage } from "@/shared/storage.fixture";
 import { FAILED, type Fetched, fetchRouteForecast } from "@/weather/open-meteo";
 import { allForecastDays, type PlaceHours, type Span } from "@/weather/open-meteo.helpers";
+import { ROUTE_FRESH_MS } from "@/weather/route-forecast-keep.helpers";
 import { loadRouteForecast, PLACE_DAYS_KEPT } from "@/weather/route-forecast-store";
-import { FRESH_MS } from "@/weather/shared-request";
 import type { City, TimedWeather } from "@/weather/types";
 
 vi.mock("@/weather/open-meteo", { spy: true });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 type Place = Pick<City, "latitude" | "longitude">;
@@ -157,17 +159,17 @@ describe("loadRouteForecast", () => {
     );
     const elsewhere = [{ latitude: 8, longitude: 8 }];
     const stale = loadRouteForecast(elsewhere, days, { now: 0 });
-    await loadRouteForecast(elsewhere, days, { now: FRESH_MS });
+    await loadRouteForecast(elsewhere, days, { now: ROUTE_FRESH_MS });
     failStale(new Error("late"));
     expect(await stale).toEqual(FAILED);
     vi.mocked(fetchRouteForecast).mockClear();
-    expect((await loadRouteForecast(elsewhere, days, { now: FRESH_MS + 1 })).ok).toBe(true);
+    expect((await loadRouteForecast(elsewhere, days, { now: ROUTE_FRESH_MS + 1 })).ok).toBe(true);
     expect(fetchRouteForecast).not.toHaveBeenCalled();
   });
 
   it("asks a stale place-day again, and past PLACE_DAYS_KEPT drops the least recently used settled one", async () => {
     // Far past every other test's place-days, which are then stale and dropped first.
-    const now = 100 * FRESH_MS;
+    const now = 100 * ROUTE_FRESH_MS;
     const days = day("2026-12-19");
     const places = Array.from({ length: PLACE_DAYS_KEPT + 1 }, (_, index) => ({
       latitude: 20 + index / 1000,
@@ -188,7 +190,38 @@ describe("loadRouteForecast", () => {
     expect(fetchRouteForecast).toHaveBeenCalledTimes(1);
     await loadRouteForecast([second], days, { now });
     expect(fetchRouteForecast).toHaveBeenCalledTimes(2);
-    await loadRouteForecast([first], days, { now: now + FRESH_MS });
+    await loadRouteForecast([first], days, { now: now + ROUTE_FRESH_MS });
     expect(fetchRouteForecast).toHaveBeenCalledTimes(3);
+  });
+
+  it("a reload within 30 minutes asks nothing, after it asks again", async () => {
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    const days = day("2026-12-19");
+    const along = [{ latitude: 30, longitude: 30 }];
+    const now = at("2026-12-19T08:00Z");
+    /** The store and its fake client as a reloaded page has them. */
+    const reload = async () => {
+      vi.resetModules();
+      const client = await import("@/weather/open-meteo");
+      vi.mocked(client.fetchRouteForecast).mockClear();
+      vi.mocked(client.fetchRouteForecast).mockImplementation(async (places, asked) => ({
+        ok: true,
+        value: places.map((place) => answered(hoursAt(place, asked))),
+      }));
+      const store = await import("@/weather/route-forecast-store");
+      return { load: store.loadRouteForecast, fetch: vi.mocked(client.fetchRouteForecast) };
+    };
+    const first = await reload();
+    const asked = await first.load(along, days, { now });
+    expect(first.fetch).toHaveBeenCalledTimes(1);
+    // The one write waits for the requests settling together.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const second = await reload();
+    expect(await second.load(along, days, { now: now + ROUTE_FRESH_MS - 1 })).toEqual(asked);
+    expect(second.fetch).not.toHaveBeenCalled();
+    const third = await reload();
+    await third.load(along, days, { now: now + ROUTE_FRESH_MS });
+    expect(third.fetch).toHaveBeenCalledTimes(1);
   });
 });
