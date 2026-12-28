@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import { dayStrips, missingStrips, STRIP, stripSummary } from "@/trip/days/day-strip.helpers";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
-import type { GraphPoint } from "@/trip/graph/route-graph.helpers";
+import type { GraphPoint } from "@/trip/graph/graph-points.helpers";
 import { hourlyStops } from "@/trip/stops/stops.fixture";
 import type { Highlight } from "@/weather/highlights";
 import { hourWeather } from "@/weather/hour-weather.fixture";

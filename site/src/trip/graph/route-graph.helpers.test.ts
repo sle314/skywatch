@@ -1,215 +1,19 @@
-import { createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { messages } from "@/i18n/messages";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
-import {
-  CHAR_WIDTH,
-  FULL_FRAME,
-  GRAPH_LAYOUT,
-  type GraphPoint,
-  graphLayout,
-  graphPoints,
-  graphSummary,
-  graphWidth,
-  kmAxis,
-  MIN_GRAPH_WIDTH,
-  rainScale,
-  routeGraph,
-  routeGraphNow,
-  temperatureScale,
-  timeAxis,
-} from "@/trip/graph/route-graph.helpers";
+import { DEPARTURE, HOUR, point, RAIN, t, trip, ZONE } from "@/trip/graph/graph.fixture";
+import { kmAxis, timeAxis } from "@/trip/graph/graph-axes.helpers";
+import { FULL_FRAME, GRAPH_LAYOUT } from "@/trip/graph/graph-layout.helpers";
+import { rainScale } from "@/trip/graph/graph-scales.helpers";
+import { routeGraph, routeGraphNow } from "@/trip/graph/route-graph.helpers";
 import type { Stop } from "@/trip/stops/stops";
 import { everyStopBetween, hourlyStops } from "@/trip/stops/stops.fixture";
-import { rainText } from "@/weather/describe";
 import type { Highlight } from "@/weather/highlights";
 import { hourWeather } from "@/weather/hour-weather.fixture";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
-const NO_PANEL = { titleY: 0, top: 0, bottom: 0 };
-const RAIN = GRAPH_LAYOUT.rain ?? NO_PANEL;
-const TEMPERATURE = GRAPH_LAYOUT.temperature ?? NO_PANEL;
-
-const t = createTranslator({ locale: "en", messages });
-const ZONE = "UTC";
-const HOUR = 3600;
-const HOUR_MS = HOUR * 1000;
-// Sat 19 Dec 2026, 08:00 UTC.
-const DEPARTURE = Date.UTC(2026, 11, 19, 8);
-
 beforeEach(() => vi.stubEnv("TZ", ZONE));
 afterEach(() => vi.unstubAllEnvs());
-
-const point = (overrides: Partial<GraphPoint>): GraphPoint => ({
-  index: 0,
-  name: "Zagreb",
-  time: DEPARTURE,
-  rain: 0,
-  chance: 0,
-  temperature: 10,
-  snow: false,
-  code: 0,
-  highlights: [],
-  ...overrides,
-});
-
-/** The trip's times, its days ending at the `overnights`, and, for each stop, its arrival hour's
- * weather from `at(index)`. */
-function trip(
-  stops: Stop[],
-  overnights: number[],
-  at: (index: number) => Partial<TimedWeather> | null = () => ({}),
-  departure = DEPARTURE,
-) {
-  const timeline = dayTimeline(stops, overnights);
-  const times = stopTimes(timeline, departure);
-  const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 22, 23) };
-  const hours = times.arrivals.map((arrival, index) => {
-    const overrides = at(index);
-    return overrides ? [hourWeather(nearestHour(arrival), overrides)] : [];
-  });
-  return { timeline, times, forecast: { days, hours } };
-}
-
-describe("rainScale", () => {
-  it("draws up to 2 mm at least, else up to the wettest hour rounded to clean ticks", () => {
-    const light = rainScale([point({ rain: 0.4 })]);
-    expect(light.top).toBe(2);
-    expect(light.ticks).toEqual([0, 1, 2]);
-    expect(light.y(0)).toBe(RAIN.bottom);
-    expect(light.y(2)).toBe(RAIN.top);
-    expect(rainScale([point({ rain: 5 }), point({ rain: 1 })]).top).toBe(5);
-    const top = (rain: number) => rainScale([point({ rain })]).top;
-    expect([2.4, 3.1, 7.3, 12, 27, 140].map(top)).toEqual([3, 4, 8, 15, 30, 200]);
-    expect(rainScale([point({ rain: 12 })]).ticks).toEqual([0, 7.5, 15]);
-    // In a panel given: between its edges, on the same rounded top.
-    const panel = rainScale([point({ rain: 3.4 })], { top: 26, bottom: 40 });
-    expect(panel.top).toBe(4);
-    expect(panel.y(0)).toBe(40);
-    expect(panel.y(4)).toBe(26);
-    expect(panel.y(2)).toBe(33);
-  });
-
-  it("leaves room left of the plot for the widest rain and temperature labels", () => {
-    const labels = [7.5, 15, 20, 100, 150].flatMap((value) =>
-      rainScale([point({ rain: value })]).ticks.map((tick) => rainText(tick, t)),
-    );
-    labels.push(t("day.degrees", { value: -20 }));
-    const widest = Math.max(...labels.map((label) => label.length * CHAR_WIDTH));
-    expect(widest).toBeLessThanOrEqual(GRAPH_LAYOUT.tickX);
-    expect(labels).not.toContain("1.3 mm");
-  });
-});
-
-describe("temperatureScale", () => {
-  it("ticks round degrees around the coldest and warmest, at most five, in a panel given", () => {
-    const points = [point({ temperature: 4.2 }), point({ temperature: 11.6 })];
-    const scale = temperatureScale(points);
-    expect(scale.ticks).toEqual([4, 6, 8, 10, 12]);
-    expect(scale.y(4)).toBe(TEMPERATURE.bottom);
-    expect(scale.y(12)).toBe(TEMPERATURE.top);
-    const wide = temperatureScale([point({ temperature: -12 }), point({ temperature: 31 })]);
-    expect(wide.ticks).toEqual([-20, 0, 20, 40]);
-    // At least 4 degrees when every stop is as warm.
-    expect(temperatureScale([point({ temperature: 12.6 })]).ticks).toEqual([10, 12, 14, 16]);
-    const panel = temperatureScale(points, { top: 2, bottom: 22 });
-    expect(panel.ticks).toEqual(scale.ticks);
-    expect(panel.y(4)).toBe(22);
-    expect(panel.y(12)).toBe(2);
-    expect(panel.y(8)).toBe(12);
-  });
-});
-
-describe("timeAxis", () => {
-  it("squeezes each night to a narrow band, whatever its length", () => {
-    // 4 h a day: nights at Town 4 and Town 8, each from 12:00 to 08:00 the next morning.
-    const { timeline, times } = trip(hourlyStops(10), [4, 8]);
-    const axis = timeAxis(timeline, times);
-    expect(axis.stretches.map((stretch) => stretch.last)).toEqual([4, 8, 9]);
-    expect(axis.stopX(0)).toBe(GRAPH_LAYOUT.left);
-    const plot = GRAPH_LAYOUT.right - GRAPH_LAYOUT.left;
-    expect(axis.band).toBeCloseTo(plot * 0.04, 1);
-    const hourWidth = axis.stopX(4) - axis.stopX(3);
-    expect(hourWidth).toBeCloseTo((plot - 2 * plot * 0.04) / 9, 0);
-    // From the night's stop to the next: the band and the hour driven, not the 20 h waited.
-    expect(axis.stopX(5) - axis.stopX(4)).toBeCloseTo(axis.band + hourWidth, 0);
-    expect(axis.stopX(9)).toBeCloseTo(GRAPH_LAYOUT.right, 0);
-  });
-
-  it("keeps nights to half the plot however many there are", () => {
-    // 0.5 h a day over 30 h: a night at every stop.
-    const { timeline, times } = trip(hourlyStops(31), everyStopBetween(hourlyStops(31)));
-    const axis = timeAxis(timeline, times);
-    const plot = GRAPH_LAYOUT.right - GRAPH_LAYOUT.left;
-    // The band is drawn to a tenth of a unit.
-    expect(axis.band * (axis.stretches.length - 1)).toBeCloseTo(plot / 2, -1);
-    expect(axis.stopX(30)).toBeCloseTo(GRAPH_LAYOUT.right, 0);
-  });
-});
-
-describe("graphPoints", () => {
-  it("carries every kind of weather to watch for each hour brings, ticked or not", () => {
-    const stops = hourlyStops(3);
-    const weather = [{}, { code: 45 }, { code: 66, temperature: -1, windGusts: 70 }];
-    const { times, forecast } = trip(stops, [], (index) => weather[index] ?? {});
-    const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
-    expect(points.map((each) => each.highlights)).toEqual([[], ["fog"], ["rain", "ice", "wind"]]);
-  });
-});
-
-describe("graphSummary", () => {
-  it("names the wettest stop and the range of temperatures", () => {
-    const points = [
-      point({ temperature: 4.4, rain: 0.2 }),
-      point({
-        index: 3,
-        name: "Milan",
-        time: DEPARTURE + 7 * HOUR_MS,
-        rain: 2.4,
-        temperature: 11.6,
-      }),
-      point({ index: 4, name: "Turin", rain: 2.4, temperature: 8 }),
-    ];
-    expect(graphSummary(points, t, ZONE)).toBe("Wettest: 2.4 mm at Milan, Sat 15:00; 4 to 12 °C");
-    // Every point the same hour: no hour to name.
-    const wet = [point({ rain: 2.4 }), point({ temperature: 6 })];
-    expect(graphSummary(wet, t, ZONE, { now: true })).toBe("Wettest: 2.4 mm at Zagreb; 6 to 10 °C");
-  });
-
-  it("never says dry while a stop's rain amount is unknown", () => {
-    const unknown = [point({ rain: 0.01 }), point({ rain: null, temperature: 6 })];
-    expect(graphSummary(unknown, t, ZONE)).toBe("Rain amounts unknown for some stops; 6 to 10 °C");
-    expect(graphSummary(unknown, t, ZONE, { until: "Lyon" })).toBe(
-      "Rain amounts unknown for some stops; 6 to 10 °C; forecast until Lyon",
-    );
-    // A known amount above 0 is still the wettest.
-    expect(graphSummary([...unknown, point({ rain: 2.4 })], t, ZONE)).toBe(
-      "Wettest: 2.4 mm at Zagreb, Sat 08:00; 6 to 10 °C",
-    );
-  });
-
-  it("says when it stays dry, only as far as the forecast reaches and for the stops shown", () => {
-    const dry = [point({ rain: 0.01 }), point({ temperature: 6 })];
-    expect(graphSummary(dry, t, ZONE)).toBe("No rain on the way; 6 to 10 °C");
-    expect(graphSummary(dry, t, ZONE, { until: "Lyon" })).toBe(
-      "No rain; 6 to 10 °C; forecast until Lyon",
-    );
-    expect(graphSummary([point({})], t, ZONE, { until: "Lyon" })).toBe(
-      "No rain; 10 °C; forecast until Lyon",
-    );
-    const wet = [point({ rain: 2.4 })];
-    expect(graphSummary(wet, t, ZONE, { until: "Lyon" })).toBe(
-      "Wettest: 2.4 mm at Zagreb, Sat 08:00; 10 °C; forecast until Lyon",
-    );
-    expect(graphSummary(dry, t, ZONE, { unshown: 1 })).toBe(
-      "No rain at the stops shown; 6 to 10 °C; 1 stop without a forecast",
-    );
-    expect(graphSummary(dry, t, ZONE, { until: "Lyon", unshown: 2 })).toBe(
-      "No rain at the stops shown; 6 to 10 °C; forecast until Lyon; 2 stops without a forecast",
-    );
-  });
-});
 
 describe("routeGraph", () => {
   it("is nothing when no stop has weather", () => {
@@ -415,20 +219,6 @@ describe("a chosen night's own stop", () => {
   });
 });
 
-describe("kmAxis", () => {
-  it("places each stop by its km from the first, across the plot", () => {
-    const stops = hourlyStops(5);
-    const axis = kmAxis(stops);
-    expect(axis.stopX(0)).toBe(GRAPH_LAYOUT.left);
-    expect(axis.stopX(4)).toBe(GRAPH_LAYOUT.right);
-    expect(axis.stopX(1)).toBeCloseTo(
-      GRAPH_LAYOUT.left + (GRAPH_LAYOUT.right - GRAPH_LAYOUT.left) / 4,
-      1,
-    );
-    expect(axis.stretches).toEqual([{ first: 0, last: 4 }]);
-  });
-});
-
 describe("routeGraphNow", () => {
   const NOW = DEPARTURE;
   const days = { from: Date.UTC(2026, 11, 19), to: Date.UTC(2026, 11, 19, 23) };
@@ -537,20 +327,5 @@ describe("watched runs across a night", () => {
     expect(morning?.left ?? 0).toBeGreaterThan((evening?.left ?? 0) + (evening?.width ?? 0));
     // Altitude asked for, but no heights in: no empty panel kept for it.
     expect(graph?.frame.altitude).toBeNull();
-  });
-});
-
-describe("graphLayout", () => {
-  it("stacks the panels shown in order, the towns under the last, across the width given", () => {
-    const layout = graphLayout({ width: 1200, panels: ["altitude", "rain"] });
-    expect(layout.temperature).toBeNull();
-    expect(layout.rain?.top).toBe(GRAPH_LAYOUT.temperature?.top);
-    expect(layout.altitude?.top).toBeGreaterThan(layout.rain?.bottom ?? 0);
-    expect(layout.town.tickFrom).toBe(layout.altitude?.bottom);
-    expect(layout.bandY + layout.bandHeight).toBe(layout.altitude?.bottom);
-    expect(layout.right).toBe(1188);
-    expect(graphWidth(1200, 16)).toBe(1000);
-    expect(graphWidth(1200, 32)).toBe(MIN_GRAPH_WIDTH);
-    expect(graphWidth(300, 16)).toBe(MIN_GRAPH_WIDTH);
   });
 });

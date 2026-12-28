@@ -1,4 +1,4 @@
-import { GRAPH_PANELS, type GraphPanel } from "@/trip/graph/route-graph.helpers";
+import { GRAPH_PANELS, type GraphPanel } from "@/trip/graph/graph-layout.helpers";
 
 /** Temperature and rain at first; the road's altitude only when asked for. */
 export const DEFAULT_GRAPH_PANELS: readonly GraphPanel[] = ["temperature", "rain"];

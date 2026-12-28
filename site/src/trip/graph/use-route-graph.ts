@@ -1,14 +1,14 @@
 import { type RefCallback, useCallback, useMemo, useState } from "react";
 import type { Translate } from "@/i18n";
 import { useStore } from "@/shared/use-store";
-import { graphPanelsStore } from "@/trip/graph/graph-panels-store";
 import {
   FULL_FRAME,
   GRAPH_PANELS,
-  type GraphDraw,
   type GraphPanel,
   graphWidth,
-} from "@/trip/graph/route-graph.helpers";
+} from "@/trip/graph/graph-layout.helpers";
+import { graphPanelsStore } from "@/trip/graph/graph-panels-store";
+import type { GraphDraw } from "@/trip/graph/route-graph.helpers";
 
 const PANEL_LABELS = {
   temperature: "trip.graphTemperature",

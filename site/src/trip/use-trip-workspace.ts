@@ -16,13 +16,8 @@ import {
   leaveAtWith,
 } from "@/trip/departure/departure-field.helpers";
 import { useDepartureField } from "@/trip/departure/use-departure-field";
-import {
-  FULL_FRAME,
-  type GraphFrame,
-  type GraphText,
-  routeGraph,
-  routeGraphNow,
-} from "@/trip/graph/route-graph.helpers";
+import { FULL_FRAME, type GraphFrame } from "@/trip/graph/graph-layout.helpers";
+import { type GraphText, routeGraph, routeGraphNow } from "@/trip/graph/route-graph.helpers";
 import { type MapText, routeMapView } from "@/trip/map/route-map.helpers";
 import { nightsOnFind } from "@/trip/nights/trip-nights.helpers";
 import { useTripNights } from "@/trip/nights/use-trip-nights";

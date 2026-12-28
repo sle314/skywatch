@@ -2,12 +2,8 @@ import type { Translate } from "@/i18n";
 import { clockTime } from "@/i18n/format";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import { dayBounds } from "@/trip/days/trip-days.helpers";
-import {
-  type GraphPoint,
-  graphPoints,
-  rainScale,
-  temperatureScale,
-} from "@/trip/graph/route-graph.helpers";
+import { type GraphPoint, graphPoints } from "@/trip/graph/graph-points.helpers";
+import { rainScale, temperatureScale } from "@/trip/graph/graph-scales.helpers";
 import { type Stop, weatherAt } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
 import { rainAmount, rainText } from "@/weather/describe";
