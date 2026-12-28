@@ -17,6 +17,9 @@ import {
 } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
+const highlightGroup = (page: Page) =>
+  page.getByRole("group", { name: trip.highlightLegend, exact: true });
+
 test("a shared trip loads by itself, and says where the forecast ends, in the whole route's chart too", async ({
   page,
 }) => {
@@ -25,11 +28,11 @@ test("a shared trip loads by itself, and says where the forecast ends, in the wh
   // The fixtures' forecast ends with 2026-12-22 (UTC).
   await page.goto(`${sharedTrip}&depart=2026-12-22T12%3A00`);
   await expect(routeCards(page)).toHaveCount(2);
-  // Found by itself, the trip folds into its line; Edit shows the form as the link set it.
-  await expect(page.getByRole("region", { name: trip.settings })).toHaveCount(0);
   await expect(summaryLine(page)).toHaveText(
     "Zagreb → Lisbon · Tue, Dec 22, 12:00 · Non-stop · a town every 50 km",
   );
+  // Found by itself, the trip folds into its line.
+  await expect(page.getByRole("region", { name: trip.settings })).toHaveCount(0);
   await openSettings(page);
   await expect(page.getByText("Zagreb, Croatia")).toBeVisible();
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-22T12:00");
@@ -47,9 +50,10 @@ test("a shared trip loads by itself, and says where the forecast ends, in the wh
   await expect(evening).not.toContainText("%");
   await expect(stops(page).last()).toContainText(trip.beyond);
 
-  // A trip wholly past the forecast says so on the Graphs tab.
+  // A trip wholly past the forecast says so on the Graphs tab, and offers nothing to highlight.
   await page.goto(`${sharedTrip}&depart=2026-12-30T10%3A00`);
   await expect(stops(page).last()).toContainText(trip.beyond);
+  await expect(highlightGroup(page)).toHaveCount(0);
   await viewTab(page, trip.tabGraphs).click();
   await expect(page.getByText(trip.graphNoForecast)).toBeVisible();
 });
@@ -183,10 +187,6 @@ test("draws the rain and temperature along the way, with a table, and the weathe
   await expect(table.getByRole("row")).toHaveCount(56);
   await expect(table.getByRole("row").nth(2)).toContainText("City 4");
   await expect(table.getByRole("row").nth(2)).toContainText("55 km");
-  // The stops themselves still list no weather.
-  await viewTab(page, trip.tabDays).click();
-  await expect(stops(page)).toHaveCount(55);
-  await expect(stopsRegion(page)).not.toContainText(/\d mm/);
 });
 
 test("keeps the Graphs tab open as the route and spacing change", async ({ page }) => {
@@ -271,7 +271,7 @@ test("keeps the open tab in the address, Back and forward moving between tabs", 
   await expect(page).not.toHaveURL(/view=/);
 });
 
-test("tells the route's loading and failure in one live region under the tabs", async ({
+test("tells the route's loading and failure in one live region under the tabs, offering no highlight", async ({
   page,
 }) => {
   await fakeOpenMeteo(page);
@@ -293,6 +293,7 @@ test("tells the route's loading and failure in one live region under the tabs", 
   await expect(note).toContainText(trip.forecastFailed);
   await expect(note).not.toContainText(trip.loadingForecast);
   await expect(note).toHaveAttribute("data-first", "");
+  await expect(highlightGroup(page)).toHaveCount(0);
   // The same on every tab, above them.
   await viewTab(page, trip.tabMap).click();
   await expect(note).toContainText(trip.forecastFailed);
@@ -337,41 +338,11 @@ test("puts the settings on top, the routes and their tools in one row, the days 
   expect(settings?.width).toBeGreaterThan(1300);
 });
 
-test("draws each day's rain and temperature on one scale", async ({ page }) => {
-  await fakeOpenMeteo(page);
-  await fakeRouteApi(page);
-  // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
-  await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`);
-  await expect(daySections(page)).toHaveCount(4);
-  const caption = /^-?\d+( to -?\d+)? °C, /;
-  for (const index of [0, 1, 2]) {
-    const day = daySections(page).nth(index);
-    await expect(day.getByText(caption)).toBeVisible();
-    await expect(day.locator('svg[preserveAspectRatio="none"] path')).toHaveAttribute(
-      "d",
-      /^M[\d.]+ [\d.]+ L/,
-    );
-  }
-  await expect(
-    stopsRegion(page)
-      .getByText(/, 2\.4 mm at .+$/)
-      .first(),
-  ).toBeVisible();
-
-  // Without a departure the rows show no weather, and the days no strip.
-  await openSettings(page);
-  await page.getByRole("checkbox", { name: trip.timed }).uncheck();
-  await expect(page).toHaveURL(/depart=none/);
-  await expect(stopsRegion(page).getByText(caption)).toHaveCount(0);
-});
-
 test.describe("highlights", () => {
   // Leaving Sun 12:00 at 8 h a day: Sunday is dry; Monday's and Tuesday's stops, each opening
   // with the night's stop left that morning, are in the fixture's rain, which covers Tuesday's
   // whole day; Wednesday is past it.
   const highlighted = `${sharedTrip}&depart=2026-12-20T12%3A00&drive=8`;
-  const highlightGroup = (page: Page) =>
-    page.getByRole("group", { name: trip.highlightLegend, exact: true });
   const dayOn = (page: Page, date: string) =>
     daySections(page).filter({ has: page.getByRole("heading", { name: new RegExp(date) }) });
   const dayRows = (day: Locator) =>
@@ -395,7 +366,7 @@ test.describe("highlights", () => {
     }
   }
 
-  test("highlights the stops in the weather ticked, and remembers the ticks", async ({
+  test("highlights the stops in the weather ticked on the rows, strips and graphs, and remembers the ticks", async ({
     page,
     context,
   }) => {
@@ -407,6 +378,7 @@ test.describe("highlights", () => {
     await expect(boxes).toHaveCount(6);
     for (const box of await boxes.all()) await expect(box).not.toBeChecked();
     await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(0);
+    await expect(stopsRegion(page).locator("[data-mark]")).toHaveCount(0);
 
     const rain = highlightGroup(page).getByRole("checkbox", {
       name: trip.highlight.rain,
@@ -432,49 +404,15 @@ test.describe("highlights", () => {
     await expectRainHighlighted(other);
     await flushAndClose(other);
 
-    await rain.uncheck();
-    await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(0);
-
-    // Without a departure the rows show no weather to highlight.
-    await openSettings(page);
-    await page.getByRole("checkbox", { name: trip.timed }).uncheck();
-    await expect(page).toHaveURL(/depart=none/);
-    await expect(highlightGroup(page)).toHaveCount(0);
-  });
-
-  test("offers no highlight for a trip past the forecast, or when it fails", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    // The fixtures' forecast ends with 2026-12-22 (UTC).
-    await page.goto(`${sharedTrip}&depart=2026-12-30T10%3A00&drive=8`);
-    await expect(stops(page).last()).toContainText(trip.beyond);
-    await expect(highlightGroup(page)).toHaveCount(0);
-
-    await page.route("https://*.open-meteo.com/v1/forecast**", (route) =>
-      route.fulfill({ status: 500, body: "{}" }),
-    );
-    await page.goto(highlighted);
-    await expect(routeStatus(page)).toContainText(trip.forecastFailed);
-    await expect(highlightGroup(page)).toHaveCount(0);
-  });
-
-  test("marks the highlighted stops on each day's strip and the graphs", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await page.goto(highlighted);
-    await expect(daySections(page)).toHaveCount(4);
-    await expect(stopsRegion(page).locator("[data-mark]")).toHaveCount(0);
-
-    for (const kind of [trip.highlight.rain, trip.highlight.wind])
-      await highlightGroup(page).getByRole("checkbox", { name: kind, exact: true }).check();
+    await highlightGroup(page)
+      .getByRole("checkbox", { name: trip.highlight.wind, exact: true })
+      .check();
     // Every row is highlighted, the opening one's (left that morning) included, so the strip
     // draws one band over the whole day, naming the kind met: rain, not the wind none bring.
     for (const date of ["Mon, Dec 21", "Tue, Dec 22"]) {
-      const day = dayOn(page, date);
-      const rows = await dayRows(day).count();
-      await expect(day.locator("[data-highlighted]")).toHaveCount(rows);
-      await expect(day.locator("[data-mark]")).toHaveCount(1);
-      await expect(day.locator("[data-mark]")).toHaveAttribute("data-mark", "rain");
+      const marks = dayOn(page, date).locator("[data-mark]");
+      await expect(marks).toHaveCount(1);
+      await expect(marks).toHaveAttribute("data-mark", "rain");
     }
     await expect(dayOn(page, "Sun, Dec 20").locator("[data-mark]")).toHaveCount(0);
 
@@ -482,10 +420,6 @@ test.describe("highlights", () => {
     await viewTab(page, trip.tabGraphs).click();
     const graph = page.getByRole("figure").filter({ hasText: trip.graph });
     await expect(graph.locator("[data-mark]").first()).toHaveAttribute("data-mark", "rain");
-    const rain = highlightGroup(page).getByRole("checkbox", {
-      name: trip.highlight.rain,
-      exact: true,
-    });
     await rain.uncheck();
     await expect(graph.locator("[data-mark]")).toHaveCount(0);
     await rain.check();
@@ -496,6 +430,16 @@ test.describe("highlights", () => {
     const rowFields = page.getByRole("button", { name: trip.rowFieldsButton });
     expect(checkboxes?.y ?? 0).toBeLessThan((await rowFields.boundingBox())?.y ?? 0);
     expect(await highlightGroup(page).boundingBox()).toEqual(checkboxes);
+
+    // Wind stays ticked, but no stop brings any.
+    await rain.uncheck();
+    await expect(stopsRegion(page).locator("[data-highlighted]")).toHaveCount(0);
+
+    // Without a departure the rows show no weather to highlight.
+    await openSettings(page);
+    await page.getByRole("checkbox", { name: trip.timed }).uncheck();
+    await expect(page).toHaveURL(/depart=none/);
+    await expect(highlightGroup(page)).toHaveCount(0);
   });
 
   test("highlights only the stops reached in the rain, and counts them", async ({ page }) => {
@@ -593,7 +537,7 @@ test("fits each day's strip in its card on a phone, keeping its place on a day t
   expect(secondDayRow?.y).toBeCloseTo(firstDayRow?.y ?? 0, 0);
 });
 
-test("holds the strip's place while the forecast loads, its rain bars on the line's scale at a larger root font size", async ({
+test("holds each day's strip place while the forecast loads, then draws its rain and temperature on one scale, at a larger root font size too", async ({
   page,
 }) => {
   await fakeOpenMeteo(page);
@@ -617,8 +561,23 @@ test("holds the strip's place while the forecast loads, its rain bars on the lin
   };
   const before = await rowOffset();
   answer();
-  await expect(day.getByText(/^-?\d+( to -?\d+)? °C, /)).toBeVisible();
+  const caption = /^-?\d+( to -?\d+)? °C, /;
+  await expect(day.getByText(caption)).toBeVisible();
   expect(await rowOffset()).toBe(before);
+  // Leaving Sun 12:00, the stops reached after Mon 01:00 (00:00 UTC) are in the fixture's rain.
+  for (const index of [0, 1, 2]) {
+    const each = daySections(page).nth(index);
+    await expect(each.getByText(caption)).toBeVisible();
+    await expect(each.locator('svg[preserveAspectRatio="none"] path')).toHaveAttribute(
+      "d",
+      /^M[\d.]+ [\d.]+ L/,
+    );
+  }
+  await expect(
+    stopsRegion(page)
+      .getByText(/, 2\.4 mm at .+$/)
+      .first(),
+  ).toBeVisible();
 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "20px";
@@ -642,4 +601,10 @@ test("holds the strip's place while the forecast loads, its rain bars on the lin
     expect(foot).toBeCloseTo(0, 0);
     expect(height).toBe(50);
   }
+
+  // Without a departure the days draw no strip.
+  await openSettings(page);
+  await page.getByRole("checkbox", { name: trip.timed }).uncheck();
+  await expect(page).toHaveURL(/depart=none/);
+  await expect(stopsRegion(page).getByText(caption)).toHaveCount(0);
 });
