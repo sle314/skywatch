@@ -100,6 +100,7 @@ describe("tripDays", () => {
     expect(day?.header).toEqual({
       slim: true,
       title: null,
+      date: "2026-12-19",
       route: null,
       drive: "260 km · 3 h 0 min driving",
       times: null,

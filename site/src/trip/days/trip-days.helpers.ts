@@ -409,6 +409,8 @@ export function tripDays(
         : leaves == null
           ? t("trip.drivingDay", { day: day + 1 })
           : t("trip.dayHeading", { day: day + 1, date: instantDay(leaves, leavingZone) }),
+      // By the title's clock, so a file named after the day matches its title.
+      date: leaves == null ? null : instantDate(leaves, leavingZone),
       route: named ? t("trip.dayRoute", { from: stopName(start, t), to: stopName(end, t) }) : null,
       drive: t("trip.dayDrive", {
         km: (end?.km ?? 0) - (start?.km ?? 0),

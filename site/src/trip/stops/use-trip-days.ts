@@ -11,6 +11,7 @@ import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 export function useTripDays(core: TripCore, t: WorkspaceText) {
   const { stops, timeline, times, weather, shownDrive, placed, nights, leaveAt, ticked } = core;
   const { timed, timeZone } = core;
+  const towns = core.towns.status === "done" ? core.towns.value.source : null;
   const freeNights = nightsFree(nights);
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
@@ -37,6 +38,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
           ticked,
           rowChoice,
           timeZone,
+          towns,
         },
         t,
       ),
@@ -52,6 +54,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
       ticked,
       rowChoice,
       timeZone,
+      towns,
       t,
     ],
   );

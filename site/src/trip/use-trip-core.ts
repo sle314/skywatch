@@ -16,6 +16,7 @@ import type { MapText } from "@/trip/map/route-map.helpers";
 import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import { useTripPlaces } from "@/trip/places/use-trip-places";
 import type { SummaryText } from "@/trip/settings/trip-summary.helpers";
+import type { PictureText } from "@/trip/share/day-picture.helpers";
 import { filledZones } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
 import { useRouteStops } from "@/trip/stops/use-route-stops";
@@ -29,7 +30,8 @@ export type WorkspaceText = GraphText &
   StripText &
   MapText &
   StatusText &
-  RouteCompareText;
+  RouteCompareText &
+  PictureText;
 
 /** The trip every section of the route view reads: its address and the places being chosen, the
  * route found and its stops, when each is reached, and their forecast. */

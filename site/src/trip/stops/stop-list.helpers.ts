@@ -1,6 +1,8 @@
+import type { TownsSource } from "@/routing/types";
 import { dayStrips, missingStrips, type StripText } from "@/trip/days/day-strip.helpers";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import { tripDays } from "@/trip/days/trip-days.helpers";
+import { dayPicture, type PictureText } from "@/trip/share/day-picture.helpers";
 import type { RowChoice } from "@/trip/stops/row-fields";
 import { rowView } from "@/trip/stops/row-view.helpers";
 import { stopRows } from "@/trip/stops/stop-rows.helpers";
@@ -25,10 +27,13 @@ export interface StopDaysInput {
   /** Which parts of a row its line shows, the rest waiting in its details. */
   rowChoice: RowChoice;
   timeZone: string;
+  /** Where the towns' names came from, whose credit a day's picture carries; null until known. */
+  towns: TownsSource | null;
 }
 
-/** The stop list's rows and the days of driving they are listed in, each with its weather strip. */
-export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
+/** The stop list's rows and the days of driving they are listed in, each with its weather strip
+ * and the picture it can be shared as. */
+export function stopDaysView(input: StopDaysInput, t: TripText & StripText & PictureText) {
   const { stops, timeline, times, weather, ticked, timeZone } = input;
   const rows = stops ? stopRows({ stops, times, forecast: weather, timeZone, ticked }, t) : [];
   const drivingDays = stops
@@ -66,13 +71,16 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText) {
   // A day the forecast doesn't reach keeps a strip's place, saying so, in line with its neighbours.
   const stripsMissing =
     strips && times && weather ? missingStrips(strips, timeline, times, weather.days, t) : null;
-  const days = drivingDays.map((day, index) => ({
-    ...day,
-    rows: day.rows.map((row) => ({ ...row, view: rowView(row, input.rowChoice, t) })),
-    strip: strips?.[index] ?? null,
-    stripMissing: stripsMissing?.[index] ?? null,
-    stripWatching: ticked.length > 0,
-  }));
+  const days = drivingDays.map((day, index) => {
+    const listed = {
+      ...day,
+      rows: day.rows.map((row) => ({ ...row, view: rowView(row, input.rowChoice, t) })),
+      strip: strips?.[index] ?? null,
+      stripMissing: stripsMissing?.[index] ?? null,
+      stripWatching: ticked.length > 0,
+    };
+    return { ...listed, picture: dayPicture(listed, stops ?? [], input.towns, t) };
+  });
   return { rows, days };
 }
 

@@ -38,7 +38,7 @@ export const BANDS = [
   "text-amber-500",
   "text-orange-500",
   "text-red-600 dark:text-red-500",
-];
+] as const;
 
 export const CHANCES: Record<ChanceLevel, string> = {
   high: "text-blue-600 font-semibold dark:text-blue-400",
