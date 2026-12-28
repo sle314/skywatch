@@ -30,7 +30,7 @@ export const routeCards = (page: Page) =>
 
 export const stopsRegion = (page: Page) => page.getByRole("region", { name: trip.stops });
 
-/** A tab of the route view: Days, Graphs or Map. */
+/** A tab of the route view: Days, Graphs, Map or Compare. */
 export const viewTab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
 /** The line under the tabs telling what still loads or failed. */

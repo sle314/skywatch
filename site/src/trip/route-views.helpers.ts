@@ -1,7 +1,7 @@
 // The route view's open tab lives in the address beside the trip (&view=graphs), never in the
 // trip's settings, so it isn't kept, synced to the account or saved with a list.
 
-const ROUTE_VIEWS = ["days", "graphs", "map"] as const;
+const ROUTE_VIEWS = ["days", "graphs", "map", "compare"] as const;
 export type RouteView = (typeof ROUTE_VIEWS)[number];
 
 const VIEW_KEY = "view";

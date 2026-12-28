@@ -1,4 +1,4 @@
-import { CalendarDays, ChartSpline, LoaderCircle, MapIcon } from "lucide-react";
+import { CalendarDays, ChartSpline, Columns3, LoaderCircle, MapIcon } from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import type { RouteView } from "@/trip/route-views.helpers";
@@ -58,7 +58,12 @@ export function ViewTabList({
   );
 }
 
-const TAB_ICONS = { days: CalendarDays, graphs: ChartSpline, map: MapIcon } as const;
+const TAB_ICONS = {
+  days: CalendarDays,
+  graphs: ChartSpline,
+  map: MapIcon,
+  compare: Columns3,
+} as const;
 
 export function ViewTab({ value, children }: { value: RouteView; children: string }) {
   const Icon = TAB_ICONS[value];

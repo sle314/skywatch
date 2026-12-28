@@ -51,6 +51,7 @@ import {
 import { driveNote, routeCards, routeOnFind } from "@/trip/trip-workspace.helpers";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import { useKeptTrip } from "@/trip/use-kept-trip";
+import { useRouteCompare } from "@/trip/use-route-compare";
 import { useSettingsFold } from "@/trip/use-settings-fold";
 import { useTripAddress } from "@/trip/use-trip-address";
 import { highlightsStore } from "@/weather/highlights-store";
@@ -291,6 +292,31 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   // Start field, or to Edit while the settings are folded (the field is hidden then).
   const clashGoneRef = useFocusHandoff(() => (fold.open ? fold.start() : fold.toggleRef.current));
 
+  const listDraft = stops
+    ? routeListDraft(
+        stops,
+        { ...addressPlaces, nights },
+        timeline,
+        timed ? departure : null,
+        timeZone,
+        leaveAt,
+        {
+          // The values the list's towns and days come from: the address's spacing and
+          // departure, the hours, nights and leaving times as shown, the route found.
+          shown: {
+            ...settings,
+            ...addressPlaces,
+            drive: shownDrive,
+            nights,
+            leaveAt,
+            route: selected,
+          },
+          ticked,
+        },
+      )
+    : null;
+  const compare = useRouteCompare(listDraft, now);
+
   return {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
     clash: clash && { ...clash, noticeRef: clashGoneRef },
@@ -395,29 +421,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
             leave,
           }
         : null,
-      list: stops
-        ? routeListDraft(
-            stops,
-            { ...addressPlaces, nights },
-            timeline,
-            timed ? departure : null,
-            timeZone,
-            leaveAt,
-            {
-              // The values the list's towns and days come from: the address's spacing and
-              // departure, the hours, nights and leaving times as shown, the route found.
-              shown: {
-                ...settings,
-                ...addressPlaces,
-                drive: shownDrive,
-                nights,
-                leaveAt,
-                route: selected,
-              },
-              ticked,
-            },
-          )
-        : null,
+      list: listDraft,
     },
     views: {
       shown: route !== null,
@@ -467,6 +471,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
         },
         t,
       ),
+      compare,
       routesRef,
     },
     // Outside the stop list, so an opening outlives the route going (the address changed under

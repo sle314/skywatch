@@ -15,6 +15,7 @@ import {
   stopsRegion,
   summaryLine,
   trip,
+  viewTab,
 } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -357,4 +358,33 @@ test.describe("updating the list a route came from", () => {
     await update(page).click();
     await expect(saveDialog(page).getByText("Updated Zagreb → Lisbon")).toBeVisible();
   });
+});
+
+test("compares the route's towns in its Compare tab, unsaved, keeping the day across tabs", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  // Two days after the fixed clock's today, so the stepper must open on the departure's day.
+  await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00`);
+  await expect(stops(page)).toHaveCount(55);
+  await viewTab(page, trip.tabCompare).click();
+  await expect(page).toHaveURL(/[?&]view=compare/);
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("heading", { name: "Monday" })).toBeVisible();
+  const rows = panel
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: /Day \d+ · / }) });
+  await expect(rows.first()).toContainText("Zagreb");
+  await expect(rows.first().getByRole("heading", { name: /Day 1 · Mon, Dec 21/ })).toBeVisible();
+  const lisbonRow = rows.filter({ hasText: "Lisbon" });
+  await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Tue, Dec 22/ })).toBeVisible();
+  await expect(rows.filter({ hasText: "Km 255" })).toHaveCount(0);
+
+  await panel.getByRole("button", { name: messages.forecast.nextDay }).click();
+  await expect(panel.getByRole("heading", { name: "Tuesday" })).toBeVisible();
+  await viewTab(page, trip.tabDays).click();
+  await expect(stops(page)).toHaveCount(55);
+  await viewTab(page, trip.tabCompare).click();
+  await expect(page.getByRole("tabpanel").getByRole("heading", { name: "Tuesday" })).toBeVisible();
 });

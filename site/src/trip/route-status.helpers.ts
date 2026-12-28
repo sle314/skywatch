@@ -1,4 +1,5 @@
 import type { Translate } from "@/i18n";
+import type { RouteView } from "@/trip/route-views.helpers";
 
 type Loaded = { loading: boolean; failed: boolean };
 
@@ -49,4 +50,10 @@ export function statusNotes(
     if (loading) return [{ id, loading: true, text: loadingText, retry: null }];
     return failed ? [{ id, loading: false, text: failedText, retry }] : [];
   });
+}
+
+/** The notes that concern the open tab: Compare asks its towns' own forecasts, so neither the
+ * route's forecast nor the road's heights matter to it. */
+export function notesForView<Note extends { id: string }>(notes: Note[], view: RouteView) {
+  return view === "compare" ? notes.filter((note) => note.id === "towns") : notes;
 }

@@ -18,6 +18,10 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   time (a comparison's rows) together, 20 places a request.
 - A stop opened from the route asks that place's whole forecast, as a city does; so do a row's
   coming days, only once opened, one place, shared with that town's dialog.
+- The route's Compare tab asks one place forecast per named town, only while it is open, as a
+  comparison does; cached by coordinates, so shared with the rows' coming days and the dialogs,
+  but not with the route's forecast (per place-day): the tab costs as many places as the route
+  has named towns, once per `FRESH_MS`.
 
 ## The route's forecast
 

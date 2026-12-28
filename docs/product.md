@@ -63,7 +63,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   out, its scale's warmest and coldest figures on its left, the rain's top on its right and the
   day's first and last hour under its ends, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
-  "Highlight" under the routes, over the Days, Graphs and Map tabs it marks (while some of the trip has a
+  "Highlight" under the routes, over every tab (Compare marks nothing; while some of the trip has a
   forecast, and while a route's towns first load; while they reload it stays as it was, so the
   tabs under it hold still), ticks the weather to watch for: rain (drizzle, rain, showers and
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
@@ -130,9 +130,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   one that finds the account out of reach, or the list no longer between the same ends or
   keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs and
-  Map, under the Highlight checkboxes, which stay put whichever tab is open. The open tab is in
-  the address (`&view=graphs` or `map`), so a link, a reload and Back keep it, each choice a step
+- **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs,
+  Map and Compare (the route's named towns, as Save as city list would keep them, in Compare
+  cities' view, unsaved: the day stepped to and days chosen there last until the route's towns,
+  days or first day change, and are never saved or put in the address), under the Highlight
+  checkboxes, which stay put whichever tab is open. The open tab is in the address
+  (`&view=graphs`, `map` or `compare`), so a link, a reload and Back keep it, each choice a step
   Back goes through (Back to an earlier tab also goes back to the trip as it was then: a route
   picked or a setting changed since is undone); a change to the trip keeps it, coming back through the Route link reopens
   it, and New trip forgets it. Between the tab list and the tab, one place says what still

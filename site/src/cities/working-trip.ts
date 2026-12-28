@@ -88,7 +88,7 @@ export const loadedTrip = (list: SavedCityList, reachable: string[]) =>
 
 /** The list's first day moved into the `reachable` days, by the same rule; none without one.
  * Kept for a list without days too, where it is only the day to show, not part of the trip. */
-export const loadedStart = (list: SavedCityList, reachable: string[]) =>
+export const loadedStart = (list: Pick<SavedCityList, "start">, reachable: string[]) =>
   list.start ? within(list.start, reachable) : undefined;
 
 /** The trip with one place set to `day`; only the comparison sets days. */

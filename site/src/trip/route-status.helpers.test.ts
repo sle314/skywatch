@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusNotes } from "@/trip/route-status.helpers";
+import { notesForView, statusNotes } from "@/trip/route-status.helpers";
 
 const t = (key: string) => key;
 const idle = { loading: false, failed: false, retry: () => {} };
@@ -23,5 +23,18 @@ describe("statusNotes", () => {
     expect(
       statusNotes({ towns: { ...idle, retry: null }, forecast: idle, heights: idle }, t),
     ).toEqual([]);
+  });
+
+  it("leaves the route's forecast and heights out of the Compare tab's notes", () => {
+    const notes = statusNotes(
+      {
+        towns: { ...idle, loading: true, retry: null },
+        forecast: { ...idle, failed: true },
+        heights: { ...idle, loading: true },
+      },
+      t,
+    );
+    expect(notesForView(notes, "compare").map((note) => note.id)).toEqual(["towns"]);
+    expect(notesForView(notes, "graphs")).toEqual(notes);
   });
 });

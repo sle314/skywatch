@@ -1,12 +1,16 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { type RefObject, useLayoutEffect, useRef } from "react";
+import { notesForView, type statusNotes } from "@/trip/route-status.helpers";
 import { isRouteView, routeViewOf, withRouteView } from "@/trip/route-views.helpers";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 
-/** The open tab, read from the address, and the focus of what leaves under it: a closing panel
- * or a pressed Try again hands it to the tab now open, the tabs going with the routes (a new
- * search) to the routes. */
-export function useRouteViews(routesRef: RefObject<HTMLElement | null>) {
+/** The open tab, read from the address, the status notes that concern it, and the focus of what
+ * leaves under it: a closing panel or a pressed Try again hands it to the tab now open, the tabs
+ * going with the routes (a new search) to the routes. */
+export function useRouteViews(
+  routesRef: RefObject<HTMLElement | null>,
+  status: ReturnType<typeof statusNotes>,
+) {
   const pathname = usePathname();
   const view = routeViewOf(useSearchParams());
   const listRef = useRef<HTMLDivElement>(null);
@@ -20,6 +24,7 @@ export function useRouteViews(routesRef: RefObject<HTMLElement | null>) {
   });
   return {
     view,
+    notes: notesForView(status, view),
     listRef,
     goneRef,
     // A tab is a page of its own for Back, written without asking the server for anything.
