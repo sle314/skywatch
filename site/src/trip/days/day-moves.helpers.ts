@@ -3,6 +3,7 @@ import { DRIVE_HOURS, type TripNight, type TripSettings } from "@/trip/address/t
 import type { PlannedStops } from "@/trip/days/day-ends";
 import { dayHoursChange } from "@/trip/days/drive-days.helpers";
 import { dayBounds, dayTimeline, OVERRUN, spanSeconds } from "@/trip/days/timeline";
+import { leaveAtWithin } from "@/trip/departure/departure-field.helpers";
 import {
   nightsFree,
   nightsWith,
@@ -170,12 +171,12 @@ const shapeOf = ({ placed, drive, nights }: DayPlan): MoveShape => ({
 });
 
 /** The leaving times without day `day`'s (from 2), later days' moving down a day, none past the
- * trip's `days` when given, trailing nulls dropped as the address writes them. */
-function leaveAtWithout(leaveAt: (string | null)[], day: number, days = Infinity) {
-  const next = leaveAt.filter((_, index) => index !== day - 2).slice(0, Math.max(0, days - 1));
-  while (next.length > 0 && next.at(-1) === null) next.pop();
-  return next;
-}
+ * trip's `days` when given. */
+const leaveAtWithout = (leaveAt: (string | null)[], day: number, days?: number) =>
+  leaveAtWithin(
+    leaveAt.filter((_, index) => index !== day - 2),
+    days,
+  );
 
 /** The hours with day `day` (from 2) joined to the day before, which drives `hours`: later days
  * keep theirs, and none are kept past the joined day when it is the trip's last. */

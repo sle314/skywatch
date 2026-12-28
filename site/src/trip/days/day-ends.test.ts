@@ -55,6 +55,8 @@ function plan(
   // Every night ends a day at a stop listed.
   const indexes = [...planned.nights, ...planned.overnights, ...planned.ends.map((e) => e.index)];
   expect(indexes.every((index) => planned.stops[index] !== undefined)).toBe(true);
+  // Counting the days for other hours plans them as the stops are planned.
+  expect(planned.dayCount(drive)).toBe(planned.overnights.length + 1);
   return planned;
 }
 

@@ -16,7 +16,7 @@ export function settingsSection(
   t: WorkspaceText,
 ) {
   const { settings, places, draft, changed, go, waiting, depart, routes, address } = core;
-  const { fold, departField, current, tripNights, ready, routesFound } = controls;
+  const { fold, departField, current, tripNights, daySpread, ready, routesFound } = controls;
   return {
     // Told from the address, the trip searched, whatever is being edited; the nights counted
     // from the address until the stops are placed, so it doesn't read "Non-stop" meanwhile.
@@ -56,6 +56,7 @@ export function settingsSection(
       chosenDays: chosenDayRows(days, t).map((row) =>
         row ? { ...row, remove: () => tripNights.toggleNight(row.index) } : null,
       ),
+      travel: { spread: daySpread.spread, outcome: daySpread.outcome, clear: daySpread.clear },
     },
     spacing: core.spacing,
     spacingText: t("trip.spacingValue", { km: core.spacing }),
@@ -71,6 +72,7 @@ export function settingsSection(
       core.forget();
       places.clear();
       departField.reset();
+      daySpread.clear();
       fold.onStartOver();
     },
     // Finding the same places again only retries a failed search.
@@ -83,8 +85,10 @@ export function settingsSection(
       const route = routeOnFind(draft, waiting);
       const nights = nightsOnFind(draft, waiting, current);
       fold.onFind(changed);
-      if (changed) go({ ...current, ...draft, depart: pinned, route, nights });
-      else if (routes.status === "failed") routes.retry();
+      if (changed) {
+        daySpread.searched(draft);
+        go({ ...current, ...draft, depart: pinned, route, nights });
+      } else if (routes.status === "failed") routes.retry();
     },
   };
 }

@@ -146,7 +146,13 @@ export function leaveAtWith(
     (_, index) => leaveAt[index] ?? null,
   );
   next[day - 2] = time === depart?.slice(11) ? null : time;
-  const kept = next.slice(0, Math.max(0, days - 1));
+  return leaveAtWithin(next, days);
+}
+
+/** The leaving times of a trip of `days` days (all when not given): none past its last day, and
+ * trailing nulls dropped, as the address writes them. */
+export function leaveAtWithin(leaveAt: readonly (string | null)[], days = Infinity) {
+  const kept = leaveAt.slice(0, Math.max(0, days - 1));
   while (kept.length > 0 && kept.at(-1) === null) kept.pop();
   return kept;
 }

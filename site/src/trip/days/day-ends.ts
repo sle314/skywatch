@@ -110,6 +110,8 @@ export interface PlannedStops {
   setAside: SetAsideNight[];
   /** The indexes of every stop a day ends at, chosen or not, in route order. */
   overnights: number[];
+  /** How many days the trip would take driving `drive` instead, its nights as chosen. */
+  dayCount: (drive: number[]) => number;
 }
 
 /** Why a chosen night `offRoadKm` off the route, `fromStartKm` and `toEndKm` along it from its
@@ -140,7 +142,9 @@ export function planStops(
 ): PlannedStops {
   const first = samples[0];
   const last = samples.at(-1);
-  if (!first || !last) return { stops: [], nights: [], ends: [], setAside: [], overnights: [] };
+  if (!first || !last) {
+    return { stops: [], nights: [], ends: [], setAside: [], overnights: [], dayCount: () => 1 };
+  }
   const { vias, spacingKm, countries } = trip;
   const start = ownStop(trip.from, first, "start", countries);
   const end = ownStop(trip.to, last, "end", countries);
@@ -206,13 +210,12 @@ export function planStops(
     ),
     end,
   ];
-  const nightsEnd = dayEnds({
+  const days = {
     start,
     end,
     chosen: [...new Set(chosen.map(({ stop }) => stop))].sort((a, b) => a.km - b.km),
     candidates: nightCandidates,
-    drive: trip.drive,
-    markAt: (seconds, from) => {
+    markAt: (seconds: number, from: Stop) => {
       // At the quay rather than on board; where the ferry lands for a day leaving on board, or
       // from near the quay, as stopping there would make a day of minutes.
       const ferry = ferryAt(points, trip.ferries, seconds);
@@ -223,7 +226,8 @@ export function planStops(
           : ferry.to.seconds;
       return markAt(pointAtSeconds(points, at), countries);
     },
-  });
+  };
+  const nightsEnd = dayEnds({ ...days, drive: trip.drive });
 
   const fixed = [...new Set([start, ...viaStops.map(({ stop }) => stop), ...nightsEnd, end])].sort(
     (a, b) => a.km - b.km,
@@ -246,6 +250,7 @@ export function planStops(
     ends,
     setAside,
     overnights: nightsEnd.map((stop) => stops.indexOf(stop)).sort(byIndex),
+    dayCount: (drive) => dayEnds({ ...days, drive }).length + 1,
   };
 }
 

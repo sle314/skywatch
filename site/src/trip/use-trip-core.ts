@@ -9,6 +9,7 @@ import { useKeptTrip } from "@/trip/address/use-kept-trip";
 import { useTripAddress } from "@/trip/address/use-trip-address";
 import type { StripText } from "@/trip/days/day-strip.helpers";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
+import { useSpreadMemo } from "@/trip/days/use-day-spread";
 import type { GraphText } from "@/trip/graph/route-graph.helpers";
 import { useAskHeights } from "@/trip/graph/use-ask-heights";
 import type { MapText } from "@/trip/map/route-map.helpers";
@@ -67,7 +68,8 @@ export function useTripCore(t: WorkspaceText) {
   // The viewer's clock: the times set are read on it, and it stands in for a stop's own zone
   // until the forecast tells that.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
-  const { forecast, weather } = useRouteForecast(stops, times, departure, now);
+  const spreadMemo = useSpreadMemo(addressPlaces);
+  const { forecast, weather } = useRouteForecast(stops, times, departure, now, spreadMemo.landing);
   const stopZones = useMemo(
     () => (stops ? filledZones(stops, weather?.zones).map((zone) => zone ?? undefined) : []),
     [stops, weather?.zones],
@@ -106,6 +108,7 @@ export function useTripCore(t: WorkspaceText) {
     weather,
     stopZones,
     ticked,
+    spreadMemo,
   };
 }
 

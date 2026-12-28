@@ -251,8 +251,19 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   does. The hours are in the address, written after a short pause in typing, on leaving the hours
   or pressing Enter (a day left blank is dropped on leaving the settings' editor, and puts its
   hours back in a day's header), and the settings say how many days the trip takes past those
-  listed
-  ("then 8 h a day, 2 more days").
+  listed ("then 8 h a day, 2 more days"). Above the settings' rows, "Travel for [3] days" and
+  Spread write the same hours for each of those days (1 to 14): the fewest half hours from the
+  trip's driving shared out, rounded down, that make it take no more days than that, as nights
+  snap to the nearest town (and, when that takes fewer days, the most hours below it that take
+  exactly that many, as sparse towns stretch a day); the rows then show them, each still
+  editable, and hours and leaving times past the last day go. When that takes fewer days it says so, and why ("Spread over 2
+  days: the route is too short for more", or "as near as the towns to stop at allow"); more than
+  16 h a day (naming the nights chosen when there are any), or fewer days than the chosen nights
+  need, is refused, saying why. What it came to shows until the trip changes. Pressed before the
+  route is found (in the starting form), it says it will spread once the route is found and does
+  so then, for the places searched next (kept in this tab only, not the address; dropped by an
+  hours edit or Start over); the route's forecast waits for it, so only the spread days' stops
+  are asked.
 - **Chosen nights** (in the route view): each town, place passed or chosen place in the stops has a
   moon button to spend the night there, and "Add a night at…" searches a place not listed. A
   day ends at the next chosen night when it is within 16 h of driving, even past the day's

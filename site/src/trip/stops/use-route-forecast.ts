@@ -10,12 +10,13 @@ import type { TimedWeather } from "@/weather/types";
 const NO_HOURS: TimedWeather[] = [];
 
 /** The route's forecast for the stops reached, or left after a night, within the forecast's days,
- * and each stop's hours. */
+ * and each stop's hours; nothing is asked while `held`. */
 export function useRouteForecast(
   stops: Stop[] | null,
   times: StopTimes | null,
   departure: number,
   now: Date,
+  held = false,
 ) {
   const nowMs = now.getTime();
   const thisHour = hourStart(now);
@@ -36,7 +37,7 @@ export function useRouteForecast(
   const presence = useMemo(() => ({ arrivals, leaves: times?.leaves }), [arrivals, times]);
   // Stops reached and left before or beyond the forecast's days say so without being asked about.
   const asked = stops && days ? stopsWithin(stops, presence, days) : [];
-  const forecastKey = days ? routeForecastKey(asked, days) : null;
+  const forecastKey = days && !held ? routeForecastKey(asked, days) : null;
   const forecast = useLoaded<RouteForecast, "unavailable">(forecastKey, async (signal) => {
     const result = days ? await loadRouteForecast(asked, days, { signal }) : null;
     return result?.ok ? result : { ok: false, error: "unavailable" };

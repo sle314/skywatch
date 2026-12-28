@@ -10,6 +10,8 @@ import {
   pausedDayHours,
   pausedDrive,
   sameDrive,
+  spreadDrive,
+  spreadOutcome,
   withDayAdded,
   wrongHours,
 } from "@/trip/days/drive-days.helpers";
@@ -174,5 +176,50 @@ describe("pausedDayHours", () => {
     expect(pausedDayHours(null, 2, "1", [8])).toBeNull();
     expect(pausedDayHours(base, 2, null, [8])).toBeNull();
     expect(pausedDayHours({ drive: [8], days: 1 }, 1, "", [8])).toBeNull();
+  });
+});
+
+describe("spreadDrive", () => {
+  it("takes the fewest hours that fit the days, from the share rounded down, or none past 16 h", () => {
+    const hour = 3600;
+    // Nights snap to towns: 8 h a day over a 24 h trip ends short of the end on day 3.
+    const snapping = ([hours = 0]: number[]) => (hours === 8 ? 4 : Math.ceil(24 / hours));
+    expect(spreadDrive(24 * hour, 3, snapping)).toEqual({ drive: [8.5, 8.5, 8.5], days: 3 });
+    // 10 h over 6 days: 1.5 h fits, where the share rounded up to 2 h would take 5 days.
+    const short = ([hours = 0]: number[]) => (hours === 1.5 ? 6 : Math.ceil(10 / hours));
+    expect(spreadDrive(10 * hour, 6, short)).toEqual({ drive: Array(6).fill(1.5), days: 6 });
+    // Sparse towns stretch 6 h days into 2 over 18 h, where 5.5 h still makes the 3 asked.
+    const sparse = ([hours = 0]: number[]) => (hours >= 6 ? 2 : hours >= 5 ? 3 : 4);
+    expect(spreadDrive(18 * hour, 3, sparse)).toEqual({ drive: [5.5, 5.5, 5.5], days: 3 });
+    // A route too short for the days asked takes fewer.
+    expect(spreadDrive(hour, 3, () => 1)).toEqual({ drive: [0.5], days: 1 });
+    expect(spreadDrive(100 * hour, 3, () => 4)).toBeNull();
+  });
+});
+
+describe("spreadOutcome", () => {
+  const hour = 3600;
+  const trip = (hours: number, nights: number[] = []) => ({
+    stops: [{ seconds: 0 }, { seconds: hours * hour }],
+    nights,
+    dayCount: ([each = 1]: number[]) => Math.ceil(hours / each),
+  });
+
+  it("writes the hours, cutting the leaving times past the days taken, or says why not", () => {
+    expect(spreadOutcome(trip(24), 3, ["07:00", null, "08:00"])).toEqual({
+      change: { drive: [8, 8, 8], leaveAt: ["07:00"] },
+      outcome: null,
+    });
+    // Fewer days on a route too short for more, the leaving times going with them.
+    expect(spreadOutcome(trip(1), 4, ["07:00"])).toEqual({
+      change: { drive: [0.5, 0.5], leaveAt: ["07:00"] },
+      outcome: { kind: "fewer", days: 2, short: true },
+    });
+    expect(spreadOutcome(trip(24, [3, 9]), 2, []).outcome).toEqual({ kind: "nights", min: 3 });
+    expect(spreadOutcome(trip(60, [3]), 3, []).outcome).toEqual({
+      kind: "tooFew",
+      days: 3,
+      between: true,
+    });
   });
 });

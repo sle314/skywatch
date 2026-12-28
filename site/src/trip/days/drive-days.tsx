@@ -15,7 +15,9 @@ import {
   RemoveDayButton,
   RemoveNightButton,
 } from "@/trip/days/drive-days.style";
+import { TravelDays } from "@/trip/days/travel-days";
 import { type ChosenDay, useDriveDays } from "@/trip/days/use-drive-days";
+import type { TravelDaysSpread } from "@/trip/days/use-travel-days";
 
 /** How long the car is driven each day, one entry per day, the last repeating for later days;
  * none drives without overnight stops. */
@@ -25,11 +27,14 @@ export function DriveDays(props: {
   change: (drive: number[]) => void;
   /** For each day ending at a chosen night, what its row says and how to drop the night. */
   chosenDays: (ChosenDay | null)[];
+  /** "Travel for X days", spreading the same hours over them, and what that came to. */
+  travel: TravelDaysSpread;
 }) {
   const t = useTranslations();
   const days = useDriveDays(props, t);
   return (
     <DriveFieldset ref={days.editor} legend={t("trip.drive")} onBlur={days.leave}>
+      <TravelDays {...props.travel} />
       <DriveList>
         {days.rows.map((row) => (
           <DriveRow key={row.key}>

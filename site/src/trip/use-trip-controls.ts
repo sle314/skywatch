@@ -1,6 +1,7 @@
 import { startTransition, useRef } from "react";
 import { placesQuery } from "@/trip/address/trip-storage";
 import { useDayMoves } from "@/trip/days/use-day-moves";
+import { useDaySpread } from "@/trip/days/use-day-spread";
 import { departureChanges } from "@/trip/departure/departure-changes";
 import { useDepartureField } from "@/trip/departure/use-departure-field";
 import { useTripNights } from "@/trip/nights/use-trip-nights";
@@ -10,8 +11,8 @@ import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 
 /** What changes the trip, shared by the sections: the settings' fold, the departure field, the
- * nights, the hours and leaving times, moving stops into the day before, and where focus goes
- * when a part leaves the page. */
+ * nights, the hours and leaving times, moving stops into the day before, spreading the hours
+ * over a number of days, and where focus goes when a part leaves the page. */
 export function useTripControls(core: TripCore, { days }: TripDays, t: WorkspaceText) {
   const { settings, address, go, now, draft, addressPlaces, changed, depart } = core;
   const routesRef = useRef<HTMLElement>(null);
@@ -52,11 +53,22 @@ export function useTripControls(core: TripCore, { days }: TripDays, t: Workspace
     viaPlaces: core.viaPlaces,
     focusChosen: tripNights.focusChosen,
   });
-  const changeDrive = (drive: number[]) =>
+  const daySpread = useDaySpread({
+    memo: core.spreadMemo,
+    current,
+    show: address.show,
+    go,
+    placed: core.placed,
+    addressPlaces,
+    draft,
+  });
+  const changeDrive = (drive: number[]) => {
+    daySpread.clear();
     startTransition(() => {
       address.show.drive(drive);
       go({ ...current, drive });
     });
+  };
   const departureChange = departureChanges(
     {
       departField,
@@ -84,6 +96,7 @@ export function useTripControls(core: TripCore, { days }: TripDays, t: Workspace
     current,
     tripNights,
     dayMoves,
+    daySpread,
     changeDrive,
     ...departureChange,
     routesGoneRef,

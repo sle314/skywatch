@@ -3,6 +3,7 @@ import messages from "../messages/en.json" with { type: "json" };
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
 import {
+  choose,
   daySections,
   nightLine,
   openSettings,
@@ -335,6 +336,44 @@ test("writes the hours driven each day to the address, and drives without stops 
   await expect(page).not.toHaveURL(/drive=/);
   await expect(daySections(page)).toHaveCount(0);
   await expect(page.getByText(trip.nonStop)).toBeVisible();
+});
+
+test("spreads the driving over the days asked in the starting form, once the route is found", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto("/");
+  await choose(page, trip.startSearch, "Zagreb", "Choose Zagreb, Croatia");
+  await choose(page, trip.endSearch, "Lisbon", "Choose Lisbon, Portugal");
+  await page.getByRole("textbox", { name: trip.travelDaysInput }).fill("3");
+  await page.getByRole("button", { name: trip.travelDaysSpread }).click();
+  await expect(
+    page.getByText("The hours are spread over 3 days once the route is found"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: trip.find }).click();
+
+  await expect(daySections(page)).toHaveCount(3);
+  const spreadHours = /drive=(\d+(?:\.5)?)%2C\1%2C\1(&|$)/;
+  await expect(page).toHaveURL(spreadHours);
+  const hours = spreadHours.exec(page.url())?.[1] ?? "";
+  // Find folds the form once the routes are found, as without a spread.
+  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  const settings = await openSettings(page);
+  for (const day of [1, 2, 3]) {
+    await expect(settings.getByRole("textbox", { name: `Hours driven on day ${day}` })).toHaveValue(
+      hours,
+    );
+  }
+  // The rows stay the visitor's to change.
+  const day2 = settings.getByRole("textbox", { name: "Hours driven on day 2" });
+  await day2.fill("6");
+  await day2.press("Enter");
+  const escaped = hours.replace(".", "\\.");
+  await expect(page).toHaveURL(new RegExp(`drive=${escaped}%2C6%2C${escaped}(&|$)`));
 });
 
 test("asks nothing again for hours per day seen before, nor the advice for the trip's days, nor after a reload", async ({

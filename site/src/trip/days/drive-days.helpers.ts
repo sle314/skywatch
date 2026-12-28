@@ -1,4 +1,9 @@
+import { HOUR_SECONDS } from "@/shared/clock";
 import { DRIVE_HOURS, driveHoursOf } from "@/trip/address/trip-url";
+import type { PlannedStops } from "@/trip/days/day-ends";
+import { leaveAtWithin } from "@/trip/departure/departure-field.helpers";
+import type { Places } from "@/trip/places/trip-places.helpers";
+import type { Stop } from "@/trip/stops/stops";
 
 /** One day in the editor: its typed text, and a key that stays with it as days before it are
  * dropped or removed, so a row's controls keep acting on that day. */
@@ -126,4 +131,85 @@ export function pausedDayHours(
   if (base === null || typed === null || isBlank(typed)) return null;
   const next = dayHoursWrite(base, day, typed);
   return next && !sameDrive(next, drive) ? next : null;
+}
+
+/** The days "Travel for" takes. */
+export const TRAVEL_DAYS = { min: 1, max: DRIVE_HOURS.days } as const;
+
+/** The days typed, or null when they aren't a whole number of days "Travel for" takes. */
+export function travelDaysOf(text: string): number | null {
+  if (!/^\s*\d+\s*$/.test(text)) return null;
+  const days = Number(text);
+  return days >= TRAVEL_DAYS.min && days <= TRAVEL_DAYS.max ? days : null;
+}
+
+/**
+ * The smallest same hours every day, searched up from the share of `totalSeconds` rounded down
+ * to the half hour, whose days (`dayCount`) are at most `days`, as day ends snap to towns: the
+ * plain share can make a day more, and rounding a small one up a day fewer. When that takes
+ * fewer days, the most hours below it that take exactly `days`, as sparse towns can stretch a
+ * day to half again its hours. With the days it then takes, one entry each; null if even a
+ * day's most driving takes more days.
+ */
+export function spreadDrive(
+  totalSeconds: number,
+  days: number,
+  dayCount: (drive: number[]) => number,
+): { drive: number[]; days: number } | null {
+  const daysAt = (hours: number) => dayCount(Array.from({ length: days }, () => hours));
+  const taking = (hours: number, count: number) => ({
+    drive: Array.from({ length: count }, () => hours),
+    days: count,
+  });
+  const share = totalSeconds / HOUR_SECONDS / days;
+  const first = Math.max(DRIVE_HOURS.min, Math.floor(share / DRIVE_HOURS.step) * DRIVE_HOURS.step);
+  for (let hours = first; hours <= DRIVE_HOURS.max; hours += DRIVE_HOURS.step) {
+    const count = daysAt(hours);
+    if (count === days) return taking(hours, count);
+    if (count > days) continue;
+    for (
+      let fewer = hours - DRIVE_HOURS.step;
+      fewer >= DRIVE_HOURS.min;
+      fewer -= DRIVE_HOURS.step
+    ) {
+      if (daysAt(fewer) === days) return taking(fewer, days);
+    }
+    return taking(hours, count);
+  }
+  return null;
+}
+
+/** What spreading the driving over a number of days came to: `waiting` for the route of the
+ * places it was asked for; `fewer` days taken than asked, `short` when the route is too short
+ * for more even at a day's least driving; refused as it needs more than a day's most driving
+ * (`tooFew`, `between` the nights chosen when there are any), or as the nights chosen need more
+ * days. */
+export type SpreadOutcome =
+  | { kind: "waiting"; days: number; places: Places }
+  | { kind: "fewer"; days: number; short: boolean }
+  | { kind: "tooFew"; days: number; between: boolean }
+  | { kind: "nights"; min: number };
+
+/** Spreading the driving of the trip `plan` over `days`: the hours and leaving times to write,
+ * none past the days it takes, or null when refused, and what it came to (null when it took
+ * the days asked). */
+export function spreadOutcome(
+  plan: Pick<PlannedStops, "nights" | "dayCount"> & { stops: Pick<Stop, "seconds">[] },
+  days: number,
+  leaveAt: (string | null)[],
+): {
+  change: { drive: number[]; leaveAt: (string | null)[] } | null;
+  outcome: SpreadOutcome | null;
+} {
+  const min = plan.nights.length + 1;
+  if (days < min) return { change: null, outcome: { kind: "nights", min } };
+  const totalSeconds = plan.stops.at(-1)?.seconds ?? 0;
+  const spread = spreadDrive(totalSeconds, days, plan.dayCount);
+  if (!spread) {
+    return { change: null, outcome: { kind: "tooFew", days, between: plan.nights.length > 0 } };
+  }
+  const change = { drive: spread.drive, leaveAt: leaveAtWithin(leaveAt, spread.days) };
+  if (spread.days === days) return { change, outcome: null };
+  const short = totalSeconds / HOUR_SECONDS / days < DRIVE_HOURS.min;
+  return { change, outcome: { kind: "fewer", days: spread.days, short } };
 }
