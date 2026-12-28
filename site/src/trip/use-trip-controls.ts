@@ -1,5 +1,6 @@
 import { startTransition, useRef } from "react";
 import { placesQuery } from "@/trip/address/trip-storage";
+import { useDayMoves } from "@/trip/days/use-day-moves";
 import { departureChanges } from "@/trip/departure/departure-changes";
 import { useDepartureField } from "@/trip/departure/use-departure-field";
 import { useTripNights } from "@/trip/nights/use-trip-nights";
@@ -9,7 +10,8 @@ import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 
 /** What changes the trip, shared by the sections: the settings' fold, the departure field, the
- * nights, the hours and leaving times, and where focus goes when a part leaves the page. */
+ * nights, the hours and leaving times, moving stops into the day before, and where focus goes
+ * when a part leaves the page. */
 export function useTripControls(core: TripCore, { days }: TripDays, t: WorkspaceText) {
   const { settings, address, go, now, draft, addressPlaces, changed, depart } = core;
   const routesRef = useRef<HTMLElement>(null);
@@ -42,6 +44,7 @@ export function useTripControls(core: TripCore, { days }: TripDays, t: Workspace
     routesFailed: core.routes.status === "failed",
     routesRef,
   });
+  const dayMoves = useDayMoves({ current, show: address.show, go, placed: core.placed });
   const changeDrive = (drive: number[]) =>
     startTransition(() => {
       address.show.drive(drive);
@@ -73,6 +76,7 @@ export function useTripControls(core: TripCore, { days }: TripDays, t: Workspace
     departField,
     current,
     tripNights,
+    dayMoves,
     changeDrive,
     ...departureChange,
     routesGoneRef,

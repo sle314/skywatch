@@ -446,6 +446,31 @@ test("shows the days side by side on a wide screen, each setting its own hours",
   expect(calls.routes).toBe(1);
 });
 
+test("joins a day to the day before from its header, the joined day's hours covering both", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  // 6 h a day, so days 1 and 2 together stay within a day's 16 h.
+  await page.goto(`${sharedTrip}&drive=6`);
+  await expect(stops(page).last()).toContainText("Lisbon");
+  const before = await daySections(page).count();
+  await daySections(page)
+    .nth(1)
+    .getByRole("button", { name: /^Join day 1 and day 2 into one, dropping the night in / })
+    .click();
+  await expect(daySections(page)).toHaveCount(before - 1);
+  // Day 1 drives both days' hours; day 2 on keep their 6 h.
+  await expect(page).toHaveURL(/drive=12(\.5)?%2C6(&|$)/);
+  const day1 = daySections(page)
+    .first()
+    .getByRole("textbox", { name: "Hours driven on day 1, in its section" });
+  await expect(day1).toHaveValue(/^12(\.5)?$/);
+  await expect(day1).toBeFocused();
+  await page.reload();
+  await expect(daySections(page)).toHaveCount(before - 1);
+});
+
 test("shows four days to a row on a wide screen, three on a narrower one, one on a phone", async ({
   page,
 }) => {

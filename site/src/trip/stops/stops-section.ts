@@ -15,14 +15,20 @@ export function stopsSection(
   t: WorkspaceText,
 ) {
   const { stops, settings, timed, forecast, weather, timeZone, placed, towns } = core;
-  const { tripNights } = controls;
+  const { tripNights, dayMoves } = controls;
   return {
     summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
-    // Each day ending at a chosen night drops it from its foot.
-    days: days.map((day) => {
+    // Each day ending at a chosen night drops it from its foot, and each after the first joins
+    // the day before from its header.
+    days: days.map((day, index) => {
       const end = day.removeNight;
+      const { joinBack } = day.header;
       return {
         ...day,
+        header: {
+          ...day.header,
+          joinBack: joinBack && { ...joinBack, join: () => dayMoves.joinDay(index + 1) },
+        },
         stripLoading: timed && forecast.status === "loading",
         removeNight: end && { ...end, remove: () => tripNights.toggleListedNight(end.index) },
       };
@@ -32,6 +38,7 @@ export function stopsSection(
     rowFields,
     drive: core.shownDrive,
     changeDrive: controls.changeDrive,
+    hoursRef: dayMoves.hoursRef,
     changeLeave: controls.changeLeave,
     departDate: controls.departDate,
     // Each stop's own clock once the forecast has told the zones; the viewer's until then.

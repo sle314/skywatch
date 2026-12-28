@@ -7,9 +7,18 @@ import {
   listText,
   shortDate,
 } from "@/i18n/format";
+import { HOUR_SECONDS } from "@/shared/clock";
 import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/address/trip-url";
+import { type DayShape, joinOf, joinTooLong } from "@/trip/days/day-moves.helpers";
 import { uniformHours } from "@/trip/days/drive-days.helpers";
-import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/days/timeline";
+import {
+  dayBounds,
+  MIN_REST_HOURS,
+  OVERRUN,
+  type StopTimes,
+  spanSeconds,
+  type TimelineStop,
+} from "@/trip/days/timeline";
 import { nightStay, sleepLinks } from "@/trip/nights/sleep-links.helpers";
 import {
   originOf,
@@ -56,15 +65,6 @@ function highlightCount(
     until: until && t("trip.highlightUntil", { place: until }),
     text: until ? t("trip.highlightCountUntil", { counts, place: until }) : counts,
   };
-}
-
-/** The first and last stop of each day of driving, the night's stop closing one day and
- * opening the next. */
-export function dayBounds(timeline: TimelineStop[]): [number, number][] {
-  const nights = timeline.flatMap((stop, index) => (stop.overnight ? [index] : []));
-  const starts = [0, ...nights];
-  const ends = [...nights, timeline.length - 1];
-  return starts.map((start, day) => [start, ends[day] ?? start]);
 }
 
 /** The date heading of each row of a day: whenever its arrival's date differs from the row
@@ -164,8 +164,6 @@ function sleepAt(
   };
 }
 
-const HOUR_SECONDS = 3600;
-
 /** The hours day `day` (from 0) may drive before it is a long day: its own hours and the tenth
  * the hours' night may run past them, or the most a day drives when there are no hours. */
 function dayReach(drive: number[], day: number) {
@@ -246,6 +244,29 @@ function dayLeaveField(
 
 export type DayLeaveField = NonNullable<ReturnType<typeof dayLeaveField>>;
 
+/** Day `day`'s (from 1) button to join it to the day before, dropping the night between, with
+ * why it can't when the joined day would drive too long; none where no join is offered. */
+function joinBackButton(shape: DayShape & { stops: Stop[] }, day: number, t: TripText) {
+  const join = joinOf(shape, day);
+  const night = join && shape.stops[join.own[0]];
+  if (!join || !night) return null;
+  const previous = day - 1;
+  return {
+    label: t("trip.joinDayBack", { previous, day, place: stopName(night, t) }),
+    text: t("trip.joinDayBackText", { previous }),
+    refused: joinTooLong(join, shape.drive)
+      ? {
+          id: `day-${day}-join-refused`,
+          text: t("trip.joinDayTooLong", {
+            previous,
+            duration: durationText(join.seconds, t),
+            max: DRIVE_HOURS.max,
+          }),
+        }
+      : null,
+  };
+}
+
 /** How far into its day a stop lies, for the row itself; the day's first stop has none. */
 const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: TripText) =>
   stop && dayStart ? t("trip.kmFromStart", { km: stop.km - dayStart.km }) : null;
@@ -259,7 +280,8 @@ const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: Trip
  * stop again, at the time it leaves, with the weather it is left in.
  * `nights` are the stops chosen to end a day at (indexes), and `canChoose` whether another may
  * be: a town, stop on the way or night's own stop gets a button to choose or drop it, and a
- * day ending at one says how to drop it, and warns when it drives longer than its hours.
+ * day ending at one says how to drop it, and warns when it drives longer than its hours. Each day
+ * after the first offers to join the day before (`joinOf`).
  */
 export function tripDays(
   {
@@ -326,7 +348,7 @@ export function tripDays(
     const end = stops[last];
     const named = !single && start !== undefined && end !== undefined;
     const endsAtNight = last < stops.length - 1 && end !== undefined;
-    const seconds = (end?.seconds ?? 0) - (start?.seconds ?? 0);
+    const seconds = spanSeconds(stops, first, last);
     const chosenEnd = endsAtNight && nights.includes(last);
     const departure = times ? instantTime(times.arrivals[0] ?? 0, timeZone) : null;
     const leave =
@@ -383,6 +405,7 @@ export function tripDays(
               }),
       leave,
       hours: dayHoursField(drive, day + 1, bounds.length, t),
+      joinBack: joinBackButton({ stops, bounds, drive, chosen: nights }, day + 1, t),
       longDay:
         chosenEnd && seconds > dayReach(drive, day) * HOUR_SECONDS
           ? t("trip.longDay", { duration: durationText(seconds, t) })

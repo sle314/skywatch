@@ -238,9 +238,20 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the
   other days keep theirs, and day 14, the last the address keeps, sets every day after it
   (later days show "8 h, as day 14"); on a one-day or non-stop trip the input sets every day,
-  and blank drives without stops. The hours are in the address, written after a short pause
-  in typing, on leaving the hours or pressing Enter (a day left blank is dropped on leaving
-  the settings' editor, and puts its hours back in a day's header), and the settings say how many days the trip takes past those listed
+  and blank drives without stops. From day 2, each day's header has "Join day 1" (the day before's
+  number) beside its title: it drops the night between the two days, a chosen one included, and
+  sets the day before's hours to cover both (rounded up to the half hour, so it reaches where the
+  later day ended, or a town up to an hour past it when that day ended by its hours; hours set
+  longer stay when the joined day ends at a chosen night or the destination), the days after
+  keeping their hours and their leaving times moving back a day. When the joined day's hours
+  would reach the destination, the short last day after it is taken in too. Without hours, only
+  the night goes. A join that would drive more than 16 h stays, dimmed, saying why ("Day 1 would
+  drive 17 h 10 min, more than 16 h"), and none is offered past day 14 on a trip with hours.
+  Focus then goes to the joined day's hours; the change replaces the address, as an hours edit
+  does. The hours are in the address, written after a short pause in typing, on leaving the hours
+  or pressing Enter (a day left blank is dropped on leaving the settings' editor, and puts its
+  hours back in a day's header), and the settings say how many days the trip takes past those
+  listed
   ("then 8 h a day, 2 more days").
 - **Chosen nights** (in the route view): each town, place passed or chosen place in the stops has a
   moon button to spend the night there, and "Add a night at…" searches a place not listed. A

@@ -112,6 +112,7 @@ describe("tripDays", () => {
         placeholder: "non-stop",
         fixed: null,
       },
+      joinBack: null,
       longDay: null,
       highlights: null,
     });

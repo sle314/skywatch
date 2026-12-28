@@ -1,5 +1,6 @@
 import { ferryAt, pointAtSeconds } from "@/routing/geometry";
 import type { RouteFerry, RoutePoint, Town } from "@/routing/types";
+import { HOUR_SECONDS } from "@/shared/clock";
 import { DRIVE_HOURS, type TripNight } from "@/trip/address/trip-url";
 import { LATE_TOWN, OVERRUN } from "@/trip/days/timeline";
 import {
@@ -23,8 +24,6 @@ import {
   townsBetween,
 } from "@/trip/stops/stops";
 import type { City } from "@/weather/types";
-
-const HOUR_SECONDS = 3600;
 
 /** The km mark a day leaving `from` ends at when its hours run out at `seconds`. */
 export type MarkAt = (seconds: number, from: Stop) => Stop | null;

@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import type { RefCallback } from "react";
 import {
   DayHoursError,
   DayHoursFixed,
@@ -15,6 +16,7 @@ export function DayHours(props: {
   field: DayHoursField;
   drive: number[];
   change: (drive: number[]) => void;
+  inputRef: RefCallback<HTMLInputElement>;
 }) {
   const t = useTranslations();
   const hours = useDayHours(props, t);
@@ -24,6 +26,7 @@ export function DayHours(props: {
     <>
       <DayHoursRow>
         <DayHoursInput
+          ref={props.inputRef}
           label={field.label}
           value={hours.value}
           placeholder={field.placeholder}

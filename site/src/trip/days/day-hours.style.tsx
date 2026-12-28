@@ -1,4 +1,4 @@
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode, Ref } from "react";
 
 export function DayHoursRow({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-1.5 text-xs">{children}</div>;
@@ -6,6 +6,7 @@ export function DayHoursRow({ children }: { children: ReactNode }) {
 
 /** A day's hours; `errorId` names the error shown for it, if any. */
 export function DayHoursInput({
+  ref,
   label,
   value,
   placeholder,
@@ -15,6 +16,7 @@ export function DayHoursInput({
   onBlur,
   onKeyDown,
 }: {
+  ref: Ref<HTMLInputElement>;
   label: string;
   value: string;
   placeholder: string;
@@ -26,6 +28,7 @@ export function DayHoursInput({
 }) {
   return (
     <input
+      ref={ref}
       type="text"
       inputMode="decimal"
       autoComplete="off"

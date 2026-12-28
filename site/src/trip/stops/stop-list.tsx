@@ -23,7 +23,10 @@ import {
   DayRoute,
   DaySection,
   DayTitle,
+  DayTitleRow,
   DayWarning,
+  JoinDayButton,
+  JoinDayRefused,
   NightNote,
   NightNotes,
   NightNoteText,
@@ -50,8 +53,14 @@ import type { DepartDateField } from "@/trip/stops/use-depart-date";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
 import type { City } from "@/weather/types";
 
-/** A day of the trip, its foot's Remove ready to drop the night it ends at. */
-type ListedDay = Omit<TripDay, "removeNight" | "rows"> & {
+type JoinBack = NonNullable<TripDay["header"]["joinBack"]>;
+
+/** A day of the trip, its foot's Remove ready to drop the night it ends at, and its header's
+ * join ready to join it to the day before. */
+type ListedDay = Omit<TripDay, "removeNight" | "rows" | "header"> & {
+  header: Omit<TripDay["header"], "joinBack"> & {
+    joinBack: (JoinBack & { join: () => void }) | null;
+  };
   rows: ListedRow[];
   removeNight: (NonNullable<TripDay["removeNight"]> & { remove: () => void }) | null;
   /** The day's rain and temperature, null without one; `stripLoading` while its forecast loads,
@@ -73,6 +82,7 @@ export function StopList({
   rowFields,
   drive,
   changeDrive,
+  hoursRef,
   changeLeave,
   departDate,
   timesIn,
@@ -98,6 +108,8 @@ export function StopList({
   /** The hours driven each day, which each day's header sets. */
   drive: number[];
   changeDrive: (drive: number[]) => void;
+  /** Registers a day's hours input, by its day, so focus can move to it. */
+  hoursRef: (day: number) => RefCallback<HTMLInputElement>;
   /** Sets when a day leaves, answering why a time was refused, if it was. */
   changeLeave: DayLeaveChange;
   /** Null without a departure. */
@@ -150,10 +162,33 @@ export function StopList({
         {days.map((day) => (
           <DaySection key={day.key} label={day.header.title}>
             <DayHeader slim={day.header.slim}>
-              {day.header.title && <DayTitle>{day.header.title}</DayTitle>}
+              {day.header.title && (
+                <DayTitleRow>
+                  <DayTitle>{day.header.title}</DayTitle>
+                  {day.header.joinBack && (
+                    <JoinDayButton
+                      label={day.header.joinBack.label}
+                      refusedId={day.header.joinBack.refused?.id ?? null}
+                      onClick={day.header.joinBack.join}
+                    >
+                      {day.header.joinBack.text}
+                    </JoinDayButton>
+                  )}
+                </DayTitleRow>
+              )}
+              {day.header.joinBack?.refused && (
+                <JoinDayRefused id={day.header.joinBack.refused.id}>
+                  {day.header.joinBack.refused.text}
+                </JoinDayRefused>
+              )}
               {day.header.route && <DayRoute>{day.header.route}</DayRoute>}
               <DayFacts>
-                <DayHours field={day.header.hours} drive={drive} change={changeDrive} />
+                <DayHours
+                  field={day.header.hours}
+                  drive={drive}
+                  change={changeDrive}
+                  inputRef={hoursRef(day.header.hours.day)}
+                />
                 {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
               </DayFacts>

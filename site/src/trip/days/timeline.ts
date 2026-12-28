@@ -51,6 +51,19 @@ export function dayTimeline(
   });
 }
 
+/** The first and last stop of each day of driving, the night's stop closing one day and
+ * opening the next. */
+export function dayBounds(timeline: TimelineStop[]): [number, number][] {
+  const nights = timeline.flatMap((stop, index) => (stop.overnight ? [index] : []));
+  const starts = [0, ...nights];
+  const ends = [...nights, timeline.length - 1];
+  return starts.map((start, day) => [start, ends[day] ?? start]);
+}
+
+/** The driving from stop `from` to stop `to` (indexes). */
+export const spanSeconds = (stops: Pick<Stop, "seconds">[], from: number, to: number) =>
+  (stops[to]?.seconds ?? 0) - (stops[from]?.seconds ?? 0);
+
 /** When the car gets to each stop and leaves each night's stop (null for the other stops). */
 export interface StopTimes {
   arrivals: number[];

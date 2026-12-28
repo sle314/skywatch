@@ -86,6 +86,9 @@ export type TripText = ConditionText &
     | "trip.nightChosen"
     | "trip.removeNight"
     | "trip.longDay"
+    | "trip.joinDayBack"
+    | "trip.joinDayBackText"
+    | "trip.joinDayTooLong"
     | `trip.highlight.${Highlight}`
     | `trip.highlightRow.${Highlight | "windSustained"}`
     | "trip.highlightLeaving"

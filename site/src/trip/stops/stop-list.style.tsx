@@ -78,6 +78,12 @@ export function DayFacts({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">{children}</div>;
 }
 
+/** A day's heading, with room for its join button beside it on every day, so the days' rows
+ * start level side by side whether or not their header has one. */
+export function DayTitleRow({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-6 items-center justify-between gap-2">{children}</div>;
+}
+
 export function DayTitle({ children }: { children: string }) {
   return (
     <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">{children}</h3>
@@ -219,6 +225,44 @@ export function RemoveNightButton({
     <Button type="button" size="xs" variant="ghost" aria-label={label} onClick={onClick}>
       {children}
     </Button>
+  );
+}
+
+/** Joins a day to the one before; refused (`refusedId` naming why) as `aria-disabled`, so it
+ * stays focusable and the reason is read out with it. */
+export function JoinDayButton({
+  label,
+  refusedId,
+  onClick,
+  children,
+}: {
+  label: string;
+  refusedId: string | null;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      aria-label={label}
+      aria-disabled={refusedId !== null}
+      aria-describedby={refusedId ?? undefined}
+      onClick={onClick}
+      className="aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** Why a day can't join the one before, under its heading. */
+export function JoinDayRefused({ id, children }: { id: string; children: string }) {
+  return (
+    <p id={id} className="text-xs text-muted-foreground">
+      {children}
+    </p>
   );
 }
 
