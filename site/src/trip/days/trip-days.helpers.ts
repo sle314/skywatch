@@ -256,8 +256,7 @@ const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: Trip
  * ends it, the hours input that sets its driving (`drive` the address's hours) and its `rows`
  * (`stopRows`' for the same stops). A trip of one day has a slim header, its driving and hours
  * alone, and its rows dated as one list. A day after the first opens with the previous night's
- * stop again, at the time it leaves and without its weather, which the day before shows, its
- * highlight the weather it is left in.
+ * stop again, at the time it leaves, with the weather it is left in.
  * `nights` are the stops chosen to end a day at (indexes), and `canChoose` whether another may
  * be: a town, stop on the way or night's own stop gets a button to choose or drop it, and a
  * day ending at one says how to drop it, and warns when it drives longer than its hours.
@@ -302,8 +301,7 @@ export function tripDays(
             time: leavingClock(row)?.time ?? null,
             otherZone: otherZoneText(leavingClock(row), origin, t),
             dayKm: null,
-            weather: null,
-            note: null,
+            ...row.leaving,
             highlight: row.leavingHighlight,
             night: null,
           }

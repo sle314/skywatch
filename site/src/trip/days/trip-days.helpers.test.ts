@@ -155,8 +155,9 @@ describe("tripDays", () => {
     ]);
   });
 
-  it("opens a day at the night's stop, leaving then, without its weather or a date", () => {
-    const [first, second] = daysOf(driven, [2], [1], leaving);
+  it("opens a day at the night's stop, leaving then, in that hour's weather, without a date", () => {
+    const byHour = (instant: number) => ({ temperature: new Date(instant).getUTCHours() });
+    const [first, second] = daysOf(driven, [2], [1], leaving, undefined, [], byHour);
     expect(first?.rows.map((row) => [row.name, row.time, row.heading])).toEqual([
       ["Zagreb", "22:00", null],
       ["Ljubljana", "23:00", null],
@@ -168,7 +169,10 @@ describe("tripDays", () => {
       ["Celje", "23:30", null],
       ["Maribor", "00:00", "Mon, Dec 21"],
     ]);
-    expect(second?.rows[0]).toMatchObject({ weather: null, note: null });
+    // Left at 22:00, reached at 23:00 the day before.
+    expect(second?.rows[0]?.weather?.temperature.text).toBe("22°");
+    expect(second?.rows[0]?.note).toBeNull();
+    expect(first?.rows[1]?.weather?.temperature.text).toBe("23°");
     // Each stop's km into its day; a day's first stop has none.
     expect(first?.rows.map((row) => [row.dayKm, row.tripKm])).toEqual([
       [null, "0 km"],

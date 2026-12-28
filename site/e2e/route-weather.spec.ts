@@ -363,6 +363,8 @@ test.describe("highlights", () => {
       await expect(dayRows(day).first().locator("[data-highlight]")).toHaveText(
         `${trip.highlightLead}${trip.highlightLeaving.replace("{highlight}", trip.highlight.rain)}`,
       );
+      // The opening row shows the weather it is left in, as the others show theirs.
+      await expect(dayRows(day).first()).toContainText(/-?\d+°/);
     }
   }
 

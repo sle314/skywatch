@@ -230,8 +230,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   Airbnb (opening in a new tab, Booking.com and Airbnb with that night's dates: in on the
   arrival's day, or the day before for an arrival before 06:00, out on the leaving day; at a km
   mark, Google Maps alone, near its spot; none where the car drives straight on); the next day
-  opens at that night's stop. Rows show the date where it changes within a
-  day (one day without nights is one list, as before, under a slim header with its driving
+  opens at that night's stop, in the weather it is left in. Rows show the date where it changes
+  within a day (one day without nights is one list, as before, under a slim header with its driving
   and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the
   other days keep theirs, and day 14, the last the address keeps, sets every day after it
   (later days show "8 h, as day 14"); on a one-day or non-stop trip the input sets every day,

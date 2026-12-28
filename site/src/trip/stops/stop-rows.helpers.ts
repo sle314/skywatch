@@ -6,7 +6,7 @@ import {
   highlightView,
   leavingView,
 } from "@/trip/stops/highlight-view.helpers";
-import { type Stop, weatherAt } from "@/trip/stops/stops";
+import { type Stop, type WeatherAt, weatherAt } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
 import { conditionKind } from "@/weather/conditions";
 import {
@@ -38,11 +38,22 @@ function weatherView(weather: TimedWeather, t: TripText) {
   };
 }
 
-const UNJUDGED: {
-  beyondForecast: boolean;
+/** The weather a row shows for an hour, or why it has none. */
+const weatherLine = (at: WeatherAt | null, t: TripText) => ({
+  weather: at?.status === "found" ? weatherView(at.weather, t) : null,
+  note: at && at.status !== "found" ? t(`trip.${at.status}`) : null,
+  beyondForecast: at?.status === "beyond",
+});
+
+type WeatherLine = ReturnType<typeof weatherLine>;
+
+const NO_WEATHER: WeatherLine = { weather: null, note: null, beyondForecast: false };
+
+const UNJUDGED: WeatherLine & {
   highlight: HighlightView | null;
+  leaving: WeatherLine;
   leavingHighlight: HighlightView | null;
-} = { beyondForecast: false, highlight: null, leavingHighlight: null };
+} = { ...NO_WEATHER, highlight: null, leaving: NO_WEATHER, leavingHighlight: null };
 
 /** A stop's name, or "Km 255" for a km mark. */
 export const stopName = (stop: Stop, t: TripText) =>
@@ -145,8 +156,8 @@ export const stopRowId = (stop: Stop) => `${stop.id}@${stop.km}`;
  * holds each stop's hours and the days they were asked over, or null while loading, and each
  * stop's zone: a row's time is its own place's, with the start's beside it where they differ
  * (`timeZone`, the viewer's, stands in for the start's until that is known). A row's
- * `highlight` tells the `ticked` weather at its arrival; a night's stop's `leavingHighlight`,
- * the weather when it is left the next morning, which belongs to the next day.
+ * `highlight` tells the `ticked` weather at its arrival; a night's stop's `leaving` weather and
+ * `leavingHighlight`, the weather when it is left the next morning, belong to the next day.
  */
 export function stopRows(
   {
@@ -192,22 +203,26 @@ export function stopRows(
       altitude: stop.altitude === null ? null : t("trip.altitude", { metres: stop.altitude }),
     };
     if (arrival === undefined) {
-      return { ...place, time: null, weather: null, note: null, ...UNJUDGED };
+      return { ...place, time: null, ...UNJUDGED };
     }
     const hours = forecast?.hours[index] ?? [];
     const at = forecast ? weatherAt(hours, arrival, forecast.days) : null;
     const leaves = times?.leaves[index];
-    const leaving = forecast && leaves != null ? weatherAt(hours, leaves, forecast.days) : null;
+    // A stop reached before the forecast's first day has no hours asked, though it may be left
+    // within it: without hours, its leaving is left unjudged rather than called beyond.
+    const atLeaving =
+      forecast && leaves != null && hours.length > 0
+        ? weatherAt(hours, leaves, forecast.days)
+        : null;
     return {
       ...place,
       time: clock?.time ?? clockTime(arrival, origin.zone),
-      weather: at?.status === "found" ? weatherView(at.weather, t) : null,
-      note: at && at.status !== "found" ? t(`trip.${at.status}`) : null,
-      beyondForecast: at?.status === "beyond",
+      ...weatherLine(at, t),
       highlight: at?.status === "found" ? highlightView(at.weather, ticked, t) : null,
+      leaving: weatherLine(atLeaving, t),
       leavingHighlight:
-        leaving?.status === "found"
-          ? leavingView(highlightView(leaving.weather, ticked, t), t)
+        atLeaving?.status === "found"
+          ? leavingView(highlightView(atLeaving.weather, ticked, t), t)
           : null,
     };
   });

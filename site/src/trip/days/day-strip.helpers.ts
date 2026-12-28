@@ -134,7 +134,7 @@ export function stripSummary(points: GraphPoint[], last: number, t: StripText): 
  * Each day of driving's strip, in `dayBounds` order: its stops' temperature as a line over their
  * rain as bars (placed in percent of the drawing), across the day from leaving to its last arrival,
  * on one scale for every day so a cold day sits low; and its summary. A day after the first
- * leaves out its opening stop, the night before's, whose weather is that day's.
+ * leaves out its opening stop, the night before's, whose arrival belongs to the day before.
  * `marks` are the runs of stops bringing weather `ticked`, each with the kinds met in it; a later
  * day's opening stop is marked at its start when the hour it is left brings some, as its row is.
  * A day with no stop of its own in the forecast is null, or, when its opening stop is marked, a strip of that mark alone saying the rest has no forecast yet, so
