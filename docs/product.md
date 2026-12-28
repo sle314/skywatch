@@ -267,6 +267,18 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   so then, for the places searched next (kept in this tab only, not the address; dropped by an
   hours edit or Start over); the route's forecast waits for it, so only the spread days' stops
   are asked.
+- **Share a day** (in the route view, once a day has weather): a Share button at the end of each
+  day's heading (on a one-day trip, at the end of its figures) makes a picture of that day,
+  drawn in the page itself with no outside service: always light, 1080 px wide, with the day's
+  title, route, driving and times, the weather watched for when anything is ticked, its strip,
+  and its stops (km marks left out while enough towns are named; past 18 stops, the first,
+  last, nights, the places chosen to pass and every stop with weather watched for are kept, then
+  the rest spread evenly up to 18, and "+12 more stops" says how many went; a row in another
+  time zone carries the start's time under it), then the credits Open-Meteo's and the towns' licences ask for and when it was made.
+  On a phone or tablet it goes to the share sheet as a PNG; elsewhere it downloads. When drawing
+  takes longer than the phone allows a share after a tap, the button turns to "Picture of day 2
+  ready: share it", and the next tap opens the share sheet at once. A picture that couldn't be
+  made says so under the button.
 - **Chosen nights** (in the route view): each town, place passed or chosen place in the stops has a
   moon button to spend the night there, and "Add a night at…" searches a place not listed. A
   day ends at the next chosen night when it is within 16 h of driving, even past the day's

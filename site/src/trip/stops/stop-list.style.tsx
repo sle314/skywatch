@@ -78,10 +78,20 @@ export function DayFacts({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">{children}</div>;
 }
 
-/** A day's heading, with room for its join button beside it on every day, so the days' rows
- * start level side by side whether or not their header has one. */
+/** A day's heading, with room for its buttons beside it on every day, so the days' rows start
+ * level side by side whether or not their header has them. */
 export function DayTitleRow({ children }: { children: ReactNode }) {
   return <div className="flex min-h-6 items-center justify-between gap-2">{children}</div>;
+}
+
+/** The buttons at the end of a day's heading, side by side. */
+export function DayTitleActions({ children }: { children: ReactNode }) {
+  return <div className="flex shrink-0 items-center gap-1">{children}</div>;
+}
+
+/** The end of a one-day trip's figures, pushed to the right, wrapping under them when narrow. */
+export function DayFactsEnd({ children }: { children: ReactNode }) {
+  return <div className="ms-auto">{children}</div>;
 }
 
 export function DayTitle({ children }: { children: string }) {

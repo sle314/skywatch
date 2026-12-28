@@ -10,12 +10,15 @@ import type { DayStripView } from "@/trip/days/day-strip.helpers";
 import type { setAsideNotes, TripDay } from "@/trip/days/trip-days.helpers";
 import type { DayLeaveChange } from "@/trip/days/use-day-leave";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
+import type { DayPicture } from "@/trip/share/day-picture.helpers";
+import { ShareDayButton } from "@/trip/share/share-day";
 import { DepartDate } from "@/trip/stops/depart-date";
 import { RowFieldsMenu } from "@/trip/stops/row-fields-menu";
 import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   DayFact,
   DayFacts,
+  DayFactsEnd,
   DayFooter,
   DayHeader,
   DayHighlight,
@@ -23,6 +26,7 @@ import {
   DayRoute,
   DaySection,
   DayTitle,
+  DayTitleActions,
   DayTitleRow,
   DayWarning,
   JoinDayButton,
@@ -70,6 +74,8 @@ type ListedDay = Omit<TripDay, "removeNight" | "rows" | "header"> & {
   stripMissing: string | null;
   stripLoading: boolean;
   stripWatching: boolean;
+  /** What the day's Share button draws; null while it has no weather to show. */
+  picture: DayPicture | null;
 };
 
 /** The places along the chosen route, a section per day of driving, each with its arrival time
@@ -168,15 +174,18 @@ export function StopList({
               {day.header.title && (
                 <DayTitleRow>
                   <DayTitle>{day.header.title}</DayTitle>
-                  {day.header.joinBack && (
-                    <JoinDayButton
-                      label={day.header.joinBack.label}
-                      refusedId={day.header.joinBack.refused?.id ?? null}
-                      onClick={day.header.joinBack.join}
-                    >
-                      {day.header.joinBack.text}
-                    </JoinDayButton>
-                  )}
+                  <DayTitleActions>
+                    {day.header.joinBack && (
+                      <JoinDayButton
+                        label={day.header.joinBack.label}
+                        refusedId={day.header.joinBack.refused?.id ?? null}
+                        onClick={day.header.joinBack.join}
+                      >
+                        {day.header.joinBack.text}
+                      </JoinDayButton>
+                    )}
+                    {day.picture && <ShareDayButton picture={day.picture} />}
+                  </DayTitleActions>
                 </DayTitleRow>
               )}
               {day.header.joinBack?.refused && (
@@ -194,6 +203,11 @@ export function StopList({
                 />
                 {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
+                {day.header.slim && day.picture && (
+                  <DayFactsEnd>
+                    <ShareDayButton picture={day.picture} />
+                  </DayFactsEnd>
+                )}
               </DayFacts>
               <DayFact>{day.header.drive}</DayFact>
               {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
