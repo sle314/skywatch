@@ -14,7 +14,7 @@ import {
 import { makeRoom, newRequest, type Request, settleAnswer, want } from "@/weather/shared-request";
 import type { City, TimedWeather } from "@/weather/types";
 
-/** Room for two very long trips' 16 days each; about 13 MB of hours at worst. */
+/** Room for two very long trips' 16 days each; about 14 MB of hours at worst. */
 export const PLACE_DAYS_KEPT = 6_000;
 
 /** One place's hours over one UTC day, with its zone, being fetched or fetched by `request`;

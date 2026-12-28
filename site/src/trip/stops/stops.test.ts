@@ -495,6 +495,7 @@ describe("weatherAt", () => {
     precipitationProbability: 80,
     windSpeed: 12,
     windGusts: null,
+    humidity: 80,
   });
   const hours = [hour("2026-12-19T00:00Z"), hour("2026-12-19T01:00Z"), hour("2026-12-19T02:00Z")];
   const days = { from: Date.parse("2026-12-19T00:00Z"), to: Date.parse("2026-12-19T23:00Z") };
@@ -556,6 +557,7 @@ describe("stopsWithin and byStop", () => {
         precipitationProbability: 0,
         windSpeed: 0,
         windGusts: null,
+        humidity: 80,
       },
     ]);
     expect(

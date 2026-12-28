@@ -64,6 +64,7 @@ describe("dayHours", () => {
       precipitationProbability: null,
       windSpeed: 0,
       windGusts: null,
+      humidity: 80,
     });
     const hours = [
       hour("2026-12-19T23:00Z"),

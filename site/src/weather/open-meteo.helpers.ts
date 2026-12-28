@@ -238,7 +238,7 @@ export function parseElevations(json: unknown, count: number): (number | null)[]
   );
 }
 
-// Changing what is asked here changes what a tab keeps across a reload: bump `KeptSlots.v`.
+// Changing what is asked here changes what a tab keeps across a reload: bump `KEPT_VERSION`.
 const ROUTE_HOURLY = [
   "temperature_2m",
   "weather_code",
@@ -246,6 +246,7 @@ const ROUTE_HOURLY = [
   "precipitation_probability",
   "wind_speed_10m",
   "wind_gusts_10m",
+  "relative_humidity_2m",
 ] as const;
 
 /** A stretch of time, from one instant to another, in epoch milliseconds. */
@@ -301,15 +302,15 @@ const utcDate = (instant: number) => new Date(instant).toISOString().slice(0, 10
  * and proxies. */
 export const ROUTE_PLACES_PER_REQUEST = 100;
 
-/** A place's route hours answer about 856 bytes a day with the gusts (two places over 16 days,
- * 27,406 bytes, measured 2026-12-23), rounded up to 880. */
-const ROUTE_PLACE_DAY_BYTES = 880;
+/** A place's route hours answer about 924 bytes a day with the gusts and humidity (two places
+ * over 16 days, 29,570 bytes, measured 2026-12-28), rounded up to 960. */
+const ROUTE_PLACE_DAY_BYTES = 960;
 
 /** About 0.47 MB: three requests at a time arrive within the 10-second timeout at about
  * 1.1 Mbit/s, as `FORECAST_PLACES_PER_REQUEST`'s do. */
 const ROUTE_REQUEST_BYTES = 470_000;
 
-/** Places per route forecast request over `dates`: 31 over all 16 and the day before, up to
+/** Places per route forecast request over `dates`: 28 over all 16 and the day before, up to
  * `ROUTE_PLACES_PER_REQUEST` over a few. */
 export function routePlacesPerRequest(dates: Span): number {
   const fitting = Math.floor(ROUTE_REQUEST_BYTES / (utcDays(dates).length * ROUTE_PLACE_DAY_BYTES));
@@ -380,8 +381,8 @@ function timedHours(location: unknown): TimedWeather[] | null {
     const value = (field: (typeof ROUTE_HOURLY)[number]) => numberAt(hourly[field], index);
     const temperature = value("temperature_2m");
     const code = value("weather_code");
-    // Missing wind reads as calm; missing rain, its chance or the gusts stay unknown, as 0
-    // would make a wet or gusty hour look calm.
+    // Missing wind or humidity reads as 0, as a city's card does; missing rain, its chance or the
+    // gusts stay unknown, as 0 would make a wet or gusty hour look calm.
     if (typeof time !== "number" || temperature === null || code === null) return [];
     return [
       {
@@ -392,6 +393,7 @@ function timedHours(location: unknown): TimedWeather[] | null {
         precipitationProbability: roundedOrNull(value("precipitation_probability")),
         windSpeed: Math.round(value("wind_speed_10m") ?? 0),
         windGusts: gustsOrNull(value("wind_gusts_10m")),
+        humidity: Math.round(value("relative_humidity_2m") ?? 0),
       },
     ];
   });

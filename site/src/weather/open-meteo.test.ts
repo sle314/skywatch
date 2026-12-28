@@ -62,7 +62,7 @@ describe("fetchRouteForecast", () => {
       undefined,
       days.from,
     );
-    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(fetch).toHaveBeenCalledTimes(8);
     expect(result.ok && result.value.map((place) => place.hours[0]?.temperature)).toEqual(
       places.map((place) => place.latitude),
     );

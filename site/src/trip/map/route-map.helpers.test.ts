@@ -124,6 +124,7 @@ const weather = (time: number, code = 63): TimedWeather => ({
   precipitationProbability: 80,
   windSpeed: 10,
   windGusts: null,
+  humidity: 80,
 });
 const hour = (offset: number) => departure + offset * 3_600_000;
 // Lisbon is reached after the forecast's last hour.

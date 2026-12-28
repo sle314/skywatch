@@ -13,14 +13,14 @@ export function isFresh(at: number, now: number): boolean {
   return age >= 0 && age < ROUTE_FRESH_MS;
 }
 
-/** How many place-days a tab keeps across a reload: about 750 characters each, so about 1.1
+/** How many place-days a tab keeps across a reload: about 830 characters each, so about 1.1
  * million in all, one long trip's 16-day advice and a few trips' days, leaving room for the trip
  * and the list drafts kept in the same storage. */
-export const PLACE_DAYS_STORED = 1_500;
+export const PLACE_DAYS_STORED = 1_350;
 
 /** One place-day's hours in columns, far smaller than an object an hour: when it was asked
  * (`at`), its zone (`z`), its UTC day's start (`d`), each hour's offset from it in hours (`o`),
- * then the temperature, code, precipitation, chance of rain, wind and gusts. */
+ * then the temperature, code, precipitation, chance of rain, wind, gusts and humidity. */
 export interface KeptSlot {
   at: number;
   z: string | null;
@@ -32,12 +32,15 @@ export interface KeptSlot {
   q: (number | null)[];
   w: number[];
   g: (number | null)[];
+  h: number[];
 }
+
+export const KEPT_VERSION = 2;
 
 /** Every place-day kept; `v` changes whenever the hours asked or their shape do, so a tab's older
  * record is dropped rather than misread. */
 export interface KeptSlots {
-  v: 1;
+  v: typeof KEPT_VERSION;
   slots: Record<string, KeptSlot>;
 }
 
@@ -53,6 +56,7 @@ export function encodeSlot(at: number, day: number, { hours, timeZone }: PlaceHo
     q: hours.map((hour) => hour.precipitationProbability),
     w: hours.map((hour) => hour.windSpeed),
     g: hours.map((hour) => hour.windGusts),
+    h: hours.map((hour) => hour.humidity),
   };
 }
 
@@ -67,6 +71,7 @@ export function decodeSlot(slot: KeptSlot): PlaceHours {
       precipitationProbability: slot.q[index] ?? null,
       windSpeed: slot.w[index] ?? 0,
       windGusts: slot.g[index] ?? null,
+      humidity: slot.h[index] ?? 0,
     })),
   };
 }
@@ -86,14 +91,14 @@ function isKeptSlot(value: unknown): value is KeptSlot {
     Number.isFinite(value.at) &&
     Number.isFinite(value.d) &&
     (value.z === null || typeof value.z === "string") &&
-    [value.o, value.t, value.c, value.w].every((column) => isNumbers(column, count)) &&
+    [value.o, value.t, value.c, value.w, value.h].every((column) => isNumbers(column, count)) &&
     [value.p, value.q, value.g].every((column) => isNumbersOrNulls(column, count))
   );
 }
 
 export const isKeptSlots = (value: unknown): value is KeptSlots =>
   isRecord(value) &&
-  value.v === 1 &&
+  value.v === KEPT_VERSION &&
   isRecord(value.slots) &&
   Object.values(value.slots).every(isKeptSlot);
 

@@ -81,4 +81,6 @@ export interface TimedWeather {
   windSpeed: number;
   /** Km/h, or null where Open-Meteo gives none. */
   windGusts: number | null;
+  /** Relative humidity in percent. */
+  humidity: number;
 }

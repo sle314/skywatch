@@ -1,6 +1,6 @@
 import { type KeyStorage, tabStorage } from "@/shared/page-storage";
 import { storedValue } from "@/shared/stored-value";
-import { isKeptSlots, type KeptSlot } from "@/weather/route-forecast-keep.helpers";
+import { isKeptSlots, KEPT_VERSION, type KeptSlot } from "@/weather/route-forecast-keep.helpers";
 
 const keptJson = storedValue({
   key: "weather-route-forecast",
@@ -22,5 +22,5 @@ export function keepSlots(
   slots: Record<string, KeptSlot>,
   storage: KeyStorage | null = tabStorage(),
 ): void {
-  if (!keptJson.save(storage, { v: 1, slots })) keptJson.save(storage, null);
+  if (!keptJson.save(storage, { v: KEPT_VERSION, slots })) keptJson.save(storage, null);
 }

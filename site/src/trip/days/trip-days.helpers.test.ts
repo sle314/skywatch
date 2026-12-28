@@ -55,6 +55,7 @@ function daysOf(
     precipitationProbability: 0,
     windSpeed: 10,
     windGusts: null,
+    humidity: 80,
     ...weather(instant),
   });
   const hours = arrivals.map((arrival, index) => {

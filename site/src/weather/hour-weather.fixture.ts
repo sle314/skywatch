@@ -9,5 +9,6 @@ export const hourWeather = (time: number, overrides: Partial<TimedWeather> = {})
   precipitationProbability: 5,
   windSpeed: 10,
   windGusts: null,
+  humidity: 80,
   ...overrides,
 });

@@ -64,6 +64,7 @@ describe("stopRows", () => {
     precipitationProbability: 75,
     windSpeed: 14,
     windGusts: null,
+    humidity: 80,
   });
 
   it("tells each arrival by the stop's own clock, warning with the start's where they differ", () => {

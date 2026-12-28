@@ -33,6 +33,7 @@ function hoursOver(
       precipitationProbability: 0,
       windSpeed: 10,
       windGusts: null,
+      humidity: 80,
     });
   }
   return hours;

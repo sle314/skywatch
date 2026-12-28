@@ -23,12 +23,13 @@ describe("kept route forecast", () => {
         precipitationProbability: hour ? null : 80,
         windSpeed: 12,
         windGusts: hour ? 30 : null,
+        humidity: 70 + hour,
       })),
     };
     const kept = encodeSlot(5, DAY, placeHours);
-    const read = JSON.parse(JSON.stringify({ v: 1, slots: { a: kept } }));
+    const read = JSON.parse(JSON.stringify({ v: 2, slots: { a: kept } }));
     expect(isKeptSlots(read)).toBe(true);
-    expect(isKeptSlots({ ...read, v: 2 })).toBe(false);
+    expect(isKeptSlots({ ...read, v: 1 })).toBe(false);
     expect(decodeSlot(read.slots.a)).toEqual(placeHours);
 
     const now = ROUTE_FRESH_MS + 10;

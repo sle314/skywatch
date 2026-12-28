@@ -330,6 +330,7 @@ describe("routeForecastUrl", () => {
       "precipitation_probability",
       "wind_speed_10m",
       "wind_gusts_10m",
+      "relative_humidity_2m",
     ]);
   });
 });
@@ -348,15 +349,15 @@ describe("routePlacesPerRequest", () => {
     to: Date.parse("2026-12-19T23:00Z") + (dayCount - 1) * 86_400_000,
   });
 
-  it("asks 33 places a request over all 16 days, about 0.47 MB", () => {
-    expect(routePlacesPerRequest(allForecastDays(Date.parse("2026-12-19T08:30Z")))).toBe(33);
+  it("asks 30 places a request over the 16 days alone (without the day before), about 0.47 MB", () => {
+    expect(routePlacesPerRequest(allForecastDays(Date.parse("2026-12-19T08:30Z")))).toBe(30);
   });
 
   it("asks more places a request over fewer days, up to ROUTE_PLACES_PER_REQUEST", () => {
-    expect(routePlacesPerRequest(span(8))).toBe(66);
-    expect(routePlacesPerRequest(span(7))).toBe(76);
-    expect(routePlacesPerRequest(span(6))).toBe(89);
-    expect(routePlacesPerRequest(span(5))).toBe(ROUTE_PLACES_PER_REQUEST);
+    expect(routePlacesPerRequest(span(8))).toBe(61);
+    expect(routePlacesPerRequest(span(7))).toBe(69);
+    expect(routePlacesPerRequest(span(5))).toBe(97);
+    expect(routePlacesPerRequest(span(4))).toBe(ROUTE_PLACES_PER_REQUEST);
     expect(routePlacesPerRequest(span(1))).toBe(ROUTE_PLACES_PER_REQUEST);
   });
 
@@ -398,6 +399,7 @@ describe("parseRouteForecast", () => {
       precipitation_probability: [70, null],
       wind_speed_10m: [12.6, 8.2],
       wind_gusts_10m: [31.7, null],
+      relative_humidity_2m: [81.4, null],
     },
   });
 
@@ -416,6 +418,7 @@ describe("parseRouteForecast", () => {
         precipitationProbability: 70,
         windSpeed: 13,
         windGusts: 32,
+        humidity: 81,
       },
       {
         time: 1_766_106_000_000,
@@ -425,6 +428,7 @@ describe("parseRouteForecast", () => {
         precipitationProbability: null,
         windSpeed: 8,
         windGusts: null,
+        humidity: 0,
       },
     ]);
     // An hour without a temperature is left out.

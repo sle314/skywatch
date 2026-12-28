@@ -91,6 +91,7 @@ function routeForecast(weather: (hour: number) => RouteHour, longitude: number) 
       ),
       wind_speed_10m: hours.map(() => 14),
       wind_gusts_10m: hours.map((hour) => hour.gusts ?? 30),
+      relative_humidity_2m: hours.map(() => 80),
     },
   };
 }
