@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import { notesForView, statusNotes } from "@/trip/route-status.helpers";
 
 const t = (key: string) => key;
-const idle = { loading: false, failed: false, retry: () => {} };
+const retry = () => {};
+const idle = { status: "idle" as const, retry };
+const loading = { status: "loading" as const, retry };
+const failed = (error: string) => ({ status: "failed" as const, error, retry });
 
 describe("statusNotes", () => {
   it("tells what loads or failed in the order the trip is built, a retry only where it can help", () => {
     const notes = statusNotes(
       {
-        towns: { ...idle, failed: true, retry: null },
-        forecast: { ...idle, loading: true },
-        heights: { ...idle, failed: true },
+        towns: failed("invalid"),
+        forecast: loading,
+        heights: failed("unavailable"),
       },
       t,
     );
@@ -20,17 +23,18 @@ describe("statusNotes", () => {
       { id: "heights", loading: false, text: "trip.heightsFailed" },
     ]);
     expect(notes.map((note) => note.retry !== null)).toEqual([false, false, true]);
-    expect(
-      statusNotes({ towns: { ...idle, retry: null }, forecast: idle, heights: idle }, t),
-    ).toEqual([]);
+    expect(statusNotes({ towns: failed("unavailable"), forecast: idle, heights: idle }, t)).toEqual(
+      [{ id: "towns", loading: false, text: "trip.townsFailed", retry }],
+    );
+    expect(statusNotes({ towns: idle, forecast: idle, heights: idle }, t)).toEqual([]);
   });
 
   it("leaves the route's forecast and heights out of the Compare tab's notes", () => {
     const notes = statusNotes(
       {
-        towns: { ...idle, loading: true, retry: null },
-        forecast: { ...idle, failed: true },
-        heights: { ...idle, loading: true },
+        towns: loading,
+        forecast: failed("unavailable"),
+        heights: loading,
       },
       t,
     );

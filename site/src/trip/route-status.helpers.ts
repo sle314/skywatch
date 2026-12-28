@@ -1,7 +1,9 @@
 import type { Translate } from "@/i18n";
+import type { Loaded } from "@/shared/loaded.helpers";
 import type { RouteView } from "@/trip/route-views.helpers";
 
-type Loaded = { loading: boolean; failed: boolean };
+/** A load the route waits for, and how to ask it again. */
+type RouteLoad = Loaded<unknown, string> & { retry: () => void };
 
 export type StatusText = Translate<
   | "trip.findingTowns"
@@ -15,40 +17,36 @@ export type StatusText = Translate<
 /** What the status under the tabs says, in the order the trip is put together: the towns, then
  * their forecast, then the road's heights; each failure with its Retry, when one can help. */
 export function statusNotes(
-  {
-    towns,
-    forecast,
-    heights,
-  }: {
-    towns: Loaded & { retry: (() => void) | null };
-    forecast: Loaded & { retry: () => void };
-    heights: Loaded & { retry: () => void };
-  },
+  { towns, forecast, heights }: { towns: RouteLoad; forecast: RouteLoad; heights: RouteLoad },
   t: StatusText,
 ) {
   const notes = [
     {
       id: "towns",
-      ...towns,
+      load: towns,
+      // Only a finder that didn't answer may answer on a second try.
+      retry: towns.status === "failed" && towns.error === "unavailable" ? towns.retry : null,
       loadingText: t("trip.findingTowns"),
       failedText: t("trip.townsFailed"),
     },
     {
       id: "forecast",
-      ...forecast,
+      load: forecast,
+      retry: forecast.retry,
       loadingText: t("trip.loadingForecast"),
       failedText: t("trip.forecastFailed"),
     },
     {
       id: "heights",
-      ...heights,
+      load: heights,
+      retry: heights.retry,
       loadingText: t("trip.loadingHeights"),
       failedText: t("trip.heightsFailed"),
     },
   ];
-  return notes.flatMap(({ id, loading, failed, retry, loadingText, failedText }) => {
-    if (loading) return [{ id, loading: true, text: loadingText, retry: null }];
-    return failed ? [{ id, loading: false, text: failedText, retry }] : [];
+  return notes.flatMap(({ id, load, retry, loadingText, failedText }) => {
+    if (load.status === "loading") return [{ id, loading: true, text: loadingText, retry: null }];
+    return load.status === "failed" ? [{ id, loading: false, text: failedText, retry }] : [];
   });
 }
 

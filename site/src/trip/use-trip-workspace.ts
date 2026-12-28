@@ -1,6 +1,5 @@
-import { startTransition, use, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, use, useEffect, useMemo, useRef } from "react";
 import { browser } from "react-dom";
-import { useTownOpener } from "@/forecast/use-town-dialog";
 import { ferrySpans } from "@/routing/geometry";
 import { hourStart } from "@/shared/clock";
 import { sliderValue } from "@/shared/slider-value";
@@ -9,15 +8,10 @@ import { useStore } from "@/shared/use-store";
 import type { StripText } from "@/trip/days/day-strip.helpers";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
 import { chosenDayRows, setAsideNotes } from "@/trip/days/trip-days.helpers";
-import {
-  dayOneDeparture,
-  departureOnDate,
-  departureWindowText,
-  leaveAtWith,
-} from "@/trip/departure/departure-field.helpers";
+import { departureChanges } from "@/trip/departure/departure-changes";
 import { useDepartureField } from "@/trip/departure/use-departure-field";
-import { FULL_FRAME, type GraphFrame } from "@/trip/graph/graph-layout.helpers";
-import { type GraphText, routeGraph, routeGraphNow } from "@/trip/graph/route-graph.helpers";
+import type { GraphText } from "@/trip/graph/route-graph.helpers";
+import { useGraphDraw } from "@/trip/graph/use-graph-draw";
 import { type MapText, routeMapView } from "@/trip/map/route-map.helpers";
 import { nightsOnFind } from "@/trip/nights/trip-nights.helpers";
 import { useTripNights } from "@/trip/nights/use-trip-nights";
@@ -26,24 +20,19 @@ import { useTripPlaces } from "@/trip/places/use-trip-places";
 import { preferencesSync } from "@/trip/preferences-sync";
 import { type StatusText, statusNotes } from "@/trip/route-status.helpers";
 import { routeListDraft } from "@/trip/save-list/route-list.helpers";
-import { canHighlight, highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import { highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import { rowFieldOptions } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
-import { filledZones, stopName, townOpening } from "@/trip/stops/stop-rows.helpers";
+import { filledZones, stopName } from "@/trip/stops/stop-rows.helpers";
+import { useHeldHighlights } from "@/trip/stops/use-held-highlights";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
 import { useRouteStops } from "@/trip/stops/use-route-stops";
+import { useTownOpening } from "@/trip/stops/use-town-opening";
 import { placesQuery } from "@/trip/trip-storage";
 import { foldedSummary, type SummaryText, tripSummary } from "@/trip/trip-summary.helpers";
 import { TOWNS_CREDITS } from "@/trip/trip-text";
-import {
-  DRIVE_HOURS,
-  departureInstant,
-  departureInWindow,
-  holdsTrip,
-  nextFullHour,
-  wallTime,
-} from "@/trip/trip-url";
+import { DRIVE_HOURS, departureInstant, holdsTrip, nextFullHour } from "@/trip/trip-url";
 import { driveNote, routeCards, routeOnFind } from "@/trip/trip-workspace.helpers";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import { useKeptTrip } from "@/trip/use-kept-trip";
@@ -115,30 +104,10 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const canAddNight = nights.length < DRIVE_HOURS.days;
   // The weather to point out along the way, kept in the browser and, signed in, the account.
   const ticked = useStore(highlightsStore);
-  // One function per change of what it draws, so the graph's own memo holds between renders.
-  const drawGraph = useMemo(
-    () =>
-      stops && weather
-        ? (frame: GraphFrame) =>
-            times
-              ? routeGraph(
-                  stops,
-                  timeline,
-                  times,
-                  weather,
-                  t,
-                  // Its days by the start's clock, each stop's time by its own.
-                  stopZones[0] ?? timeZone,
-                  road ?? [],
-                  stopZones,
-                  frame,
-                  ticked,
-                )
-              : routeGraphNow(stops, thisHour, weather, t, timeZone, road ?? [], frame)
-        : null,
-    [stops, weather, times, timeline, t, stopZones, timeZone, road, thisHour, ticked],
+  const { drawGraph, graphDrawn } = useGraphDraw(
+    { stops, weather, times, timeline, stopZones, timeZone, road, thisHour, ticked },
+    t,
   );
-  const graphDrawn = useMemo(() => drawGraph?.(FULL_FRAME) != null, [drawGraph]);
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
   useEffect(() => preferencesSync.start(), []);
@@ -184,26 +153,15 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
     ],
   );
   const routesRef = useRef<HTMLElement>(null);
-  // Only a timed trip's rows show weather to colour. While the towns reload the checkboxes stay
-  // as they were, shown or not, so the tabs under them hold still; on a route's first load, with
-  // nothing to go by yet, they show.
-  const settledHighlights =
-    towns.status === "loading" ? null : Boolean(stops && canHighlight(forecast.status, rows));
-  const [heldHighlights, setHeldHighlights] = useState<boolean | null>(null);
-  const nextHeld = route === null ? null : (settledHighlights ?? heldHighlights);
-  if (nextHeld !== heldHighlights) setHeldHighlights(nextHeld);
-  const showsHighlights = Boolean(timed) && (settledHighlights ?? heldHighlights ?? true);
-  const town = useTownOpener();
-  const townAt = (index: number) => {
-    const stop = stops?.[index];
-    return stop ? townOpening(stop, index, times, t, null) : null;
-  };
-  // The stop list's buttons and the map's pins open the same forecast.
-  const openTown = (index: number, opener: HTMLElement, date?: string) => {
-    const opening = townAt(index);
-    if (!opening) return;
-    town.show(date ? { ...opening, opener, date, reach: date } : { ...opening, opener });
-  };
+  const showsHighlights = useHeldHighlights({
+    townsLoading: towns.status === "loading",
+    forecastStatus: forecast.status,
+    rows,
+    hasStops: stops !== null,
+    hasRoute: route !== null,
+    timed,
+  });
+  const { town, townAt, openTown } = useTownOpening(stops, times, t);
   const ready = Boolean(draft.from && draft.to);
   const routesFound = found.length > 0;
   const fold = useSettingsFold({
@@ -246,45 +204,15 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
   const chosenDays = chosenDayRows(days, t).map((row) =>
     row ? { ...row, remove: () => tripNights.toggleNight(row.index) } : null,
   );
-  // Leaving at a time the advice offers sets the departure, ticking it on if it was off.
-  const leave = (at: number) => {
-    departField.reset();
-    startTransition(() => {
-      address.show.timed(true);
-      go({ ...current, timed: true, depart: wallTime(new Date(at)) });
-    });
-  };
   const changeDrive = (drive: number[]) =>
     startTransition(() => {
       address.show.drive(drive);
       go({ ...current, drive });
     });
-  // Taken as the departure field would take it: kept as typed until the address has it.
-  const moveDeparture = (next: string | null): string | null => {
-    if (next === null) return null;
-    if (!departureInWindow(next, departField.window)) {
-      return t("trip.departureOutside", departureWindowText(departField.window));
-    }
-    departField.typed(next);
-    go({ ...current, depart: next });
-    return null;
-  };
-  // The date above the days moves the departure to another day at the same time.
-  const changeDepartDate = (date: string) =>
-    moveDeparture(departureOnDate(date, current.depart, depart));
-  // Day 1's time moves the departure within its date.
-  const changeLeave = (day: number, time: string | null): string | null => {
-    if (day === 1)
-      return time === null ? null : moveDeparture(dayOneDeparture(time, current.depart, depart));
-    const stored = current.timed ? current.depart : null;
-    const next = leaveAtWith(leaveAt, day, time, stored, days.length);
-    if (JSON.stringify(next) === JSON.stringify(leaveAt)) return null;
-    startTransition(() => {
-      address.show.leaveAt(next);
-      go({ ...current, leaveAt: next });
-    });
-    return null;
-  };
+  const { leave, changeTimed, changeLeave, departDate } = departureChanges(
+    { departField, address, current, timed, depart, leaveAt, dayCount: days.length },
+    t,
+  );
   // The summary and the tools beside the routes go when the routes do (searching again), the
   // form opening in the summary's place: focus goes to the routes, or the Start field.
   const routesGoneRef = useFocusHandoff(() => routesRef.current ?? fold.start());
@@ -349,15 +277,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       to: places.field("to"),
       swap: places.swap,
       timed: shownTimed,
-      changeTimed: (checked: boolean) => {
-        // Ticking again starts from the next hour, not a time typed before unticking.
-        departField.reset();
-        // The router's own transition joins this one, so the click shows until the address lands.
-        startTransition(() => {
-          address.show.timed(checked);
-          go({ ...current, timed: checked, depart: null });
-        });
-      },
+      changeTimed,
       depart: departField.fieldView(go, current, t),
       drive: {
         drive: shownDrive,
@@ -428,27 +348,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       highlights: showsHighlights
         ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
         : null,
-      status: statusNotes(
-        {
-          towns: {
-            loading: towns.status === "loading",
-            failed: towns.status === "failed",
-            // Only a finder that didn't answer may answer on a second try.
-            retry: towns.status === "failed" && towns.error === "unavailable" ? towns.retry : null,
-          },
-          forecast: {
-            loading: forecast.status === "loading",
-            failed: forecast.status === "failed",
-            retry: forecast.retry,
-          },
-          heights: {
-            loading: heights.status === "loading",
-            failed: heights.status === "failed",
-            retry: heights.retry,
-          },
-        },
-        t,
-      ),
+      status: statusNotes({ towns, forecast, heights }, t),
       // Nothing drawn, nothing on its way and the forecast not failed: it holds none of the trip's
       // days. The stops being found count as the forecast on its way.
       graphNoForecast:
@@ -486,14 +386,7 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       drive: shownDrive,
       changeDrive,
       changeLeave,
-      departDate: timed
-        ? {
-            value: depart.slice(0, 10),
-            min: departField.window.min.slice(0, 10),
-            max: departField.window.max.slice(0, 10),
-            change: changeDepartDate,
-          }
-        : null,
+      departDate,
       // Each stop's own clock once the forecast has told the zones; the viewer's until then.
       timesIn: weather?.zones?.some(Boolean)
         ? t("trip.timesLocal", { zone: timeZone })
