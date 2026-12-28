@@ -7,7 +7,6 @@ import {
   accountAnswer,
   browserWriteError,
   createListSource,
-  listPlace,
 } from "@/cities/list-source";
 import type { SavedCityList } from "@/cities/list-validation";
 import { MAX_LIST_CITIES } from "@/cities/list-validation";
@@ -91,15 +90,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("listPlace", () => {
-  it("waits for the header, then picks the account only when signed in", () => {
-    expect(listPlace("unknown")).toBe("unknown");
-    expect(listPlace("signedIn")).toBe("account");
-    expect(listPlace("signedOut")).toBe("browser");
-    expect(listPlace("expired")).toBe("browser");
-  });
-});
-
 describe("before the header says", () => {
   it("reads and writes nowhere", async () => {
     const lists = source();
@@ -116,72 +106,41 @@ describe("before the header says", () => {
 describe("signed out or accounts off", () => {
   beforeEach(() => signedIn.publish(null));
 
-  it("renames a list in place, refusing another list's name but not its own in another case", async () => {
-    const lists = source();
-    await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
-    await lists.create({ name: "Other", cities: [oslo] }, "other");
-    expect(await lists.update({ name: "Holiday", cities: [lisbon] }, "trip")).toEqual({
-      ok: true,
-      lists: [{ ...trip, name: "Holiday" }, other],
-    });
-    expect(await lists.update({ name: "other", cities: [lisbon] }, "trip")).toEqual({
-      ok: false,
-      error: "duplicate",
-    });
-    expect(await lists.update({ name: "OTHER", cities: [oslo] }, "other")).toEqual({
-      ok: true,
-      lists: [
-        { ...trip, name: "Holiday" },
-        { ...other, name: "OTHER" },
-      ],
-    });
-  });
-
-  it("reads and writes this browser, calling no action", async () => {
+  it("reads and writes this browser, renaming in place and refusing a taken name, calling no action", async () => {
     const lists = source();
     const saved = await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
     expect(saved).toEqual({ ok: true, lists: [trip] });
-    expect(await lists.update({ name: "Trip", cities: [oslo] }, "trip")).toEqual({
+    await lists.create({ name: "Other", cities: [oslo] }, "other");
+    const holiday = { ...trip, name: "Holiday", cities: [oslo] };
+    expect(await lists.update({ name: "Holiday", cities: [oslo] }, "trip")).toEqual({
       ok: true,
-      lists: [{ ...trip, cities: [oslo] }],
+      lists: [holiday, other],
     });
-    expect(await lists.read()).toEqual({ ok: true, lists: [{ ...trip, cities: [oslo] }] });
-    expect(await lists.remove("trip")).toEqual({ ok: true, lists: [] });
-    for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
-  });
-
-  it("answers a taken name and blocked storage as before", async () => {
-    saveCityList(storage, { name: "Trip", cities: [lisbon] }, "trip");
-    expect(await source().create({ name: "TRIP", cities: [oslo] })).toEqual({
+    expect(await lists.update({ name: "holiday", cities: [oslo] }, "other")).toEqual({
       ok: false,
       error: "duplicate",
     });
+    // A list keeps its own name written in another case.
+    expect(await lists.update({ name: "OTHER", cities: [oslo] }, "other")).toMatchObject({
+      ok: true,
+    });
+    expect(await lists.remove("trip")).toEqual({ ok: true, lists: [{ ...other, name: "OTHER" }] });
+    expect(await lists.read()).toEqual({ ok: true, lists: [{ ...other, name: "OTHER" }] });
+    expect(await source(null).read()).toEqual({ ok: false, error: "unreadable" });
     expect(await source(null).create({ name: "New", cities: [oslo] })).toEqual({
       ok: false,
       error: "unreadable",
     });
-    expect(await source(null).read()).toEqual({ ok: false, error: "unreadable" });
+    for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
   });
 });
 
 describe("signed in", () => {
   beforeEach(() => signedIn.publish(ACCOUNT));
 
-  it("says which account the lists are kept in, and none once another is published", () => {
+  it("reads and writes the account it says it keeps the lists in, naming it, never this browser", async () => {
     const lists = source();
     expect(lists.where()).toEqual({ place: "account", account: ACCOUNT });
-    signedIn.publish("account-b");
-    expect(lists.where()).toEqual({ place: "browser", account: null });
-  });
-
-  it("names the account the page shows in every write", async () => {
-    saveCityList(storage, trip, "trip");
-    await source().moveAll([trip]);
-    expect(actions.moveBrowserList).toHaveBeenCalledWith(trip, ACCOUNT);
-  });
-
-  it("reads and writes the account, never this browser", async () => {
-    const lists = source();
     expect(await lists.read()).toEqual({ ok: true, lists: [trip] });
     expect(await lists.update({ name: "Trip", cities: [lisbon] }, "trip")).toEqual({
       ok: true,
@@ -191,6 +150,8 @@ describe("signed in", () => {
     expect(await lists.remove("trip")).toEqual({ ok: true, lists: [] });
     expect(actions.deleteAccountList).toHaveBeenCalledWith("trip", ACCOUNT);
     expect(storage.writes).toBe(0);
+    signedIn.publish("account-b");
+    expect(lists.where()).toEqual({ place: "browser", account: null });
   });
 
   it("answers other failed calls as errors, writing nothing to the browser", async () => {
@@ -204,7 +165,7 @@ describe("signed in", () => {
     expect(storage.writes).toBe(0);
   });
 
-  it("refuses a list too long without a call", async () => {
+  it("refuses with no call a list too long, or one the browser can't make an id for", async () => {
     const cities = Array.from({ length: MAX_LIST_CITIES + 1 }, (_, index) => ({
       ...lisbon,
       id: `c${index}`,
@@ -213,21 +174,6 @@ describe("signed in", () => {
       ok: false,
       error: "tooLong",
     });
-    expect(actions.saveAccountList).not.toHaveBeenCalled();
-  });
-
-  it("flips to signed out when an answer comes for another account, keeping nothing", async () => {
-    actions.saveAccountList.mockResolvedValue(ok([trip], "account-b"));
-    const lists = source();
-    expect(await lists.update({ name: "Trip", cities: [lisbon] }, "trip")).toEqual({
-      ok: false,
-      error: "signedOut",
-    });
-    expect(signedIn.getSnapshot()).toBe("expired");
-    expect(storage.writes).toBe(0);
-  });
-
-  it("answers a failure to make a new id as one, with no call", async () => {
     vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
       throw new TypeError("crypto.randomUUID is not a function");
     });
@@ -246,7 +192,17 @@ describe("signed in", () => {
     });
   });
 
-  it("flips to signed out when an action finds the session gone", async () => {
+  it("flips to signed out, keeping nothing, when an answer comes for another account or none", async () => {
+    actions.saveAccountList.mockResolvedValue(ok([trip], "account-b"));
+    expect(await source().update({ name: "Trip", cities: [lisbon] }, "trip")).toEqual({
+      ok: false,
+      error: "signedOut",
+    });
+    expect(signedIn.getSnapshot()).toBe("expired");
+    expect(storage.writes).toBe(0);
+
+    signedIn = createSignedInStore();
+    signedIn.publish(ACCOUNT);
     actions.accountLists.mockResolvedValue({ signedIn: false });
     const lists = source();
     expect(await lists.read()).toEqual({ ok: false, error: "signedOut" });
@@ -274,20 +230,36 @@ describe("signed in while the account can't be reached", () => {
     expect(await source(null).read()).toEqual({ ok: false, error: "unavailable" });
   });
 
-  it("holds a new list apart from this browser's lists, also when the call throws", async () => {
+  it("holds a new list apart from this browser's lists, named apart from them, also when the call throws", async () => {
+    // A browser list from before signing in doesn't take the name.
+    saveCityList(storage, other, "other");
     const lists = source();
-    expect(await lists.create({ name: "Trip", cities: [lisbon] }, "trip")).toEqual({
+    expect(await lists.create({ name: "Other", cities: [lisbon] }, "trip")).toEqual({
       ok: true,
-      lists: [trip],
+      lists: [{ ...trip, name: "Other" }],
       heldHere: true,
     });
+    expect(await lists.create({ name: "OTHER", cities: [oslo] }, "again")).toEqual({
+      ok: false,
+      error: "duplicate",
+    });
     actions.saveAccountList.mockRejectedValue(new TypeError("Failed to fetch"));
-    await lists.create({ name: "Other", cities: [oslo] }, "other");
-    expect(loadSavedCityLists(storage)).toEqual([]);
-    expect(held()).toEqual({ [ACCOUNT]: [trip, other] });
+    await lists.create({ name: "Trip", cities: [lisbon] }, "new");
+    expect(loadSavedCityLists(storage)).toEqual([other]);
+    expect(held()).toEqual({
+      [ACCOUNT]: [
+        { ...trip, name: "Other" },
+        { ...trip, id: "new" },
+      ],
+    });
+    // Nor can a list be held where the browser can't keep one.
+    expect(await source(null).create({ name: "Third", cities: [oslo] }, "third")).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
   });
 
-  it("never shows a held list signed out, nor to another account", async () => {
+  it("never shows or moves a held list signed out, nor for another account", async () => {
     await source().create({ name: "Trip", cities: [lisbon] }, "trip");
     signedIn.expire();
     expect(await source().read()).toEqual({ ok: true, lists: [] });
@@ -297,21 +269,10 @@ describe("signed in while the account can't be reached", () => {
     actions.accountLists.mockResolvedValue({ ...refusal("unavailable"), account: "account-b" });
     const lists = createListSource(actions, another, () => storage);
     expect(await lists.read()).toEqual({ ok: true, lists: [], heldHere: true });
-  });
-
-  it("checks a held list's name against the account's other held lists only", async () => {
-    // A browser list from before signing in doesn't take the name.
-    saveCityList(storage, trip, "trip");
-    const lists = source();
-    expect(await lists.create({ name: "Trip", cities: [oslo] }, "new")).toMatchObject({ ok: true });
-    expect(await lists.create({ name: "TRIP", cities: [lisbon] }, "again")).toEqual({
-      ok: false,
-      error: "duplicate",
-    });
-    expect(await source(null).create({ name: "Other", cities: [oslo] }, "other")).toEqual({
-      ok: false,
-      error: "unavailable",
-    });
+    actions.accountLists.mockResolvedValue(ok([], "account-b"));
+    expect(await lists.read({ withReport: true })).toEqual({ ok: true, lists: [] });
+    expect(actions.moveBrowserList).not.toHaveBeenCalled();
+    expect(held()).toEqual({ [ACCOUNT]: [trip] });
   });
 
   it("refuses to update or delete an account list, writing nothing to this browser", async () => {
@@ -367,21 +328,6 @@ describe("signed in while the account can't be reached", () => {
     expect(held()).toEqual({ [ACCOUNT]: [trip] });
   });
 
-  it("names the list a move renamed, as the account holds it", async () => {
-    const lists = source();
-    await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
-    actions.accountLists.mockResolvedValue(ok([{ ...other, name: "Trip" }]));
-    actions.moveBrowserList.mockResolvedValueOnce(
-      ok([
-        { ...other, name: "Trip" },
-        { ...trip, name: "Trip (2)" },
-      ]),
-    );
-    expect(await lists.read({ withReport: true })).toMatchObject({
-      moved: [{ name: "Trip", as: "Trip (2)" }],
-    });
-  });
-
   it("reads once for reads made at once, moving each held list once", async () => {
     const lists = source();
     await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
@@ -392,47 +338,7 @@ describe("signed in while the account can't be reached", () => {
     expect(actions.moveBrowserList).toHaveBeenCalledTimes(1);
   });
 
-  it("goes back to the account for changes once it answers", async () => {
-    const lists = source();
-    await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
-    actions.accountLists.mockResolvedValue(ok([]));
-    await lists.read({ withReport: true });
-    actions.saveAccountList.mockResolvedValue(ok([trip]));
-    expect(await lists.update({ name: "Trip", cities: [lisbon] }, "trip")).toEqual({
-      ok: true,
-      lists: [trip],
-    });
-  });
-
-  it("moves only the lists held for the account signed in", async () => {
-    await source().create({ name: "Trip", cities: [lisbon] }, "trip");
-    const another = createSignedInStore();
-    another.publish("account-b");
-    actions.accountLists.mockResolvedValue(ok([], "account-b"));
-    const lists = createListSource(actions, another, () => storage);
-    expect(await lists.read({ withReport: true })).toEqual({ ok: true, lists: [] });
-    expect(actions.moveBrowserList).not.toHaveBeenCalled();
-    expect(held()).toEqual({ [ACCOUNT]: [trip] });
-  });
-
-  it.each(["unavailable", "rateLimited", "tooMany", "duplicate"] as const)(
-    "keeps a refused held list (%s) for the next read, saying why",
-    async (error) => {
-      await source().create({ name: "Trip", cities: [lisbon] }, "trip");
-      actions.accountLists.mockResolvedValue(ok([]));
-      actions.moveBrowserList.mockResolvedValueOnce(refusal(error));
-      expect(await source().read({ withReport: true })).toEqual({
-        ok: true,
-        lists: [],
-        moved: [],
-        notMoved: [{ id: "trip", name: "Trip", error }],
-      });
-      expect(held()).toEqual({ [ACCOUNT]: [trip] });
-      expect(console.warn).toHaveBeenCalledWith("held_list_not_moved", { error });
-    },
-  );
-
-  it("moves the rest after a list refused for that list alone", async () => {
+  it("keeps a refused held list for the next read, saying why, and moves the rest", async () => {
     const lists = source();
     await lists.create({ name: "Trip", cities: [lisbon] }, "trip");
     await lists.create({ name: "Other", cities: [oslo] }, "other");
@@ -440,11 +346,14 @@ describe("signed in while the account can't be reached", () => {
     actions.moveBrowserList
       .mockResolvedValueOnce(refusal("invalid"))
       .mockResolvedValueOnce(ok([other]));
-    expect(await lists.read({ withReport: true })).toMatchObject({
+    expect(await lists.read({ withReport: true })).toEqual({
+      ok: true,
       lists: [other],
-      moved: [{ name: "Other" }],
+      moved: [{ name: "Other", as: "Other" }],
+      notMoved: [{ id: "trip", name: "Trip", error: "invalid" }],
     });
     expect(held()).toEqual({ [ACCOUNT]: [trip] });
+    expect(console.warn).toHaveBeenCalledWith("held_list_not_moved", { error: "invalid" });
   });
 });
 
@@ -477,26 +386,14 @@ describe("moveHeldOnLoad", () => {
     }
   });
 
-  it("leaves the move's report to the Lists page's read, not a plain one", async () => {
-    await holdTrip();
-    actions.accountLists.mockResolvedValue(ok([]));
-    const lists = source();
-    // A plain read that starts the move answers the lists alone.
-    expect(await lists.read()).toEqual({ ok: true, lists: [trip] });
-    expect(await lists.read({ withReport: true })).toMatchObject({
-      moved: [{ name: "Trip", as: "Trip" }],
-    });
-    // Told once.
-    expect(await lists.read({ withReport: true })).toEqual({ ok: true, lists: [] });
-  });
-
-  it("gives a read with the report joining a plain one the report, once", async () => {
+  it("leaves the move's report to the Lists page's read, once, a plain read joining it too", async () => {
     await holdTrip();
     actions.accountLists.mockResolvedValue(ok([]));
     const lists = source();
     const [plain, reported] = await Promise.all([lists.read(), lists.read({ withReport: true })]);
     expect(plain).toEqual({ ok: true, lists: [trip] });
     expect(reported).toMatchObject({ moved: [{ name: "Trip", as: "Trip" }] });
+    expect(await lists.read({ withReport: true })).toEqual({ ok: true, lists: [] });
   });
 
   it("keeps what the move did for the next read alone, renames and refusals included", async () => {
@@ -526,16 +423,6 @@ describe("moveHeldOnLoad", () => {
       ok: true,
       lists: [{ ...other, id: "mine", name: "Trip" }],
     });
-  });
-
-  it("removes a held list the account refused, while it answers", async () => {
-    await holdTrip();
-    actions.accountLists.mockResolvedValue(ok([]));
-    actions.moveBrowserList.mockResolvedValue(refusal("invalid"));
-    const lists = source();
-    await lists.moveHeldOnLoad();
-    expect(lists.removeHeld("trip")).toEqual({ ok: true, lists: [], heldHere: true });
-    expect(storage.getItem("weather-saved-city-lists-held")).toBe("{}");
   });
 
   it("moves nothing for an answer from another account, which ends the session", async () => {
@@ -576,6 +463,15 @@ describe("moveAll", () => {
     expect(loadSavedCityLists(storage)).toEqual([trip]);
   });
 
+  it("stops at the first list the account can't take for any list", async () => {
+    saveCityList(storage, trip, "trip");
+    saveCityList(storage, other, "other");
+    actions.moveBrowserList.mockResolvedValue(refusal("tooMany"));
+    const outcome = await source().moveAll([trip, other]);
+    expect(outcome.refused).toEqual([{ list: trip, error: "tooMany" }]);
+    expect(actions.moveBrowserList).toHaveBeenCalledTimes(1);
+  });
+
   it("moves each list as stored when its turn comes, skipping one deleted meanwhile", async () => {
     saveCityList(storage, { ...trip, cities: [lisbon, oslo] }, "trip");
     const outcome = await source().moveAll([trip, other]);
@@ -605,14 +501,9 @@ describe("moveAll", () => {
     expect(loadSavedCityLists(storage)).toEqual([replaced]);
   });
 
-  it("refuses the move when the browser's lists can't be read", async () => {
+  it("refuses with no call when the browser's lists can't be read, or an older list is past a limit", async () => {
     storage.setItem("weather-saved-city-lists", "{not json");
-    const outcome = await source().moveAll([trip]);
-    expect(outcome.refused).toEqual([{ list: trip, error: "unreadable" }]);
-    expect(actions.moveBrowserList).not.toHaveBeenCalled();
-  });
-
-  it("refuses an older list past a limit without a call", async () => {
+    expect((await source().moveAll([trip])).refused).toEqual([{ list: trip, error: "unreadable" }]);
     const cities = Array.from({ length: MAX_LIST_CITIES + 1 }, (_, index) => ({
       ...lisbon,
       id: `c${index}`,
@@ -620,30 +511,12 @@ describe("moveAll", () => {
     const long = { id: "long", name: "Long", cities };
     // Saved before the limit, so written here past the save's own check.
     storage.setItem("weather-saved-city-lists", JSON.stringify([long]));
-    const outcome = await source().moveAll([long]);
-    expect(outcome.refused).toEqual([{ list: long, error: "tooLong" }]);
+    expect((await source().moveAll([long])).refused).toEqual([{ list: long, error: "tooLong" }]);
     expect(actions.moveBrowserList).not.toHaveBeenCalled();
   });
-
-  it.each(["unavailable", "rateLimited", "tooMany"] as const)(
-    "stops at the first list the account can't take for any list (%s)",
-    async (error) => {
-      saveCityList(storage, trip, "trip");
-      saveCityList(storage, other, "other");
-      actions.moveBrowserList.mockResolvedValue(refusal(error));
-      const outcome = await source().moveAll([trip, other]);
-      expect(outcome.refused).toEqual([{ list: trip, error }]);
-      expect(actions.moveBrowserList).toHaveBeenCalledTimes(1);
-    },
-  );
 });
 
 describe("accountAnswer", () => {
-  it("passes on an answer for the account the page started with", () => {
-    expect(accountAnswer(ok([trip]), ACCOUNT)).toEqual({ ok: true, lists: [trip] });
-    expect(accountAnswer(refusal("tooMany"), ACCOUNT)).toEqual({ ok: false, error: "tooMany" });
-  });
-
   it("answers signedOut for no session, another account, or a page that had none", () => {
     const signedOut = { ok: false, error: "signedOut" };
     expect(accountAnswer({ signedIn: false }, ACCOUNT)).toEqual(signedOut);

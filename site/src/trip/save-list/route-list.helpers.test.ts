@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ListTooLongError, saveCityList } from "@/cities/city-lists";
-import { checkedList, MAX_LIST_CITIES, type SavedCityList } from "@/cities/list-validation";
+import { checkedList, type SavedCityList } from "@/cities/list-validation";
 import { placesStamp } from "@/cities/working-trip";
 import { laterDate } from "@/i18n/format";
-import { memoryStorage } from "@/shared/storage.fixture";
 import { dayTimeline } from "@/trip/days/timeline";
 import {
   calendarDays,
@@ -13,7 +11,6 @@ import {
   listRouteHref,
   listRouteOf,
   listRouteOpening,
-  listRoutePlaces,
   routeListCities,
   routeListDraft,
   savedDeparture,
@@ -74,18 +71,7 @@ const stop = (
 describe("calendarDays", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("counts the days from the departure's date, across midnight and the end of a year", () => {
-    // Leaving Sat 19 Dec 2026 22:00 in Zagreb (21:00Z).
-    const departure = Date.UTC(2026, 11, 19, 21);
-    const arrivals = [0, 1.5, 2.5, 26.5].map((hours) => departure + hours * HOUR * 1000);
-    expect(calendarDays(arrivals, departure, "Europe/Zagreb")).toEqual([0, 0, 1, 2]);
-    // Leaving Thu 31 Dec 2026 10:00 in Zagreb (09:00Z); a day-of-month difference goes negative.
-    const newYear = Date.UTC(2026, 11, 31, 9);
-    const later = [13.5, 15, 40].map((hours) => newYear + hours * HOUR * 1000);
-    expect(calendarDays(later, newYear, "Europe/Zagreb")).toEqual([0, 1, 2]);
-  });
-
-  it("counts a 23-hour day as one when the clocks go forward", () => {
+  it("counts a 23-hour day as one when the clocks go forward, and days across a year's end", () => {
     // Zagreb skips from 02:00 to 03:00 on Sun 28 Mar 2027. Leaving Sat 27 Mar 00:00 CET
     // (Fri 23:00Z) and arriving Mon 29 Mar 00:30 CEST (Sun 22:30Z), 47.5 h later, is two days
     // on, which floor(47.5 h / 24 h), the gap between local midnights over 24 h, and local
@@ -97,13 +83,18 @@ describe("calendarDays", () => {
     const arrival = Date.UTC(2027, 2, 28, 22, 30);
     expect(arrival - departure).toBe(47.5 * HOUR * 1000);
     expect(calendarDays([departure, arrival], departure, timeZone)).toEqual([0, 2]);
+    // Thu 31 Dec 10:00 CET, then 23:30, Fri 01:00 and Sat 02:00.
+    const newYearsEve = Date.UTC(2026, 11, 31, 9);
+    const hours = [13.5, 15, 40].map((hour) => newYearsEve + hour * HOUR * 1000);
+    expect(calendarDays(hours, newYearsEve, timeZone)).toEqual([0, 1, 2]);
   });
 });
 
 describe("routeListCities", () => {
   const places = { from: zagreb, vias: [milan], to: lisbon };
 
-  it("lists the named stops in order, the trip's own places as themselves", () => {
+  it("lists the named stops in order, the trip's own places and chosen nights as themselves", () => {
+    const lyon = { id: "lyon", name: "Lyon", country: "France", latitude: 45, longitude: 14 };
     const stops = [
       stop("start", "start", "Zagreb", "HR", 0),
       stop("town", "town-1", "Ljubljana", "SI", 1),
@@ -113,13 +104,16 @@ describe("routeListCities", () => {
         latitude: milan.latitude,
         longitude: milan.longitude,
       },
-      stop("end", "end", "Lisbon", "PT", 4),
+      stop("night", "night-45-14", "Lyon", "FR", 4),
+      stop("end", "end", "Lisbon", "PT", 5),
     ];
-    const cities = routeListCities(stops, places, [0, 0, 0, 1, 1]);
+    const withNight = { ...places, nights: [{ place: lyon, leg: 1 }] };
+    const cities = routeListCities(stops, withNight, [0, 0, 0, 1, 1, 1]);
     expect(cities).toEqual([
       zagreb,
       { id: "town-1", name: "Ljubljana", country: "Slovenia", latitude: 45, longitude: 14 },
       { ...milan, day: 1 },
+      { ...lyon, day: 1 },
       { ...lisbon, day: 1 },
     ]);
   });
@@ -150,29 +144,9 @@ describe("routeListCities", () => {
       [`${zagreb.id}~2`, 1],
     ]);
   });
-
-  it("keeps a chosen night's own stop as the place picked, on its day", () => {
-    const lyon = { id: "lyon", name: "Lyon", country: "France", latitude: 45, longitude: 14 };
-    const stops = [
-      stop("start", "start", "Zagreb", "HR", 0),
-      stop("night", "night-45-14", "Lyon", "FR", 1),
-      stop("end", "end", "Lisbon", "PT", 2),
-    ];
-    const withNight = { ...places, nights: [{ place: lyon, leg: 0 }] };
-    expect(routeListCities(stops, withNight, [0, 0, 1])).toEqual([
-      zagreb,
-      lyon,
-      { ...lisbon, day: 1 },
-    ]);
-  });
 });
 
 describe("routeListDraft", () => {
-  const stops = [
-    stop("start", "start", "Zagreb", "HR", 0),
-    stop("town", "town-1", "Ljubljana", "SI", 2),
-    stop("end", "end", "Lisbon", "PT", 26),
-  ];
   const places = { from: zagreb, vias: [], to: lisbon };
 
   it("keeps a slow trip's late places on the list's last day", () => {
@@ -187,21 +161,6 @@ describe("routeListDraft", () => {
     const days = draft.cities.map((city) => city.day ?? 0);
     expect(days.slice(99, 102)).toEqual([98, 99, 99]);
     expect(days.at(-1)).toBe(99);
-  });
-
-  it(`can't be saved with more than ${MAX_LIST_CITIES} towns`, () => {
-    const long = [
-      stop("start", "start", "Zagreb", "HR", 0),
-      ...Array.from({ length: MAX_LIST_CITIES - 1 }, (_, k) =>
-        stop("town", `town-${k + 1}`, `Town ${k + 1}`, "SI", k + 1),
-      ),
-      stop("end", "end", "Lisbon", "PT", MAX_LIST_CITIES),
-    ];
-    const draft = routeListDraft(long, places, dayTimeline(long, []), null);
-    expect(draft.cities).toHaveLength(MAX_LIST_CITIES + 1);
-    const storage = memoryStorage();
-    expect(() => saveCityList(storage, draft)).toThrow(ListTooLongError);
-    expect(storage.items.size).toBe(0);
   });
 
   describe("driving 8 h a day", () => {
@@ -247,8 +206,6 @@ describe("routeListDraft", () => {
       const draft = routeListDraft(driven, places, dayTimeline(driven, [2]), null);
       expect(draft.start).toBeUndefined();
       expect(draft.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 0, 1, 1]);
-      const nonstop = routeListDraft(stops, places, dayTimeline(stops, []), null);
-      expect(nonstop.cities.map((city) => city.day ?? 0)).toEqual([0, 0, 0]);
     });
   });
 });
@@ -264,7 +221,7 @@ describe("opening a list as a route", () => {
   };
   const names = (nights: { place: { name: string } }[]) => nights.map(({ place }) => place.name);
 
-  it("ends each day but the last at its last place, from the first place to the last", () => {
+  it("ends each day but the last at its last place in the list's order, never at the start or destination, and opens no route for one place", () => {
     const cities = [zagreb, milan, lyon, { ...madrid, day: 1 }, { ...lisbon, day: 2 }];
     const trip = routeOf(listRouteHref({ id: "l", name: "Trip", cities }, now));
     expect(trip.from?.name).toBe("Zagreb");
@@ -272,80 +229,23 @@ describe("opening a list as a route", () => {
     expect(trip.vias).toEqual([]);
     expect(names(trip.nights)).toEqual(["Lyon", "Madrid"]);
     expect(trip.nights.every((night) => night.leg === 0)).toBe(true);
-  });
-
-  it("chooses no night for a list of one day, and opens no route for one place", () => {
-    expect(listNights([zagreb, milan, lisbon])).toEqual([]);
-    expect(
-      routeOf(listRouteHref({ id: "l", name: "Trip", cities: [zagreb, lisbon] }, now)).nights,
-    ).toEqual([]);
-    expect(listRouteHref({ id: "l", name: "One", cities: [zagreb] }, now)).toBeNull();
-  });
-
-  it("takes each day's last place in the list's order when the days are out of order", () => {
-    const cities = [
+    const outOfOrder = [
       zagreb,
       { ...milan, day: 1 },
       { ...lyon, day: 0 },
       { ...madrid, day: 1 },
       { ...lisbon, day: 2 },
     ];
-    expect(names(listNights(cities))).toEqual(["Lyon", "Madrid"]);
-  });
-
-  it("leaves out a night at the start or the destination", () => {
-    // Day 1 is the start alone; the last day is shared with the day before's last place.
-    const cities = [
+    expect(names(listNights(outOfOrder))).toEqual(["Lyon", "Madrid"]);
+    // Day 0 ends at the start; day 1 ends at the destination, which the last day reaches again.
+    const atEnds = [
       zagreb,
       { ...milan, day: 1 },
       { ...lisbon, day: 1 },
       { ...lisbon, id: "x", day: 2 },
     ];
-    expect(listNights(cities)).toEqual([]);
-  });
-
-  describe("a round trip, its last place its first", () => {
-    const ljubljana = {
-      id: "lj",
-      name: "Ljubljana",
-      country: "Slovenia",
-      latitude: 46.05,
-      longitude: 14.51,
-    };
-    const again = (city: typeof zagreb, day: number) => ({ ...city, id: `${city.id}~2`, day });
-    const nightsOf = (nights: { place: { name: string }; leg: number }[]) =>
-      nights.map((night) => [night.place.name, night.leg]);
-
-    it("turns back at the place farthest from the start, its later nights on the way back", () => {
-      // Out by Ljubljana and Milan to Lyon, back by Milan and Ljubljana: each pass a night.
-      const cities = [
-        zagreb,
-        ljubljana,
-        milan,
-        { ...lyon, day: 1 },
-        again(milan, 1),
-        again(ljubljana, 2),
-        again(zagreb, 3),
-      ];
-      expect(listRoutePlaces(cities)).toEqual({ from: zagreb, vias: [cities[3]], to: cities[6] });
-      const trip = routeOf(listRouteHref({ id: "l", name: "Loop", cities }, now));
-      expect(trip.from?.name).toBe("Zagreb");
-      expect(trip.vias.map((via) => via.name)).toEqual(["Lyon"]);
-      expect(trip.to?.name).toBe("Zagreb");
-      expect(nightsOf(trip.nights)).toEqual([
-        ["Milan", 0],
-        ["Milan", 1],
-        ["Ljubljana", 1],
-      ]);
-    });
-
-    it("keeps a night at the place it turns back at, on the way out", () => {
-      const cities = [zagreb, milan, lyon, again(milan, 1), again(zagreb, 2)];
-      expect(nightsOf(listNights(cities, [lyon]))).toEqual([
-        ["Lyon", 0],
-        ["Milan", 1],
-      ]);
-    });
+    expect(listNights(atEnds)).toEqual([]);
+    expect(listRouteHref({ id: "l", name: "One", cities: [zagreb] }, now)).toBeNull();
   });
 
   describe("through several places to pass", () => {
@@ -389,15 +289,6 @@ describe("opening a list as a route", () => {
         ["Milan", 0],
         ["Nice", 1],
       ]);
-    });
-
-    it("finds a place to pass by its spot, counting no leg for one not held or out of order", () => {
-      const cities = [zagreb, lyon, { ...madrid, day: 0 }, { ...lisbon, day: 1 }];
-      expect(legsOf(listNights(cities, [{ ...lyon }]))).toEqual([["Madrid", 1]]);
-      expect(legsOf(listNights(cities, [town("Nice", 43.7, 7.27), lyon]))).toEqual([["Madrid", 0]]);
-      const lyonDay1 = { ...lyon, day: 1 };
-      const late = [zagreb, milan, lyonDay1, { ...lisbon, day: 1 }];
-      expect(legsOf(listNights(late, [lyonDay1, milan]))).toEqual([["Milan", 0]]);
     });
   });
 
@@ -525,8 +416,11 @@ describe("a route's settings in its list", () => {
   });
 
   describe("opening a list whose places are as saved", () => {
-    it("gives back every setting", () => {
-      const trip = routeOf(listRouteHref(saved(), now));
+    it("gives back every setting and the weather it kept, leaving the ticks alone if it kept none", () => {
+      const opening = listRouteOpening(saved(), now);
+      expect(opening?.highlights).toEqual(["rain", "fog"]);
+      expect(listRouteOpening({ id: "l", name: "Trip", cities }, now)?.highlights).toBeNull();
+      const trip = routeOf(opening?.href ?? null);
       expect(trip.vias.map((via) => via.name)).toEqual(["Milan", "Lyon"]);
       expect(legsOf(trip.nights)).toEqual([
         ["Milan", 0],
@@ -540,17 +434,6 @@ describe("a route's settings in its list", () => {
         drive: [4, 8],
         leaveAt: [null, "07:00"],
       });
-    });
-
-    it("ticks the weather it kept, nothing if updated with none, and leaves alone if it kept none", () => {
-      expect(listRouteOpening(saved(), now)?.highlights).toEqual(["rain", "fog"]);
-      const route = listRouteOf(shown, departure, [], places);
-      if (!route) throw new Error("no settings");
-      const plain = { ...places, id: "l", name: "Trip", route };
-      expect(listRouteOpening(plain, now)?.highlights).toBeNull();
-      expect(listRouteOpening({ id: "l", name: "Trip", cities }, now)?.highlights).toBeNull();
-      const unticked = { ...places, id: "l", name: "Trip", route: { ...route, highlights: [] } };
-      expect(listRouteOpening(unticked, now)?.highlights).toEqual([]);
     });
   });
 

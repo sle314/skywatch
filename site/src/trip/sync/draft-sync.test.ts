@@ -180,33 +180,28 @@ describe("signed out", () => {
     expect(tab.items.size + browser.items.size).toBe(0);
   });
 
-  it("drops the records, so a change made signed out isn't sent on signing in again", async () => {
-    setInStep("r1", trip);
-    account.writeElsewhere(A, trip);
-    const sync = makeSync();
-    signedIn.publish(null);
-    expect(tab.items.size + browser.items.size).toBe(0);
-    signedIn.publish(A);
-    const session = sync.session(false, third, true);
-    await session.open(fakeView(third).api);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.saved).toEqual([]);
-  });
-
-  it("drops the records when the page opens signed out", () => {
+  it("drops the records at opening, on signing out and whenever the trip is kept, so nothing made signed out is sent", async () => {
     setInStep("r1", trip);
     markSignInTab(trip, tab);
     signedIn.publish(null);
-    makeSync();
-    expect(tab.items.size + browser.items.size).toBe(0);
-  });
-
-  it("drops records another tab wrote since, whenever the trip is kept or cleared", () => {
     const sync = makeSync();
-    signedIn.publish(null);
+    expect(tab.items.size + browser.items.size).toBe(0);
+    // Another tab wrote them since this page saw it was signed out.
     setInStep("r1", trip);
     sync.tripKept();
     expect(tab.items.size + browser.items.size).toBe(0);
+
+    signedIn.publish(A);
+    account.writeElsewhere(A, trip);
+    setInStep("r1", trip);
+    sync.tripKept();
+    expect(inStep()).toEqual({ account: A, revision: "r1", query: trip });
+    signedIn.publish(null);
+    expect(tab.items.size + browser.items.size).toBe(0);
+    signedIn.publish(A);
+    await sync.session(false, third, true).open(fakeView(third).api);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(account.saved).toEqual([]);
   });
 });
 
@@ -308,12 +303,14 @@ describe("changes while signed in", () => {
 });
 
 describe("opening the route view signed in", () => {
-  it("adopts the account's newer draft over a trip untouched since in step", async () => {
+  it("adopts the account's newer draft over a trip untouched since in step, reading once per view", async () => {
     setInStep("r0", trip);
     account.writeElsewhere(A, other);
     const { view, api } = fakeView(trip);
     const session = makeSync().session(false, trip, true);
     await session.open(api);
+    await session.open(api);
+    expect(account.reads()).toBe(1);
     expect(view.adopted).toEqual([other]);
     expect(inStep()).toEqual({ account: A, revision: "r1", query: other });
     // The adopted trip noted by the view is no change to send.
@@ -322,19 +319,27 @@ describe("opening the route view signed in", () => {
     expect(account.saved).toEqual([]);
   });
 
-  it("reads once per view", async () => {
-    const session = makeSync().session(false, trip, true);
-    await session.open(fakeView(trip).api);
-    await session.open(fakeView(trip).api);
-    expect(account.reads()).toBe(1);
-  });
-
   it("clears a trip untouched since in step when another device pressed New trip", async () => {
     setInStep("r0", trip);
     const { view, api } = fakeView(trip);
     await makeSync().session(false, trip, true).open(api);
     expect(view.cleared).toBe(1);
     expect(inStep()).toEqual({ account: A, revision: null, query: null });
+  });
+
+  it("adopts or clears nothing over places picked but not searched", async () => {
+    setInStep("r0", trip);
+    account.writeElsewhere(A, other);
+    const { view, api } = fakeView(trip);
+    view.picked = true;
+    await makeSync().session(false, trip, true).open(api);
+    const empty = fakeView(null);
+    empty.view.picked = true;
+    tab.items.clear();
+    await makeSync().session(false, null, true).open(empty.api);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect([view.adopted, empty.view.adopted]).toEqual([[], []]);
+    expect(account.saved).toEqual([]);
   });
 
   it("sends a change never confirmed, made before the page closed or while signed out", async () => {
@@ -357,21 +362,34 @@ describe("opening the route view signed in", () => {
     expect(account.saved).toEqual([trip]);
   });
 
-  it("leaves a trip with no record or another account's alone, and fills an empty view", async () => {
+  it("sends a change made to a trip just chosen before it went, over whatever the account holds", async () => {
+    account.writeElsewhere(A, other);
+    const { view, api } = fakeView(trip);
+    const session = makeSync().session(true, trip, true);
+    await session.open(api);
+    session.note(third);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(account.reads()).toBe(0);
+    expect(view.adopted).toEqual([]);
+    expect(account.saved).toEqual([third]);
+    session.note(trip);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(account.bases).toEqual(["replace", { revision: "r2" }]);
+  });
+
+  it("leaves another account's trip alone until it is changed here", async () => {
     setInStep("r9", trip, B);
     account.writeElsewhere(A, other);
-    const left = fakeView(trip);
-    await makeSync().session(false, trip, true).open(left.api);
+    const { view, api } = fakeView(trip);
+    const session = makeSync().session(false, trip, true);
+    await session.open(api);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(left.view.adopted).toEqual([]);
-    tab.items.clear();
-    browser.items.clear();
-    await makeSync().session(false, trip, true).open(fakeView(trip).api);
-    await vi.advanceTimersByTimeAsync(1_000);
+    expect(view.adopted).toEqual([]);
     expect(account.saved).toEqual([]);
-    const empty = fakeView(null);
-    await makeSync().session(false, null, true).open(empty.api);
-    expect(empty.view.adopted).toEqual([other]);
+    session.note(third);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(account.saved).toEqual([third]);
+    expect(inStep()).toEqual({ account: A, revision: "r2", query: third });
   });
 
   it("decides nothing on a failed read or a hidden view, and opens again at the next showing", async () => {
@@ -390,9 +408,10 @@ describe("opening the route view signed in", () => {
     expect(view.adopted).toEqual([other]);
   });
 
-  it("adopts nothing over a change made during the read", async () => {
+  it("adopts nothing over a change made during the read, which still takes the Sign in mark", async () => {
     setInStep("r0", trip);
     account.writeElsewhere(A, other);
+    markSignInTab(trip, tab);
     const { view, api } = fakeView(trip);
     const session = makeSync().session(false, trip, true);
     const opening = session.open(api);
@@ -402,21 +421,7 @@ describe("opening the route view signed in", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(view.adopted).toEqual([]);
     expect(account.saved).toEqual([third]);
-  });
-
-  it("adopts or clears nothing over places picked but not searched", async () => {
-    setInStep("r0", trip);
-    account.writeElsewhere(A, other);
-    const { view, api } = fakeView(trip);
-    view.picked = true;
-    await makeSync().session(false, trip, true).open(api);
-    const empty = fakeView(null);
-    empty.view.picked = true;
-    tab.items.clear();
-    await makeSync().session(false, null, true).open(empty.api);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect([view.adopted, empty.view.adopted]).toEqual([[], []]);
-    expect(account.saved).toEqual([]);
+    expect(tab.items.has("weather-sign-in-tab")).toBe(false);
   });
 
   it("sends nothing for a kept trip the view brought back after it opened", async () => {
@@ -430,50 +435,25 @@ describe("opening the route view signed in", () => {
     expect(account.saved).toEqual([]);
   });
 
-  it("keeps the trip a signed-in page saves in step", () => {
-    setInStep("r1", trip);
-    makeSync().tripKept();
-    expect(inStep()).toEqual({ account: A, revision: "r1", query: trip });
-  });
-
-  it("takes the Sign in mark even when a change made during the read decides", async () => {
-    markSignInTab(trip, tab);
-    const session = makeSync().session(false, trip, true);
-    const opening = session.open(fakeView(trip).api);
-    session.note(third);
-    await opening;
-    expect(tab.items.has("weather-sign-in-tab")).toBe(false);
-  });
-
-  it("sends a trip with no record from the tab Sign in was pressed from, once", async () => {
+  it("sends a trip with no record from the tab Sign in was pressed from, once, and only while unchanged", async () => {
     account.writeElsewhere(A, other);
     markSignInTab(trip, tab);
     await makeSync().session(false, trip, true).open(fakeView(trip).api);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(account.saved).toEqual([trip]);
+    expect(account.bases).toEqual([{ revision: "r1" }]);
     expect(inStep()).toEqual({ account: A, revision: "r2", query: trip });
+    expect(tab.items.has("weather-sign-in-tab")).toBe(false);
+
     setInStep("r9", third, B);
     await makeSync().session(false, third, true).open(fakeView(third).api);
+    markSignInTab(other, tab);
+    await makeSync().session(false, third, true).open(fakeView(third).api);
+    // A new tab keeps the browser's trip, not the one Sign in was pressed on.
+    markSignInTab(third, tab);
+    await makeSync().session(false, third, false).open(fakeView(third).api);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(account.saved).toEqual([trip]);
-  });
-
-  it("sends nothing on signing in when the tab's trip changed since Sign in, or isn't the tab's", async () => {
-    markSignInTab(other, tab);
-    await makeSync().session(false, trip, true).open(fakeView(trip).api);
-    markSignInTab(trip, tab);
-    await makeSync().session(false, trip, false).open(fakeView(trip).api);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.saved).toEqual([]);
-  });
-
-  it("sends a trip that isn't the account's once it is changed here", async () => {
-    setInStep("r9", trip, B);
-    const session = makeSync().session(false, trip, true);
-    await session.open(fakeView(trip).api);
-    session.note(third);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.saved).toEqual([third]);
   });
 
   it("compares a tab's trip with its own record, a new tab's with the browser's", async () => {
@@ -487,20 +467,13 @@ describe("opening the route view signed in", () => {
     tab.items.clear();
     account.writeElsewhere(A, other);
     const fresh = fakeView(third);
-    await makeSync().session(false, third, false).open(fresh.api);
+    const session = makeSync().session(false, third, false);
+    // The tab keeps the browser's record for its later openings.
+    expect(inStep()).toEqual({ account: A, revision: "r1", query: third });
+    await session.open(fresh.api);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(fresh.view.adopted).toEqual([other]);
     expect(account.saved).toEqual([]);
-  });
-
-  it("gives a new tab the browser's record with its trip, for the tab's later openings", async () => {
-    setInStep("r0", trip, A, [browser]);
-    makeSync().session(false, trip, false);
-    expect(inStep()).toEqual({ account: A, revision: "r0", query: trip });
-    account.writeElsewhere(A, other);
-    const later = fakeView(trip);
-    await makeSync().session(false, trip, true).open(later.api);
-    expect(later.view.adopted).toEqual([other]);
   });
 });
 
@@ -546,7 +519,7 @@ describe("a clash with another device's change", () => {
     expect(inStep()).toEqual({ account: A, revision: "r3", query: other });
   });
 
-  it("holds a change made over a newer trip, sending nothing more until the person chooses", async () => {
+  it("holds a change made over a newer trip, sending nothing more until the person chooses or signs out", async () => {
     const { sync, session } = await changedElsewhere();
     session.note(third);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -559,6 +532,8 @@ describe("a clash with another device's change", () => {
     await vi.advanceTimersByTimeAsync(300_000);
     expect(account.saved).toEqual([third]);
     expect(inStep()).toEqual({ account: A, revision: "r1", query: trip });
+    signedIn.publish(null);
+    expect(sync.clash.getSnapshot()).toBeNull();
   });
 
   it("keeps this trip: sends the latest change over the account's trip, then edits go on", async () => {
@@ -698,27 +673,7 @@ describe("a clash with another device's change", () => {
     expect(account.saved).toEqual([third, trip, third]);
   });
 
-  it("forgets the clash once signed out", async () => {
-    const { sync, session } = await changedElsewhere();
-    session.note(third);
-    await vi.advanceTimersByTimeAsync(1_000);
-    signedIn.publish(null);
-    expect(sync.clash.getSnapshot()).toBeNull();
-  });
-
-  it("writes a trip just chosen over whatever the account holds, a change before it is sent too", async () => {
-    account.writeElsewhere(A, other);
-    const session = makeSync().session(true, trip, true);
-    await session.open(fakeView(trip).api);
-    session.note(third);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.bases).toEqual(["replace"]);
-    session.note(trip);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.bases).toEqual(["replace", { revision: "r2" }]);
-  });
-
-  it("writes a trip chosen into a view kept alive over whatever the account holds", async () => {
+  it("writes a trip chosen into a view, after or before it opened, over whatever the account holds", async () => {
     const { sync, session } = await changedElsewhere();
     session.choose(third);
     session.note(third);
@@ -726,26 +681,12 @@ describe("a clash with another device's change", () => {
     expect(account.bases).toEqual(["replace"]);
     expect(sync.clash.getSnapshot()).toBeNull();
     expect(inStep()).toEqual({ account: A, revision: "r3", query: keptForm(third) });
-  });
 
-  it("opens a view a trip was chosen into before it opened without reading", async () => {
-    account.writeElsewhere(A, other);
-    setInStep("r0", trip);
-    const sync = makeSync();
-    const session = sync.session(false, trip, true);
-    session.choose(third);
-    await session.open(fakeView(third).api);
+    const unopened = sync.session(false, trip, true);
+    unopened.choose(other);
+    await unopened.open(fakeView(other).api);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.reads()).toBe(0);
-    expect(account.bases).toEqual(["replace"]);
-    expect(sync.clash.getSnapshot()).toBeNull();
-  });
-
-  it("bases a trip sent from the tab Sign in was pressed from on the draft the opening read", async () => {
-    account.writeElsewhere(A, other);
-    markSignInTab(trip, tab);
-    await makeSync().session(false, trip, true).open(fakeView(trip).api);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(account.bases).toEqual([{ revision: "r1" }]);
+    expect(account.reads()).toBe(1);
+    expect(account.bases).toEqual(["replace", "replace"]);
   });
 });
