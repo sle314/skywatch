@@ -60,14 +60,14 @@ export function DayStrip({
                 />
               ))}
               <StripLine width={STRIP.width} height={STRIP.height} path={strip.path} />
-              {strip.axes?.ticks.map((tick) => (
+              {strip.axes.ticks.map((tick) => (
                 <StripTick key={tick.id} side={tick.side} top={tick.top}>
                   {tick.text}
                 </StripTick>
               ))}
             </StripDrawing>
           </StripFrame>
-          {strip.axes && <StripTimes from={strip.axes.from} to={strip.axes.to} />}
+          <StripTimes from={strip.axes.from} to={strip.axes.to} />
         </StripPanel>
       </StripBlock>
     );

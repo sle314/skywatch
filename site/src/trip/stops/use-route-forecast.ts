@@ -9,7 +9,8 @@ import type { TimedWeather } from "@/weather/types";
 
 const NO_HOURS: TimedWeather[] = [];
 
-/** The route's forecast for the stops reached within the forecast's days, and each stop's hours. */
+/** The route's forecast for the stops reached, or left after a night, within the forecast's days,
+ * and each stop's hours. */
 export function useRouteForecast(
   stops: Stop[] | null,
   times: StopTimes | null,
@@ -32,8 +33,9 @@ export function useRouteForecast(
         : null,
     [stops, times, departure, arrivals, thisHour, nowMs],
   );
-  // Stops reached before or beyond the forecast's days say so without being asked about.
-  const asked = stops && days ? stopsWithin(stops, arrivals, days) : [];
+  const presence = useMemo(() => ({ arrivals, leaves: times?.leaves }), [arrivals, times]);
+  // Stops reached and left before or beyond the forecast's days say so without being asked about.
+  const asked = stops && days ? stopsWithin(stops, presence, days) : [];
   const forecastKey = days ? routeForecastKey(asked, days) : null;
   const forecast = useLoaded<RouteForecast, "unavailable">(forecastKey, async (signal) => {
     const result = days ? await loadRouteForecast(asked, days, { signal }) : null;
@@ -46,11 +48,11 @@ export function useRouteForecast(
       loaded && days
         ? {
             days,
-            hours: byStop(arrivals, days, loaded.hours, NO_HOURS),
-            zones: byStop(arrivals, days, loaded.zones, null),
+            hours: byStop(presence, days, loaded.hours, NO_HOURS),
+            zones: byStop(presence, days, loaded.zones, null),
           }
         : null,
-    [loaded, days, arrivals],
+    [loaded, days, presence],
   );
   return { forecast, weather };
 }

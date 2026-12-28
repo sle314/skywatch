@@ -52,19 +52,19 @@ type RainyPoint = GraphPoint & { rain: number };
 export const wetPoints = (points: GraphPoint[]): RainyPoint[] =>
   points.filter((point): point is RainyPoint => point.rain !== null && rainAmount(point.rain) > 0);
 
-/** The stops with weather found at their arrival, in trip order; stops before or past the
- * forecast's hours are left out. */
+/** The stops with weather found at `times` (one instant per stop, null for none), in trip order;
+ * stops before or past the forecast's hours are left out. */
 export function graphPoints(
   stops: Stop[],
-  arrivals: number[],
+  times: readonly (number | null)[],
   hours: TimedWeather[][],
   days: Span,
   t: TripText,
   zones: (string | undefined)[] = [],
 ): GraphPoint[] {
   return stops.flatMap((stop, index) => {
-    const time = arrivals[index];
-    if (time === undefined) return [];
+    const time = times[index];
+    if (time == null) return [];
     const at = weatherAt(hours[index] ?? [], time, days);
     if (at.status !== "found") return [];
     const { weather } = at;

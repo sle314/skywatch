@@ -30,8 +30,9 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   same days together.
 - As many places a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a
   few days, 31 over all 16 and the day before).
-- For a route, only the trip's whole UTC days and the stops reached within them. Without a
-  departure, today's UTC day for every stop, for the graph's weather now.
+- For a route, only the trip's whole UTC days and the stops reached within them, or left within
+  them after a night. Without a departure, today's UTC day for every stop, for the graph's
+  weather now.
 - Each request is asked in its places' own time zones (`timezone=auto`), so the answer names each
   stop's zone for its local time. Open-Meteo then reads the dates as each place's own, so a
   request asks a local day either side of the UTC days it fills (`localDatesCovering`; never past

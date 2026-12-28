@@ -540,10 +540,13 @@ describe("stopsWithin and byStop", () => {
   const departure = Date.parse("2026-12-19T00:00Z");
   const days = { from: Date.parse("2026-12-19T01:00Z"), to: Date.parse("2026-12-19T05:00Z") };
 
-  it("asks only about the stops reached within the days, and gives each stop its own hours", () => {
+  it("asks only about the stops reached or left within the days, giving each its own hours", () => {
     const arrivals = stops.map((stop) => departure + stop.seconds * 1000);
-    const asked = stopsWithin(stops, arrivals, days);
-    expect(asked.map((stop) => stop.km)).toEqual([150, 300, 450]);
+    // The first stop is reached before the days, but a night there ends within them.
+    const leaves = [Date.parse("2026-12-19T02:00Z"), null, null, null, null];
+    expect(stopsWithin(stops, { arrivals }, days).map((stop) => stop.km)).toEqual([150, 300, 450]);
+    const asked = stopsWithin(stops, { arrivals, leaves }, days);
+    expect(asked.map((stop) => stop.km)).toEqual([0, 150, 300, 450]);
     const fetched = asked.map((stop) => [
       {
         time: stop.km,
@@ -555,13 +558,9 @@ describe("stopsWithin and byStop", () => {
         windGusts: null,
       },
     ]);
-    expect(byStop(arrivals, days, fetched, []).map((hours) => hours[0]?.time ?? null)).toEqual([
-      null,
-      150,
-      300,
-      450,
-      null,
-    ]);
+    expect(
+      byStop({ arrivals, leaves }, days, fetched, []).map((hours) => hours[0]?.time ?? null),
+    ).toEqual([0, 150, 300, 450, null]);
   });
 });
 

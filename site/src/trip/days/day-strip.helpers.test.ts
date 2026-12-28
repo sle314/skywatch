@@ -76,18 +76,21 @@ describe("dayStrips", () => {
   });
 
   it("spans each day across the strip, from leaving to its last arrival", () => {
-    const [first, second] = strips();
+    const [first, second] = strips(undefined, [], () => ({}));
     expect(lineXs(first?.path ?? "")).toEqual([0, 100, 200, 300]);
-    // Day 2 leaves the night's stop, whose weather is day 1's: its own stops start an hour in.
-    expect(lineXs(second?.path ?? "")).toEqual([100, 200, 300]);
+    expect(lineXs(second?.path ?? "")).toEqual([0, 100, 200, 300]);
   });
 
-  it("leaves a later day's opening night stop to the day before", () => {
-    const [first, second] = strips((index) => ({ precipitation: index === 3 ? 2.4 : 0 }));
+  it("opens a later day at the night's stop in the hour it is left, not on arrival", () => {
+    const [first, second] = strips(
+      (index) => ({ precipitation: index === 3 ? 2.4 : 0 }),
+      [],
+      () => ({ temperature: 4, precipitation: 1.2 }),
+    );
     expect(first?.bars.map((bar) => bar.id)).toEqual(["3"]);
-    expect(second?.bars).toEqual([]);
     expect(first?.summary).toBe("10 °C, 2.4 mm at Town 3");
-    expect(second?.summary).toBe("10 °C, dry");
+    expect(second?.bars).toMatchObject([{ id: "3", left: 0 }]);
+    expect(second?.summary).toBe("4 to 10 °C, 1.2 mm at Town 3");
   });
 
   it("draws a day with one stop in the forecast as a short level line", () => {
@@ -226,19 +229,12 @@ describe("dayStrips' highlights", () => {
     expect(ids(foggyEvening[1]?.marks)).toEqual([]);
   });
 
-  it("draws only the opening stop's mark, saying no forecast yet, on a day past the forecast", () => {
+  it("draws a day past the forecast from its morning alone, saying until where", () => {
     const foggyMorning = (index: number) => (index === 3 ? { code: 45 } : {});
-    const leavingOnly = {
-      summary: "No forecast yet",
-      path: "",
-      bars: [],
-      marks: [{ id: "3", left: 0, width: expect.any(Number), kinds: ["fog"], fromRight: false }],
-      axes: null,
-    };
-    const firstDayOnly = (index: number) => (index <= 3 ? {} : null);
-    expect(strips(firstDayOnly, ["fog"], foggyMorning)[1]).toEqual(leavingOnly);
-    expect(strips(() => null, ["fog"], foggyMorning)).toEqual([null, leavingOnly]);
-    expect(strips(firstDayOnly, ["rain"], foggyMorning)[1]).toBeNull();
+    const [, second] = strips((index) => (index <= 3 ? {} : null), ["fog"], foggyMorning);
+    expect(lineYs(second?.path ?? "")).toHaveLength(2);
+    expect(second?.marks).toMatchObject([{ id: "3", left: 0, kinds: ["fog"] }]);
+    expect(second?.summary).toBe("10 °C, dry; forecast until Town 3");
   });
 });
 

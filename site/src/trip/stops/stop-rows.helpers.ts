@@ -208,12 +208,7 @@ export function stopRows(
     const hours = forecast?.hours[index] ?? [];
     const at = forecast ? weatherAt(hours, arrival, forecast.days) : null;
     const leaves = times?.leaves[index];
-    // A stop reached before the forecast's first day has no hours asked, though it may be left
-    // within it: without hours, its leaving is left unjudged rather than called beyond.
-    const atLeaving =
-      forecast && leaves != null && hours.length > 0
-        ? weatherAt(hours, leaves, forecast.days)
-        : null;
+    const atLeaving = forecast && leaves != null ? weatherAt(hours, leaves, forecast.days) : null;
     return {
       ...place,
       time: clock?.time ?? clockTime(arrival, origin.zone),

@@ -4,10 +4,10 @@ import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import { dayBounds } from "@/trip/days/trip-days.helpers";
 import { type GraphPoint, graphPoints } from "@/trip/graph/graph-points.helpers";
 import { rainScale, temperatureScale } from "@/trip/graph/graph-scales.helpers";
-import { type Stop, weatherAt } from "@/trip/stops/stops";
+import type { Stop } from "@/trip/stops/stops";
 import type { TripText } from "@/trip/trip-text";
 import { rainAmount, rainText } from "@/weather/describe";
-import { HIGHLIGHTS, type Highlight, highlightsOf } from "@/weather/highlights";
+import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 import type { Span } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";
 
@@ -21,7 +21,6 @@ export type StripText = TripText &
     | "trip.stripDry"
     | "trip.stripRainUnknown"
     | "trip.stripUntil"
-    | "trip.beyond"
     | "day.millimetres"
     | "day.degrees"
   >;
@@ -134,11 +133,9 @@ export function stripSummary(points: GraphPoint[], last: number, t: StripText): 
  * Each day of driving's strip, in `dayBounds` order: its stops' temperature as a line over their
  * rain as bars (placed in percent of the drawing), across the day from leaving to its last arrival,
  * on one scale for every day so a cold day sits low; and its summary. A day after the first
- * leaves out its opening stop, the night before's, whose arrival belongs to the day before.
- * `marks` are the runs of stops bringing weather `ticked`, each with the kinds met in it; a later
- * day's opening stop is marked at its start when the hour it is left brings some, as its row is.
- * A day with no stop of its own in the forecast is null, or, when its opening stop is marked, a strip of that mark alone saying the rest has no forecast yet, so
- * every highlighted row has its mark.
+ * starts at its opening stop, the night before's, in the hour it is left, as its row does.
+ * `marks` are the runs of stops bringing weather `ticked`, each with the kinds met in it. A day
+ * with no stop in the forecast is null.
  */
 export function dayStrips(
   stops: Stop[],
@@ -155,38 +152,27 @@ export function dayStrips(
   const clock = (time: number, index: number) => clockTime(time, zones[index] ?? timeZone);
   const points = graphPoints(stops, times.arrivals, forecast.hours, forecast.days, t);
   const bounds = dayBounds(timeline);
-  // No scale without a point: a strip of an opening stop's mark alone needs none.
+  const openings = new Set(bounds.slice(1).map(([first]) => first));
+  const mornings = graphPoints(stops, times.leaves, forecast.hours, forecast.days, t).filter(
+    (point) => openings.has(point.index),
+  );
+  const drawn = [...points, ...mornings];
   const scales =
-    points.length > 0
+    drawn.length > 0
       ? {
-          temperature: temperatureScale(points, STRIP.temperature),
-          rain: rainScale(points, STRIP.rain),
+          temperature: temperatureScale(drawn, STRIP.temperature),
+          rain: rainScale(drawn, STRIP.rain),
         }
       : null;
   return bounds.map(([first, last], day) => {
     const own = day === 0 ? first : first + 1;
-    const dayPoints = points.filter((point) => point.index >= own && point.index <= last);
-    const leaving = day === 0 ? undefined : times.leaves[first];
-    const morning =
-      leaving == null ? null : weatherAt(forecast.hours[first] ?? [], leaving, forecast.days);
+    const morning = day === 0 ? [] : mornings.filter((point) => point.index === first);
+    const dayPoints = [
+      ...morning,
+      ...points.filter((point) => point.index >= own && point.index <= last),
+    ];
+    if (dayPoints.length === 0 || !scales) return null;
     const barWidth = barWidthOf(dayPoints.length);
-    const opening: MarkedStop[] =
-      morning?.status === "found"
-        ? [
-            {
-              index: first,
-              left: 0,
-              width: across(barWidth),
-              kinds: kindsMet(highlightsOf(morning.weather), ticked),
-            },
-          ]
-        : [];
-    if (dayPoints.length === 0 || !scales) {
-      const marks = markRuns(opening);
-      return marks.length > 0
-        ? { summary: t("trip.beyond"), path: "", bars: [], marks, axes: null }
-        : null;
-    }
     const start = (day === 0 ? times.arrivals[first] : times.leaves[first]) ?? 0;
     const end = times.arrivals[last] ?? start;
     const x = (time: number) =>
@@ -205,15 +191,14 @@ export function dayStrips(
         : spots;
     const leftOf = (time: number) =>
       across(clamp(x(time) - barWidth / 2, 0, STRIP.width - barWidth));
-    const marks = markRuns([
-      ...opening,
-      ...dayPoints.map((point) => ({
+    const marks = markRuns(
+      dayPoints.map((point) => ({
         index: point.index,
         left: leftOf(point.time),
         width: across(barWidth),
         kinds: kindsMet(point.highlights, ticked),
       })),
-    ]);
+    );
     const bars = dayPoints.flatMap((point) => {
       if (point.rain === null || rainAmount(point.rain) <= 0) return [];
       const height = down(

@@ -59,7 +59,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   be compared one above another, each card saying its date; nothing is fetched for a closed row.
   Arrivals past the 16-day forecast say there is no forecast yet. With a departure, each day of driving shows
   a line under its heading summing up its weather, which opens a small strip folded away at first: its stops' temperature as a line over their rain as bars
-  (snow hatched), across the day, on one scale shared by every day so a cold or wet day stands
+  (snow hatched), across the day from the morning's town in the hour it is left, on one scale shared by every day so a cold or wet day stands
   out, its scale's warmest and coldest figures on its left, the rain's top on its right and the
   day's first and last hour under its ends, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
@@ -77,8 +77,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   rain and 1 stop in fog"; nothing when none; "forecast until Lyon" after them when the forecast
   ends within the day), and its strip marks
   each run of them, stops one after another, with a tinted band headed by an icon for each ticked
-  kind met in it, its bars keeping their own colours (a day whose own stops are past the forecast
-  but whose morning is marked shows that mark alone, still saying there is no forecast yet). Nothing is ticked at
+  kind met in it, its bars keeping their own colours. Nothing is ticked at
   first; the ticks are kept in this browser across trips and, signed in, in the account, as the
   row fields are. The whole trip is in the
   address, so it can be bookmarked and shared; a shared link finds its routes by itself. The

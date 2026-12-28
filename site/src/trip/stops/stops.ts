@@ -400,23 +400,29 @@ export function weatherAt(hours: TimedWeather[], instant: number, days: Span): W
   return last !== null && hour < last ? { status: "missing" } : { status: "beyond" };
 }
 
-const arrivesWithin = (arrival: number | undefined, days: Span) => {
-  if (arrival === undefined) return false;
-  const hour = nearestHour(arrival);
+const within = (instant: number | null | undefined, days: Span) => {
+  if (instant == null) return false;
+  const hour = nearestHour(instant);
   return hour >= days.from && hour <= days.to;
 };
 
-/** The stops worth a forecast: those the car reaches (at `arrivals`, one per stop) within the
- * days asked about. */
-export function stopsWithin(stops: Stop[], arrivals: number[], days: Span): Stop[] {
-  return stops.filter((_, index) => arrivesWithin(arrivals[index], days));
+/** When the car is at each stop: reached at `arrivals`, and a night's stop left at `leaves`. */
+export type StopPresence = { arrivals: number[]; leaves?: readonly (number | null)[] };
+
+const presentWithin = ({ arrivals, leaves }: StopPresence, index: number, days: Span) =>
+  within(arrivals[index], days) || within(leaves?.[index], days);
+
+/** The stops worth a forecast: those the car reaches, or leaves after a night, within the days
+ * asked about. */
+export function stopsWithin(stops: Stop[], presence: StopPresence, days: Span): Stop[] {
+  return stops.filter((_, index) => presentWithin(presence, index, days));
 }
 
 /** Every stop's entry, from those fetched for `stopsWithin` in its order; `none` for the rest. */
-export function byStop<T>(arrivals: number[], days: Span, fetched: T[], none: T): T[] {
+export function byStop<T>(presence: StopPresence, days: Span, fetched: T[], none: T): T[] {
   let next = 0;
-  return arrivals.map((arrival) => {
-    if (!arrivesWithin(arrival, days)) return none;
+  return presence.arrivals.map((_, index) => {
+    if (!presentWithin(presence, index, days)) return none;
     const entry = fetched[next] ?? none;
     next += 1;
     return entry;
