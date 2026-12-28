@@ -7,7 +7,9 @@ import { RouteGraph } from "@/trip/graph/route-graph";
 import type { GraphDraw } from "@/trip/graph/route-graph.helpers";
 import { RouteMap } from "@/trip/map/route-map";
 import type { RouteMapView } from "@/trip/map/route-map.helpers";
-import type { statusNotes } from "@/trip/route-status.helpers";
+import { HighlightPicker } from "@/trip/stops/highlight-picker";
+import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
+import type { statusNotes } from "@/trip/views/route-status.helpers";
 import {
   StatusArea,
   StatusFailed,
@@ -17,10 +19,8 @@ import {
   ViewTab,
   ViewTabList,
   ViewTabs,
-} from "@/trip/route-views.style";
-import { HighlightPicker } from "@/trip/stops/highlight-picker";
-import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
-import { useRouteViews } from "@/trip/use-route-views";
+} from "@/trip/views/route-views.style";
+import { useRouteViews } from "@/trip/views/use-route-views";
 import type { Highlight } from "@/weather/highlights";
 
 /** The chosen route's places as Days, Graphs, Map and Compare tabs, the open one in the address,

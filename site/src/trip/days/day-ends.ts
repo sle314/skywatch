@@ -1,5 +1,6 @@
 import { ferryAt, pointAtSeconds } from "@/routing/geometry";
 import type { RouteFerry, RoutePoint, Town } from "@/routing/types";
+import { DRIVE_HOURS, type TripNight } from "@/trip/address/trip-url";
 import { LATE_TOWN, OVERRUN } from "@/trip/days/timeline";
 import {
   altitudeOf,
@@ -21,7 +22,6 @@ import {
   townStop,
   townsBetween,
 } from "@/trip/stops/stops";
-import { DRIVE_HOURS, type TripNight } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 const HOUR_SECONDS = 3600;

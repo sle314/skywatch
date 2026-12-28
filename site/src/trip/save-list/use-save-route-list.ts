@@ -10,6 +10,7 @@ import { type ListLibraryText, useListLibrary } from "@/cities/use-list-library"
 import { compareOpening } from "@/forecast/forecast-workspace.helpers";
 import type { Translate } from "@/i18n";
 import { tabStorage } from "@/shared/page-storage";
+import { loadTrip } from "@/trip/address/trip-storage";
 import { loadTie, type RouteListTie, saveTie, tieTo } from "@/trip/save-list/route-list-tie";
 import {
   type RouteSaveChoiceText,
@@ -18,7 +19,6 @@ import {
   updateLostNote,
   updateOffReasons,
 } from "@/trip/save-list/save-route-list.helpers";
-import { loadTrip } from "@/trip/trip-storage";
 import { highlightsStore } from "@/weather/highlights-store";
 
 export type SaveRouteListText = SaveNewListText &

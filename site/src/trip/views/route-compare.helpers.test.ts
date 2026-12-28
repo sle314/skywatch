@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeCompareStart } from "@/trip/route-compare.helpers";
+import { routeCompareStart } from "@/trip/views/route-compare.helpers";
 
 const zagreb = { id: "a", name: "Zagreb", country: "Croatia", latitude: 45.8, longitude: 16 };
 const graz = { id: "b", name: "Graz", country: "Austria", latitude: 47.1, longitude: 15.4, day: 1 };

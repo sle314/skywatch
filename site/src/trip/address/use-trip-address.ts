@@ -1,7 +1,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useOptimistic, useState } from "react";
-import { routeViewOf, withRouteView } from "@/trip/route-views.helpers";
-import { type TripSettings, tripQuery } from "@/trip/trip-url";
+import { type TripSettings, tripQuery } from "@/trip/address/trip-url";
+import { routeViewOf, withRouteView } from "@/trip/views/route-views.helpers";
 
 /** The trip's settings as shown until the address has them, and the writer of the address. */
 export function useTripAddress(settings: TripSettings) {

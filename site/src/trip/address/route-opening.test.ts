@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeOpenings } from "@/trip/route-opening";
+import { routeOpenings } from "@/trip/address/route-opening";
 
 const tie = {
   id: "list-1",

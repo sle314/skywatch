@@ -1,8 +1,8 @@
 import { clockTime, countryName, instantTime, listText } from "@/i18n/format";
 import type { Route } from "@/routing/types";
+import type { Waiting } from "@/trip/address/trip-storage";
 import { type Places, samePlaces } from "@/trip/places/trip-places.helpers";
 import { distinctRoads } from "@/trip/stops/route-labels";
-import type { Waiting } from "@/trip/trip-storage";
 import { durationText, type TripText } from "@/trip/trip-text";
 
 /** The route Find routes asks for: a kept trip's own while its places wait unchanged, else the

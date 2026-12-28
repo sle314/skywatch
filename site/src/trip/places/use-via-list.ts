@@ -1,8 +1,8 @@
 import { type RefCallback, useEffect, useId, useRef } from "react";
 import type { Translate } from "@/i18n";
 import { useAnnouncement } from "@/shared/use-announcement";
+import { MAX_VIAS } from "@/trip/address/trip-url";
 import { type DraftVia, placeText, viasFull, viaWarning } from "@/trip/places/trip-places.helpers";
-import { MAX_VIAS } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 type Button = "up" | "down" | "remove";

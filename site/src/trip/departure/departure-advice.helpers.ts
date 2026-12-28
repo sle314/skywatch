@@ -1,8 +1,8 @@
 import type { Translate } from "@/i18n";
 import { clockTime, hourOfDay, instantDay, laterDate, localDay } from "@/i18n/format";
+import { departureInstant, nextFullHour } from "@/trip/address/trip-url";
 import { stopTimes, type TimelineStop } from "@/trip/days/timeline";
 import { lastHour } from "@/trip/stops/stops";
-import { departureInstant, nextFullHour } from "@/trip/trip-url";
 import { conditionKind, FREEZING_CODES } from "@/weather/conditions";
 import { nearestHour } from "@/weather/open-meteo.helpers";
 import type { TimedWeather } from "@/weather/types";

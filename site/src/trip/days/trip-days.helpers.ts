@@ -7,6 +7,7 @@ import {
   listText,
   shortDate,
 } from "@/i18n/format";
+import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/address/trip-url";
 import { uniformHours } from "@/trip/days/drive-days.helpers";
 import { MIN_REST_HOURS, OVERRUN, type StopTimes, type TimelineStop } from "@/trip/days/timeline";
 import { nightStay, sleepLinks } from "@/trip/nights/sleep-links.helpers";
@@ -19,7 +20,6 @@ import {
 } from "@/trip/stops/stop-rows.helpers";
 import { holdsNight, type SetAsideNight, type Stop } from "@/trip/stops/stops";
 import { durationText, type TripText } from "@/trip/trip-text";
-import { DRIVE_HOURS, LEAVE_DAYS } from "@/trip/trip-url";
 import { HIGHLIGHTS } from "@/weather/highlights";
 
 /** A row of a day's list, headed by its date when the date changes within the day, with its

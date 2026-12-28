@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_VIAS, type TripNight, type TripSettings } from "@/trip/address/trip-url";
 import {
   chosenOnSamePass,
   nightsOnRoute,
@@ -7,7 +8,6 @@ import {
   viaInsertIndex,
 } from "@/trip/nights/sleep-elsewhere.helpers";
 import type { Stop, ViaOnRoute } from "@/trip/stops/stops";
-import { MAX_VIAS, type TripNight, type TripSettings } from "@/trip/trip-url";
 
 const place = (name: string, latitude: number, longitude = 0) => ({
   id: name,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notesForView, statusNotes } from "@/trip/route-status.helpers";
+import { notesForView, statusNotes } from "@/trip/views/route-status.helpers";
 
 const t = (key: string) => key;
 const retry = () => {};

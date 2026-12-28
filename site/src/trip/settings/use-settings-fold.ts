@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "@/shared/use-store";
-import { routeOpenings } from "@/trip/route-opening";
+import { routeOpenings } from "@/trip/address/route-opening";
 
 /** Whether the trip's settings show their form or fold into the summary line: open until its
  * routes are found, then folded unless Edit opened it, the form was entered before they were, or

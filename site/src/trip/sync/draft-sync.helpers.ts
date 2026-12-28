@@ -1,7 +1,7 @@
 import type { RouteDraft } from "@/accounts/route-draft-store";
 import { isRecord } from "@/shared/json";
-import type { Restore } from "@/trip/trip-storage";
-import { parseTrip, restoredQuery, tripQuery } from "@/trip/trip-url";
+import type { Restore } from "@/trip/address/trip-storage";
+import { parseTrip, restoredQuery, tripQuery } from "@/trip/address/trip-url";
 
 /** The trip this browser last confirmed with an account (its fingerprint): the draft revision the
  * account then had and the kept query it stands for, both null when the account held none. */

@@ -10,7 +10,7 @@ import {
 } from "@/routing/geometry";
 import { townWorth } from "@/routing/town-size";
 import type { LatLon, Route, RouteCountry, RoutePoint, Town } from "@/routing/types";
-import type { TripNight } from "@/trip/trip-url";
+import type { TripNight } from "@/trip/address/trip-url";
 import { nearestHour, type Span } from "@/weather/open-meteo.helpers";
 import type { City, TimedWeather } from "@/weather/types";
 

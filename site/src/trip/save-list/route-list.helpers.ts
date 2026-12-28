@@ -5,10 +5,6 @@ import { placesStamp } from "@/cities/working-trip";
 import { countryName, instantDate, laterDate, localDay } from "@/i18n/format";
 import { haversineKm } from "@/routing/geometry";
 import { DAY_MS } from "@/shared/clock";
-import { stopTimes, type TimelineStop } from "@/trip/days/timeline";
-import type { Places } from "@/trip/places/trip-places.helpers";
-import { checkedRoute, type ListRoute } from "@/trip/save-list/list-route";
-import { type Stop, sameStoredSpot } from "@/trip/stops/stops";
 import {
   DRIVE_HOURS,
   departureWindow,
@@ -18,7 +14,11 @@ import {
   type TripSettings,
   tripQuery,
   wallTime,
-} from "@/trip/trip-url";
+} from "@/trip/address/trip-url";
+import { stopTimes, type TimelineStop } from "@/trip/days/timeline";
+import type { Places } from "@/trip/places/trip-places.helpers";
+import { checkedRoute, type ListRoute } from "@/trip/save-list/list-route";
+import { type Stop, sameStoredSpot } from "@/trip/stops/stops";
 import type { Highlight } from "@/weather/highlights";
 import type { City } from "@/weather/types";
 

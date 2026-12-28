@@ -8,10 +8,10 @@ import { draftIds, keepDraft } from "@/lists/list-drafts";
 import { editHref } from "@/lists/list-editor.helpers";
 import { type ListsPageText, listsPageView } from "@/lists/lists-workspace.helpers";
 import { tabStorage } from "@/shared/page-storage";
-import { preferencesSync } from "@/trip/preferences-sync";
-import { routeOpenings } from "@/trip/route-opening";
+import { routeOpenings } from "@/trip/address/route-opening";
 import { listRouteOpening } from "@/trip/save-list/route-list.helpers";
 import { tieTo } from "@/trip/save-list/route-list-tie";
+import { preferencesSync } from "@/trip/sync/preferences-sync";
 import { highlightsStore } from "@/weather/highlights-store";
 
 export type ListsWorkspaceText = ListLibraryText & ListsPageText;

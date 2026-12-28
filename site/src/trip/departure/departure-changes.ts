@@ -1,5 +1,7 @@
 import { startTransition } from "react";
 import type { Translate } from "@/i18n";
+import { departureInWindow, type TripSettings, wallTime } from "@/trip/address/trip-url";
+import type { useTripAddress } from "@/trip/address/use-trip-address";
 import {
   dayOneDeparture,
   departureOnDate,
@@ -7,8 +9,6 @@ import {
   leaveAtWith,
 } from "@/trip/departure/departure-field.helpers";
 import type { useDepartureField } from "@/trip/departure/use-departure-field";
-import { departureInWindow, type TripSettings, wallTime } from "@/trip/trip-url";
-import type { useTripAddress } from "@/trip/use-trip-address";
 
 interface DepartureTrip {
   departField: ReturnType<typeof useDepartureField>;

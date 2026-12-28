@@ -2,6 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkedList, type SavedCityList } from "@/cities/list-validation";
 import { placesStamp } from "@/cities/working-trip";
 import { laterDate } from "@/i18n/format";
+import {
+  departureInstant,
+  departureInWindow,
+  departureWindow,
+  parseTrip,
+  type TripSettings,
+  tripQuery,
+} from "@/trip/address/trip-url";
 import { dayTimeline } from "@/trip/days/timeline";
 import {
   calendarDays,
@@ -17,14 +25,6 @@ import {
 } from "@/trip/save-list/route-list.helpers";
 import type { Stop } from "@/trip/stops/stops";
 import { everyStopBetween } from "@/trip/stops/stops.fixture";
-import {
-  departureInstant,
-  departureInWindow,
-  departureWindow,
-  parseTrip,
-  type TripSettings,
-  tripQuery,
-} from "@/trip/trip-url";
 
 const zagreb = {
   id: "45.81444-15.97798",

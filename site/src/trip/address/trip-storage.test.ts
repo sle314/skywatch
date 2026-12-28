@@ -16,8 +16,8 @@ import {
   shownTrip,
   stillRestoring,
   type TripStores,
-} from "@/trip/trip-storage";
-import { parseTrip } from "@/trip/trip-url";
+} from "@/trip/address/trip-storage";
+import { parseTrip } from "@/trip/address/trip-url";
 
 const query =
   "from=Zagreb%2CCroatia%2C45.81444%2C15.97798&to=Lisbon%2CPortugal%2C38.71667%2C-9.13333";

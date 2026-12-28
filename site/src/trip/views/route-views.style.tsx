@@ -1,7 +1,7 @@
 import { CalendarDays, ChartSpline, Columns3, LoaderCircle, MapIcon } from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import type { RouteView } from "@/trip/route-views.helpers";
+import type { RouteView } from "@/trip/views/route-views.helpers";
 
 export function ViewsArea({
   ref,

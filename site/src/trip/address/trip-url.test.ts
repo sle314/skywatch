@@ -17,7 +17,7 @@ import {
   type TripSettings,
   tripParamsQuery,
   tripQuery,
-} from "@/trip/trip-url";
+} from "@/trip/address/trip-url";
 
 const zagreb = {
   id: "45.81444-15.97798",

@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { Translate } from "@/i18n";
+import { DRIVE_HOURS } from "@/trip/address/trip-url";
 import {
   allDays,
   committedDays,
@@ -21,7 +22,6 @@ import {
   wrongHours,
 } from "@/trip/days/drive-days.helpers";
 import { usePauseCommit } from "@/trip/days/use-pause-commit";
-import { DRIVE_HOURS } from "@/trip/trip-url";
 
 /** What a settings row says of a day ending at a chosen night, and how to drop that night. */
 export interface ChosenDay {

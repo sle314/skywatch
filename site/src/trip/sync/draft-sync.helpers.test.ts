@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RouteDraft } from "@/accounts/route-draft-store";
+import { holdUnsearched } from "@/trip/address/trip-storage";
 import {
   adoptLanding,
   type InStep,
@@ -11,7 +12,6 @@ import {
   opensNewTrip,
   sameTrip,
 } from "@/trip/sync/draft-sync.helpers";
-import { holdUnsearched } from "@/trip/trip-storage";
 
 const ZAGREB = "Zagreb,Croatia,45.81444,15.97798";
 const LISBON = "Lisbon,Portugal,38.71667,-9.13333";

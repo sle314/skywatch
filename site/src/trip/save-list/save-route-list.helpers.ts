@@ -6,10 +6,10 @@ import { sourceList } from "@/cities/save-cities.helpers";
 import { showsHeld } from "@/cities/saved-lists.helpers";
 import { listStamp, placesStamp } from "@/cities/working-trip";
 import type { Translate } from "@/i18n";
+import { parseTrip, tripQuery } from "@/trip/address/trip-url";
 import { checkedRoute } from "@/trip/save-list/list-route";
 import { sameTown } from "@/trip/save-list/route-list.helpers";
 import type { RouteListTie } from "@/trip/save-list/route-list-tie";
-import { parseTrip, tripQuery } from "@/trip/trip-url";
 import type { Highlight } from "@/weather/highlights";
 
 export type RouteSaveChoiceText = Translate<

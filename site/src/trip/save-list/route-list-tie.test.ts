@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listStamp } from "@/cities/working-trip";
 import { memoryStorage } from "@/shared/storage.fixture";
+import { holdUnsearched } from "@/trip/address/trip-storage";
 import {
   keepTieFor,
   loadTie,
@@ -10,7 +11,6 @@ import {
   tieTo,
 } from "@/trip/save-list/route-list-tie";
 import { keptQueryOf } from "@/trip/sync/draft-sync.helpers";
-import { holdUnsearched } from "@/trip/trip-storage";
 
 const KEY = "weather-trip-list";
 const lisbon = { id: "a", name: "Lisbon", country: "Portugal", latitude: 38.7, longitude: -9.1 };

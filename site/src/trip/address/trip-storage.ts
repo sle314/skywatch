@@ -10,7 +10,7 @@ import {
   routePoints,
   type TripSettings,
   tripQuery,
-} from "@/trip/trip-url";
+} from "@/trip/address/trip-url";
 
 /** Where the trip is kept: per tab, so two tabs each get their own back, and per browser, for a
  * new tab or visit. */

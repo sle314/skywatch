@@ -1,6 +1,8 @@
 import { countryName } from "@/i18n/format";
 import { projectOnRoute } from "@/routing/geometry";
 import type { Route } from "@/routing/types";
+import type { Waiting } from "@/trip/address/trip-storage";
+import type { TripNight, TripSettings } from "@/trip/address/trip-url";
 import { type Places, sameSpot, sameVias } from "@/trip/places/trip-places.helpers";
 import {
   legOfRoute,
@@ -9,8 +11,6 @@ import {
   type Stop,
   type ViaOnRoute,
 } from "@/trip/stops/stops";
-import type { Waiting } from "@/trip/trip-storage";
-import type { TripNight, TripSettings } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 /** Where a night on leg `leg` of a trip passing `before` is among `after`'s legs: after the same

@@ -1,5 +1,6 @@
 import { haversineKm, type Projection, projectOnRoute } from "@/routing/geometry";
 import type { Route } from "@/routing/types";
+import type { TripNight, TripSettings } from "@/trip/address/trip-url";
 import type { PlannedStops } from "@/trip/days/day-ends";
 import { nightsWithout, searchedNight } from "@/trip/nights/trip-nights.helpers";
 import { viasFull } from "@/trip/places/trip-places.helpers";
@@ -15,7 +16,6 @@ import {
   standsForNight,
   type ViaOnRoute,
 } from "@/trip/stops/stops";
-import type { TripNight, TripSettings } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 /** Where a new place to pass goes among the route's: before the first one further along. */

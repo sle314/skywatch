@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import { clockTime, instantDay } from "@/i18n/format";
-import type { TripSettings } from "@/trip/trip-url";
+import type { TripSettings } from "@/trip/address/trip-url";
 
 export type SummaryText = Translate<
   | "trip.summary"

@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
 import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
+import type { TripNight } from "@/trip/address/trip-url";
 import { DayHours } from "@/trip/days/day-hours";
 import { DayLeave } from "@/trip/days/day-leave";
 import { DayStrip } from "@/trip/days/day-strip";
@@ -47,7 +48,6 @@ import { StopRow } from "@/trip/stops/stop-row";
 import type { OpenTown, TownAt } from "@/trip/stops/stop-rows.helpers";
 import type { DepartDateField } from "@/trip/stops/use-depart-date";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
-import type { TripNight } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 /** A day of the trip, its foot's Remove ready to drop the night it ends at. */

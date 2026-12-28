@@ -4,7 +4,6 @@ import { createSignedInStore, type SignedInStore } from "@/accounts/signed-in-st
 import { memoryStorage } from "@/shared/storage.fixture";
 import { createStoredChoice } from "@/shared/stored-choice";
 import { tickedChoice } from "@/shared/ticked-choice";
-import { createPreferencesSync, type PreferencesActions } from "@/trip/preferences-sync";
 import {
   DEFAULT_ROW_CHOICE,
   isDefaultRowChoice,
@@ -13,6 +12,7 @@ import {
   toggleField,
 } from "@/trip/stops/row-fields";
 import type { RowFieldsStore } from "@/trip/stops/row-fields-store";
+import { createPreferencesSync, type PreferencesActions } from "@/trip/sync/preferences-sync";
 import { HIGHLIGHTS, type Highlight, highlightsParam, parseHighlights } from "@/weather/highlights";
 import type { HighlightsStore } from "@/weather/highlights-store";
 

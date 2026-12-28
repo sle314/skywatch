@@ -1,7 +1,7 @@
 import { laterDate } from "@/i18n/format";
 import { HOUR_MS } from "@/shared/clock";
+import { departureInstant, wallTime } from "@/trip/address/trip-url";
 import type { Stop } from "@/trip/stops/stops";
-import { departureInstant, wallTime } from "@/trip/trip-url";
 
 /** A stop on the trip's days of driving. */
 export interface TimelineStop {

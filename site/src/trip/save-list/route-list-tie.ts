@@ -3,8 +3,8 @@ import { listStamp } from "@/cities/working-trip";
 import { isRecord } from "@/shared/json";
 import type { KeyStorage } from "@/shared/page-storage";
 import { storedValue } from "@/shared/stored-value";
-import { loadTrip, placesQuery } from "@/trip/trip-storage";
-import { parseTrip } from "@/trip/trip-url";
+import { loadTrip, placesQuery } from "@/trip/address/trip-storage";
+import { parseTrip } from "@/trip/address/trip-url";
 import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 
 /** The saved list the route view's trip was opened from or last saved as, per tab, so its Save

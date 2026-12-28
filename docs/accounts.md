@@ -100,7 +100,7 @@ likes the site shown: `rowFields` (which parts of a stop's row its line shows,
 - Their own limits: 300 reads and 300 writes an hour per owner (`PREFERENCES_LIMITS`).
 - A typed `PreferencesAnswer`: the preferences ({} for none) or a reason, with the fingerprint.
 
-The browser's side is `trip/preferences-sync.ts`, started once by the route or lists view (opening a
+The browser's side is `trip/sync/preferences-sync.ts`, started once by the route or lists view (opening a
 route list there chooses its ticks, a tick the sync then keeps and sends). Each key goes its own
 way, through its store (`shared/ticked-choice.ts`, which tells the visitor's ticks from a value
 taken elsewhere):

@@ -1,4 +1,5 @@
 import { type RefObject, startTransition } from "react";
+import type { TripNight, TripSettings } from "@/trip/address/trip-url";
 import { isChosenNight } from "@/trip/days/day-ends";
 import {
   chosenOnSamePass,
@@ -16,7 +17,6 @@ import { useNightFocus } from "@/trip/nights/use-night-focus";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
 import { stopRowId } from "@/trip/stops/stop-rows.helpers";
 import type { useRouteStops } from "@/trip/stops/use-route-stops";
-import type { TripNight, TripSettings } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 interface TripNightsInput

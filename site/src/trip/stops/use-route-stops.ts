@@ -9,10 +9,10 @@ import type {
   TownsSource,
 } from "@/routing/types";
 import { useLoaded } from "@/shared/use-loaded";
+import { routePoints, type TripNight, type TripSettings } from "@/trip/address/trip-url";
 import { planStops } from "@/trip/days/day-ends";
 import { loadRouteHeights } from "@/trip/graph/route-heights";
 import { townRadiusKm, tripSamples, viasOnRoute } from "@/trip/stops/stops";
-import { routePoints, type TripNight, type TripSettings } from "@/trip/trip-url";
 
 /** The routes found for the address's trip (`settings`), the one chosen, the towns along it, its
  * road (its points, with their heights once those are in), and its stops, planned by the hours driven each

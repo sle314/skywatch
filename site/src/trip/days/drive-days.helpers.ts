@@ -1,4 +1,4 @@
-import { DRIVE_HOURS, driveHoursOf } from "@/trip/trip-url";
+import { DRIVE_HOURS, driveHoursOf } from "@/trip/address/trip-url";
 
 /** One day in the editor: its typed text, and a key that stays with it as days before it are
  * dropped or removed, so a row's controls keep acting on that day. */

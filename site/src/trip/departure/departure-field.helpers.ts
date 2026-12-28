@@ -1,11 +1,11 @@
 import { clockTime, instantDay } from "@/i18n/format";
-import type { TripText } from "@/trip/trip-text";
 import {
   type DepartureWindow,
   departureInstant,
   departureInWindow,
   isClockTime,
-} from "@/trip/trip-url";
+} from "@/trip/address/trip-url";
+import type { TripText } from "@/trip/trip-text";
 
 /** Why the field last put back what was left in it: a time outside the forecast, or no whole
  * real date (a cleared part, 31 February). */

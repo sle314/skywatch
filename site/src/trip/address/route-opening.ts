@@ -1,6 +1,6 @@
 import { tabStorage } from "@/shared/page-storage";
+import { savePicked } from "@/trip/address/trip-storage";
 import { type RouteListTie, retie, saveTie } from "@/trip/save-list/route-list-tie";
-import { savePicked } from "@/trip/trip-storage";
 import { highlightsStore } from "@/weather/highlights-store";
 
 highlightsStore.onOutsideChange((ticked) => retie(tabStorage(), ticked));

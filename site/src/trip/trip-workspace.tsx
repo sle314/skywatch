@@ -3,13 +3,13 @@
 import { useTranslations } from "next-intl";
 import { TownDialog } from "@/forecast/town-dialog";
 import { WorkspacePage } from "@/layout/workspace-page";
-import { RouteTools } from "@/trip/route-tools";
-import { RouteViews } from "@/trip/route-views";
+import { TripSettingsForm } from "@/trip/settings/trip-settings";
 import { StopList } from "@/trip/stops/stop-list";
 import { DraftClash } from "@/trip/sync/draft-clash";
-import { TripSettingsForm } from "@/trip/trip-settings";
+import { RouteTools } from "@/trip/tools/route-tools";
 import { TripBody, TripResults } from "@/trip/trip-workspace.style";
 import { useTripWorkspace } from "@/trip/use-trip-workspace";
+import { RouteViews } from "@/trip/views/route-views";
 
 /** A trip's settings, its routes, and the weather at each town along the chosen one. Renders in
  * the browser only, under a Suspense boundary, as times are the viewer's own. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeViewOf, withReturningView, withRouteView } from "@/trip/route-views.helpers";
+import { routeViewOf, withReturningView, withRouteView } from "@/trip/views/route-views.helpers";
 
 describe("the route view's tab in the address", () => {
   it("reads Days unless another tab is named, and writes one view at most", () => {

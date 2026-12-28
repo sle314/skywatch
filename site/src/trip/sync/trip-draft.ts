@@ -1,5 +1,5 @@
+import { holdsTrip, parseTrip, tripQuery } from "@/trip/address/trip-url";
 import { MAX_ROUTE_ADDRESS } from "@/trip/save-list/list-route";
-import { holdsTrip, parseTrip, tripQuery } from "@/trip/trip-url";
 
 export type DraftProblem = "invalid" | "tooLong";
 

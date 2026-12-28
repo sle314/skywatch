@@ -1,7 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
-import { foldedSummary, tripSummary } from "@/trip/trip-summary.helpers";
+import { foldedSummary, tripSummary } from "@/trip/settings/trip-summary.helpers";
 import type { City } from "@/weather/types";
 
 const t = createTranslator({ locale: "en", messages });

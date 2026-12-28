@@ -2,7 +2,7 @@ import { failedSignInAddress, signInUrls, throwIfRefused } from "@/accounts/acco
 import { markSignInTab } from "@/accounts/sign-in-tab";
 import { errorMessage } from "@/shared/error-message";
 import { tabStorage } from "@/shared/page-storage";
-import { loadTrip } from "@/trip/trip-storage";
+import { loadTrip } from "@/trip/address/trip-storage";
 
 /** Leaves for Google's sign-in, coming back to this page. Marks the tab with its trip first,
  * which the route draft sync then sends to the account on the way back if it is unchanged

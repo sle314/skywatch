@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_VIAS } from "@/trip/address/trip-url";
 import {
   draftPlaces,
   keyedPlaces,
@@ -12,7 +13,6 @@ import {
   withoutVia,
   withVia,
 } from "@/trip/places/trip-places.helpers";
-import { MAX_VIAS } from "@/trip/trip-url";
 
 const place = (name: string) => ({ id: name, name, country: "", latitude: 0, longitude: 0 });
 const [zagreb, oslo, lyon, lisbon] = ["Zagreb", "Oslo", "Lyon", "Lisbon"].map(place);

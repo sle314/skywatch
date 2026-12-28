@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_TOWN_SAMPLES } from "@/routing/api.helpers";
 import { projectOnRoute } from "@/routing/geometry";
 import type { Route, RoutePoint, Town } from "@/routing/types";
+import { parseTrip, placeParam } from "@/trip/address/trip-url";
 import { planStops } from "@/trip/days/day-ends";
 import {
   byStop,
@@ -29,7 +30,6 @@ import {
   road,
   straight,
 } from "@/trip/stops/stops.fixture";
-import { parseTrip, placeParam } from "@/trip/trip-url";
 import type { City, TimedWeather } from "@/weather/types";
 
 const from = { id: "z", name: "Zagreb", country: "Croatia", latitude: 45.81, longitude: 15.98 };

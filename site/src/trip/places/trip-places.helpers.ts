@@ -1,4 +1,4 @@
-import { MAX_VIAS, type TripSettings } from "@/trip/trip-url";
+import { MAX_VIAS, type TripSettings } from "@/trip/address/trip-url";
 import type { City } from "@/weather/types";
 
 export type Places = Pick<TripSettings, "from" | "vias" | "to">;

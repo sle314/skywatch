@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { Translate } from "@/i18n";
 import { tabStorage } from "@/shared/page-storage";
 import { useStore } from "@/shared/use-store";
+import { routeOpenings } from "@/trip/address/route-opening";
+import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/address/trip-storage";
 import {
   type Draft,
   draftPlaces,
@@ -15,8 +17,6 @@ import {
   withoutVia,
   withVia,
 } from "@/trip/places/trip-places.helpers";
-import { routeOpenings } from "@/trip/route-opening";
-import { keptPlaces, loadPicked, placesQuery, savePicked } from "@/trip/trip-storage";
 import type { City } from "@/weather/types";
 
 /** The places being chosen in the fields, starting from the ones `shown`: the address's trip, or

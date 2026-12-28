@@ -4,16 +4,7 @@ import { signedInStore } from "@/accounts/signed-in-store";
 import { holdsRoutes } from "@/routing/route-api";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
 import { useStore } from "@/shared/use-store";
-import { routeOpenings } from "@/trip/route-opening";
-import { routeViewOf, withReturningView } from "@/trip/route-views.helpers";
-import { keepTieFor, saveTie } from "@/trip/save-list/route-list-tie";
-import { draftSync } from "@/trip/sync/draft-sync";
-import {
-  type Adopting,
-  adoptLanding,
-  keptQueryOf,
-  opensNewTrip,
-} from "@/trip/sync/draft-sync.helpers";
+import { routeOpenings } from "@/trip/address/route-opening";
 import {
   clearTrip,
   holdUnsearched,
@@ -29,8 +20,23 @@ import {
   shownTrip,
   stillRestoring,
   type TripStores,
-} from "@/trip/trip-storage";
-import { holdsTrip, parseTrip, restoredQuery, tripParamsQuery, tripQuery } from "@/trip/trip-url";
+} from "@/trip/address/trip-storage";
+import {
+  holdsTrip,
+  parseTrip,
+  restoredQuery,
+  tripParamsQuery,
+  tripQuery,
+} from "@/trip/address/trip-url";
+import { keepTieFor, saveTie } from "@/trip/save-list/route-list-tie";
+import { draftSync } from "@/trip/sync/draft-sync";
+import {
+  type Adopting,
+  adoptLanding,
+  keptQueryOf,
+  opensNewTrip,
+} from "@/trip/sync/draft-sync.helpers";
+import { routeViewOf, withReturningView } from "@/trip/views/route-views.helpers";
 
 const tripStores = (): TripStores => ({ tab: tabStorage(), browser: pageStorage() });
 

@@ -1,10 +1,10 @@
 import { type RefCallback, type RefObject, useEffect, useRef, useState } from "react";
 import type { Route } from "@/routing/types";
+import type { TripNight } from "@/trip/address/trip-url";
 import type { PlannedStops } from "@/trip/days/day-ends";
 import { chosenStep } from "@/trip/nights/night-focus.helpers";
 import { stopRowId } from "@/trip/stops/stop-rows.helpers";
 import { standsForNight } from "@/trip/stops/stops";
-import type { TripNight } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 /** A night chosen elsewhere that focus follows: to the moon of the stop that ends a day at

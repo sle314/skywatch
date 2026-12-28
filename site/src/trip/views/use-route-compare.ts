@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type CityListDraft, clearDays, setCityDay } from "@/cities/city-lists";
 import { placesStamp } from "@/cities/working-trip";
 import { daysFrom } from "@/i18n/format";
-import { type RouteCompare, routeCompareStart } from "@/trip/route-compare.helpers";
+import { type RouteCompare, routeCompareStart } from "@/trip/views/route-compare.helpers";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
 
 /** The Compare tab's comparison of the route's towns (`draft`, as Save as city list would keep

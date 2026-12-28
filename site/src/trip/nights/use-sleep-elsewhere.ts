@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Translate } from "@/i18n";
 import { useAnnouncement } from "@/shared/use-announcement";
+import { MAX_VIAS } from "@/trip/address/trip-url";
 import type { SleepElsewhereKind } from "@/trip/nights/sleep-elsewhere.helpers";
-import { MAX_VIAS } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
 
 /** What the stop list's Sleep elsewhere dialogs act through: the route as found, so a town can be

@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
+import { SPACING_KM } from "@/trip/address/trip-url";
 import { DriveDays } from "@/trip/days/drive-days";
 import type { DepartureFieldView } from "@/trip/departure/use-departure-field";
 import { PlaceField } from "@/trip/places/place-field";
@@ -26,8 +27,7 @@ import {
   StartOverButton,
   SwapButton,
   TripSummaryLine,
-} from "@/trip/trip-settings.style";
-import { SPACING_KM } from "@/trip/trip-url";
+} from "@/trip/settings/trip-settings.style";
 import type { City } from "@/weather/types";
 
 const FORM_ID = "trip-settings";

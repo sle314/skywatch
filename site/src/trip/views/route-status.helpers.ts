@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import type { Loaded } from "@/shared/loaded.helpers";
-import type { RouteView } from "@/trip/route-views.helpers";
+import type { RouteView } from "@/trip/views/route-views.helpers";
 
 /** A load the route waits for, and how to ask it again. */
 type RouteLoad = Loaded<unknown, string> & { retry: () => void };

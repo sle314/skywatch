@@ -6,6 +6,7 @@ import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { errorMessage } from "@/shared/error-message";
 import { pageStorage, tabStorage } from "@/shared/page-storage";
 import { storedValue } from "@/shared/stored-value";
+import type { TripStores } from "@/trip/address/trip-storage";
 import {
   type InStep,
   isChange,
@@ -15,7 +16,6 @@ import {
   sameTrip,
 } from "@/trip/sync/draft-sync.helpers";
 import { checkedDraft } from "@/trip/sync/trip-draft";
-import type { TripStores } from "@/trip/trip-storage";
 
 /** Beside each kept trip, the record of the trip last confirmed with an account. */
 const inStepRecord = storedValue<InStep>({

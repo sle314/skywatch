@@ -1,5 +1,6 @@
 import { type ChangeEvent, type KeyboardEvent, useId, useLayoutEffect, useState } from "react";
 import type { Translate } from "@/i18n";
+import { DRIVE_HOURS } from "@/trip/address/trip-url";
 import {
   type DayHoursBase,
   dayHoursWrite,
@@ -9,7 +10,6 @@ import {
 } from "@/trip/days/drive-days.helpers";
 import type { DayHoursField } from "@/trip/days/trip-days.helpers";
 import { usePauseCommit } from "@/trip/days/use-pause-commit";
-import { DRIVE_HOURS } from "@/trip/trip-url";
 
 export type DayHoursText = Translate<"trip.driveHoursWrong">;
 

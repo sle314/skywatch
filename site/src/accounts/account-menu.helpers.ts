@@ -1,7 +1,7 @@
 import type { AccountState } from "@/accounts/session";
 import { SIGN_IN_FAILED, withoutSignInError } from "@/accounts/sign-in-error-notice.helpers";
 import type { Translate } from "@/i18n";
-import { TRIP_PARAMS } from "@/trip/trip-url";
+import { TRIP_PARAMS } from "@/trip/address/trip-url";
 
 /** What the header shows (nothing with accounts off, else sign-in or the signed-in person), and
  * what it hands the browser: the signed-in account's fingerprint, null whenever no one is. */

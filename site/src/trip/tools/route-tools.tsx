@@ -3,10 +3,10 @@ import type { ComponentProps, RefCallback, RefObject } from "react";
 import type { CityListDraft } from "@/cities/city-lists";
 import { AdvicePanel } from "@/trip/departure/departure-advice";
 import type { DepartureAdviceTrip } from "@/trip/departure/use-departure-advice";
-import { RoutePicker } from "@/trip/route-picker";
-import { AdviseButton, ToolsActions, ToolsArea, ToolsRow } from "@/trip/route-tools.style";
 import { SaveRouteList } from "@/trip/save-list/save-route-list";
-import { useRouteTools } from "@/trip/use-route-tools";
+import { RoutePicker } from "@/trip/tools/route-picker";
+import { AdviseButton, ToolsActions, ToolsArea, ToolsRow } from "@/trip/tools/route-tools.style";
+import { useRouteTools } from "@/trip/tools/use-route-tools";
 
 const ADVICE_ID = "route-advice";
 

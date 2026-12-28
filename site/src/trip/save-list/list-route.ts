@@ -1,5 +1,5 @@
 import { isRecord } from "@/shared/json";
-import { parseTrip, routePoints, tripQuery } from "@/trip/trip-url";
+import { parseTrip, routePoints, tripQuery } from "@/trip/address/trip-url";
 import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 
 /** The route settings a list saved from the route view keeps, so it opens as the same trip. */
