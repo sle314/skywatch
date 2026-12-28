@@ -9,6 +9,7 @@ import type { DayStripView } from "@/trip/days/day-strip.helpers";
 import type { setAsideNotes, TripDay } from "@/trip/days/trip-days.helpers";
 import type { DayLeaveChange } from "@/trip/days/use-day-leave";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
+import { DepartDate } from "@/trip/stops/depart-date";
 import { RowFieldsMenu } from "@/trip/stops/row-fields-menu";
 import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
@@ -44,6 +45,7 @@ import {
 } from "@/trip/stops/stop-list.style";
 import { StopRow } from "@/trip/stops/stop-row";
 import type { OpenTown, TownAt } from "@/trip/stops/stop-rows.helpers";
+import type { DepartDateField } from "@/trip/stops/use-depart-date";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
 import type { TripNight } from "@/trip/trip-url";
 import type { City } from "@/weather/types";
@@ -72,6 +74,7 @@ export function StopList({
   drive,
   changeDrive,
   changeLeave,
+  departDate,
   timesIn,
   drivingNote,
   setAside,
@@ -97,6 +100,8 @@ export function StopList({
   changeDrive: (drive: number[]) => void;
   /** Sets when a day leaves, answering why a time was refused, if it was. */
   changeLeave: DayLeaveChange;
+  /** Null without a departure. */
+  departDate: DepartDateField | null;
   timesIn: string;
   /** How the arrival times were worked out: without stops, or the hours driven each day. */
   drivingNote: string;
@@ -124,6 +129,7 @@ export function StopList({
         <StopsSummary>{summary}</StopsSummary>
       </StopsHeading>
       <StopsTools>
+        {departDate && <DepartDate field={departDate} />}
         <RowFieldsMenu {...rowFields} />
       </StopsTools>
       {setAside[0] && (

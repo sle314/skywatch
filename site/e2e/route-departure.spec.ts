@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
 import { type PickerSupport, stubPicker } from "./pickers";
-import { choose, openSettings, sharedTrip, stops, trip } from "./route.helpers";
+import { choose, openSettings, sharedTrip, stops, summaryLine, trip } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
 /** The note under the departure field once a time outside the forecast was left in it. */
@@ -211,4 +211,33 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveValue("2026-12-19T10:00");
   await expect(stops(page).first()).toContainText("10:00");
   await expect(stops(page).first()).toContainText(/\d km\/h/);
+});
+
+test("moves the departure to another day from the date above the days, keeping its time", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00`);
+  const date = page.getByLabel(trip.leavesOn);
+  await expect(date).toHaveValue("2026-12-20");
+  await date.fill("2026-12-21");
+  await expect(page).toHaveURL(/depart=2026-12-21T10%3A00/);
+  await expect(summaryLine(page)).toHaveText(/Mon, Dec 21, 10:00/);
+  // Typing a year passes through others (0002, 0020) without a refusal or a write.
+  await date.blur();
+  await date.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await date.pressSequentially("202", { delay: 400 });
+  await expect(outsideHint(page)).toHaveCount(0);
+  await page.keyboard.press("6");
+  await expect(date).toHaveValue("2026-12-21");
+  // A day past the forecast is refused on leaving and put back.
+  await date.fill("2027-03-01");
+  await expect(outsideHint(page)).toHaveCount(0);
+  await date.blur();
+  await expect(outsideHint(page)).toBeVisible();
+  await expect(date).toHaveValue("2026-12-21");
+  await expect(page).toHaveURL(/depart=2026-12-21T10%3A00/);
 });

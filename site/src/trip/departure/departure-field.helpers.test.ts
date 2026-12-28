@@ -5,6 +5,7 @@ import {
   dayOneDeparture,
   departureHint,
   departureOnAddress,
+  departureOnDate,
   departureOnLeave,
   departureReasonDropped,
   departureToKeep,
@@ -113,6 +114,17 @@ describe("departureHint", () => {
       "That isn't a whole date and time, so the departure stays as it was.",
     );
     expect(departureHint(UNTOUCHED, WINDOW, t)).toBeNull();
+  });
+});
+
+describe("departureOnDate", () => {
+  it("moves the departure to a date keeping its time, null when nothing changes", () => {
+    expect(departureOnDate("2026-12-22", "2026-12-21T07:30", "2026-12-20T09:00")).toBe(
+      "2026-12-22T07:30",
+    );
+    expect(departureOnDate("2026-12-22", null, "2026-12-20T09:00")).toBe("2026-12-22T09:00");
+    expect(departureOnDate("2026-12-20", null, "2026-12-20T09:00")).toBeNull();
+    expect(departureOnDate("", null, "2026-12-20T09:00")).toBeNull();
   });
 });
 

@@ -437,6 +437,7 @@
     "sleepMapsQuery": "hotels near {place}",
     "dayLeavesAt": "Day {day} leaves at",
     "leavesAt": "Leaves at",
+    "leavesOn": "Leaving on",
     "dayHoursOn": "Hours driven on day {day}, in its section",
     "dayHoursOnAndAfter": "Hours driven on day {day} and after, in its section",
     "dayHoursEvery": "Hours per day (blank: non-stop)",

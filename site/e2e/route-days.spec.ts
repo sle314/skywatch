@@ -433,7 +433,9 @@ test("splits a trip without stops from its results on a phone, keeping the input
   await page.goto(sharedTrip);
   await expect(stops(page)).toHaveCount(55);
   await expect(daySections(page)).toHaveCount(0);
-  await expect(stopsRegion(page).getByRole("textbox")).toHaveAccessibleName(trip.dayHoursEvery);
+  await expect(stopsRegion(page).getByRole("textbox", { name: /^Hours/ })).toHaveAccessibleName(
+    trip.dayHoursEvery,
+  );
   // Day 1's input, named for its day once the trip is split, when a leaving time comes first.
   const hours = stopsRegion(page)
     .getByRole("textbox", { name: /^Hours/ })

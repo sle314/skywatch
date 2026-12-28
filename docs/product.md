@@ -41,7 +41,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   shows only the time, the place, its km into the day, its night and bed buttons, the condition
   with its icon, the temperature, the rain in mm where it rains and the red icon of each kind of
   weather watched for that is met; its chevron opens the rest in place (km into the trip, height, chance of rain, wind, the weather watched for in
-  words), each row on its own. That split is the default: Row fields, by the list, ticks which of those parts (country, km today and from the start, height, the
+  words), each row on its own. That split is the default. With a departure, "Leaving on", by the list, moves it to another day at the same time without opening the settings (a day outside the forecast is put back on leaving the field, saying so); each day's header has its leaving time. Row fields, by the list, ticks which of those parts (country, km today and from the start, height, the
   condition, rain, chance, wind, the start's time, the watched-weather icon) the row shows, the
   rest waiting in its details, which then list only what the row has (no chevron with none);
   the time, place, weather icon, temperature and night and bed buttons always stay; without a

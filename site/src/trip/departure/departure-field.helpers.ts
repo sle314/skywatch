@@ -114,6 +114,20 @@ export function dayOneDeparture(
   return next === departure ? null : next;
 }
 
+/** The departure moved to `date` ("YYYY-MM-DD"), keeping the time of day of the one being edited
+ * (`editing`, null when none is) or else of the one shown (`shown`); null when that departure is
+ * on that date already, or for a `date` that isn't one. */
+export function departureOnDate(
+  date: string,
+  editing: string | null,
+  shown: string,
+): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const departure = editing ?? shown;
+  const next = `${date}${departure.slice(10)}`;
+  return next === departure ? null : next;
+}
+
 /** The leaving times with day `day`'s (from 2) set to `time`, null for the departure's: the
  * stored departure's time of day (`depart`, null when none is stored) is kept as null, as the
  * address writes it, so moving the departure moves that day too; trailing nulls are dropped, and

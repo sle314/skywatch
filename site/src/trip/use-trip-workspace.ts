@@ -11,6 +11,7 @@ import { dayTimeline, stopTimes } from "@/trip/days/timeline";
 import { chosenDayRows, setAsideNotes } from "@/trip/days/trip-days.helpers";
 import {
   dayOneDeparture,
+  departureOnDate,
   departureWindowText,
   leaveAtWith,
 } from "@/trip/departure/departure-field.helpers";
@@ -263,19 +264,23 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       address.show.drive(drive);
       go({ ...current, drive });
     });
-  // Day 1's time moves the departure within its date, as the departure field would take it.
-  const changeLeave = (day: number, time: string | null): string | null => {
-    if (day === 1) {
-      if (time === null) return null;
-      const next = dayOneDeparture(time, current.depart, depart);
-      if (next === null) return null;
-      if (!departureInWindow(next, departField.window)) {
-        return t("trip.departureOutside", departureWindowText(departField.window));
-      }
-      departField.typed(next);
-      go({ ...current, depart: next });
-      return null;
+  // Taken as the departure field would take it: kept as typed until the address has it.
+  const moveDeparture = (next: string | null): string | null => {
+    if (next === null) return null;
+    if (!departureInWindow(next, departField.window)) {
+      return t("trip.departureOutside", departureWindowText(departField.window));
     }
+    departField.typed(next);
+    go({ ...current, depart: next });
+    return null;
+  };
+  // The date above the days moves the departure to another day at the same time.
+  const changeDepartDate = (date: string) =>
+    moveDeparture(departureOnDate(date, current.depart, depart));
+  // Day 1's time moves the departure within its date.
+  const changeLeave = (day: number, time: string | null): string | null => {
+    if (day === 1)
+      return time === null ? null : moveDeparture(dayOneDeparture(time, current.depart, depart));
     const stored = current.timed ? current.depart : null;
     const next = leaveAtWith(leaveAt, day, time, stored, days.length);
     if (JSON.stringify(next) === JSON.stringify(leaveAt)) return null;
@@ -486,6 +491,14 @@ export function useTripWorkspace(t: GraphText & SummaryText & StripText & MapTex
       drive: shownDrive,
       changeDrive,
       changeLeave,
+      departDate: timed
+        ? {
+            value: depart.slice(0, 10),
+            min: departField.window.min.slice(0, 10),
+            max: departField.window.max.slice(0, 10),
+            change: changeDepartDate,
+          }
+        : null,
       // Each stop's own clock once the forecast has told the zones; the viewer's until then.
       timesIn: weather?.zones?.some(Boolean)
         ? t("trip.timesLocal", { zone: timeZone })
