@@ -18,10 +18,17 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   time (a comparison's rows) together, 20 places a request.
 - A stop opened from the route asks that place's whole forecast, as a city does; so do a row's
   coming days, only once opened, one place, shared with that town's dialog.
-- The route's Compare tab asks one place forecast per named town, only while it is open, as a
-  comparison does; cached by coordinates, so shared with the rows' coming days and the dialogs,
-  but not with the route's forecast (per place-day): the tab costs as many places as the route
-  has named towns, once per `FRESH_MS`.
+- The route's Compare tab asks each named town, only while it is open, a lighter request of its
+  own (`loadCardForecast`, `cardForecastUrl`): only the 7 variables a day card shows
+  (`CARD_HOURLY`), from the viewer's today through the 15th day (`routeCompareDates`), the same
+  days its stepper goes through, so moving the departure asks nothing again. At 15 days a town
+  weighs about 1.07 calls rather than the full forecast's 1.6. The dates (`start_date`/`end_date`)
+  are read as each town's own: never the forecast's 16th day, which a town behind the viewer's
+  clock may not have yet (Open-Meteo then refuses the whole request), and a town already a day
+  ahead drops its yesterday (`cardForecast`). Gathered 20 places a request per span of dates, and
+  cached by coordinates and dates, so not shared with the rows' coming days, the dialogs (a town
+  opened from the tab still asks its whole forecast) or the route's forecast: the tab costs as
+  many places as the route has named towns, once per `FRESH_MS`.
 
 ## The route's forecast
 

@@ -132,7 +132,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 - **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs,
   Map and Compare (the route's named towns, as Save as city list would keep them, in Compare
   cities' view, unsaved: the day stepped to and days chosen there last until the route's towns,
-  days or first day change, and are never saved or put in the address), under the Highlight
+  days or first day change, and are never saved or put in the address; the stepper goes from
+  today through the 15th forecast day, a day short of the forecast's last, which a town behind
+  the viewer's clock may not have yet), under the Highlight
   checkboxes, which stay put whichever tab is open. The open tab is in the address
   (`&view=graphs`, `map` or `compare`), so a link, a reload and Back keep it, each choice a step
   Back goes through (Back to an earlier tab also goes back to the trip as it was then: a route

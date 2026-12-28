@@ -1,3 +1,5 @@
+import type { CARD_FIELDS } from "@/weather/open-meteo.helpers";
+
 export interface City {
   /** Unique per place: its coordinates, as the geocoder gives them. */
   id: string;
@@ -37,6 +39,21 @@ export interface DayForecast {
   /** The day's key hours (see `PERIOD_HOURS`), earliest first. */
   periods: HourForecast[];
   hours: HourForecast[];
+}
+
+/** The parts of an hour a day card shows, all a card request asks. */
+export type CardHour = Pick<HourForecast, "hour" | (typeof CARD_FIELDS)[number]>;
+
+/** One day as a day card shows it; a whole `DayForecast` is one too. */
+export interface CardDay {
+  date: string;
+  periods: CardHour[];
+  hours: CardHour[];
+}
+
+/** A place's days as its day cards show them. */
+export interface CardForecast {
+  days: CardDay[];
 }
 
 /** A place's whole forecast. */

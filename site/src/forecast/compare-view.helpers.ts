@@ -4,8 +4,8 @@ import type { TownOpening } from "@/forecast/town-dialog.helpers";
 import type { Translate } from "@/i18n";
 import { laterDate, mediumDay, shortWeekday, weekday, weekdayDate } from "@/i18n/format";
 import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
-import type { DayForecast } from "@/weather/types";
-import type { ForecastState } from "@/weather/use-forecast";
+import type { CardDay } from "@/weather/types";
+import type { CardForecastState } from "@/weather/use-forecast";
 
 export type CityDayText = Translate<
   | "forecast.dayLabel"
@@ -53,7 +53,7 @@ export const daysShown = (cities: ListCity[], chosen: boolean) => chosen || hasD
 /** One place's row: its forecast for the stepper's `date` moved on by the place's own day, each
  * date on the place's own calendar. */
 export function cityDayView(
-  state: ForecastState,
+  state: CardForecastState,
   city: ListCity,
   date: string,
   showDays: boolean,
@@ -66,7 +66,7 @@ export function cityDayView(
   // place a day ahead of the viewer shows its today rather than nothing.
   const first = value[0]?.date;
   const shown = first !== undefined && wanted < first ? first : wanted;
-  const day: DayForecast | null = value.find((entry) => entry.date === shown) ?? null;
+  const day: CardDay | null = value.find((entry) => entry.date === shown) ?? null;
   const last = value.at(-1)?.date;
   // Judged from what the place's forecast holds, not a fixed number of days.
   const beyond = state.status === "done" && !day && last !== undefined && shown > last;

@@ -29,7 +29,7 @@ import {
   TodayTag,
   WeatherTag,
 } from "@/forecast/day-card.style";
-import type { DayForecast } from "@/weather/types";
+import type { CardDay } from "@/weather/types";
 import { Chance, ConditionIcon, HourMarkTag, Temperature } from "@/weather/weather-marks";
 
 /** One day's five periods at a glance; `marks` label hours picked out on it. */
@@ -40,7 +40,7 @@ export function DayCard({
   openLabel,
   ref,
 }: {
-  day: DayForecast;
+  day: CardDay;
   marks?: string[];
   /** Called with the card's button, which focus can go back to. */
   onOpen?: (button: HTMLButtonElement) => void;
@@ -122,7 +122,7 @@ export function CompactDayCard({
   onOpen,
   openLabel,
 }: {
-  day: DayForecast;
+  day: CardDay;
   marks?: string[];
   today?: boolean;
   dated?: boolean;

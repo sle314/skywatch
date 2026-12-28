@@ -27,6 +27,7 @@ import { CompactDayCard, DayCard } from "@/forecast/day-card";
 import { TownDialog } from "@/forecast/town-dialog";
 import { useCityDay, useCompareView } from "@/forecast/use-compare-view";
 import { Button } from "@/shared/ui/button";
+import type { CardDates } from "@/weather/open-meteo.helpers";
 
 /** Every city's forecast for the same day, one day at a time, or each on its own day of a
  * trip counted from the stepper's day. */
@@ -37,6 +38,7 @@ export function CompareView({
   onSelectDate,
   onDayChange,
   onClearDays,
+  cardDates,
 }: {
   cities: ListCity[];
   /** The days the stepper offers. */
@@ -45,6 +47,9 @@ export function CompareView({
   onSelectDate: (date: string) => void;
   onDayChange: (id: string, day: number) => void;
   onClearDays: () => void;
+  /** Asks each place only these dates and only what its card shows, rather than its whole
+   * forecast. */
+  cardDates?: CardDates;
 }) {
   const t = useTranslations("forecast");
   const view = useCompareView(cities, dates, date, onSelectDate, onClearDays);
@@ -97,6 +102,7 @@ export function CompareView({
                 onDayChange={onDayChange}
                 onOpenTown={view.openTown}
                 onOpenDay={view.openDay}
+                cardDates={cardDates}
               />
             ))}
           </CityRows>
@@ -120,6 +126,7 @@ function CityDay({
   onDayChange,
   onOpenTown,
   onOpenDay,
+  cardDates,
 }: {
   city: ListCity;
   date: string;
@@ -128,9 +135,10 @@ function CityDay({
   onDayChange: (id: string, day: number) => void;
   onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void;
   onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void;
+  cardDates?: CardDates;
 }) {
   const t = useTranslations();
-  const view = useCityDay(city, date, showDays, onDayChange, onOpenTown, onOpenDay, t);
+  const view = useCityDay(city, date, showDays, onDayChange, onOpenTown, onOpenDay, t, cardDates);
   return (
     <li>
       <CityRowHeading compact={compact}>

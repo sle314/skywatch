@@ -10,7 +10,8 @@ import {
 } from "@/forecast/compare-view.helpers";
 import { useTownOpener } from "@/forecast/use-town-dialog";
 import { useStore } from "@/shared/use-store";
-import { useForecast } from "@/weather/use-forecast";
+import type { CardDates } from "@/weather/open-meteo.helpers";
+import { useRowForecast } from "@/weather/use-forecast";
 
 export function useCompareView(
   cities: ListCity[],
@@ -53,8 +54,9 @@ export function useCityDay(
   onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void,
   onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void,
   t: CityDayText,
+  cardDates?: CardDates,
 ) {
-  const forecast = useForecast(city);
+  const forecast = useRowForecast(city, cardDates);
   const view = cityDayView(forecast, city, date, showDays, t);
   return {
     ...view,

@@ -12,7 +12,7 @@ import {
 } from "@/weather/describe";
 import { strongWind } from "@/weather/highlights";
 import { PERIOD_HOURS } from "@/weather/open-meteo.helpers";
-import type { DayForecast } from "@/weather/types";
+import type { CardDay } from "@/weather/types";
 
 export type DayCardText = ConditionText &
   Translate<
@@ -20,7 +20,7 @@ export type DayCardText = ConditionText &
   >;
 
 /** One day's card; `marks` are the ready labels of the hours picked out on it. */
-export function dayCardView(day: DayForecast, t: DayCardText, marks: string[] = []) {
+export function dayCardView(day: CardDay, t: DayCardText, marks: string[] = []) {
   const shown = day.periods.length ? day.periods : day.hours;
   const codes = day.periods.map((period) => period.code);
   // Every hour, so a short burst of ice, hail or wind between the five periods still counts.

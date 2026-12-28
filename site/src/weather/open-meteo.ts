@@ -2,6 +2,9 @@ import { concurrencyLimiter, type SlotOptions } from "@/shared/concurrency-limit
 import { errorMessage } from "@/shared/error-message";
 import { fetchJson } from "@/shared/fetch-json";
 import {
+  type CardDates,
+  cardForecast,
+  cardForecastUrl,
   ELEVATION_POINTS_PER_REQUEST,
   elevationUrl,
   FORECAST_PLACES_PER_REQUEST,
@@ -19,7 +22,7 @@ import {
   type Span,
   searchUrl,
 } from "@/weather/open-meteo.helpers";
-import type { City, PlaceForecast } from "@/weather/types";
+import type { CardForecast, City, PlaceForecast } from "@/weather/types";
 
 // Open-Meteo is free and needs no key; this module is the only place that calls it.
 
@@ -116,10 +119,15 @@ function onceAllAborted(signals: (AbortSignal | undefined)[]): AbortSignal | und
   return all.signal;
 }
 
-async function fetchForecastBatch(places: AskedPlace[]): Promise<Fetched<PlaceForecast>[]> {
+type ForecastUrl = (places: AskedPlace[]) => string;
+
+async function fetchForecastBatch(
+  places: AskedPlace[],
+  url: ForecastUrl,
+): Promise<Fetched<PlaceForecast>[]> {
   const signal = onceAllAborted(places.map((place) => place.signal));
-  const fetched = await getJson(forecastUrl(places), "forecast_fetch_failed", { signal });
-  if (!fetched.ok && fetched.badRequest && places.length > 1) return askEachAlone(places);
+  const fetched = await getJson(url(places), "forecast_fetch_failed", { signal });
+  if (!fetched.ok && fetched.badRequest && places.length > 1) return askEachAlone(places, url);
   if (!fetched.ok) return places.map(() => notFetched(fetched));
   const forecasts = parseForecasts(fetched.value, places.length);
   if (!forecasts) {
@@ -135,10 +143,24 @@ async function fetchForecastBatch(places: AskedPlace[]): Promise<Fetched<PlaceFo
 }
 
 /** Each place asked on its own, one after another, so only the place out of range fails. */
-async function askEachAlone(places: AskedPlace[]): Promise<Fetched<PlaceForecast>[]> {
+async function askEachAlone(
+  places: AskedPlace[],
+  url: ForecastUrl,
+): Promise<Fetched<PlaceForecast>[]> {
   const forecasts: Fetched<PlaceForecast>[] = [];
-  for (const place of places) forecasts.push(...(await fetchForecastBatch([place])));
+  for (const place of places) forecasts.push(...(await fetchForecastBatch([place], url)));
   return forecasts;
+}
+
+function fetchEachForecast(places: AskedPlace[], url: ForecastUrl) {
+  const requests = askEach(
+    inRequests(places, FORECAST_PLACES_PER_REQUEST),
+    (batch) => fetchForecastBatch(batch, url),
+    { event: "forecast_fetch_threw", failed: (batch) => batch.map(() => FAILED) },
+  );
+  return requests.flatMap(({ batch, answer }) =>
+    batch.map((_, index) => answer.then((forecasts) => forecasts[index] ?? FAILED)),
+  );
 }
 
 /** Each place's whole forecast, in the order given, asked `FORECAST_PLACES_PER_REQUEST` places
@@ -146,12 +168,18 @@ async function askEachAlone(places: AskedPlace[]): Promise<Fetched<PlaceForecast
  * its own answer can't be read or it is out of range. A request is called off once every one of
  * its places' signals has aborted. */
 export function fetchForecasts(places: AskedPlace[]): Promise<Fetched<PlaceForecast>>[] {
-  const requests = askEach(inRequests(places, FORECAST_PLACES_PER_REQUEST), fetchForecastBatch, {
-    event: "forecast_fetch_threw",
-    failed: (batch) => batch.map(() => FAILED),
-  });
-  return requests.flatMap(({ batch, answer }) =>
-    batch.map((_, index) => answer.then((forecasts) => forecasts[index] ?? FAILED)),
+  return fetchEachForecast(places, forecastUrl);
+}
+
+/** What day cards show at each place over `dates`, asked and answered as `fetchForecasts`. */
+export function fetchCardForecasts(
+  places: AskedPlace[],
+  dates: CardDates,
+): Promise<Fetched<CardForecast>>[] {
+  return fetchEachForecast(places, (batch) => cardForecastUrl(batch, dates)).map((answer) =>
+    answer.then((result) =>
+      result.ok ? { ok: true, value: cardForecast(result.value, Date.now()) } : result,
+    ),
   );
 }
 

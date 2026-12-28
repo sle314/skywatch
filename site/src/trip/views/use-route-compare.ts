@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { type CityListDraft, clearDays, setCityDay } from "@/cities/city-lists";
 import { placesStamp } from "@/cities/working-trip";
-import { daysFrom } from "@/i18n/format";
-import { type RouteCompare, routeCompareStart } from "@/trip/views/route-compare.helpers";
-import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
+import {
+  type RouteCompare,
+  routeCompareDates,
+  routeCompareStart,
+} from "@/trip/views/route-compare.helpers";
 
 /** The Compare tab's comparison of the route's towns (`draft`, as Save as city list would keep
  * them), held here rather than in the tab so a day stepped to or chosen outlives a tab switch,
@@ -11,7 +13,7 @@ import { MAX_FORECAST_DAYS } from "@/weather/open-meteo.helpers";
  * load. */
 export function useRouteCompare(draft: CityListDraft | null, now: Date) {
   const [held, setHeld] = useState<RouteCompare | null>(null);
-  const dates = daysFrom(now, MAX_FORECAST_DAYS);
+  const { dates, asked } = routeCompareDates(now);
   let current = held;
   if (draft && placesStamp(draft) !== held?.stamp) {
     current = routeCompareStart(draft, dates);
@@ -21,6 +23,7 @@ export function useRouteCompare(draft: CityListDraft | null, now: Date) {
   return {
     cities: current.cities,
     dates,
+    cardDates: asked,
     date: current.date,
     onSelectDate: (date: string) => setHeld((last) => last && { ...last, date }),
     onDayChange: (id: string, day: number) =>
