@@ -66,9 +66,11 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
 - Open-Meteo (forecast, city search, elevation; detail in `docs/open-meteo.md`): called
   from the browser only through `site/src/weather/open-meteo.ts`, at most 3 requests at a time
   across the page. Each place counts against the viewer's free limit, so ask only what is shown:
-  for a route only the trip's whole UTC days (asked with a local day either side, for each
-  stop's zone) and the stops reached or left within them, all 16 days only
-  when advice on when to leave is asked; the route's forecast is cached per place and UTC day,
+  for a route only the trip's whole UTC days and one either side, so its towns' first and last
+  local dates are whole (each request asks a local day further out, for each stop's zone), and
+  the stops reached or left within them, all 16 days only
+  when advice on when to leave is asked; the route's Compare tab reads the route's forecast and
+  asks nothing; the route's forecast is cached per place and UTC day,
   kept 30 minutes across reloads (`route-forecast-store.ts`); the road's heights are asked only
   once Altitude is ticked in the graphs or moved onto the rows, and kept in the browser for good,
   per route (`trip/graph/kept-heights.ts`). A forecast is called off once no view waits for it

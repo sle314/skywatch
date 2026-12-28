@@ -30,7 +30,7 @@ describe("dayCardView", () => {
       "day.night",
     ]);
     expect(view.periods[0]?.condition).toBe("conditions.slightRain");
-    expect(view.missing).toEqual([]);
+    expect([view.missingBefore, view.missingAfter]).toEqual([[], []]);
     expect(view).toMatchObject({ marks: [], marked: false });
   });
 
@@ -80,10 +80,12 @@ describe("dayCardView", () => {
     expect(view.periods[0]?.chance).toEqual({ text: "day.chanceUnknown", level: "none" });
   });
 
-  it("keeps five columns when periods are missing", () => {
+  it("keeps each period in its own column when the first or last are missing", () => {
     const first = days[0];
     if (!first) throw new Error("no fixture day");
     const view = dayCardView({ ...first, periods: first.periods.slice(0, 3) }, t);
-    expect(view.missing).toEqual(["missing-18", "missing-22"]);
+    expect(view.missingAfter).toEqual(["missing-18", "missing-22"]);
+    const late = dayCardView({ ...first, periods: first.periods.slice(1) }, t);
+    expect([late.missingBefore, late.missingAfter]).toEqual([["missing-6"], []]);
   });
 });

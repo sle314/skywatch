@@ -8,6 +8,7 @@ import {
   moon,
   openSettings,
   routeCards,
+  routeStatus,
   saveDialog,
   saveRoute,
   sharedTrip,
@@ -360,19 +361,17 @@ test.describe("updating the list a route came from", () => {
   });
 });
 
-test("compares the route's towns in its Compare tab, unsaved, keeping the day across tabs", async ({
+test("compares the route's towns in its Compare tab from the route's forecast, keeping the day across tabs", async ({
   page,
 }) => {
-  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
   // Two days after the fixed clock's today, so the stepper must open on the departure's day.
   await page.goto(`${sharedTrip}&depart=2026-12-21T10%3A00`);
   await expect(stops(page)).toHaveCount(55);
-  const compared: URL[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.pathname === "/v1/forecast" && !url.searchParams.has("timeformat")) compared.push(url);
-  });
+  await expect.poll(() => calls.routeForecasts.length).toBeGreaterThan(0);
+  await expect(routeStatus(page)).not.toContainText(trip.loadingForecast);
+  const asked = calls.forecasts;
   await viewTab(page, trip.tabCompare).click();
   await expect(page).toHaveURL(/[?&]view=compare/);
   const panel = page.getByRole("tabpanel");
@@ -385,24 +384,24 @@ test("compares the route's towns in its Compare tab, unsaved, keeping the day ac
   const lisbonRow = rows.filter({ hasText: "Lisbon" });
   await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Tue, Dec 22/ })).toBeVisible();
   await expect(rows.filter({ hasText: "Km 255" })).toHaveCount(0);
-
-  // Each town asked only what its card shows, over the days the stepper goes through.
-  expect(compared.length).toBeGreaterThan(0);
-  for (const url of compared) {
-    expect(url.searchParams.get("start_date")).toBe("2026-12-19");
-    expect(url.searchParams.get("end_date")).toBe("2027-01-02");
-    expect(url.searchParams.get("hourly")).not.toContain("apparent_temperature");
-  }
-
+  // The cards come from the route's forecast, humidity included.
+  await expect(rows.first().getByText("80%").first()).toBeVisible();
+  const previous = panel.getByRole("button", { name: messages.forecast.previousDay });
   const next = panel.getByRole("button", { name: messages.forecast.nextDay });
+  // Each town already shows its own day of the trip, so there is nothing to step to.
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeDisabled();
+
+  await panel.getByRole("button", { name: messages.forecast.sameDay }).click();
+  await expect(panel.getByRole("heading", { name: "Monday" })).toBeVisible();
   await next.click();
   await expect(panel.getByRole("heading", { name: "Tuesday" })).toBeVisible();
-  // Past the trip's days, up to the 15th forecast day, and no further.
-  for (let step = 0; step < 11; step += 1) await next.click();
-  await expect(panel.getByText("Jan 2, 2027")).toBeVisible();
+  // The trip's days only.
   await expect(next).toBeDisabled();
   await viewTab(page, trip.tabDays).click();
   await expect(stops(page)).toHaveCount(55);
   await viewTab(page, trip.tabCompare).click();
-  await expect(page.getByRole("tabpanel").getByText("Jan 2, 2027")).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByRole("heading", { name: "Tuesday" })).toBeVisible();
+  // Nothing asked beyond the route's own forecast, not even that again.
+  expect(calls.forecasts).toBe(asked);
 });

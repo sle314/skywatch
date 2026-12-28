@@ -104,6 +104,10 @@ export function CityRows({ compact, children }: { compact: boolean; children: Re
   return <ul className={compact ? ROWS.compact : ROWS.full}>{children}</ul>;
 }
 
+export function CompareNote({ children }: { children: string }) {
+  return <p className="px-3 pt-3 text-sm text-muted-foreground sm:px-6">{children}</p>;
+}
+
 export function NoCities({ children }: { children: string }) {
   return (
     <p className="flex h-32 items-center justify-center text-sm text-muted-foreground">

@@ -1,7 +1,6 @@
 import type { Loaded } from "@/shared/loaded.helpers";
 import { useLoaded } from "@/shared/use-loaded";
-import { datesKey, loadCardForecast, loadForecast } from "@/weather/forecast-store";
-import type { CardDates } from "@/weather/open-meteo.helpers";
+import { loadForecast } from "@/weather/forecast-store";
 import { FRESH_MS } from "@/weather/shared-request";
 import type { CardForecast, City, PlaceForecast } from "@/weather/types";
 
@@ -21,18 +20,16 @@ export function useForecast(city: City | null): ForecastState & { retry: () => v
   );
 }
 
-/** A compared place's forecast, refreshed while it stays on screen: only what its day cards show
- * over `dates` when given, else its whole forecast. */
+/** A compared place's whole forecast, refreshed while it stays on screen; nothing is asked unless
+ * `asked`, as when the page already holds what its cards show. */
 export function useRowForecast(
   city: City,
-  dates: CardDates | undefined,
+  asked: boolean,
 ): CardForecastState & { retry: () => void } {
   return useLoaded<CardForecast, "unavailable">(
-    dates ? `${city.id}@${datesKey(dates)}` : city.id,
+    asked ? city.id : null,
     async (signal) => {
-      const result = dates
-        ? await loadCardForecast(city, dates, { signal })
-        : await loadForecast(city, { signal });
+      const result = await loadForecast(city, { signal });
       return result.ok ? result : { ok: false, error: "unavailable" };
     },
     { refreshMs: FRESH_MS },

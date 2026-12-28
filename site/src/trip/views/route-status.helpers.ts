@@ -50,8 +50,8 @@ export function statusNotes(
   });
 }
 
-/** The notes that concern the open tab: Compare asks its towns' own forecasts, so neither the
- * route's forecast nor the road's heights matter to it. */
+/** The notes that concern the open tab: Compare draws its towns from the route's forecast but
+ * shows no heights. */
 export function notesForView<Note extends { id: string }>(notes: Note[], view: RouteView) {
-  return view === "compare" ? notes.filter((note) => note.id === "towns") : notes;
+  return view === "compare" ? notes.filter((note) => note.id !== "heights") : notes;
 }

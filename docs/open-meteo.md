@@ -48,15 +48,21 @@ this is the detail behind them. Paths are under `site/src/` unless they say othe
   write drops the record.
 - As many places a request as keep an answer near 0.47 MB (`routePlacesPerRequest`: 100 over a
   few days, 28 over all 16 and the day before).
-- For a route, only the trip's whole UTC days and the stops reached within them, or left within
-  them after a night. Without a departure, today's UTC day for every stop, for the graph's
-  weather now.
+- For a route, the stops reached within the trip's whole UTC days, or left within them after a
+  night, over those days and a UTC day either side (`wholeLocalDates`), so every local date the
+  trip touches is whole wherever its towns are, and the Compare tab's cards on the trip's first
+  and last date hold all their periods. Within the forecast's days: never past its last, and
+  never before today's UTC day, whose hours before it are already over (so leaving today, as the
+  advice on when to leave may suggest, asks nothing the advice doesn't hold). Without a
+  departure, every stop over this hour's UTC day and the next, which hold the rest of the
+  viewer's and each town's today wherever they are.
 - Each request is asked in its places' own time zones (`timezone=auto`), so the answer names each
   stop's zone for its local time. Open-Meteo then reads the dates as each place's own, so a
   request asks a local day either side of the UTC days it fills (`localDatesCovering`; never past
-  the forecast's last day, which it refuses), still cached per UTC day. Those two days cost
-  nothing extra for a trip of up to 12 days (Open-Meteo weighs a place by 14-day spans), and a
-  fourteenth of a call more for the 16-day advice.
+  the forecast's last day, which it refuses), still cached per UTC day. Open-Meteo weighs a place
+  by 14-day spans, so a trip's days and the four around them cost one call a place for a trip of
+  up to 10 days (a 3-day trip asks 7 dates at most, a 10-day one 14), and a fourteenth of a call
+  more for each day past that; the 16-day advice costs about 1.2.
 - The whole 16 days only when advice on when to leave is asked.
 
 ## Calling off

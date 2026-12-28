@@ -67,6 +67,7 @@
     "dayLabel": "Day {number} · {date}",
     "dayNumber": "Day {number}",
     "dayBeyond": "No forecast yet for {date}",
+    "outsideTrip": "Not among the trip's days",
     "todayThere": "Already {date} there",
     "openCityDay": "Details for {city} on {day}",
     "today": "Today"
@@ -383,6 +384,7 @@
     "kmMark": "Km {km, number, integer}",
     "kmFromStart": "{km, number, integer} km",
     "loadingForecast": "Loading the forecast",
+    "compareUntimed": "Without a departure, every town shows today's forecast. Pick a departure to compare the trip's days.",
     "forecastFailed": "The forecast couldn't be loaded.",
     "loadingHeights": "Loading the road's heights",
     "heightsFailed": "The road's heights couldn't be loaded.",

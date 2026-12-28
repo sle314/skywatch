@@ -14,8 +14,8 @@ export function isFresh(at: number, now: number): boolean {
 }
 
 /** How many place-days a tab keeps across a reload: about 830 characters each, so about 1.1
- * million in all, one long trip's 16-day advice and a few trips' days, leaving room for the trip
- * and the list drafts kept in the same storage. */
+ * million in all, one long trip's 16-day advice and a few trips' days (each with a day either
+ * side), leaving room for the trip and the list drafts kept in the same storage. */
 export const PLACE_DAYS_STORED = 1_350;
 
 /** One place-day's hours in columns, far smaller than an object an hour: when it was asked

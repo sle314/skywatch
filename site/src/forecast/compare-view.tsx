@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { ListCity } from "@/cities/list-validation";
+import type { CompareRoute } from "@/forecast/compare-view.helpers";
 import {
   CityNameButton,
   CityRowCountry,
@@ -11,6 +12,7 @@ import {
   CityRowTitle,
   CompactToggle,
   CompareActions,
+  CompareNote,
   ComparePanel,
   DayStepper,
   NoCities,
@@ -27,7 +29,6 @@ import { CompactDayCard, DayCard } from "@/forecast/day-card";
 import { TownDialog } from "@/forecast/town-dialog";
 import { useCityDay, useCompareView } from "@/forecast/use-compare-view";
 import { Button } from "@/shared/ui/button";
-import type { CardDates } from "@/weather/open-meteo.helpers";
 
 /** Every city's forecast for the same day, one day at a time, or each on its own day of a
  * trip counted from the stepper's day. */
@@ -38,7 +39,7 @@ export function CompareView({
   onSelectDate,
   onDayChange,
   onClearDays,
-  cardDates,
+  route,
 }: {
   cities: ListCity[];
   /** The days the stepper offers. */
@@ -47,12 +48,11 @@ export function CompareView({
   onSelectDate: (date: string) => void;
   onDayChange: (id: string, day: number) => void;
   onClearDays: () => void;
-  /** Asks each place only these dates and only what its card shows, rather than its whole
-   * forecast. */
-  cardDates?: CardDates;
+  /** Draws each place from a route's forecast the page already holds, rather than asking its own. */
+  route?: CompareRoute;
 }) {
   const t = useTranslations("forecast");
-  const view = useCompareView(cities, dates, date, onSelectDate, onClearDays);
+  const view = useCompareView(cities, dates, date, onSelectDate, onClearDays, route);
   return (
     <ComparePanel>
       <DayStepper>
@@ -73,6 +73,7 @@ export function CompareView({
           onClick={view.goNext}
         />
       </DayStepper>
+      {route?.note && <CompareNote>{route.note}</CompareNote>}
       {view.empty ? (
         <NoCities>{t("noCities")}</NoCities>
       ) : (
@@ -86,9 +87,11 @@ export function CompareView({
                 {t("sameDay")}
               </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={view.chooseDays}>
-                {t("chooseDays")}
-              </Button>
+              view.canChooseDays && (
+                <Button size="sm" variant="outline" onClick={view.chooseDays}>
+                  {t("chooseDays")}
+                </Button>
+              )
             )}
           </CompareActions>
           <CityRows compact={view.compact}>
@@ -102,7 +105,7 @@ export function CompareView({
                 onDayChange={onDayChange}
                 onOpenTown={view.openTown}
                 onOpenDay={view.openDay}
-                cardDates={cardDates}
+                route={route}
               />
             ))}
           </CityRows>
@@ -126,7 +129,7 @@ function CityDay({
   onDayChange,
   onOpenTown,
   onOpenDay,
-  cardDates,
+  route,
 }: {
   city: ListCity;
   date: string;
@@ -135,10 +138,10 @@ function CityDay({
   onDayChange: (id: string, day: number) => void;
   onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void;
   onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void;
-  cardDates?: CardDates;
+  route?: CompareRoute;
 }) {
   const t = useTranslations();
-  const view = useCityDay(city, date, showDays, onDayChange, onOpenTown, onOpenDay, t, cardDates);
+  const view = useCityDay(city, date, showDays, onDayChange, onOpenTown, onOpenDay, t, route);
   return (
     <li>
       <CityRowHeading compact={compact}>
@@ -177,14 +180,21 @@ function CityDay({
       {view.failed && (
         <RowNote compact={compact}>
           <RowText failed>{t("forecast.loadFailed")}</RowText>
-          <Button size="sm" variant="outline" onClick={view.retry}>
-            {t("forecast.retry")}
-          </Button>
+          {view.retryable && (
+            <Button size="sm" variant="outline" onClick={view.retry}>
+              {t("forecast.retry")}
+            </Button>
+          )}
         </RowNote>
       )}
       {view.missing && (
         <RowNote compact={compact}>
           <RowText>{t("forecast.noDataForDate")}</RowText>
+        </RowNote>
+      )}
+      {view.outside && (
+        <RowNote compact={compact}>
+          <RowText>{view.outside}</RowText>
         </RowNote>
       )}
       {view.beyond && (

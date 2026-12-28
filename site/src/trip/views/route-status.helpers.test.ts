@@ -29,7 +29,7 @@ describe("statusNotes", () => {
     expect(statusNotes({ towns: idle, forecast: idle, heights: idle }, t)).toEqual([]);
   });
 
-  it("leaves the route's forecast and heights out of the Compare tab's notes", () => {
+  it("leaves the road's heights out of the Compare tab's notes", () => {
     const notes = statusNotes(
       {
         towns: loading,
@@ -38,7 +38,7 @@ describe("statusNotes", () => {
       },
       t,
     );
-    expect(notesForView(notes, "compare").map((note) => note.id)).toEqual(["towns"]);
+    expect(notesForView(notes, "compare").map((note) => note.id)).toEqual(["towns", "forecast"]);
     expect(notesForView(notes, "graphs")).toEqual(notes);
   });
 });

@@ -163,7 +163,7 @@ export type EditorText = CityDayText &
 /** The days a place in the draft can be set to: dated from its first day when it has one, and
  * on to one past its last day, so a trip can grow a day at a time. */
 export const dayChoices = (draft: CityListDraft, own: number, t: CityDayText) =>
-  dayOptions(draft.start ?? null, own, t, lastDay(draft.cities) + 1);
+  dayOptions(draft.start ?? null, own, t, { through: lastDay(draft.cities) + 1 });
 
 /** What the editor says in place of its form, or null when there is a draft to show. */
 export function editorNotice(

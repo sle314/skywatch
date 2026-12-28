@@ -20,10 +20,16 @@ import { filledZones } from "@/trip/stops/stop-rows.helpers";
 import { useRouteForecast } from "@/trip/stops/use-route-forecast";
 import { useRouteStops } from "@/trip/stops/use-route-stops";
 import { preferencesSync } from "@/trip/sync/preferences-sync";
+import type { RouteCompareText } from "@/trip/views/route-compare.helpers";
 import type { StatusText } from "@/trip/views/route-status.helpers";
 import { highlightsStore } from "@/weather/highlights-store";
 
-export type WorkspaceText = GraphText & SummaryText & StripText & MapText & StatusText;
+export type WorkspaceText = GraphText &
+  SummaryText &
+  StripText &
+  MapText &
+  StatusText &
+  RouteCompareText;
 
 /** The trip every section of the route view reads: its address and the places being chosen, the
  * route found and its stops, when each is reached, and their forecast. */

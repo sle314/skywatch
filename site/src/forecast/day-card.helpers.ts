@@ -19,6 +19,8 @@ export type DayCardText = ConditionText &
     "day.degrees" | "day.percent" | "day.chanceUnknown" | "day.speed" | `day.${PeriodName}`
   >;
 
+const emptyCells = (hours: readonly number[]) => hours.map((hour) => `missing-${hour}`);
+
 /** One day's card; `marks` are the ready labels of the hours picked out on it. */
 export function dayCardView(day: CardDay, t: DayCardText, marks: string[] = []) {
   const shown = day.periods.length ? day.periods : day.hours;
@@ -26,6 +28,8 @@ export function dayCardView(day: CardDay, t: DayCardText, marks: string[] = []) 
   // Every hour, so a short burst of ice, hail or wind between the five periods still counts.
   const watched = day.hours.length ? day.hours : day.periods;
   const watchedCodes = watched.map((hour) => hour.code);
+  const firstHour = day.periods[0]?.hour;
+  const lastHour = day.periods.at(-1)?.hour;
   return {
     weekday: shortWeekday(day.date),
     date: shortDate(day.date),
@@ -53,7 +57,9 @@ export function dayCardView(day: CardDay, t: DayCardText, marks: string[] = []) 
       wind: t("day.speed", { value: period.windSpeed }),
       humidity: t("day.percent", { value: period.humidity }),
     })),
-    /** Keys for the empty cells that keep five columns when the forecast lacks a period. */
-    missing: PERIOD_HOURS.slice(day.periods.length).map((hour) => `missing-${hour}`),
+    /** Keys for the empty cells that keep five columns, each period in its own, when the
+     * forecast lacks the day's first or last periods. */
+    missingBefore: emptyCells(PERIOD_HOURS.filter((hour) => hour < (firstHour ?? -1))),
+    missingAfter: emptyCells(PERIOD_HOURS.filter((hour) => hour > (lastHour ?? -1))),
   };
 }

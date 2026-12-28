@@ -26,6 +26,7 @@ import {
   routePlacesPerRequest,
   searchUrl,
   utcDays,
+  wholeLocalDates,
 } from "@/weather/open-meteo.helpers";
 import lisbon from "../../e2e/fixtures/forecast-lisbon.json" with { type: "json" };
 import search from "../../e2e/fixtures/search-lisbon.json" with { type: "json" };
@@ -263,6 +264,23 @@ describe("forecastDays", () => {
     expect(
       forecastDays({ from: at("2027-02-01T00:00Z"), to: at("2027-02-02T00:00Z") }, now),
     ).toEqual({ from: last, to: last });
+  });
+});
+
+describe("wholeLocalDates", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const now = at("2026-12-19T09:00Z");
+
+  it("adds a UTC day either side of the trip's, but stays within the forecast's days", () => {
+    expect(
+      wholeLocalDates({ from: at("2026-12-20T00:00Z"), to: at("2026-12-21T23:00Z") }, now),
+    ).toEqual({ from: at("2026-12-19T00:00Z"), to: at("2026-12-22T23:00Z") });
+    expect(wholeLocalDates(allForecastDays(now), now)).toEqual(allForecastDays(now));
+  });
+
+  it("keeps a 10-day trip's request within the 14 dates Open-Meteo weighs as one call", () => {
+    const trip = { from: at("2026-12-20T00:00Z"), to: at("2026-12-29T23:00Z") };
+    expect(utcDays(localDatesCovering(wholeLocalDates(trip, now), now))).toHaveLength(14);
   });
 });
 

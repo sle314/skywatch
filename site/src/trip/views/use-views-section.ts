@@ -35,7 +35,18 @@ export function useViewsSection(
     hasRoute: route !== null,
     timed: core.timed,
   });
-  const compare = useRouteCompare(list, core.now);
+  const compare = useRouteCompare(
+    list,
+    core.now,
+    {
+      stops,
+      status: forecast.status,
+      hours: weather?.hours ?? null,
+      zones: stopZones,
+      timeZone,
+    },
+    t,
+  );
   return {
     shown: route !== null,
     highlights: showsHighlights

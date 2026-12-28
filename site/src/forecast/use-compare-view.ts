@@ -3,6 +3,7 @@ import type { ListCity } from "@/cities/list-validation";
 import { compareLayoutStore } from "@/forecast/compare-layout-store";
 import {
   type CityDayText,
+  type CompareRoute,
   cityDayView,
   compareOpening,
   compareViewView,
@@ -10,7 +11,6 @@ import {
 } from "@/forecast/compare-view.helpers";
 import { useTownOpener } from "@/forecast/use-town-dialog";
 import { useStore } from "@/shared/use-store";
-import type { CardDates } from "@/weather/open-meteo.helpers";
 import { useRowForecast } from "@/weather/use-forecast";
 
 export function useCompareView(
@@ -19,9 +19,11 @@ export function useCompareView(
   chosen: string | null,
   onSelectDate: (date: string) => void,
   onClearDays: () => void,
+  route?: CompareRoute,
 ) {
-  // "Choose days" shows the pickers before any place has a day.
-  const [choosing, setChoosing] = useState(false);
+  // "Choose days" shows the pickers before any place has a day; a route holds it itself.
+  const [choosingHere, setChoosingHere] = useState(false);
+  const choosing = route?.choosing ?? choosingHere;
   const day = compareViewView(dates, chosen);
   const town = useTownOpener();
   const layout = useStore(compareLayoutStore);
@@ -36,9 +38,11 @@ export function useCompareView(
       town.show(compareOpening(city, { date: day, reach: day }, opener)),
     empty: cities.length === 0,
     showDays: daysShown(cities, choosing),
-    chooseDays: () => setChoosing(true),
+    // A trip of one day, or none, leaves only Day 1 to choose.
+    canChooseDays: route === undefined || route.lastDay > 0,
+    chooseDays: () => (route ? route.onChooseDays() : setChoosingHere(true)),
     sameDay: () => {
-      setChoosing(false);
+      setChoosingHere(false);
       onClearDays();
     },
     goPrevious: () => day.previous && onSelectDate(day.previous),
@@ -54,15 +58,16 @@ export function useCityDay(
   onOpenTown: (city: ListCity, day: string | null, opener: HTMLElement) => void,
   onOpenDay: (city: ListCity, day: string, opener: HTMLElement) => void,
   t: CityDayText,
-  cardDates?: CardDates,
+  route?: CompareRoute,
 ) {
-  const forecast = useRowForecast(city, cardDates);
-  const view = cityDayView(forecast, city, date, showDays, t);
+  const own = useRowForecast(city, route === undefined);
+  const forecast = route ? route.forecastOf(city.id) : own;
+  const view = cityDayView(forecast, city, date, showDays, t, route);
   return {
     ...view,
     openTown: (opener: HTMLElement) => onOpenTown(city, view.day?.date ?? null, opener),
     openDay: (opener: HTMLElement) => view.day && onOpenDay(city, view.day.date, opener),
-    retry: forecast.retry,
+    retry: own.retry,
     changeDay: (event: ChangeEvent<HTMLSelectElement>) =>
       onDayChange(city.id, Number(event.target.value)),
   };

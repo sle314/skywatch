@@ -39,9 +39,9 @@ const t = (key: string, values?: Record<string, string | number>) =>
 
 describe("dayOptions", () => {
   it("offers days on to a later one asked for, capped at the last a list holds", () => {
-    expect(dayOptions("2026-12-19", 0, t, 20)).toHaveLength(21);
-    expect(dayOptions("2026-12-19", 0, t, 150)).toHaveLength(100);
-    expect(dayOptions("2026-12-19", 40, t, 20).at(-1)?.value).toBe("40");
+    expect(dayOptions("2026-12-19", 0, t, { through: 20 })).toHaveLength(21);
+    expect(dayOptions("2026-12-19", 0, t, { through: 150 })).toHaveLength(100);
+    expect(dayOptions("2026-12-19", 40, t, { through: 20 }).at(-1)?.value).toBe("40");
   });
 
   it("names days without dates when the trip has no first day", () => {
@@ -129,6 +129,30 @@ describe("cityDayView", () => {
     const view = cityDayView(done, { ...city, day: 2 }, "2026-12-19", true, t);
     expect(view).toMatchObject({ day: null, missing: false });
     expect(view.beyond).toBe('forecast.dayBeyond {"date":"Mon, Dec 21"}');
+  });
+
+  it("tells a route's town off the trip's days from one past the forecast or already passed", () => {
+    const route = { lastDay: 1, today: "2026-12-20", lastDate: "2027-01-03" };
+    const off = cityDayView(done, city, "2026-12-21", false, t, route);
+    expect(off).toMatchObject({ outside: "forecast.outsideTrip", missing: false, beyond: null });
+    expect(off.retryable).toBe(false);
+    const none = { status: "done" as const, value: { days: [] } };
+    expect(cityDayView(none, city, "2027-01-04", false, t, route)).toMatchObject({
+      beyond: 'forecast.dayBeyond {"date":"Mon, Jan 4"}',
+      outside: null,
+    });
+    expect(cityDayView(none, city, "2026-12-21", false, t, route)).toMatchObject({
+      missing: true,
+      outside: null,
+      beyond: null,
+    });
+    expect(cityDayView(done, city, "2026-12-20", true, t, route).options).toHaveLength(2);
+    expect(cityDayView(done, city, "2026-12-19", false, t, route)).toMatchObject({
+      day: null,
+      missing: true,
+      outside: null,
+      heading: null,
+    });
   });
 
   it("leaves out the day's heading and pickers when days aren't shown", () => {

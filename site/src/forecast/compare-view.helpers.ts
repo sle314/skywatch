@@ -11,6 +11,7 @@ export type CityDayText = Translate<
   | "forecast.dayLabel"
   | "forecast.dayNumber"
   | "forecast.dayBeyond"
+  | "forecast.outsideTrip"
   | "forecast.todayThere"
   | "forecast.openCityDay"
   | "forecast.placeInFull"
@@ -39,9 +40,15 @@ const dayLabel = (date: string | null, day: number, t: CityDayText) =>
     : t("forecast.dayNumber", { number: day + 1 });
 
 /** The days a place can be set to: the forecast's, and on to day `through` (a list planned
- * further ahead, at most the last day a list can hold), plus its own when it lies past them. */
-export function dayOptions(date: string | null, own: number, t: CityDayText, through = 0) {
-  const last = Math.min(MAX_DAY, Math.max(MAX_FORECAST_DAYS - 1, through));
+ * further ahead, at most the last day a list can hold), or only up to day `cap` when given, plus
+ * its own when it lies past them. */
+export function dayOptions(
+  date: string | null,
+  own: number,
+  t: CityDayText,
+  { through = 0, cap }: { through?: number; cap?: number } = {},
+) {
+  const last = cap ?? Math.min(MAX_DAY, Math.max(MAX_FORECAST_DAYS - 1, through));
   const days = Array.from({ length: last + 1 }, (_, day) => day);
   if (own > last) days.push(own);
   return days.map((day) => ({ value: String(day), label: dayLabel(date, day, t) }));
@@ -49,6 +56,24 @@ export function dayOptions(date: string | null, own: number, t: CityDayText, thr
 
 /** Whether each place shows the day it is visited on: once any has one, or when asked to. */
 export const daysShown = (cities: ListCity[], chosen: boolean) => chosen || hasDays(cities);
+
+/** The span of a route's forecast, which holds only the trip's days: `lastDay`, the trip's last,
+ * counted from its first, from the viewer's `today` up to the forecast's `lastDate`. */
+export interface RouteDays {
+  lastDay: number;
+  today: string;
+  lastDate: string;
+}
+
+/** The route a comparison's rows come from, when they are its towns: each town's cards from the
+ * route's own forecast, a note to show above them, and whether the towns' days are being chosen,
+ * held with the route as it changes the days the stepper offers. */
+export interface CompareRoute extends RouteDays {
+  forecastOf: (id: string) => CardForecastState;
+  note: string | null;
+  choosing: boolean;
+  onChooseDays: () => void;
+}
 
 /** One place's row: its forecast for the stepper's `date` moved on by the place's own day, each
  * date on the place's own calendar. */
@@ -58,21 +83,30 @@ export function cityDayView(
   date: string,
   showDays: boolean,
   t: CityDayText,
+  route?: RouteDays,
 ) {
   const own = city.day ?? 0;
   const value = state.status === "done" ? state.value.days : [];
   const wanted = laterDate(date, own);
+  // A day before the viewer's today on a trip under way: the town was passed, not a day ahead.
+  const passed = route !== undefined && wanted < route.today;
   // A forecast starts on the place's own today, so a day before it is already over there: a
   // place a day ahead of the viewer shows its today rather than nothing.
   const first = value[0]?.date;
-  const shown = first !== undefined && wanted < first ? first : wanted;
+  const shown = !passed && first !== undefined && wanted < first ? first : wanted;
   const day: CardDay | null = value.find((entry) => entry.date === shown) ?? null;
-  const last = value.at(-1)?.date;
-  // Judged from what the place's forecast holds, not a fixed number of days.
-  const beyond = state.status === "done" && !day && last !== undefined && shown > last;
+  const last = route ? route.lastDate : value.at(-1)?.date;
+  const lacking = state.status === "done" && !day;
+  // Judged from what the place's forecast holds, not a fixed number of days; a route's town holds
+  // only the trip's days, so judge "beyond" by the forecast's last date.
+  const beyond = lacking && last !== undefined && shown > last;
+  // A route's town that holds days, but not this one, is off the trip on this date.
+  const outside = lacking && !beyond && !passed && route !== undefined && value.length > 0;
   return {
     loading: state.status === "loading",
     failed: state.status === "failed",
+    // A route's forecast is one request, retried from the status line above the tabs.
+    retryable: route === undefined,
     day,
     // Every row compares the same day, so the card's name says whose it is.
     openLabel: day ? t("forecast.openCityDay", { city: city.name, day: mediumDay(day.date) }) : "",
@@ -80,7 +114,8 @@ export function cityDayView(
     fullName: city.country
       ? t("forecast.placeInFull", { name: city.name, country: city.country })
       : city.name,
-    missing: state.status === "done" && !day && !beyond,
+    missing: lacking && !beyond && !outside,
+    outside: outside ? t("forecast.outsideTrip") : null,
     beyond: beyond ? t("forecast.dayBeyond", { date: weekdayDate(shown) }) : null,
     heading:
       shown !== wanted
@@ -89,7 +124,7 @@ export function cityDayView(
           ? dayLabel(date, own, t)
           : null,
     visitDay: String(own),
-    options: showDays ? dayOptions(date, own, t) : [],
+    options: showDays ? dayOptions(date, own, t, { cap: route?.lastDay }) : [],
   };
 }
 

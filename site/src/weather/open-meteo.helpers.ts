@@ -10,7 +10,7 @@ import type {
 } from "@/weather/types";
 
 /** Open-Meteo's longest forecast. A city's is fetched whole, so changing how many days are
- * shown never fetches again; a route asks only for its trip's whole UTC days (`forecastDays`). */
+ * shown never fetches again; a route asks only around its trip's days (`wholeLocalDates`). */
 export const MAX_FORECAST_DAYS = 16;
 export const MIN_SEARCH_LENGTH = 2;
 
@@ -102,7 +102,6 @@ const cardHour = (hour: HourForecast): CardHour => ({
   temperature: hour.temperature,
   code: hour.code,
   precipitationProbability: hour.precipitationProbability,
-  precipitation: hour.precipitation,
   windSpeed: hour.windSpeed,
   windGusts: hour.windGusts,
   humidity: hour.humidity,
@@ -268,10 +267,9 @@ export const lastForecastHour = (now: number) =>
   dayStart(now) + MAX_FORECAST_DAYS * DAY_MS - HOUR_MS;
 
 /**
- * The whole UTC days a trip's forecast is asked for, as their first and last hour: from the
- * departure's day to the last arrival's, within the forecast's range, which Open-Meteo refuses
- * to go beyond. Whole days so a departure moved within them asks nothing new; only the trip's
- * days, as each place's weight counts against the viewer's free limit.
+ * The whole UTC days a trip spans, as their first and last hour: from the departure's day to the
+ * last arrival's, within the forecast's range, which Open-Meteo refuses to go beyond. Whole days
+ * so a departure moved within them asks nothing new.
  */
 export function forecastDays(trip: Span, now: number): Span {
   const first = firstForecastHour(now);
@@ -282,6 +280,15 @@ export function forecastDays(trip: Span, now: number): Span {
     to: clamp(dayStart(nearestHour(trip.to)) + DAY_MS - HOUR_MS),
   };
 }
+
+/** The UTC days a route's forecast is asked over for a trip's `days`: one more either side, so
+ * every local date the trip touches is whole wherever its towns are (every zone is within a day of
+ * UTC) and the Compare tab's cards on the trip's first and last date hold all their periods. Within
+ * the forecast's days, as `forecastDays`: never before today's UTC day, whose hours before it are
+ * already past, so a trip leaving today asks nothing the advice on when to leave doesn't hold. No
+ * call more up to about a 10-day trip, as Open-Meteo weighs a place by 14-day spans. */
+export const wholeLocalDates = (days: Span, now: number) =>
+  forecastDays({ from: days.from - DAY_MS, to: days.to + DAY_MS }, now);
 
 /** The start of each UTC day within `days`, whose end is a day's last hour. */
 export function utcDays(days: Span): number[] {

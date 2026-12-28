@@ -78,6 +78,11 @@ export function DayCard({
         </DaySummary>
       </DayCardHeader>
       <PeriodRow>
+        {view.missingBefore.map((key) => (
+          <PeriodCell key={key}>
+            <EmptyPeriod />
+          </PeriodCell>
+        ))}
         {view.periods.map((period) => (
           <PeriodCell key={period.hour} kind={period.kind}>
             <PeriodName>{period.name}</PeriodName>
@@ -102,7 +107,7 @@ export function DayCard({
             </PeriodFacts>
           </PeriodCell>
         ))}
-        {view.missing.map((key) => (
+        {view.missingAfter.map((key) => (
           <PeriodCell key={key}>
             <EmptyPeriod />
           </PeriodCell>
@@ -162,6 +167,11 @@ export function CompactDayCard({
         {view.tags.wind && <WeatherTag tag="wind">{t("day.strongWind")}</WeatherTag>}
       </DayCardHeader>
       <CompactPeriods>
+        {view.missingBefore.map((key) => (
+          <CompactPeriod key={key}>
+            <EmptyPeriod />
+          </CompactPeriod>
+        ))}
         {view.periods.map((period) => (
           <CompactPeriod key={period.hour} kind={period.kind}>
             <CompactTime>{period.time}</CompactTime>
@@ -175,7 +185,7 @@ export function CompactDayCard({
             </CompactChance>
           </CompactPeriod>
         ))}
-        {view.missing.map((key) => (
+        {view.missingAfter.map((key) => (
           <CompactPeriod key={key}>
             <EmptyPeriod />
           </CompactPeriod>
