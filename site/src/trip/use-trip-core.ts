@@ -10,6 +10,7 @@ import { useTripAddress } from "@/trip/address/use-trip-address";
 import type { StripText } from "@/trip/days/day-strip.helpers";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
 import type { GraphText } from "@/trip/graph/route-graph.helpers";
+import { useAskHeights } from "@/trip/graph/use-ask-heights";
 import type { MapText } from "@/trip/map/route-map.helpers";
 import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import { useTripPlaces } from "@/trip/places/use-trip-places";
@@ -46,7 +47,8 @@ export function useTripCore(t: WorkspaceText) {
   const { timed } = settings;
 
   // The hours as shown, so a day's hours edit moves the stops at once, as a night does.
-  const stopsFound = useRouteStops(settings, shownDrive, nights);
+  const askHeights = useAskHeights();
+  const stopsFound = useRouteStops(settings, shownDrive, nights, { askHeights });
   const { route, placed } = stopsFound;
   const stops = placed?.stops ?? null;
   const departure = departureInstant(depart) ?? now.getTime();

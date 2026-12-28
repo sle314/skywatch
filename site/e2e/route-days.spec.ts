@@ -13,6 +13,7 @@ import {
   stops,
   stopsRegion,
   trip,
+  viewTab,
 } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -131,8 +132,11 @@ test("moves a part of each stop's row into its details, kept for the next visit"
   await expect(country).toBeVisible();
   await stopsRegion(page).getByRole("button", { name: trip.rowFieldsButton }).click();
   await page.getByRole("checkbox", { name: trip.rowFieldLabels.country }).click();
+  // Altitude on the row asks the road's heights, as ticking it in the graphs does.
+  await page.getByRole("checkbox", { name: trip.rowFieldLabels.altitude, exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(country).toBeHidden();
+  await expect(stops(page).first()).toContainText("250 m");
   await stops(page).first().getByRole("button", { name: "Details for Zagreb" }).click();
   await expect(stops(page).first().getByText("Croatia", { exact: true })).toBeVisible();
   await page.reload();
@@ -142,10 +146,33 @@ test("moves a part of each stop's row into its details, kept for the next visit"
   await expect(page.getByRole("checkbox", { name: trip.rowFieldLabels.country })).not.toBeChecked();
 });
 
-test("shows each stop's height, its heights asked once", async ({ page }) => {
+/** Ticks or unticks the graphs' Altitude box, then goes back to the days. */
+async function toggleAltitude(page: Page) {
+  await viewTab(page, trip.tabGraphs).click();
+  await page
+    .getByRole("figure")
+    .filter({ hasText: trip.graph })
+    .getByRole("checkbox", { name: trip.graphAltitude })
+    .click();
+  await viewTab(page, trip.tabDays).click();
+}
+
+test("asks the road's heights once Altitude is ticked, and keeps them", async ({ page }) => {
   const calls = await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
+  // Seen as the browser sends them, as the fake's count lags a request still being routed.
+  let heightsAsked = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/elevation") heightsAsked++;
+  });
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  await expect(stops(page).first()).toContainText("From start0 km");
+  // Once the route's weather is in, a load asking heights by itself would have asked them too.
+  await expect(stops(page).first()).toContainText("°");
+  await expect(routeStatus(page).getByText(trip.loadingForecast)).toHaveCount(0);
+  await expect(stops(page).first()).not.toContainText("Altitude");
+  expect(heightsAsked).toBe(0);
+  await toggleAltitude(page);
   // Zagreb, at the road's start, 250 m up, told in its details.
   await expect(stops(page).first()).toContainText("From start0 kmAltitude250 m");
   const details = stops(page).first().getByRole("button", { name: "Details for Zagreb" });
@@ -165,6 +192,13 @@ test("shows each stop's height, its heights asked once", async ({ page }) => {
   // The days drawn again for the new hours, the heights still there.
   await expect(daySections(page).first()).not.toContainText("7 h 59 min driving");
   await expect(stops(page).first()).toContainText("Altitude250 m");
+  // Kept in the browser: a reload asks no heights, nor does unticking lose them.
+  await page.reload();
+  await expect(stops(page).first()).toContainText("Altitude250 m");
+  await toggleAltitude(page);
+  await expect(stops(page).first()).toContainText("Altitude250 m");
+  await page.reload();
+  await expect(stops(page).first()).toContainText("Altitude250 m");
   expect(calls.elevations).toBe(1);
 });
 
@@ -176,6 +210,7 @@ test("says when the road's heights can't be loaded, and tries again", async ({ p
     failing ? route.fulfill({ status: 500, body: "{}" }) : route.fallback(),
   );
   await page.goto(`${sharedTrip}&depart=2026-12-20T10%3A00&drive=8`);
+  await toggleAltitude(page);
   const failed = routeStatus(page).getByText(trip.heightsFailed);
   await expect(failed).toBeVisible();
   // The stops are still listed, without heights.

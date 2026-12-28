@@ -19,7 +19,7 @@ const PANEL_LABELS = {
 export type RouteGraphText = Translate<(typeof PANEL_LABELS)[GraphPanel]>;
 
 /** The graphs drawn as wide as their box, so they fill it at any screen size, with the panels
- * ticked; the altitude's box only once the road's heights are in. */
+ * ticked; ticking Altitude asks the road's heights, its panel showing once they are in. */
 export function useRouteGraph(draw: GraphDraw, t: RouteGraphText) {
   const panels = useStore(graphPanelsStore);
   const [width, setWidth] = useState(FULL_FRAME.width);
@@ -39,10 +39,11 @@ export function useRouteGraph(draw: GraphDraw, t: RouteGraphText) {
     graph,
     measure,
     drawn: Boolean(graph && (graph.temperature || graph.rain || graph.altitude)),
-    // Altitude once there are heights to draw, or while it is ticked, so it can be unticked.
-    options: GRAPH_PANELS.filter(
-      (panel) => panel !== "altitude" || graph?.hasAltitude || panels.includes(panel),
-    ).map((panel) => ({ panel, label: t(PANEL_LABELS[panel]), checked: panels.includes(panel) })),
+    options: GRAPH_PANELS.map((panel) => ({
+      panel,
+      label: t(PANEL_LABELS[panel]),
+      checked: panels.includes(panel),
+    })),
     toggle: graphPanelsStore.toggle,
   };
 }

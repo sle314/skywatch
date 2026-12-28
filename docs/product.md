@@ -153,8 +153,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   the current hour along a km axis (each town named with its km from the start), from today's
   forecast for every stop, its caption opening "Weather now, not when you get there:" and naming
   the wettest stop without an hour; the table gives each stop's km instead of its arrival.
-  Altitude, off at first and offered once the road's heights are in, adds the road's height as a
-  panel under the weather on the same axis, its highest point named. The choice is kept in the
+  Altitude, off at first, adds the road's height as a panel under the weather on the same axis,
+  its highest point named; ticking it asks the road's heights, the panel showing once they are in. The choice is kept in the
   browser; the table lists every figure whatever is ticked. With a departure, each run of stops
   bringing weather ticked under Highlight gets a tinted band down the panels headed by each kind's
   icon, as on the days' strips: a night's stop judged on arrival, then on leaving at the night
@@ -221,9 +221,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   ("Day 2 · Sun, Dec 20", or "Day 2" without a departure), side by side as the results get
   wide enough and stacked on phones, each with its from → to, then one line with its hours, when
   it leaves and when it arrives, then its km and driving time. Each stop's row tells the road's
-  height there (from the road's heights, asked of Open-Meteo's free Elevation API every 3 km along
-  the chosen route, further apart past about 900 km, at most 300 points, 3 requests, once per
-  route and only for the route shown; while they load the status under the tabs says so, and if
+  height there once the heights are asked (from the road's heights, asked of Open-Meteo's free
+  Elevation API every 3 km along the chosen route, further apart past about 900 km, at most 300
+  points, 3 requests, only for the route shown and only once Altitude is ticked in the graphs or
+  moved onto the rows; kept in the browser for good, so a route asks them once, and shown for a
+  route already kept whatever is ticked; while they load the status under the tabs says so, and if
   they can't be loaded it says that with a Retry, the stops listed without heights), and the day ends with
   "Night in Lyon" with the next morning's departure at its foot; under it, "Stay:" and links to look for a bed there on Booking.com, Google Maps and
   Airbnb (opening in a new tab, Booking.com and Airbnb with that night's dates: in on the

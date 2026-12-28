@@ -50,7 +50,9 @@ once none of them is.
 ## The road's heights
 
 - The stops' altitude and the road's profile in the graphs come from the Elevation API, 100 points a
-  request, asked only for the chosen route (`trip/graph/route-heights.ts`).
+  request, asked only for the chosen route and only once Altitude is ticked in the graphs or
+  moved onto the stops' rows (`trip/graph/use-ask-heights.ts`, `trip/graph/route-heights.ts`).
+  Heights already kept for the route are used whatever is ticked, as they cost nothing.
 - A road's heights never change, so a full answer is kept in this browser for good
   (`localStorage` key `weather-route-heights`, `trip/graph/kept-heights.ts`): per route, keyed by
   a hash of its samples, the 150 routes last used (about 180 KB at most). The same route asks its

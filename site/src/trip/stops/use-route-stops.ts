@@ -11,13 +11,19 @@ import type {
 import { useLoaded } from "@/shared/use-loaded";
 import { routePoints, type TripNight, type TripSettings } from "@/trip/address/trip-url";
 import { planStops } from "@/trip/days/day-ends";
-import { loadRouteHeights } from "@/trip/graph/route-heights";
+import { heightsAlreadyAsked, loadRouteHeights } from "@/trip/graph/route-heights";
 import { townRadiusKm, tripSamples, viasOnRoute } from "@/trip/stops/stops";
 
 /** The routes found for the address's trip (`settings`), the one chosen, the towns along it, its
  * road (its points, with their heights once those are in), and its stops, planned by the hours driven each
- * day (`drive`), each of the `nights` ending a day. */
-export function useRouteStops(settings: TripSettings, drive: number[], nights: TripNight[]) {
+ * day (`drive`), each of the `nights` ending a day. Heights are asked only when `askHeights`, and
+ * used whenever they are already at hand. */
+export function useRouteStops(
+  settings: TripSettings,
+  drive: number[],
+  nights: TripNight[],
+  { askHeights }: { askHeights: boolean },
+) {
   const { from, vias, to, spacing } = settings;
   const points = routePoints(settings);
   const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
@@ -29,9 +35,14 @@ export function useRouteStops(settings: TripSettings, drive: number[], nights: T
   const selected = Math.min(settings.route, Math.max(0, found.length - 1));
   const route = found[selected] ?? null;
 
+  // Depends on askHeights so unticking checks again, keeping heights asked since the tick.
+  const heightsWanted = useMemo(
+    () => route !== null && (askHeights || heightsAlreadyAsked(route.points)),
+    [route, askHeights],
+  );
   // Only the chosen route's, as only its stops are shown.
   const heights = useLoaded<RoutePoint[], "unavailable">(
-    route ? `${routesKey}|${route.id}` : null,
+    route && heightsWanted ? `${routesKey}|${route.id}` : null,
     (signal) => loadRouteHeights(route?.points ?? [], signal),
   );
   const road = heights.status === "done" ? heights.value : (route?.points ?? null);

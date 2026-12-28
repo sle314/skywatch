@@ -19,7 +19,6 @@ import {
 import {
   barWidth,
   FULL_FRAME,
-  GRAPH_LAYOUT,
   type GraphFrame,
   type GraphLayout,
   graphLayout,
@@ -174,8 +173,8 @@ export type RouteGraphView = NonNullable<ReturnType<typeof routeGraph>>;
 /** Draws the graphs for a frame, or null when no stop has weather to show. */
 export type GraphDraw = (frame: GraphFrame) => RouteGraphView | null;
 
-/** The road's altitude where its panel is shown (null until the road's heights are in), whether
- * it could be shown, and the drawing's name for assistive technology, which tells it too. */
+/** The road's altitude where its panel is shown (null until the road's heights are in), and the
+ * drawing's name for assistive technology, which tells it too. */
 function roadProfile(
   road: RoutePoint[],
   xOf: (point: RoutePoint) => number,
@@ -183,13 +182,12 @@ function roadProfile(
   summary: string,
   t: GraphText,
 ) {
-  const panel = layout.altitude ?? GRAPH_LAYOUT.altitude;
+  const panel = layout.altitude;
   const altitude =
     panel && altitudeView(road, xOf, { ...panel, left: layout.left, right: layout.right }, t);
-  const shown = layout.altitude && altitude && { ...altitude, ...layout.altitude };
+  const shown = altitude && { ...altitude, ...panel };
   return {
     altitude: shown,
-    hasAltitude: altitude !== null,
     label: shown
       ? t("trip.graphWithAltitude", { weather: summary, altitude: shown.summary })
       : summary,
