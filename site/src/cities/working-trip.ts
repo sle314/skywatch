@@ -1,6 +1,7 @@
 import { listContent } from "@/accounts/merge-lists";
 import { clearDays, hasDays, setCityDay } from "@/cities/city-lists";
 import type { ListCity, SavedCityList, WrittenList } from "@/cities/list-validation";
+import { fnv1a } from "@/shared/fnv1a";
 
 /** The saved list the cities were opened from or last saved as, and its `stamp` as it was
  * stored then, which tells whether it changed since. */
@@ -27,15 +28,8 @@ export interface WorkingTrip {
 
 /** A short hash of what a list holds beyond its name (`listContent`), so the working trip can
  * tell whether the list it came from changed without keeping a copy of it. */
-export function listStamp(list: Pick<WrittenList, "start" | "cities" | "route">): string {
-  // FNV-1a, 32 bits: no security rests on it, only telling two versions of a list apart.
-  let hash = 0x811c9dc5;
-  for (const char of listContent(list)) {
-    hash ^= char.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(36);
-}
+export const listStamp = (list: Pick<WrittenList, "start" | "cities" | "route">): string =>
+  fnv1a(listContent(list));
 
 /** The stamp of a list's first day, places and days alone, which its route settings keep to tell
  * whether they still fit it: `listStamp` also hashes the settings, and so the stamp inside them. */

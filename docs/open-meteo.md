@@ -50,8 +50,12 @@ once none of them is.
 ## The road's heights
 
 - The stops' altitude and the road's profile in the graphs come from the Elevation API, 100 points a
-  request, asked only for the chosen route, once per route for the session
-  (`trip/graph/route-heights.ts`).
+  request, asked only for the chosen route (`trip/graph/route-heights.ts`).
+- A road's heights never change, so a full answer is kept in this browser for good
+  (`localStorage` key `weather-route-heights`, `trip/graph/kept-heights.ts`): per route, keyed by
+  a hash of its samples, the 150 routes last used (about 180 KB at most). The same route asks its
+  heights once, across reloads and visits. Storage blocked or full: the heights are asked as
+  before, and a refused write drops the record so it never holds space the lists need.
 - Asked at the route's points `heightSamples` keeps, one every 3 km, spread so a route never asks
   more than 300 points (3 requests).
 - A failed request is asked once more, and its points' heights are otherwise unknown; the points

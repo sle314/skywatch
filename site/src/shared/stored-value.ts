@@ -40,13 +40,16 @@ export function storedValue<T>({
         return null;
       }
     },
-    /** Keeps `value`, or forgets the kept one for null. */
-    save(storage: KeyStorage | null, value: T | null): void {
+    /** Keeps `value`, or forgets the kept one for null; false when storage refused. */
+    save(storage: KeyStorage | null, value: T | null): boolean {
+      if (!storage) return false;
       try {
-        if (value === null) storage?.removeItem(key);
-        else storage?.setItem(key, format(value));
+        if (value === null) storage.removeItem(key);
+        else storage.setItem(key, format(value));
+        return true;
       } catch (error) {
         console.warn(logEvents.saveFailed, { error: errorMessage(error) });
+        return false;
       }
     },
   };
