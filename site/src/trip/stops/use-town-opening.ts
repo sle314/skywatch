@@ -18,3 +18,5 @@ export function useTownOpening(stops: Stop[] | null, times: StopTimes | null, t:
   };
   return { town, townAt, openTown };
 }
+
+export type TownOpener = ReturnType<typeof useTownOpening>;
