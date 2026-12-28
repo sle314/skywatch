@@ -64,8 +64,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
   wind (gusts or the wind itself over 50 km/h), fog and heat
   (30 °C or more). Each stop whose weather on arrival brings a ticked kind gets a red bar down
-  its left edge and, on its line, the red icon of each kind it brings (the checkbox's icon), with
-  the words, how strong included, in its details ("Rain and strong wind (gusts 65 km/h)"); a later day's first
+  its left edge and the red icon of each kind it brings (the checkbox's icon) followed by the
+  words, how strong included ("Rain and strong wind (gusts 65 km/h)"), on its line while the
+  watched weather is one of the line's fields, else in its details; a later day's first
   row, the night's stop, is judged at the hour it is left that morning ("Rain on leaving"). Each day's header
   counts them on a line of its own, each kind's red icon and its count (read out as "3 stops with
   rain and 1 stop in fog"; nothing when none; "forecast until Lyon" after them when the forecast

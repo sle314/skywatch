@@ -72,9 +72,12 @@ describe("rowView", () => {
     const bare = { ...facts, weather: null, altitude: null };
     const view = rowView(bare, { row: DEFAULT_ROW_CHOICE.row, details: ["altitude", "wind"] }, t);
     expect(view.hasDetails).toBe(false);
-    // The weather watched for, in words, is always kept there.
-    const watched = { text: "Rain", types: ["rain" as const] };
-    expect(rowView({ ...bare, highlight: watched }, DEFAULT_ROW_CHOICE, t).hasDetails).toBe(true);
+    // The weather watched for shows once: on the line when it is there, else in the details.
+    const highlight = { text: "Rain", types: ["rain" as const] };
+    const onLine = rowView({ ...bare, highlight }, { row: ["watched"], details: [] }, t);
+    expect([onLine.detailsHighlight, onLine.hasDetails]).toEqual([null, false]);
+    const inDetails = rowView({ ...bare, highlight }, { row: [], details: ["watched"] }, t);
+    expect([inDetails.detailsHighlight, inDetails.hasDetails]).toEqual([highlight, true]);
     // On the first day the km into the day is the km from the start: told once where both would
     // show together, in each place where they are apart.
     const firstDay = rowView({ ...facts, dayKm: "200 km" }, DEFAULT_ROW_CHOICE, t);

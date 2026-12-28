@@ -13,7 +13,6 @@ import {
   StopDetails,
   StopFact,
   StopHighlight,
-  StopHighlightHint,
   StopItem,
   StopNote,
   StopPlace,
@@ -30,7 +29,7 @@ import { useStopRow } from "@/trip/stops/use-stop-row";
 import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
 
 /** A stop: its time, place and weather at a glance, with the parts the visitor chose on its line
- * and the rest (and the weather watched for, in words) in details it opens in place. */
+ * and the rest in details it opens in place. */
 export function StopRow({
   row,
   timed,
@@ -47,12 +46,12 @@ export function StopRow({
   sleepElsewhere: SleepElsewhereActions | null;
 }) {
   const t = useTranslations("trip");
-  const { line, details, hasDetails } = row.view;
+  const { line, details, detailsHighlight, hasDetails } = row.view;
   const { open, toggle, detailsId } = useStopRow(hasDetails);
   const hint = line.watched && (
-    <StopHighlightHint lead={t("highlightLead")} types={line.watched.types}>
+    <StopHighlight lead={t("highlightLead")} types={line.watched.types}>
       {line.watched.text}
-    </StopHighlightHint>
+    </StopHighlight>
   );
   return (
     <StopItem
@@ -86,8 +85,10 @@ export function StopRow({
                 </Detail>
               ))}
             </DetailList>
-            {row.highlight && (
-              <StopHighlight types={row.highlight.types}>{row.highlight.text}</StopHighlight>
+            {detailsHighlight && (
+              <StopHighlight lead={t("highlightLead")} types={detailsHighlight.types}>
+                {detailsHighlight.text}
+              </StopHighlight>
             )}
           </StopDetails>
         )

@@ -175,30 +175,6 @@ export function WeatherFigure({ children }: { children: string }) {
   return <span className="font-mono tabular-nums">{children}</span>;
 }
 
-/** The weather ticked to watch for that the stop brings: each kind's icon on the row, its words
- * read out and shown on hover, and in full in the details. */
-export function StopHighlightHint({
-  lead,
-  types,
-  children,
-}: {
-  lead: string;
-  types: readonly Highlight[];
-  children: string;
-}) {
-  return (
-    <span data-highlight title={children} className="flex items-center gap-1">
-      {types.map((type) => (
-        <HighlightIcon key={type} type={type} found />
-      ))}
-      <span className="sr-only">
-        {lead}
-        {children}
-      </span>
-    </span>
-  );
-}
-
 export function StopNote({ children }: { children: string }) {
   return (
     <span className="col-start-2 text-xs text-muted-foreground italic @max-[16rem]:col-start-1 @xl:col-start-3">
@@ -207,7 +183,7 @@ export function StopNote({ children }: { children: string }) {
   );
 }
 
-/** Opens and closes the row's details; 32 px square, to be easy to tap. */
+/** Opens and closes the row's details; 28 px square, to be easy to tap. */
 export function DetailsToggle({
   label,
   open,
@@ -284,19 +260,23 @@ export function Detail({ term, children }: { term: string; children: ReactNode }
   );
 }
 
-/** The weather ticked to watch for that the stop brings, in words, after each kind's icon. */
+/** The weather ticked to watch for that the stop brings: each kind's icon, then its words, on the
+ * row's line or in its details (never both, so one `data-highlight` per row). */
 export function StopHighlight({
+  lead,
   types,
   children,
 }: {
+  lead: string;
   types: readonly Highlight[];
   children: string;
 }) {
   return (
-    <span className="flex items-center gap-1 font-medium text-highlight">
+    <span data-highlight className="flex items-center gap-1 font-medium text-highlight">
       {types.map((type) => (
         <HighlightIcon key={type} type={type} found />
       ))}
+      <span className="sr-only">{lead}</span>
       {children}
     </span>
   );

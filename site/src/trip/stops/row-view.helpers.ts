@@ -55,9 +55,10 @@ function fieldTexts(facts: RowFacts): Record<TextField, string | null> {
   };
 }
 
-/** A row split by `choice`: what its line shows (null where it shows nothing of a field) and its
- * details in `ROW_FIELDS` order. On a trip's first day a stop's km into the day is its km from the
- * start, so the latter is left out wherever both would show together. */
+/** A row split by `choice`: what its line shows (null where it shows nothing of a field), its
+ * details in `ROW_FIELDS` order, and the weather watched for wherever its line doesn't show it.
+ * On a trip's first day a stop's km into the day is its km from the start, so the latter is left
+ * out wherever both would show together. */
 export function rowView(facts: RowFacts, choice: RowChoice, t: TripText) {
   const texts = fieldTexts(facts);
   const onRow = new Set<RowField>(choice.row);
@@ -76,6 +77,7 @@ export function rowView(facts: RowFacts, choice: RowChoice, t: TripText) {
     const chance = field === "chance" ? (facts.weather?.chance ?? null) : null;
     return [{ field, term: t(TERMS[field]), text, chance }];
   });
+  const detailsHighlight = shown("watched") ? null : facts.highlight;
   return {
     line: {
       country: shown("country") ? texts.country : null,
@@ -94,6 +96,7 @@ export function rowView(facts: RowFacts, choice: RowChoice, t: TripText) {
       watched: shown("watched") ? facts.highlight : null,
     },
     details,
-    hasDetails: details.length > 0 || facts.highlight !== null,
+    detailsHighlight,
+    hasDetails: details.length > 0 || detailsHighlight !== null,
   };
 }
