@@ -37,6 +37,14 @@ test("downloads a day as a picture on a desktop", async ({ page }) => {
   expect(bytes.length).toBeGreaterThan(LEAST_PNG_BYTES);
 });
 
+test("still makes the picture when the page's font fails to load", async ({ page }) => {
+  await page.route("**/*.woff2", (route) => route.abort());
+  const share = await openTrip(page);
+  const downloading = page.waitForEvent("download");
+  await share.click();
+  expect((await downloading).suggestedFilename()).toBe("skywatch-day-2-2026-12-21.png");
+});
+
 /** Fakes a phone's share sheet, recording each file shared. The tap counts as active until the
  * first share, so a slow machine's draw never turns a plain share into a second tap, while a
  * picture drawn again after it would wait for yet another tap. `tap` "refused" refuses that first

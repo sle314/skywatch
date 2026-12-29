@@ -2,10 +2,11 @@ import { layoutIcons } from "@/trip/share/icon-pictures";
 import type { Measure, PictureLayout } from "@/trip/share/picture-layout.helpers";
 
 /** The page's font family, once its weights the picture uses are loaded, so names are measured
- * in it rather than in the fallback. */
+ * in it rather than in the fallback. A weight that fails to load is drawn in the fallback rather
+ * than failing the picture. */
 export async function pictureFont() {
   const family = getComputedStyle(document.body).fontFamily;
-  await Promise.all([
+  await Promise.allSettled([
     document.fonts.load(`400 32px ${family}`),
     document.fonts.load(`500 32px ${family}`),
     document.fonts.load(`600 32px ${family}`),
