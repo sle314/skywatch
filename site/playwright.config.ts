@@ -5,6 +5,9 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // The default, half the cores, leaves a CI runner's 4 cores half idle while the tests wait on the
+  // browser and the server.
+  workers: process.env.CI ? "100%" : undefined,
   reporter: process.env.CI ? "github" : "list",
   // One time zone everywhere, so the pinned clock reads the same on any runner.
   use: {
