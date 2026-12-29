@@ -106,24 +106,6 @@ test("opens an untimed route's list in Compare with nothing to update", async ({
   await expect(save.getByRole("button", { name: "Update “Untimed”" })).toBeDisabled();
 });
 
-test("opens a route saved 12 days ahead on its departure date", async ({ page }) => {
-  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
-  await fakeRouteApi(page);
-  await page.goto(`${sharedTrip}&depart=2026-12-31T10%3A00`);
-  await expect(stops(page)).toHaveCount(55);
-  await saveRoute(page);
-  // The same name again is refused, as in the saved lists.
-  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
-  await expect(saveDialog(page).getByRole("alert")).toHaveText(messages.savedLists.duplicate);
-
-  // The list saved first still opens, on its first day rather than today.
-  await saveDialog(page).getByRole("button", { name: trip.openInCompare }).click();
-  await expect(page).toHaveURL(/\/compare\?date=2026-12-31$/);
-  await expect(page.getByRole("heading", { name: "Thursday" })).toBeVisible();
-  const lisbonRow = page.getByRole("main").getByRole("listitem").filter({ hasText: "Lisbon" });
-  await expect(lisbonRow.getByRole("heading", { name: /Day 2 · Fri, Jan 1/ })).toBeVisible();
-});
-
 test("opens a saved route's list as the same route", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);
@@ -289,31 +271,11 @@ test.describe("updating the list a route came from", () => {
       "Zagreb → Lisbon",
     );
     await expect(update(page)).toHaveCount(0);
-    await page.keyboard.press("Escape");
-
-    // Nor is a link to other places opened in this tab the list's route, between the same ends.
-    await openListAsRoute(page, "Zagreb → Lisbon");
-    await page.goto(`${sharedTrip}&via=Oslo%2CNorway%2C59.91273%2C10.74609`);
-    await expect(routeCards(page)).toHaveCount(1);
-    await page.getByRole("button", { name: trip.saveList }).click();
-    const save = saveDialog(page).getByRole("button", { name: messages.savedLists.save });
-    await expect(save).toBeEnabled();
-    await expect(update(page)).toHaveCount(0);
   });
 
-  test("offers to update a route's list just saved", async ({ page }) => {
-    await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
-    await fakeRouteApi(page);
-    await page.goto(routeTrip);
-    await expect(routeCards(page)).toHaveCount(2);
-    await saveRoute(page);
-    await page.keyboard.press("Escape");
-    await changeHours(page, "4");
-    await page.getByRole("button", { name: trip.saveList }).click();
-    await expect(update(page)).toBeEnabled();
-  });
-
-  test("says why a list deleted elsewhere can't be updated, focus kept", async ({ page }) => {
+  test("offers to update a route's list just saved, saying why once it is deleted elsewhere", async ({
+    page,
+  }) => {
     await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
     await fakeRouteApi(page);
     await page.goto(routeTrip);

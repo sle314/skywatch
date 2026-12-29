@@ -16,12 +16,19 @@ import { fakeRouteApi } from "./routes-api";
 
 const tripKept = (page: Page) => page.evaluate(() => localStorage.getItem("weather-trip"));
 
-test("keeps the trip when switching views and between visits", async ({ page }) => {
+test("keeps the trip when switching views, on the Route link and between visits", async ({
+  page,
+}) => {
   await fakeOpenMeteo(page);
   const calls = await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page)).toHaveCount(55);
   const address = page.url();
+  // The Route link clicked on the route itself keeps it too.
+  await page.getByRole("link", { name: messages.views.route }).click();
+  await expect(page).toHaveURL(address);
+  await expect(summaryLine(page)).toContainText("Zagreb → Lisbon");
+  await expect(routeCards(page)).toHaveCount(2);
 
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/compare(\?.*)?$/);
@@ -50,21 +57,10 @@ test("keeps the trip when switching views and between visits", async ({ page }) 
   expect(calls.routes).toBe(3);
 });
 
-test("keeps the trip when the Route link is clicked on it", async ({ page }) => {
-  await fakeOpenMeteo(page);
-  await fakeRouteApi(page);
-  await page.goto(sharedTrip);
-  await expect(stops(page)).toHaveCount(55);
-  const address = page.url();
-
-  await page.getByRole("link", { name: messages.views.route }).click();
-  await expect(page).toHaveURL(address);
-  await expect(summaryLine(page)).toContainText("Zagreb → Lisbon");
-  await expect(routeCards(page)).toHaveCount(2);
-  await expect(stops(page)).toHaveCount(55);
-});
-
-test("keeps each tab's own trip when switching views", async ({ page, context }) => {
+test("keeps each tab's own trip when switching views, and a shared link just opened over an older one", async ({
+  page,
+  context,
+}) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);
   await page.goto(sharedTrip);
@@ -82,16 +78,10 @@ test("keeps each tab's own trip when switching views", async ({ page, context })
   await expect(page).toHaveURL(/from=Zagreb/);
   await expect(page).not.toHaveURL(/spacing=200/);
   await expect(summaryLine(page)).toContainText("a town every 50 km");
-});
 
-test("keeps a shared link just opened over an older trip", async ({ page }) => {
-  await fakeOpenMeteo(page);
-  await fakeRouteApi(page);
-  await page.goto(sharedTrip);
-  await expect(stops(page)).toHaveCount(55);
+  // A shared link opened over that older trip is the one kept.
   await page.goto(`${sharedTrip}&spacing=200`);
   await expect(summaryLine(page)).toContainText("a town every 200 km");
-
   await page.getByRole("link", { name: messages.views.compare }).click();
   await expect(page).toHaveURL(/\/compare(\?.*)?$/);
   await page.getByRole("link", { name: messages.views.route }).click();
@@ -99,28 +89,9 @@ test("keeps a shared link just opened over an older trip", async ({ page }) => {
   await expect(summaryLine(page)).toContainText("a town every 200 km");
 });
 
-test("starts over with New trip", async ({ page }) => {
-  await fakeOpenMeteo(page);
-  await fakeRouteApi(page);
-  await page.goto(sharedTrip);
-  await expect(stops(page)).toHaveCount(55);
-  expect(await tripKept(page)).toContain("from=Zagreb");
-
-  await openSettings(page);
-  await page.getByRole("button", { name: trip.newTrip }).click();
-  await expect(page).toHaveURL(/\/$/);
-  // New trip goes away with the trip, so focus goes to the Start search.
-  await expect(page.getByRole("searchbox", { name: trip.startSearch })).toBeFocused();
-  await expect(summaryLine(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveCount(0);
-  await expect(page.getByRole("searchbox", { name: trip.startSearch })).toHaveValue("");
-  await expect(page.getByRole("searchbox", { name: trip.endSearch })).toHaveValue("");
-  await expect(routeCards(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: trip.newTrip })).toHaveCount(0);
-  expect(await tripKept(page)).toBeNull();
-});
-
-test("keeps the trip in this browser only when nobody is signed in", async ({ page }) => {
+test("keeps the trip in this browser only when nobody is signed in, until New trip starts over", async ({
+  page,
+}) => {
   // Server Actions are POSTs carrying this header; signed out, the trip must never reach one.
   const actionCalls: string[] = [];
   page.on("request", (request) => {
@@ -139,6 +110,14 @@ test("keeps the trip in this browser only when nobody is signed in", async ({ pa
   expect(await tripKept(page)).toContain("night=");
   await page.getByRole("button", { name: trip.newTrip }).click();
   await expect(page).toHaveURL(/\/$/);
+  // New trip goes away with the trip, so focus goes to the Start search.
+  await expect(page.getByRole("searchbox", { name: trip.startSearch })).toBeFocused();
+  await expect(summaryLine(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: trip.startSearch })).toHaveValue("");
+  await expect(page.getByRole("searchbox", { name: trip.endSearch })).toHaveValue("");
+  await expect(routeCards(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: trip.newTrip })).toHaveCount(0);
   expect(await tripKept(page)).toBeNull();
   // Past the second a signed-in change waits before it is sent.
   await page.waitForTimeout(1500);

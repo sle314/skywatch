@@ -203,16 +203,6 @@ test.describe("the route's map", () => {
     await expect(mapRegion(page).locator(".leaflet-overlay-pane path")).toHaveCount(3);
   });
 
-  test("says on the map when the forecast failed", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await page.route("https://*.open-meteo.com/v1/forecast**", (route) =>
-      route.fulfill({ status: 500, body: "{}" }),
-    );
-    await openMap(page, "&depart=2026-12-20T12%3A00");
-    await expect(page.locator("#route-map-end")).toContainText(trip.mapForecastFailed);
-  });
-
   test("keeps the map's view on coming back from another page", async ({ page }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
@@ -342,20 +332,6 @@ test.describe("the route's map", () => {
     expect(onTop).toBe(false);
   });
 
-  test("skips the map", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page);
-    const entries = await page.evaluate(() => window.history.length);
-    const skip = page.getByRole("link", { name: trip.mapSkip });
-    await skip.focus();
-    await expect(skip).toBeVisible();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#route-map-end")).toBeFocused();
-    expect(new URL(page.url()).hash).toBe("");
-    expect(await page.evaluate(() => window.history.length)).toBe(entries);
-  });
-
   test("fits a phone, and a click on it doesn't scroll the page", async ({ page }) => {
     // A short phone, so the map can sit half off the screen's bottom with the page scrolled to it.
     const screen = { width: 390, height: 640 };
@@ -388,9 +364,10 @@ test.describe("the route's map", () => {
     expect(await scroller.evaluate((element) => element?.scrollTop ?? 0)).toBe(scrolled);
   });
 
-  test("marks each stop on the map", async ({ page }) => {
-    await fakeOpenMeteo(page);
+  test("marks each stop on the map, opening its forecast", async ({ page }) => {
+    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
     await fakeRouteApi(page);
+    await reduceMotion(page);
     await openMap(page);
     await expect(allPins(page)).toHaveCount(await listedStops(page));
     // Zoomed out, only the ends show; the towns would pile up.
@@ -399,27 +376,6 @@ test.describe("the route's map", () => {
     await expect(pinOf(page, "Zagreb")).toHaveAccessibleName(/, Clear, /);
     await zoomInOn(page, "City 4");
     expect(await shownPins(page).count()).toBeGreaterThan(2);
-  });
-
-  test("marks the nights and a later day's weather", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page, "&drive=8");
-    const nights = allPins(page).and(mapRegion(page).locator("[data-night]"));
-    await expect(nights).toHaveCount(3);
-    // The nights show however far out the map is.
-    for (const night of await nights.all()) await expect(night).toBeVisible();
-    await expect(
-      mapRegion(page).getByRole("button", { name: /, Moderate rain, / }),
-    ).not.toHaveCount(0);
-  });
-
-  test("opens a stop's forecast from the map", async ({ page }) => {
-    await fakeOpenMeteo(page, { anyForecast: "forecast-lisbon" });
-    await fakeRouteApi(page);
-    await reduceMotion(page);
-    await openMap(page);
-    await zoomInOn(page, "City 4");
     const pin = pinOf(page, "City 4");
     const at = await reachablePoint(pin);
     await page.mouse.click(at.x, at.y);
@@ -454,7 +410,9 @@ test.describe("the route's map", () => {
     expect(await pin.boundingBox()).toEqual(near);
   });
 
-  test("moves through the map from the keyboard", async ({ page }) => {
+  test("moves through the map from the keyboard, or skips it, zooming with a pin focused", async ({
+    page,
+  }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     await openMap(page);
@@ -481,12 +439,18 @@ test.describe("the route's map", () => {
       Boolean(document.activeElement?.closest("[data-pin]")),
     );
     expect(inPins).toBe(false);
-  });
 
-  test("zooms from the keyboard and the wheel while a pin has focus", async ({ page }) => {
-    await fakeOpenMeteo(page);
-    await fakeRouteApi(page);
-    await openMap(page);
+    // The skip link jumps past the map without writing a history entry.
+    const entries = await page.evaluate(() => window.history.length);
+    const skip = page.getByRole("link", { name: trip.mapSkip });
+    await skip.focus();
+    await expect(skip).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#route-map-end")).toBeFocused();
+    expect(new URL(page.url()).hash).toBe("");
+    expect(await page.evaluate(() => window.history.length)).toBe(entries);
+
+    // A pin keeps its focus as the map zooms from the keyboard and the wheel.
     const apart = async () => {
       const from = centre(await markerOf(pinOf(page, "Zagreb")).boundingBox());
       const to = centre(await markerOf(pinOf(page, "Lisbon")).boundingBox());
@@ -511,7 +475,9 @@ test.describe("the route's map", () => {
     await expect(zagreb).toBeFocused();
   });
 
-  test("rings the stops in the weather ticked, with a legend", async ({ page }) => {
+  test("marks the nights and a later day's weather, ringing the stops in the weather ticked, with a legend", async ({
+    page,
+  }) => {
     await fakeOpenMeteo(page);
     await fakeRouteApi(page);
     // Leaving Sun 12:00 at 8 h a day: the stops reached from Monday are in the fixture's rain.
@@ -519,6 +485,13 @@ test.describe("the route's map", () => {
     const watched = mapRegion(page).locator("[data-pin][data-watch]");
     const legend = page.locator("#route-map-end");
     await expect(watched).toHaveCount(0);
+    // The nights show however far out the map is.
+    const nights = allPins(page).and(mapRegion(page).locator("[data-night]"));
+    await expect(nights).toHaveCount(3);
+    for (const night of await nights.all()) await expect(night).toBeVisible();
+    await expect(
+      mapRegion(page).getByRole("button", { name: /, Moderate rain, / }),
+    ).not.toHaveCount(0);
     await expect(legend).toContainText(trip.mapLegend.weather);
     await expect(legend).not.toContainText("Watch for:");
 

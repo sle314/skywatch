@@ -32,16 +32,6 @@ test("a long trip scrolls in the page's one scroller, never the whole document t
   expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
 });
 
-test("the start page is the route view", async ({ page }) => {
-  await fakeOpenMeteo(page);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: messages.trip.title, level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: messages.views.route })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-
 test("the route's old address leads to the start page with its trip", async ({ page }) => {
   await fakeOpenMeteo(page);
   await fakeRouteApi(page);

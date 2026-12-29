@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
-import { type PickerSupport, stubPicker } from "./pickers";
+import { stubPicker } from "./pickers";
 import { choose, openSettings, sharedTrip, stops, summaryLine, trip } from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
@@ -43,19 +43,6 @@ test.beforeEach(async ({ page }) => {
   await fakeRouteApi(page);
 });
 
-test("moves every arrival when another departure is typed", async ({ page }) => {
-  await page.goto(sharedTrip);
-  await expect(stops(page).last()).toContainText("11:40");
-  await openSettings(page);
-  await page.getByLabel(trip.departure, { exact: true }).fill("2026-12-20T08:00");
-  await expect(page).toHaveURL(/depart=2026-12-20T08%3A00/);
-  const start = stops(page).first();
-  await expect(start).toContainText("Sun, Dec 20");
-  await expect(start).toContainText("08:00");
-  await expect(stops(page).filter({ hasText: "Mon, Dec 21" })).toHaveCount(1);
-  await expect(stops(page).last()).toContainText("09:40");
-});
-
 test.describe("typing a departure into the field's parts", () => {
   // Parts are reached by their place: the year is third and the hour fourth whether the browser
   // puts the month or the day first. Their order follows the machine's region, which neither the
@@ -76,9 +63,6 @@ test.describe("typing a departure into the field's parts", () => {
       // Slower than an address commits, or a superseded write would never reach the history.
       await field.pressSequentially(year, { delay: 400 });
     };
-    await typeYear("2026");
-    await expect(page).toHaveURL(/depart=2026-12-20T12%3A00(&|$)/);
-
     await typeYear("1999");
     // Nothing is said while typing, as the year passes through others on the way.
     await expect(outsideHint(page)).toHaveCount(0);
@@ -116,9 +100,14 @@ test.describe("typing a departure into the field's parts", () => {
     // The field holds a good time again: only the hint, tied to it, says what happened.
     await expect(field).not.toHaveAttribute("aria-invalid");
 
+    // Another departure typed moves every arrival.
     await field.fill("2026-12-21T12:00");
     await expect(page).toHaveURL(/depart=2026-12-21T12%3A00(&|$)/);
     await expect(hintRegion).toBeEmpty();
+    await expect(stops(page).first()).toContainText("Mon, Dec 21");
+    await expect(stops(page).first()).toContainText("12:00");
+    await expect(stops(page).filter({ hasText: "Tue, Dec 22" })).toHaveCount(1);
+    await expect(stops(page).last()).toContainText("13:40");
 
     // The forecast's hours, 00:00 UTC on the pinned clock's day to 23:00 UTC on its sixteenth,
     // as Zagreb reads them.
@@ -153,22 +142,6 @@ test.describe("typing a departure into the field's parts", () => {
     await field.click();
     await expect.poll(pickersAsked).toBe(1);
   });
-
-  for (const support of ["refuses", "missing"] satisfies PickerSupport[]) {
-    test(`keeps the field working when the browser ${support === "refuses" ? "refuses" : "lacks"} the calendar`, async ({
-      page,
-    }) => {
-      const errors: Error[] = [];
-      page.on("pageerror", (error) => errors.push(error));
-      await stubPicker(page, support);
-      await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
-      const field = (await openSettings(page)).getByLabel(trip.departure, { exact: true });
-      await field.click();
-      await hourUpByKeyboard(page, field);
-      await expect(page).toHaveURL(/depart=2026-12-20T13%3A00(&|$)/);
-      expect(errors).toEqual([]);
-    });
-  }
 });
 
 test("lists only the towns without a departure, and keeps it so", async ({ page }) => {

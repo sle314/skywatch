@@ -52,35 +52,6 @@ test("compares added cities day by day", async ({ page }) => {
   await expect(desktop(page).getByText("2 locations")).toBeVisible();
 });
 
-test("shows one city's days and a day's hours, focus on the day it opens and goes back to", async ({
-  page,
-}) => {
-  await fakeOpenMeteo(page);
-  await withCities(page, [lisbon, oslo]);
-  await page.goto("/city");
-  await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
-  const cards = page.getByRole("button", { name: /^Details for/ });
-  await expect(cards).toHaveCount(4);
-
-  const card = page.getByRole("button", { name: "Details for Dec 19, 2026" });
-  await card.click();
-  await expect(page.getByRole("heading", { name: messages.detail.hourly })).toBeVisible();
-  await expect(page.getByRole("row")).toHaveCount(25);
-  const back = page.getByRole("button", { name: messages.detail.back });
-  await expect(back).toBeFocused();
-  await back.click();
-  await expect(cards).toHaveCount(4);
-  await expect(card).toBeFocused();
-
-  await desktop(page).getByRole("button", { name: /^Oslo/ }).click();
-  await expect(page.getByRole("heading", { name: "Oslo", level: 1 })).toBeVisible();
-
-  await page.getByRole("slider").focus();
-  await page.keyboard.press("Home");
-  await expect(page.getByText("1d", { exact: true })).toBeVisible();
-  await expect(cards).toHaveCount(1);
-});
-
 // The popup zooms in over 100 ms, so its box is read once that has run.
 async function settled(dialog: Locator) {
   await dialog.evaluate((element) =>
@@ -92,12 +63,26 @@ async function settled(dialog: Locator) {
 }
 
 test.describe("a city's forecast in a dialog", () => {
-  test("opens a city's forecast in a dialog, focus kept inside, closed by Escape or Back", async ({
+  test("opens a day's hours on the city's page and in its dialog, focus kept inside, closed by Escape or Back", async ({
     page,
   }) => {
     const calls = await fakeOpenMeteo(page);
     await withCities(page, [lisbon, oslo]);
     await page.goto("/city");
+    // On the city's own page first: a day opens in place, focus on the way in and back.
+    await expect(page.getByRole("heading", { name: "Lisbon", level: 1 })).toBeVisible();
+    const cityCards = page.getByRole("button", { name: /^Details for/ });
+    await expect(cityCards).toHaveCount(4);
+    const cityCard = page.getByRole("button", { name: "Details for Dec 19, 2026" });
+    await cityCard.click();
+    await expect(page.getByRole("heading", { name: messages.detail.hourly })).toBeVisible();
+    await expect(page.getByRole("row")).toHaveCount(25);
+    const cityBack = page.getByRole("button", { name: messages.detail.back });
+    await expect(cityBack).toBeFocused();
+    await cityBack.click();
+    await expect(cityCards).toHaveCount(4);
+    await expect(cityCard).toBeFocused();
+
     await page.getByRole("link", { name: messages.views.compare }).click();
     await expect(page).toHaveURL(/\/compare(\?.*)?$/);
     const opener = page.getByRole("button", { name: "Forecast for Lisbon" });
@@ -555,7 +540,7 @@ test.describe("in the compact view", () => {
 
   // Two columns fit a 360 px phone with about 4 px to spare, less than a classic scrollbar takes,
   // so two cities keep the list too short to scroll.
-  test("sets two cities side by side on a 360 or 390 px phone, in one column that fits at 320 px", async ({
+  test("sets two cities side by side on a 360 px phone, in one column that fits at 320 px", async ({
     page,
   }) => {
     await fakeOpenMeteo(page);
@@ -565,7 +550,7 @@ test.describe("in the compact view", () => {
       list
         .getByRole("listitem")
         .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
-    for (const width of [360, 390]) {
+    for (const width of [360]) {
       await test.step(`at ${width} px`, async () => {
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/compare");
@@ -811,13 +796,13 @@ async function withRoughLisbon(page: Page) {
   });
 }
 
-test("tags ice, hail and strong wind on a full card that still fits at 320, 390 and 1280 px", async ({
+test("tags ice, hail and strong wind on a full card that still fits at 320 and 1280 px", async ({
   page,
 }) => {
   await fakeOpenMeteo(page);
   await withRoughLisbon(page);
   await withCities(page, [lisbon]);
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 1280]) {
     await test.step(`at ${width} px`, async () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/compare");

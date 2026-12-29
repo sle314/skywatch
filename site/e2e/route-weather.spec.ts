@@ -298,44 +298,8 @@ test("tells the route's loading and failure in one live region under the tabs, o
   await viewTab(page, trip.tabMap).click();
   await expect(note).toContainText(trip.forecastFailed);
   await expect(note).toHaveAttribute("data-first", "");
-});
-
-test("puts the settings on top, the routes and their tools in one row, the days in the first screen", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
-  await fakeRouteApi(page);
-  await page.goto(`${sharedTrip}&drive=8`);
-  await expect(daySections(page)).toHaveCount(4);
-  const routes = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
-  for (const name of [trip.adviseButton, trip.saveList]) {
-    const button = await page.getByRole("button", { name }).boundingBox();
-    expect(
-      routes &&
-        button &&
-        button.y < routes.y + routes.height &&
-        button.y + button.height > routes.y,
-    ).toBe(true);
-  }
-  // The first day's heading and its first stop show without scrolling.
-  const firstDay = daySections(page).first();
-  const [heading, firstRow] = await Promise.all(
-    [firstDay.getByRole("heading").first(), firstDay.getByRole("listitem").first()].map((each) =>
-      each.boundingBox(),
-    ),
-  );
-  expect(heading && heading.y + heading.height).toBeLessThanOrEqual(900);
-  expect(firstRow && firstRow.y + firstRow.height).toBeLessThanOrEqual(900);
-
-  // The settings lie across the top, as wide as the results under them, which take the page's
-  // width but its padding.
-  const settings = await (await openSettings(page)).boundingBox();
-  const routesOpen = await page.getByRole("list", { name: trip.routes, exact: true }).boundingBox();
-  const results = await stopsRegion(page).boundingBox();
-  expect(settings && routesOpen && settings.y + settings.height <= routesOpen.y).toBe(true);
-  expect(settings?.width).toBe(results?.width);
-  expect(settings?.width).toBeGreaterThan(1300);
+  // The map says so too, under it.
+  await expect(page.locator("#route-map-end")).toContainText(trip.mapForecastFailed);
 });
 
 test.describe("highlights", () => {

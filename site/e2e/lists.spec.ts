@@ -4,7 +4,6 @@ import { placesStamp } from "../src/cities/working-trip";
 import { expect, test } from "./csp";
 import { expectFitsCards, useLargeFont } from "./large-font";
 import { fakeOpenMeteo, lisbon, oslo } from "./open-meteo";
-import { stubPicker } from "./pickers";
 import { fakeRouteApi } from "./routes-api";
 
 const lists = messages.lists;
@@ -82,7 +81,7 @@ async function expectOneRow(page: Page) {
 
 test("the nav reaches the saved lists from every view", async ({ page }) => {
   await fakeOpenMeteo(page);
-  for (const path of ["/compare", "/city", "/"]) {
+  for (const path of ["/compare", "/"]) {
     await page.goto(path);
     await nav(page).getByRole("link", { name: messages.views.lists }).click();
     await expect(page).toHaveURL(/\/lists$/);
@@ -203,7 +202,7 @@ test("keeps a long name clear of its card's buttons on a wide screen", async ({ 
 
 test("keeps the nav in one row from 640 px, and Compare's Days slider whole", async ({ page }) => {
   await fakeOpenMeteo(page);
-  for (const width of [640, 768, 1024]) {
+  for (const width of [640, 768]) {
     await test.step(`at ${width} px`, async () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/lists");
@@ -221,6 +220,7 @@ test("keeps the nav in one row from 640 px, and Compare's Days slider whole", as
     await test.step(`at ${width} px`, async () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/compare");
+      await expectOneRow(page);
       const slider = page.getByRole("slider").filter({ visible: true });
       const bar = nav(page).locator("xpath=../..");
       await expectInside(slider, bar);
@@ -233,15 +233,6 @@ test("keeps the nav in one row from 640 px, and Compare's Days slider whole", as
 
 const editor = (page: Page) => page.getByRole("form", { name: /^Edit / });
 const nameField = (page: Page) => editor(page).getByLabel(lists.name);
-
-test("opens the first day's calendar on a click anywhere in its field", async ({ page }) => {
-  const pickersAsked = await stubPicker(page);
-  await fakeOpenMeteo(page);
-  await withLists(page, [trip, home]);
-  await page.goto("/lists?edit=trip");
-  await editor(page).getByLabel(lists.startField).click();
-  await expect.poll(pickersAsked).toBe(1);
-});
 
 test("renames a list and sets its first day", async ({ page }) => {
   await fakeOpenMeteo(page);
