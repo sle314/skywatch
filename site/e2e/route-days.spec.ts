@@ -310,7 +310,7 @@ test("writes the hours driven each day to the address, and drives without stops 
   await expect(page.getByText(trip.nonStop)).toBeVisible();
 });
 
-test("spreads the driving over the days asked in the starting form, once the route is found", async ({
+test("spreads the driving over the days typed in the starting form, once the route is found", async ({
   page,
 }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
@@ -318,15 +318,16 @@ test("spreads the driving over the days asked in the starting form, once the rou
   await page.goto("/");
   await choose(page, trip.startSearch, "Zagreb", "Choose Zagreb, Croatia");
   await choose(page, trip.endSearch, "Lisbon", "Choose Lisbon, Portugal");
-  await page.getByRole("textbox", { name: trip.travelDaysInput }).fill("3");
-  await page.getByRole("button", { name: trip.travelDaysSpread }).click();
+  // Typed, with no hours per day, and Find pressed straight away: one drive with no nights alone.
+  await page.getByRole("textbox", { name: trip.travelDaysInput }).fill("2");
   await expect(
-    page.getByText("The hours are spread over 3 days once the route is found"),
+    page.getByText("The hours are spread over 2 days once the route is found"),
   ).toBeVisible();
   await page.getByRole("button", { name: trip.find }).click();
 
-  await expect(daySections(page)).toHaveCount(3);
-  const spreadHours = /drive=(\d+(?:\.5)?)%2C\1%2C\1(&|$)/;
+  await expect(daySections(page)).toHaveCount(2);
+  await expect(stopsRegion(page).getByText(/^Night in /)).toHaveCount(1);
+  const spreadHours = /drive=(\d+(?:\.5)?)%2C\1(&|$)/;
   await expect(page).toHaveURL(spreadHours);
   const hours = spreadHours.exec(page.url())?.[1] ?? "";
   // Find folds the form once the routes are found, as without a spread.
@@ -335,11 +336,15 @@ test("spreads the driving over the days asked in the starting form, once the rou
     "false",
   );
   const settings = await openSettings(page);
-  for (const day of [1, 2, 3]) {
+  for (const day of [1, 2]) {
     await expect(settings.getByRole("textbox", { name: `Hours driven on day ${day}` })).toHaveValue(
       hours,
     );
   }
+
+  // A New trip takes the days typed with it, as nothing would spread them any more.
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(page.getByRole("textbox", { name: trip.travelDaysInput })).toHaveValue("");
 });
 
 test("asks nothing again for hours per day seen before, nor the advice for the trip's days, nor after a reload", async ({

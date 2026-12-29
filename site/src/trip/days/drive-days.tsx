@@ -34,7 +34,7 @@ export function DriveDays(props: {
   const days = useDriveDays(props, t);
   return (
     <DriveFieldset ref={days.editor} legend={t("trip.drive")} onBlur={days.leave}>
-      <TravelDays {...props.travel} />
+      <TravelDays key={props.travel.round} {...props.travel} />
       <DriveList>
         {days.rows.map((row) => (
           <DriveRow key={row.key}>

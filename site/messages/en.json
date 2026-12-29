@@ -534,7 +534,6 @@
     "travelDays": "Travel for",
     "travelDaysUnit": "days",
     "travelDaysInput": "Travel for this many days, the driving spread evenly over them",
-    "travelDaysSpread": "Spread",
     "travelDaysWrong": "Choose {min, number} to {max, number} days",
     "travelDaysTooFew": "{days, plural, one {# day needs} other {# days need}} more than {max, number} h a day",
     "travelDaysTooFewNights": "{days, plural, one {# day needs} other {# days need}} more than {max, number} h a day between the nights chosen",

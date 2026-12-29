@@ -53,6 +53,7 @@ export function useDaySpread({
 }: DaySpreadInput) {
   // What a spread came to is kept with the trip it was for, so it shows only while that trip does.
   const { last, setLast, waiting } = memo;
+  const [round, setRound] = useState(0);
 
   const apply = (plan: PlannedStops, days: number) => {
     const { change, outcome } = spreadOutcome(plan, days, current.leaveAt);
@@ -80,6 +81,10 @@ export function useDaySpread({
 
   const routeShown = placed !== null && samePlaces(draft, addressPlaces);
   return {
+    /** Counts New trips, so the days typed go with the trip they were for. */
+    round,
+    /** Whether a spread asked now waits for a route, asking nothing until it lands. */
+    waits: !routeShown,
     outcome: waiting ?? (last && last.trip === tripQuery(current) ? last.outcome : null),
     /** Spreads the driving over `days`, the same hours each day. */
     spread: (days: number) => {
@@ -88,6 +93,10 @@ export function useDaySpread({
     },
     /** Drops what the last spread came to, a wait included. */
     clear: () => setLast(null),
+    startOver: () => {
+      setLast(null);
+      setRound((count) => count + 1);
+    },
     /** Moves a wait onto the places searched, as one asked in the form is for the next search. */
     searched: (searched: Places) => {
       if (waiting) setLast({ outcome: { ...waiting, places: searched }, trip: null });

@@ -254,18 +254,21 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   does. The hours are in the address, written after a short pause in typing, on leaving the hours
   or pressing Enter (a day left blank is dropped on leaving the settings' editor, and puts its
   hours back in a day's header), and the settings say how many days the trip takes past those
-  listed ("then 8 h a day, 2 more days"). Above the settings' rows, "Travel for [3] days" and
-  Spread write the same hours for each of those days (1 to 14): the fewest half hours from the
+  listed ("then 8 h a day, 2 more days"). Above the settings' rows, "Travel for [3] days" writes
+  the same hours for each of those days (1 to 14): the fewest half hours from the
   trip's driving shared out, rounded down, that make it take no more days than that, as nights
   snap to the nearest town (and, when that takes fewer days, the most hours below it that take
   exactly that many, as sparse towns stretch a day); the rows then show them, each still
   editable, and hours and leaving times past the last day go. When that takes fewer days it says so, and why ("Spread over 2
   days: the route is too short for more", or "as near as the towns to stop at allow"); more than
   16 h a day (naming the nights chosen when there are any), or fewer days than the chosen nights
-  need, is refused, saying why. What it came to shows until the trip changes. Pressed before the
-  route is found (in the starting form), it says it will spread once the route is found and does
-  so then, for the places searched next (kept in this tab only, not the address; dropped by an
-  hours edit or Start over); the route's forecast waits for it, so only the spread days' stops
+  need, is refused, saying why. What it came to shows until the trip changes. The days typed are
+  spread over as the hours are written: after a short pause in typing, on leaving the field or
+  pressing Enter (text that isn't 1 to 14 days says so and spreads nothing; clearing the field
+  drops a wait). Typed before the route is found (in the starting form), it says at once it will
+  spread once the route is found and does so then, so Find with no hours typed still gives that
+  many days, for the places searched next (kept in this tab only, not the address; dropped by an
+  hours edit; New trip clears the field); the route's forecast waits for it, so only the spread days' stops
   are asked.
 - **Share a day** (in the route view, once a day has weather): a Share button at the end of each
   day's heading (on a one-day trip, at the end of its figures) makes a picture of that day,

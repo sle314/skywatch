@@ -143,6 +143,8 @@ export function travelDaysOf(text: string): number | null {
   return days >= TRAVEL_DAYS.min && days <= TRAVEL_DAYS.max ? days : null;
 }
 
+export const wrongTravelDays = (text: string) => !isBlank(text) && travelDaysOf(text) === null;
+
 /**
  * The smallest same hours every day, searched up from the share of `totalSeconds` rounded down
  * to the half hour, whose days (`dayCount`) are at most `days`, as day ends snap to towns: the

@@ -12,8 +12,10 @@ import {
   sameDrive,
   spreadDrive,
   spreadOutcome,
+  travelDaysOf,
   withDayAdded,
   wrongHours,
+  wrongTravelDays,
 } from "@/trip/days/drive-days.helpers";
 
 /** Days keyed 0, 1, 2… holding `texts`. */
@@ -57,6 +59,14 @@ describe("wrongHours", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("travelDaysOf and wrongTravelDays", () => {
+  it("takes a whole 1 to 14 days, flagging other text but not blank", () => {
+    expect([" 2 ", "1", "14"].map(travelDaysOf)).toEqual([2, 1, 14]);
+    expect(["0", "15", "2.5", "x"].map(wrongTravelDays)).toEqual([true, true, true, true]);
+    expect(wrongTravelDays(" ")).toBe(false);
   });
 });
 

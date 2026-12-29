@@ -56,7 +56,13 @@ export function settingsSection(
       chosenDays: chosenDayRows(days, t).map((row) =>
         row ? { ...row, remove: () => tripNights.toggleNight(row.index) } : null,
       ),
-      travel: { spread: daySpread.spread, outcome: daySpread.outcome, clear: daySpread.clear },
+      travel: {
+        round: daySpread.round,
+        spread: daySpread.spread,
+        waits: daySpread.waits,
+        outcome: daySpread.outcome,
+        clear: daySpread.clear,
+      },
     },
     spacing: core.spacing,
     spacingText: t("trip.spacingValue", { km: core.spacing }),
@@ -72,7 +78,7 @@ export function settingsSection(
       core.forget();
       places.clear();
       departField.reset();
-      daySpread.clear();
+      daySpread.startOver();
       fold.onStartOver();
     },
     // Finding the same places again only retries a failed search.

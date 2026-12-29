@@ -1,5 +1,4 @@
 import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
-import { Button } from "@/shared/ui/button";
 
 /** Wraps under the hours' legend on a phone, the error and status on lines of their own. */
 export function TravelDaysRow({ children }: { children: ReactNode }) {
@@ -16,12 +15,14 @@ export function TravelDaysInput({
   value,
   errorId,
   onChange,
+  onBlur,
   onKeyDown,
 }: {
   label: string;
   value: string;
   errorId: string | null;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onBlur: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
@@ -34,17 +35,10 @@ export function TravelDaysInput({
       aria-describedby={errorId ?? undefined}
       value={value}
       onChange={onChange}
+      onBlur={onBlur}
       onKeyDown={onKeyDown}
       className="h-8 w-14 rounded-lg bg-secondary px-3 font-mono text-sm tabular-nums focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-2 aria-invalid:ring-destructive/50"
     />
-  );
-}
-
-export function SpreadButton({ onClick, children }: { onClick: () => void; children: string }) {
-  return (
-    <Button type="button" variant="outline" size="sm" onClick={onClick}>
-      {children}
-    </Button>
   );
 }
 
