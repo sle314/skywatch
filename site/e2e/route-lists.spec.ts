@@ -72,9 +72,14 @@ test("saves the route as a city list, each place on the day it is reached", asyn
   await expect(save.getByText("Opened from Zagreb → Lisbon")).toBeVisible();
   await expect(save.getByRole("button", { name: "Update “Zagreb → Lisbon”" })).toBeDisabled();
   await save.getByRole("link", { name: messages.savedLists.seeAll }).click();
-  const card = page.getByRole("list", { name: messages.lists.cards }).getByRole("listitem");
+  const card = page.getByRole("list", { name: messages.lists.routes }).getByRole("listitem");
   await expect(card.getByRole("heading", { name: "Zagreb → Lisbon" })).toBeVisible();
   await expect(card.getByText(/over 2 days · Zagreb → City 4 → .* → Lisbon$/)).toBeVisible();
+  // Saved from the route view, it is a route: under Routes, opening as one first.
+  await expect(
+    card.getByRole("button").filter({ hasText: messages.lists.openRouteButton }),
+  ).toHaveAccessibleName("Open Zagreb → Lisbon as a route");
+  await expect(page.getByRole("list", { name: messages.lists.cityLists })).toHaveCount(0);
 });
 
 test("opens an untimed route's list in Compare with nothing to update", async ({ page }) => {
@@ -115,7 +120,7 @@ test("opens a saved route's list as the same route", async ({ page }) => {
   expect(nights.length).toBeGreaterThan(0);
   await page.getByRole("button", { name: trip.saveList }).click();
   await expect(saveDialog(page).getByText(trip.saveListSettings)).toBeVisible();
-  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await saveDialog(page).getByRole("button", { name: trip.saveRoute }).click();
   await expect(saveDialog(page).getByText("Saved Zagreb → Lisbon")).toBeVisible();
   await page.keyboard.press("Escape");
   // A destination picked but not searched is replaced too, though the list ends at Lisbon again.
@@ -176,7 +181,7 @@ test("ticks the weather a saved route was ticked with", async ({ page }) => {
   await page.getByRole("button", { name: trip.saveList }).click();
   // Tied to the list just saved, the field is "Save as new" now.
   await saveDialog(page).getByRole("textbox").fill("No ticks");
-  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await saveDialog(page).getByRole("button", { name: trip.saveRoute }).click();
   await expect(saveDialog(page).getByText("Saved No ticks")).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -267,9 +272,7 @@ test.describe("updating the list a route came from", () => {
     await page.getByRole("button", { name: trip.newTrip }).click();
     await page.goto(`${sharedTrip}&drive=6`);
     await page.getByRole("button", { name: trip.saveList }).click();
-    await expect(saveDialog(page).getByLabel(messages.savedLists.name)).toHaveValue(
-      "Zagreb → Lisbon",
-    );
+    await expect(saveDialog(page).getByLabel(trip.saveRouteName)).toHaveValue("Zagreb → Lisbon");
     await expect(update(page)).toHaveCount(0);
   });
 

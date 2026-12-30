@@ -1,18 +1,19 @@
-import { ListPlus, RefreshCw, Save } from "lucide-react";
+import { RefreshCw, Save } from "lucide-react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import type { UpdateOff } from "@/trip/save-list/save-route-list.helpers";
 
-/** `disabled` as `aria-disabled`, so a press while the stops reload keeps focus. */
+/** Filled, as the main thing to do with a route found; `disabled` as `aria-disabled`, so a press
+ * while the stops reload keeps focus. */
 export function SaveListTrigger({ disabled, children }: { disabled: boolean; children: string }) {
   return (
     <DialogTrigger
       aria-disabled={disabled}
-      render={<Button variant="outline" size="sm" className="aria-disabled:opacity-50" />}
+      render={<Button size="sm" className="aria-disabled:opacity-50" />}
     >
-      <ListPlus aria-hidden="true" />
+      <Save aria-hidden="true" />
       {children}
     </DialogTrigger>
   );

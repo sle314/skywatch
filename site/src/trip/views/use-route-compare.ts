@@ -11,7 +11,7 @@ import {
   routeCompareStart,
 } from "@/trip/views/route-compare.helpers";
 
-/** The Compare tab's comparison of the route's towns (`draft`, as Save as city list would keep
+/** The Compare tab's comparison of the route's towns (`draft`, as Save route would keep
  * them), drawn from the route's own forecast so it asks nothing more, held here rather than in the
  * tab so a day stepped to or chosen outlives a tab switch, and started afresh once the towns,
  * their days or the first day change. Null while the towns load. */

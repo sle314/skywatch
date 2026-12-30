@@ -143,6 +143,11 @@ export function sameTown(a: City, b: City): boolean {
   return sameName && haversineKm(a, b) <= SAME_TOWN_KM;
 }
 
+/** Whether a list is a route saved from the route view: kept with its settings, and opening as a
+ * route. The Saved page and Load route show these apart from city lists. */
+export const isSavedRoute = (list: SavedCityList) =>
+  list.route !== undefined && listRoutePlaces(list.cities) !== null;
+
 /** The trip a list opens as: from its first place to its last, or, for a round trip (its last
  * place is its first), turning back at the place farthest from the start, the inverse of saving a
  * route that turns back at its stop on the way. Null when there is nowhere to go. */

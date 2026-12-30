@@ -26,6 +26,17 @@ export function EmptyLists({ children }: { children: string }) {
   return <p className="py-8 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+export function ListSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 /** The cards' container, as one on each card would draw its round corners a shade differently. */
 export function ListCards({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -51,7 +62,7 @@ export function ListHead({ children }: { children: ReactNode }) {
 }
 
 export function ListName({ children }: { children: string }) {
-  return <h2 className="min-w-0 pt-0.5 text-base font-semibold break-words">{children}</h2>;
+  return <h3 className="min-w-0 pt-0.5 text-base font-semibold break-words">{children}</h3>;
 }
 
 export function ListSummary({ children }: { children: string }) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listsPageView } from "@/lists/lists-workspace.helpers";
+import { listSections, listsPageView } from "@/lists/lists-workspace.helpers";
 
 const t = (key: string, values?: Record<string, string | number>) =>
   `${key}${values ? ` ${Object.values(values).join("|")}` : ""}`;
@@ -22,7 +22,8 @@ describe("listsPageView", () => {
       summary: "savedLists.summaryDays 2|3|Lisbon → Oslo",
       firstDay: "lists.firstDay Mon, Dec 21",
       openLabel: "lists.openList Trip",
-      routeLabel: "lists.openRoute Trip",
+      primaryRoute: null,
+      secondaryRoute: "lists.openRoute Trip",
       deleteLabel: "lists.deleteList Trip",
       unsaved: null,
       canEdit: true,
@@ -33,7 +34,7 @@ describe("listsPageView", () => {
     expect(rows[1]).toMatchObject({
       summary: "savedLists.summary 1|1|Oslo",
       firstDay: null,
-      routeLabel: null,
+      secondaryRoute: null,
     });
   });
 
@@ -44,7 +45,7 @@ describe("listsPageView", () => {
       false,
       t,
     );
-    expect(row?.routeLabel).toBeNull();
+    expect(row?.secondaryRoute).toBeNull();
   });
 
   it("marks a list with a draft being edited, to continue", () => {
@@ -64,6 +65,28 @@ describe("listsPageView", () => {
   it("offers no editing of lists held for an account out of reach", () => {
     const [row] = listsPageView([{ id: "1", name: "Trip", cities: [lisbon] }], new Set(), true, t);
     expect(row?.canEdit).toBe(false);
+  });
+
+  it("puts routes kept with their settings under their own heading, first", () => {
+    const route = { address: "from=x", stamp: "s" };
+    const rows = listsPageView(
+      [
+        { id: "1", name: "Home", cities: [oslo] },
+        { id: "2", name: "Drive", cities: [lisbon, oslo], route },
+      ],
+      new Set(),
+      false,
+      t,
+    );
+    expect(
+      listSections(rows, t).map(({ title, rows }) => [title, rows.map((row) => row.list.id)]),
+    ).toEqual([
+      ["lists.routes", ["2"]],
+      ["lists.cityLists", ["1"]],
+    ]);
+    expect(listSections(rows.slice(0, 1), t).map((section) => section.title)).toEqual([
+      "lists.cityLists",
+    ]);
   });
 
   it("has no cards for no lists", () => {

@@ -215,7 +215,7 @@ Unit tests hand `createDraftSync` fake actions; e2e (accounts off) checks no act
 - Reads made at once share one call, so a list moves once.
 - An `update` or `remove` it can't be reached for is refused, never kept here.
 - Lists in the browser from before signing in are never moved without the Move button.
-- The Lists page and the Save dialog tag each answer with the place and account it came from
+- The Saved page and the Save dialog tag each answer with the place and account it came from
   (`listSource.where()`) and drop it when either changed.
 
 ### Lists held for an account
@@ -225,14 +225,14 @@ Unit tests hand `createDraftSync` fake actions; e2e (accounts off) checks no act
   lists. So it is never shown signed out or to another account, nor offered by Move, and its name
   is checked only against that account's other held lists.
 - A read that can't reach the account answers the lists held for it, flagged `heldHere`: the Save
-  dialog then turns Update off, and the Lists page's Delete only drops a list from what is held
+  dialog then turns Update off, and the Saved page's Delete only drops a list from what is held
   (`removeHeld`).
 - A read that reaches it moves them in first (`mergeLists` and all), reporting each move and any
   new name (e.g. "Trip (2)"). A refused list stays held, with its reason and a Remove button
   (`removeHeld`), for the next read.
 - `moveHeldOnLoad` moves them in the same way; `use-account-state.ts` calls it once per page
   load (no call when nothing is held).
-- `listSource` keeps a move's report until the Lists page's next `read({ withReport: true })`
+- `listSource` keeps a move's report until the Saved page's next `read({ withReport: true })`
   takes it; a plain read, such as the Save dialog's, leaves it.
 - A held-lists value that can't be read is set aside under `…-held-unreadable` (the latest only,
   logged `held_lists_unreadable`) and the store starts empty, so holding works again.

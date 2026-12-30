@@ -15,6 +15,7 @@ import {
   ListFirstDay,
   ListHead,
   ListName,
+  ListSection,
   ListSummary,
   ListsBody,
   ListUnsaved,
@@ -24,8 +25,8 @@ import {
 } from "@/lists/lists-workspace.style";
 import { useListsWorkspace } from "@/lists/use-lists-workspace";
 
-/** Every saved city list, to open in Compare cities or as a route, edit or delete; or one list's
- * editor. */
+/** Every saved route and city list, under a heading each, to open as a route or in Compare
+ * cities, edit or delete; or one list's editor. */
 export function ListsWorkspace() {
   const t = useTranslations();
   const page = useListsWorkspace(t);
@@ -41,46 +42,68 @@ export function ListsWorkspace() {
             {page.loading && <LoadingLists>{t("savedLists.loading")}</LoadingLists>}
             {page.empty && <EmptyLists>{t("lists.empty")}</EmptyLists>}
             {page.failure && <EmptyLists>{page.failure}</EmptyLists>}
-            <ListCards label={t("lists.cards")}>
-              {page.rows.map((row) => (
-                <ListCard key={row.list.id}>
-                  <ListHead>
-                    <ListName>{row.list.name}</ListName>
-                    <CardChanges>
-                      <EditButton
-                        label={row.editLabel}
-                        disabled={!row.canEdit}
-                        onClick={() => page.edit(row.list)}
-                      >
-                        {row.edit}
-                      </EditButton>
-                      <DeleteButton
-                        label={row.deleteLabel}
-                        disabled={!page.canChange}
-                        onClick={() => page.remove(row.list)}
-                      />
-                    </CardChanges>
-                  </ListHead>
-                  <ListSummary>{row.summary}</ListSummary>
-                  {row.firstDay && <ListFirstDay>{row.firstDay}</ListFirstDay>}
-                  {row.unsaved && <ListUnsaved>{row.unsaved}</ListUnsaved>}
-                  <CardActions>
-                    <OpenButton label={row.openLabel} onClick={() => page.open(row.list)}>
-                      {t("lists.openInCompare")}
-                    </OpenButton>
-                    {row.routeLabel && (
-                      <OpenButton
-                        secondary
-                        label={row.routeLabel}
-                        onClick={() => page.openRoute(row.list)}
-                      >
-                        {t("lists.openAsRoute")}
-                      </OpenButton>
-                    )}
-                  </CardActions>
-                </ListCard>
-              ))}
-            </ListCards>
+            {page.sections.map((section) => (
+              <ListSection key={section.key} title={section.title}>
+                <ListCards label={section.title}>
+                  {section.rows.map((row) => (
+                    <ListCard key={row.list.id}>
+                      <ListHead>
+                        <ListName>{row.list.name}</ListName>
+                        <CardChanges>
+                          <EditButton
+                            label={row.editLabel}
+                            disabled={!row.canEdit}
+                            onClick={() => page.edit(row.list)}
+                          >
+                            {row.edit}
+                          </EditButton>
+                          <DeleteButton
+                            label={row.deleteLabel}
+                            disabled={!page.canChange}
+                            onClick={() => page.remove(row.list)}
+                          />
+                        </CardChanges>
+                      </ListHead>
+                      <ListSummary>{row.summary}</ListSummary>
+                      {row.firstDay && <ListFirstDay>{row.firstDay}</ListFirstDay>}
+                      {row.unsaved && <ListUnsaved>{row.unsaved}</ListUnsaved>}
+                      {row.primaryRoute ? (
+                        <CardActions>
+                          <OpenButton
+                            label={row.primaryRoute}
+                            onClick={() => page.openRoute(row.list)}
+                          >
+                            {t("lists.openRouteButton")}
+                          </OpenButton>
+                          <OpenButton
+                            secondary
+                            label={row.openLabel}
+                            onClick={() => page.open(row.list)}
+                          >
+                            {t("lists.openInCompare")}
+                          </OpenButton>
+                        </CardActions>
+                      ) : (
+                        <CardActions>
+                          <OpenButton label={row.openLabel} onClick={() => page.open(row.list)}>
+                            {t("lists.openInCompare")}
+                          </OpenButton>
+                          {row.secondaryRoute && (
+                            <OpenButton
+                              secondary
+                              label={row.secondaryRoute}
+                              onClick={() => page.openRoute(row.list)}
+                            >
+                              {t("lists.openAsRoute")}
+                            </OpenButton>
+                          )}
+                        </CardActions>
+                      )}
+                    </ListCard>
+                  ))}
+                </ListCards>
+              </ListSection>
+            ))}
           </>
         )}
       </ListsBody>

@@ -30,7 +30,8 @@ async function withLists(page: Page, saved: object[] | string) {
 // Pages visited before stay in the document, hidden, so only the shown one's nav counts.
 const nav = (page: Page) =>
   page.getByRole("navigation", { name: messages.views.label }).filter({ visible: true });
-const cards = (page: Page) => page.getByRole("list", { name: lists.cards }).getByRole("listitem");
+const cards = (page: Page) =>
+  page.getByRole("list", { name: lists.cityLists }).getByRole("listitem");
 
 async function box(locator: Locator) {
   const found = await locator.boundingBox();

@@ -292,7 +292,7 @@ test("saves the cities as a list and updates it", async ({ page }) => {
 
   await dialog.getByRole("link", { name: messages.savedLists.seeAll }).click();
   await expect(page).toHaveURL(/\/lists$/);
-  const card = page.getByRole("list", { name: messages.lists.cards }).getByRole("listitem");
+  const card = page.getByRole("list", { name: messages.lists.cityLists }).getByRole("listitem");
   await expect(card).toContainText("1 location · Oslo");
 
   // Without cities there is nothing to save.

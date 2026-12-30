@@ -6,13 +6,10 @@ import { type ListLibraryText, useListLibrary } from "@/cities/use-list-library"
 import { compareOpening } from "@/forecast/forecast-workspace.helpers";
 import { draftIds, keepDraft } from "@/lists/list-drafts";
 import { editHref } from "@/lists/list-editor.helpers";
-import { type ListsPageText, listsPageView } from "@/lists/lists-workspace.helpers";
+import { type ListsPageText, listSections, listsPageView } from "@/lists/lists-workspace.helpers";
 import { tabStorage } from "@/shared/page-storage";
-import { routeOpenings } from "@/trip/address/route-opening";
-import { listRouteOpening } from "@/trip/save-list/route-list.helpers";
-import { tieTo } from "@/trip/save-list/route-list-tie";
+import { useOpenListRoute } from "@/trip/save-list/use-open-list-route";
 import { preferencesSync } from "@/trip/sync/preferences-sync";
-import { highlightsStore } from "@/weather/highlights-store";
 
 export type ListsWorkspaceText = ListLibraryText & ListsPageText;
 
@@ -22,6 +19,7 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
   const router = useRouter();
   const editing = useSearchParams().get("edit");
   const library = useListLibrary(t, { active: true, withReport: true });
+  const openRoute = useOpenListRoute();
   // Started here too, so a route list's ticks opened from this page count as the visitor's,
   // not to be replaced by the account's when the route view reads it.
   useEffect(() => preferencesSync.start(), []);
@@ -33,23 +31,17 @@ export function useListsWorkspace(t: ListsWorkspaceText) {
     empty: library.empty,
     failure: library.failure,
     canChange: library.canChange,
-    rows: listsPageView(library.lists, draftIds(tabStorage(), library.where), library.holding, t),
+    sections: listSections(
+      listsPageView(library.lists, draftIds(tabStorage(), library.where), library.holding, t),
+      t,
+    ),
     /** Replaces the cities being compared with the list's, as loading a list always has. */
     open: (list: SavedCityList) => {
       const { trip, href } = compareOpening(list, new Date());
       citiesStore.set(trip);
       router.push(href);
     },
-    /** Replaces the route view's trip, and any places picked there, with the list's, ticking
-     * the weather it was saved with. */
-    openRoute: (list: SavedCityList) => {
-      const opening = listRouteOpening(list, new Date());
-      if (opening === null) return;
-      if (opening.highlights) highlightsStore.choose(opening.highlights);
-      const trip = opening.href.slice("/?".length);
-      routeOpenings.open(tieTo(list, opening.start, highlightsStore.getSnapshot(), trip));
-      router.push(opening.href);
-    },
+    openRoute,
     edit: (list: SavedCityList) => router.push(editHref(list.id)),
     remove: async (list: SavedCityList) => {
       if (await library.remove(list)) keepDraft(tabStorage(), list.id, null);

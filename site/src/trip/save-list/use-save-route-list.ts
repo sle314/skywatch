@@ -26,8 +26,8 @@ export type SaveRouteListText = SaveNewListText &
   RouteSaveChoiceText &
   Translate<
     | "savedLists.updated"
-    | "savedLists.saveAsNew"
-    | "savedLists.name"
+    | "trip.saveRouteAsNew"
+    | "trip.saveRouteName"
     | "savedLists.updateWaits"
     | "savedLists.cantReach"
     | "savedLists.noLongerFits"
@@ -95,7 +95,7 @@ export function useSaveRouteList(draft: CityListDraft | null, t: SaveRouteListTe
     notes: library,
     source: offered,
     lostNote,
-    nameLabel: t(offered ? "savedLists.saveAsNew" : "savedLists.name"),
+    nameLabel: t(offered ? "trip.saveRouteAsNew" : "trip.saveRouteName"),
     canUpdate,
     updateOff,
     updateWaits: updateOff.includes("busy") ? t("savedLists.updateWaits") : null,

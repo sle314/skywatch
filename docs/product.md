@@ -110,11 +110,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
   which also keep it open as routes load, after a reload too), which Edit (or a click anywhere on the line) opens again and closes;
   they stay open on an empty page, while searching
-  and after a failed search, and stay open once found when entered during the search. Save as city list, in the row beside the routes, keeps the named towns (not km
-  marks) as a city list, each place on the day it is reached in the viewer's calendar and the
+  and after a failed search, and stay open once found when entered during the search. Save route, filled as the main action in the row beside the routes, keeps the named towns (not
+  km marks) as a saved route, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
-  first day, as opening it from the Lists page would; a place reached past day 100 goes on day 100.
+  first day, as opening it from the Saved page would; a place reached past day 100 goes on day 100.
   The list also keeps the route's settings (the places to pass, nights, hours, departure, later
   days' leaving times, spacing, the route chosen and the weather ticked), so Open as route brings
   the same trip back; settings too long to keep (past 16,000 characters) are left out, the dialog
@@ -131,7 +131,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs,
-  Map and Compare (the route's named towns, as Save as city list would keep them, in Compare
+  Map and Compare (the route's named towns, as Save route would keep them, in Compare
   cities' view, unsaved: the day stepped to and days chosen there last until the route's towns,
   days or first day change, and are never saved or put in the address; drawn from the route's
   own forecast, so it asks nothing more: each town shows its own day of the trip, the stepper
@@ -347,23 +347,23 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trip; days are mirrored so the return trip runs forward), remove. The cities are the same
   in every view (and stay in this browser). Save, on the city panel, updates the list the cities were opened from or last saved as
   ("Opened from Trip", off with "No changes" while they are as the list holds them, and asking first
-  when the list was changed since, on the Lists page, in another tab or on another device), or
-  saves them as a new named list; lists are opened, edited and deleted on the Lists page: signed in with Google, lists are kept in the account and shown on any browser
+  when the list was changed since, on the Saved page, in another tab or on another device), or
+  saves them as a new named list; lists are opened, edited and deleted on the Saved page: signed in with Google, lists are kept in the account and shown on any browser
   signed in to it; otherwise in this browser. Signed in with lists still in this browser,
   "Move to my account" moves each one (one the account already holds is not copied again; one
   under a name the account uses gets a free name such as "Trip (2)"), and a list the account
   can't take stays in the browser with the reason (once the account holds 100 lists, the move
   stops there and the rest stay too). Signing out shows this browser's lists again, as does
   signing in to another account in another tab, with a note to reload. When the account can't be reached, the
-  Lists page and Save say so and shows the lists saved in this browser for that account meanwhile, and a new
+  Saved page and Save say so and shows the lists saved in this browser for that account meanwhile, and a new
   list saved then is kept in this browser for now (the route view's save says so too), apart
   from the browser's own lists: nobody signed out, or signed in to another account, on this
   browser sees it. Meanwhile those lists can be deleted but not updated, and the account's own
-  lists wait until it answers. The next time it does (when the Lists page reads the lists, or at the
+  lists wait until it answers. The next time it does (when the Saved page reads the lists, or at the
   next page load while signed in, whichever view), those lists move into it without asking; the
-  Lists page says how many, and names one the account already used the name of ("Trip is now in your
+  Saved page says how many, and names one the account already used the name of ("Trip is now in your
   account as Trip (2)"); one it refuses (full, say) stays held, with the reason and a button
-  to remove it, and is tried again. A move made on page load is told the next time the Lists page
+  to remove it, and is tried again. A move made on page load is told the next time the Saved page
   shows. A sign-in lasts 30 days, however often the site is visited. Sign-in is offered only when the site is set up for it. A
   list keeps each place's day and, when it has days, the trip's first day
   (the day it was loaded on, or the day Compare shows whenever its days or places change
@@ -372,8 +372,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trip's first day, and the Days setting can't be lowered below it. A newly saved or updated
   list holds at most 250 places (a route at 25 km spacing reaches that at about 6,250 km); a
   longer list saved before the limit still loads.
-- **Saved lists** (`/lists`, the fourth view in the nav): every saved city list as a card, with
-  what it holds and its first day; Open in Compare replaces the cities being compared with the
+- **Saved** (`/lists`, the fourth view in the nav): every saved route and city list as a card,
+  routes (lists saved from the route view with its settings, which open as a route) under Routes
+  first and the rest under City lists, a heading left out with no cards under it; each card shows
+  what it holds and its first day. A route's main button is Open route, with Open in Compare
+  beside it; a city list's is Open in Compare, with Open as route beside it; Open in Compare replaces the cities being compared with the
   list's, on its first day, and Delete removes it after asking. Open as route (a list of two
   places or more) opens a list saved from the route as that route, with every setting it kept
   (its departure moved into the forecast: past its end, to the last day it reaches at that time
@@ -385,7 +388,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   before routes kept them) opens the route view from its first place to its last, with no place to pass
   (a round trip, its last place its first, turns back at the place farthest from the start, and
   shows no button with no other place), each of its days but the last ending at a chosen night
-  at that day's last place (the inverse of the route's Save as city list; one at the start or the
+  at that day's last place (the inverse of the route's Save route; one at the start or the
   destination is left out; a list's days are calendar days, so a route saved with a late
   departure reopens with its days split at midnights), leaving on
   its first day at the hour the route would leave by default when that day is ahead (moved back

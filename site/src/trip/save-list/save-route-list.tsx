@@ -24,7 +24,7 @@ import {
 } from "@/trip/save-list/save-route-list.style";
 import { useSaveRouteList } from "@/trip/save-list/use-save-route-list";
 
-/** Saves the route's named stops as a city list, in the account when signed in and in this
+/** Saves the route: its named stops as a list with its settings, in the account when signed in and in this
  * browser otherwise, each on the day it is reached, and offers to open it in Compare cities.
  * `draft` is null while the stops are found again, its button then kept in place, doing nothing. */
 export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
@@ -70,7 +70,7 @@ export function SaveRouteList({ draft }: { draft: CityListDraft | null }) {
           <NameLabel>{save.nameLabel}</NameLabel>
           <NameInput value={save.name} maxLength={MAX_LIST_NAME} onChange={save.changeName} />
           <SaveButton outline={source !== null} disabled={!save.canSave}>
-            {t("savedLists.save")}
+            {t("trip.saveRoute")}
           </SaveButton>
         </SaveListForm>
         {notes.status && (

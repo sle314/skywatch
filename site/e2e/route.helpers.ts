@@ -68,12 +68,10 @@ export const pointNames = (points: { latitude: number; longitude: number }[]) =>
 
 export async function saveRoute(page: Page) {
   await page.getByRole("button", { name: trip.saveList }).click();
-  await expect(saveDialog(page).getByLabel(messages.savedLists.name)).toHaveValue(
-    "Zagreb → Lisbon",
-  );
+  await expect(saveDialog(page).getByLabel(trip.saveRouteName)).toHaveValue("Zagreb → Lisbon");
   // Accounts are off in e2e, so the list is kept in this browser.
   await expect(saveDialog(page).getByText(messages.savedLists.keptInBrowser)).toBeVisible();
-  await saveDialog(page).getByRole("button", { name: messages.savedLists.save }).click();
+  await saveDialog(page).getByRole("button", { name: trip.saveRoute }).click();
   await expect(saveDialog(page).getByText("Saved Zagreb → Lisbon")).toBeVisible();
 }
 
