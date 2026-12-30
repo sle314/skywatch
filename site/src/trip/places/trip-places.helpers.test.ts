@@ -12,6 +12,7 @@ import {
   viaWarning,
   withoutVia,
   withVia,
+  withViaReplaced,
 } from "@/trip/places/trip-places.helpers";
 
 const place = (name: string) => ({ id: name, name, country: "", latitude: 0, longitude: 0 });
@@ -36,6 +37,13 @@ describe("the form's places to pass", () => {
     const second = withoutVia(twice, "via-1");
     expect(second.vias.map((via) => via.key)).toEqual(["via-2"]);
     expect(draftPlaces(second).vias).toEqual([oslo]);
+  });
+
+  it("replaces a place to pass where it is, keeping its key", () => {
+    const draft = keyedPlaces({ ...trip, vias: [oslo, lyon].filter((c) => c !== undefined) }, 1);
+    const replaced = withViaReplaced(draft, "via-1", place("Bern"));
+    expect(replaced.vias.map((via) => via.key)).toEqual(["via-1", "via-2"]);
+    expect(draftPlaces(replaced).vias.map((city) => city.name)).toEqual(["Bern", "Lyon"]);
   });
 
   it("adds no place past the most a trip can pass", () => {

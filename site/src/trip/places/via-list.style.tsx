@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, MapPin, TriangleAlert, X } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import type { FocusEvent, ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 
 export function ViaListRoot({ children }: { children: ReactNode }) {
@@ -28,7 +28,7 @@ export function ViaChips({ labelledBy, children }: { labelledBy: string; childre
 
 export function ViaChip({ children }: { children: ReactNode }) {
   return (
-    <li className="flex min-h-9 items-center gap-2 rounded-lg bg-secondary py-1 pr-1 pl-3">
+    <li className="relative flex min-h-9 items-center gap-2 rounded-lg bg-secondary py-1 pr-1 pl-3">
       <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary" />
       {children}
     </li>
@@ -44,8 +44,52 @@ export function ViaNumber({ children }: { children: string }) {
   );
 }
 
-export function ViaName({ children }: { children: string }) {
-  return <span className="min-w-0 flex-1 truncate text-sm font-medium">{children}</span>;
+/** The search changing a place to pass, in its row; numbered still, on the row's own look. */
+export function ChangingVia({
+  ref,
+  onBlur,
+  children,
+}: {
+  ref: Ref<HTMLLIElement>;
+  onBlur: (event: FocusEvent<HTMLElement>) => void;
+  children: ReactNode;
+}) {
+  return (
+    <li ref={ref} onBlur={onBlur} className="flex min-h-9 items-center gap-2 ps-3">
+      {children}
+    </li>
+  );
+}
+
+export function ChangingViaSearch({ children }: { children: ReactNode }) {
+  return <div className="min-w-0 flex-1">{children}</div>;
+}
+
+/** The place's name, which a click swaps for a search to pass another place there; stretched over
+ * the whole chip, under its Move and Remove buttons, so a click anywhere on it does. */
+export function ViaNameButton({
+  ref,
+  label,
+  onClick,
+  children,
+}: {
+  ref: Ref<HTMLButtonElement>;
+  label: string;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="min-w-0 flex-1 truncate rounded-sm text-left text-sm font-medium after:absolute after:inset-0 after:rounded-lg hover:underline hover:underline-offset-4"
+    >
+      {children}
+    </button>
+  );
 }
 
 /** A note under the list that so many places to pass get complicated, which blocks nothing, or
@@ -85,7 +129,14 @@ export function MoveVia({
   onClick: () => void;
 }) {
   return (
-    <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      onClick={onClick}
+      className="relative z-10"
+    >
       {direction === "up" ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
     </Button>
   );
@@ -101,7 +152,14 @@ export function RemoveVia({
   onClick: () => void;
 }) {
   return (
-    <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      onClick={onClick}
+      className="relative z-10"
+    >
       <X aria-hidden="true" />
     </Button>
   );

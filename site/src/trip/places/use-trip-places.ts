@@ -16,6 +16,7 @@ import {
   swappedPlaces,
   withoutVia,
   withVia,
+  withViaReplaced,
 } from "@/trip/places/trip-places.helpers";
 import type { City } from "@/weather/types";
 
@@ -67,6 +68,8 @@ export function useTripPlaces(shown: Places, t: Translate<"trip.clear" | "trip.c
     vias: {
       vias: keyed.vias,
       add: (city: City) => setKeyed((current) => withVia(current, city)),
+      replace: (key: string, city: City) =>
+        setKeyed((current) => withViaReplaced(current, key, city)),
       remove: (key: string) => setKeyed((current) => withoutVia(current, key)),
       move: (key: string, step: -1 | 1) => setKeyed((current) => movedVia(current, key, step)),
     },

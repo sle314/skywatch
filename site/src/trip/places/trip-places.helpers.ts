@@ -70,6 +70,12 @@ export const withoutVia = (draft: Draft, key: string): Draft => ({
   vias: draft.vias.filter((via) => via.key !== key),
 });
 
+/** The draft with `city` passed in place of the place to pass keyed `key`. */
+export const withViaReplaced = (draft: Draft, key: string, city: City): Draft => ({
+  ...draft,
+  vias: draft.vias.map((via) => (via.key === key ? { key, city } : via)),
+});
+
 /** The draft with the place to pass keyed `key` moved one place earlier (-1) or later (1); as
  * it was when already first or last. */
 export function movedVia(draft: Draft, key: string, step: -1 | 1): Draft {

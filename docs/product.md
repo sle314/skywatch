@@ -18,7 +18,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
 
 - **Route forecast** (the start page, `/`): the weather along a drive. Choose a start, a
   destination and optionally places to pass (up to 48, each added by search, moved up or down
-  and removed with its buttons, a screen reader told each move, and passed in the order listed,
+  and removed with its buttons, a click on its name swapping it for a search in its place to pass
+  another place there (Escape or a click elsewhere keeps it), a screen reader told each move, and passed in the order listed,
   past 5 a note saying to check that order; Swap reverses them with the ends), the departure (the next full hour by default;
   optional: without one the route is its list of towns, with no times, and its graph the weather now) and how far apart
   the towns are (25 to 200 km, 50 by default), then find routes (a chosen place's name, like its

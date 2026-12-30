@@ -213,9 +213,11 @@ test("reorders, removes and swaps places to pass, focus following", async ({ pag
   await expect(page.getByRole("searchbox", { name: trip.viaSearch })).toBeFocused();
   await expect(viaChips(page)).toHaveText([/Oslo/, /Lyon/, /Zagreb/]);
   await expect(page.getByRole("status").filter({ hasText: "Zagreb added, 3 of 3" })).toBeAttached();
-  // Oslo, first, has no Move up; Lyon's Move up comes after Oslo's Remove.
+  // Oslo, first, has no Move up; after Oslo's Remove come Lyon's name, to change it, and Move up.
   await expect(page.getByRole("button", { name: "Move Oslo up" })).toHaveCount(0);
   await page.getByRole("button", { name: "Remove Oslo" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Change Lyon, France" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Move Lyon up" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -266,6 +268,25 @@ test("reorders, removes and swaps places to pass, focus following", async ({ pag
       "Oslo removed",
       "Oslo removed",
     ]);
+
+  // A click on a place to pass swaps it for a search in its place; Escape keeps the place.
+  await page.getByRole("button", { name: "Change Lyon, France" }).click();
+  const instead = page.getByRole("searchbox", { name: "Pass another place instead of Lyon…" });
+  await expect(instead).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(viaChips(page)).toHaveText([/Lyon/]);
+  await expect(page.getByRole("button", { name: "Change Lyon, France" })).toBeFocused();
+  await page.getByRole("button", { name: "Change Lyon, France" }).click();
+  await choose(page, "Pass another place instead of Lyon…", "Zag", "Choose Zagreb, Croatia");
+  await expect(viaChips(page)).toHaveText([/Zagreb/]);
+  // The start is Zagreb too, so its own Change button is left out.
+  const changeZagreb = page
+    .getByRole("list", { name: trip.via })
+    .getByRole("button", { name: "Change Zagreb, Croatia" });
+  await expect(changeZagreb).toBeFocused();
+  await changeZagreb.click();
+  await choose(page, "Pass another place instead of Zagreb…", "Lyon", "Choose Lyon, France");
+  await expect(viaChips(page)).toHaveText([/Lyon/]);
 
   // The page opened passing Oslo then Lyon, so this search's order is new.
   await choose(page, trip.viaSearch, "Oslo", "Choose Oslo, Norway");
