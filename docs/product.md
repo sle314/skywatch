@@ -248,8 +248,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   longer stay when the joined day ends at a chosen night or the destination), the days after
   keeping their hours and their leaving times moving back a day. When the joined day's hours
   would reach the destination, the short last day after it is taken in too. Without hours, only
-  the night goes. A join that would drive more than 16 h stays, dimmed, saying why ("Day 1 would
-  drive 17 h 10 min, more than 16 h"), and none is offered past day 14 on a trip with hours.
+  the night goes. A join that would drive more than 16 h stays, dimmed, saying why ("Can't join days 1
+  and 2: together they'd drive 17 h 10 min, more than 16 h a day"), and none is offered past day 14 on a trip with hours.
   Focus then goes to the joined day's hours; the change replaces the address, as an hours edit
   does. The hours are in the address, written after a short pause in typing, on leaving the hours
   or pressing Enter (a day left blank is dropped on leaving the settings' editor, and puts its

@@ -266,6 +266,7 @@ function joinBackButton(shape: MoveShape, day: number, t: TripText) {
           id: `day-${day}-join-refused`,
           text: t("trip.joinDayTooLong", {
             previous,
+            day,
             duration: durationText(join.seconds, t),
             max: DRIVE_HOURS.max,
           }),

@@ -127,7 +127,7 @@ describe("joining a day to the day before", () => {
     expect(nightNames(placed)).toEqual(["T8", "T20", "T28"]);
     expect(joinedDays({ placed, nights, drive: [8], leaveAt: [], viaPlaces: [] }, 2)).toBeNull();
     expect(headers(placed, [8])[1]?.joinBack?.refused?.text).toBe(
-      "Day 1 would drive 20 h 0 min, more than 16 h",
+      "Can't join days 1 and 2: together they'd drive 20 h 0 min, more than 16 h a day",
     );
     expect(headers(placed, [8])[0]?.joinBack).toBeNull();
 
@@ -139,7 +139,7 @@ describe("joining a day to the day before", () => {
       joinedDays({ placed: short, nights: [], drive: [8], leaveAt: [], viaPlaces: [] }, 3),
     ).toBeNull();
     expect(headers(short, [8])[2]?.joinBack?.refused?.text).toBe(
-      "Day 2 would drive 17 h 0 min, more than 16 h",
+      "Can't join days 2 and 3: together they'd drive 17 h 0 min, more than 16 h a day",
     );
   });
 });

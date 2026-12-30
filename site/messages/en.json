@@ -472,7 +472,7 @@
     "longDay": "Long day: {duration} driving",
     "joinDayBack": "Join day {previous} and day {day} into one, dropping the night in {place}",
     "joinDayBackText": "Join day {previous}",
-    "joinDayTooLong": "Day {previous} would drive {duration}, more than {max, number} h",
+    "joinDayTooLong": "Can't join days {previous} and {day}: together they'd drive {duration}, more than {max, number} h a day",
     "moveBack": "Move {place} and the stops before it into day {previous}",
     "rowFieldsLegend": "Show on each row",
     "rowFieldsButton": "Row fields",
