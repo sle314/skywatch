@@ -183,7 +183,11 @@ export function useKeptTrip() {
       saveTrip(tripStores(), query);
       draftSync.tripKept();
     }
-    sync.note(query);
+    // A trip opened while the view shows (Load route) lands here, with no re-show to choose it.
+    if (query !== null && visible.current && routeOpenings.unshown()) {
+      routeOpenings.shown();
+      sync.choose(query);
+    } else sync.note(query);
   }, [query, sync]);
 
   function drop() {

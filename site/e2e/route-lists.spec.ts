@@ -89,6 +89,9 @@ test("loads a saved route from the route view, after a New trip", async ({ page 
   await expect(stops(page)).toHaveCount(59);
   await saveRoute(page);
   await page.keyboard.press("Escape");
+  // With a route shown and the settings folded, it sits beside Save route, there once only.
+  await expect(page.getByRole("button", { name: trip.loadRoute })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: trip.loadRoute })).toBeVisible();
   await openSettings(page);
   await page.getByRole("button", { name: trip.newTrip }).click();
   await expect(routeCards(page)).toHaveCount(0);

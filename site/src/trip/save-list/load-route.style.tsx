@@ -5,9 +5,9 @@ import { Skeleton } from "@/layout/page-frame.style";
 import { Button } from "@/shared/ui/button";
 import { DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
-export function LoadRouteTrigger({ children }: { children: string }) {
+export function LoadRouteTrigger({ small, children }: { small: boolean; children: string }) {
   return (
-    <DialogTrigger render={<Button variant="outline" />}>
+    <DialogTrigger render={<Button variant="outline" size={small ? "sm" : "default"} />}>
       <FolderOpen aria-hidden="true" />
       {children}
     </DialogTrigger>
@@ -22,10 +22,11 @@ export function LoadRouteDialog({ children }: { children: ReactNode }) {
   );
 }
 
-/** Rows standing in for the routes on their way, read as one status. */
+/** Rows standing in for the routes on their way; a live region reads out its text, not a name. */
 export function LoadingRoutes({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="flex flex-col gap-2">
+    <div role="status" className="flex flex-col gap-2">
+      <span className="sr-only">{label}</span>
       <Skeleton size="row" />
       <Skeleton size="row" />
       <Skeleton size="row" />
