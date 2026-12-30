@@ -82,6 +82,25 @@ test("saves the route as a city list, each place on the day it is reached", asyn
   await expect(page.getByRole("list", { name: messages.lists.cityLists })).toHaveCount(0);
 });
 
+test("loads a saved route from the route view, after a New trip", async ({ page }) => {
+  await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
+  await fakeRouteApi(page);
+  await page.goto(`${sharedTrip}&drive=8`);
+  await expect(stops(page)).toHaveCount(59);
+  await saveRoute(page);
+  await page.keyboard.press("Escape");
+  await openSettings(page);
+  await page.getByRole("button", { name: trip.newTrip }).click();
+  await expect(routeCards(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: trip.loadRoute }).click();
+  const load = page.getByRole("dialog", { name: trip.loadRouteTitle });
+  await load.getByRole("button", { name: "Open Zagreb → Lisbon" }).click();
+  await expect(load).toHaveCount(0);
+  await expect(page).toHaveURL(/\/\?from=Zagreb.*drive=8/);
+  await expect(stops(page)).toHaveCount(59);
+});
+
 test("opens an untimed route's list in Compare with nothing to update", async ({ page }) => {
   await fakeOpenMeteo(page, { anyForecast: "forecast-oslo" });
   await fakeRouteApi(page);

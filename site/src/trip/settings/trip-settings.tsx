@@ -5,6 +5,7 @@ import { DriveDays } from "@/trip/days/drive-days";
 import type { DepartureFieldView } from "@/trip/departure/use-departure-field";
 import { PlaceField } from "@/trip/places/place-field";
 import { ViaList } from "@/trip/places/via-list";
+import { LoadRoute } from "@/trip/save-list/load-route";
 import {
   DepartureHint,
   DepartureInput,
@@ -181,6 +182,7 @@ export function TripSettingsForm({
             <FindButton disabled={!canFind} onClick={find}>
               {t("find")}
             </FindButton>
+            <LoadRoute />
             {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
           </SettingsActions>
         </SettingsOptions>

@@ -110,7 +110,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
   which also keep it open as routes load, after a reload too), which Edit (or a click anywhere on the line) opens again and closes;
   they stay open on an empty page, while searching
-  and after a failed search, and stay open once found when entered during the search. Save route, filled as the main action in the row beside the routes, keeps the named towns (not
+  and after a failed search, and stay open once found when entered during the search. Load route, beside Find routes, lists
+  the routes saved (lists kept with a route's settings, below) and opens the one picked in place
+  of the trip, as Open route on the Saved page does. Save route, filled as the main action in the row beside the routes, keeps the named towns (not
   km marks) as a saved route, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that
