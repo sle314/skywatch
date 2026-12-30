@@ -1,5 +1,6 @@
-import { CalendarDays, ChartSpline, Columns3, LoaderCircle, MapIcon } from "lucide-react";
+import { CalendarDays, ChartSpline, Columns3, MapIcon } from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
+import { Skeleton } from "@/layout/page-frame.style";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import type { RouteView } from "@/trip/views/route-views.helpers";
 
@@ -86,12 +87,17 @@ export function StatusArea({ label, children }: { label: string; children: React
   );
 }
 
+/** Rows standing in for the stops on their way, with what is happening under them. */
 export function StatusLoading({ children }: { children: string }) {
   return (
-    <p className="flex items-center justify-center gap-2 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10">
-      <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-      {children}
-    </p>
+    <div className="flex flex-col gap-2">
+      <div aria-hidden="true" className="flex flex-col gap-2">
+        <Skeleton size="row" />
+        <Skeleton size="row" />
+        <Skeleton size="row" />
+      </div>
+      <p className="text-xs text-muted-foreground">{children}</p>
+    </div>
   );
 }
 

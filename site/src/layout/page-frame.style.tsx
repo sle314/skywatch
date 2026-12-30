@@ -6,7 +6,13 @@ export function PageFrame({ children }: { children: ReactNode }) {
   return <div className="flex min-h-0 flex-1 flex-col">{children}</div>;
 }
 
-const SKELETON_HEIGHT = { sm: "h-32", md: "h-48", lg: "h-56" } as const;
+const SKELETON_HEIGHT = {
+  row: "h-14",
+  card: "h-24",
+  sm: "h-32",
+  md: "h-48",
+  lg: "h-56",
+} as const;
 
 /** A block standing in for a card still loading. */
 export function Skeleton({ size }: { size: keyof typeof SKELETON_HEIGHT }) {

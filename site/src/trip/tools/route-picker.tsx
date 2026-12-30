@@ -11,7 +11,7 @@ import {
   EmptyNote,
   ErrorNote,
   PickerSection,
-  PickerSpinner,
+  PickerSkeleton,
   PickerTitle,
   RouteCard,
   RouteCards,
@@ -47,7 +47,7 @@ export function RoutePicker({
     <PickerSection ref={ref} labelledBy={TITLE_ID}>
       <PickerTitle id={TITLE_ID}>{t("routes")}</PickerTitle>
       {idleNote && <EmptyNote>{idleNote}</EmptyNote>}
-      {loading && <PickerSpinner label={t("findingRoutes")} />}
+      {loading && <PickerSkeleton label={t("findingRoutes")} />}
       {error && (
         <ErrorNote message={error}>
           {retryable && (

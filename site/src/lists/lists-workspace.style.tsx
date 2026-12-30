@@ -1,5 +1,6 @@
-import { LoaderCircle, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { Skeleton } from "@/layout/page-frame.style";
 import { Button } from "@/shared/ui/button";
 
 export function ListsBody({ children }: { children: ReactNode }) {
@@ -10,15 +11,14 @@ export function OpenNote({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground">{children}</p>;
 }
 
+/** Cards standing in for the lists on their way; a live region reads out its text, not a name. */
 export function LoadingLists({ children }: { children: string }) {
   return (
-    <p
-      role="status"
-      className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
-    >
-      <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-      {children}
-    </p>
+    <div role="status" className="grid gap-3 sm:grid-cols-2">
+      <span className="sr-only">{children}</span>
+      <Skeleton size="sm" />
+      <Skeleton size="sm" />
+    </div>
   );
 }
 

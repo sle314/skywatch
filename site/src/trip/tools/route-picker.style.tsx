@@ -1,5 +1,6 @@
-import { Clock, LoaderCircle, Ruler } from "lucide-react";
+import { Clock, Ruler } from "lucide-react";
 import type { ReactNode, Ref } from "react";
+import { Skeleton } from "@/layout/page-frame.style";
 import { cn } from "@/shared/utils";
 
 /** Grows to the row's width, so its notes span it and its chips leave the tools beside them.
@@ -42,15 +43,17 @@ export function EmptyNote({ children }: { children: string }) {
   );
 }
 
-export function PickerSpinner({ label }: { label: string }) {
+/** Two cards standing in for the routes on their way, the size the routes' own take, with what
+ * is happening under them. */
+export function PickerSkeleton({ label }: { label: string }) {
   return (
-    <p
-      role="status"
-      className="flex items-center justify-center gap-2 rounded-xl bg-card p-6 text-sm text-muted-foreground ring-1 ring-foreground/10"
-    >
-      <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-      {label}
-    </p>
+    <div role="status" className="flex flex-col gap-2">
+      <div aria-hidden="true" className="flex flex-col gap-3 sm:flex-row *:w-full sm:*:w-72">
+        <Skeleton size="card" />
+        <Skeleton size="card" />
+      </div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
   );
 }
 
