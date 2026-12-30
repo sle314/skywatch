@@ -112,7 +112,10 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   they stay open on an empty page, while searching
   and after a failed search, and stay open once found when entered during the search. Load route, beside Find routes, lists
   the routes saved (lists kept with a route's settings, below) and opens the one picked in place
-  of the trip, as Open route on the Saved page does. Save route, filled as the main action in the row beside the routes, keeps the named towns (not
+  of the trip, as Open route on the Saved page does. Refresh forecast, in the row beside the routes,
+  asks the route's forecast again however recently it was asked (it is kept in the tab and
+  for 30 minutes across reloads), for a page left open a while, showing the forecast held until
+  the new one is in and when it fails; nothing else is asked again. Save route, filled as the main action in the row beside the routes, keeps the named towns (not
   km marks) as a saved route, each place on the day it is reached in the viewer's calendar and the
   departure date as its first day (without a departure, on its day of driving: all on day 1
   when driven without stops); Open in Compare cities then loads it as the cities, on that

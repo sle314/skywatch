@@ -77,7 +77,12 @@ export function useTripCore(t: WorkspaceText) {
   // until the forecast tells that.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const spreadMemo = useSpreadMemo(addressPlaces);
-  const { forecast, weather } = useRouteForecast(stops, times, departure, now, spreadMemo.landing);
+  const {
+    forecast,
+    weather,
+    refresh: refreshForecast,
+    refreshing,
+  } = useRouteForecast(stops, times, departure, now, spreadMemo.landing);
   const stopZones = useMemo(
     () => (stops ? filledZones(stops, weather?.zones).map((zone) => zone ?? undefined) : []),
     [stops, weather?.zones],
@@ -114,6 +119,8 @@ export function useTripCore(t: WorkspaceText) {
     timeZone,
     forecast,
     weather,
+    refreshForecast,
+    refreshing,
     stopZones,
     ticked,
     spreadMemo,

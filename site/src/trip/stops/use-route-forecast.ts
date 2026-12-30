@@ -11,7 +11,8 @@ const NO_HOURS: TimedWeather[] = [];
 
 /** The route's forecast for the stops reached, or left after a night, within the forecast's days,
  * and each stop's hours, which run a day past them either side (`wholeLocalDates`); nothing is
- * asked while `held`. */
+ * asked while `held`. `refresh` asks it all again, however recently it was asked, showing the forecast held until the
+ * new one is in. */
 export function useRouteForecast(
   stops: Stop[] | null,
   times: StopTimes | null,
@@ -40,8 +41,8 @@ export function useRouteForecast(
   // Stops reached and left before or beyond the forecast's days say so without being asked about.
   const asked = stops && days ? stopsWithin(stops, presence, days) : [];
   const forecastKey = askedDays && !held ? routeForecastKey(asked, askedDays) : null;
-  const forecast = useLoaded<RouteForecast, "unavailable">(forecastKey, async (signal) => {
-    const result = askedDays ? await loadRouteForecast(asked, askedDays, { signal }) : null;
+  const forecast = useLoaded<RouteForecast, "unavailable">(forecastKey, async (signal, fresh) => {
+    const result = askedDays ? await loadRouteForecast(asked, askedDays, { signal, fresh }) : null;
     return result?.ok ? result : { ok: false, error: "unavailable" };
   });
   // Each stop's hours and zone once the forecast is in, for the rows and the graph alike.
@@ -57,5 +58,10 @@ export function useRouteForecast(
         : null,
     [loaded, days, presence],
   );
-  return { forecast, weather };
+  return {
+    forecast,
+    weather,
+    refresh: forecast.refresh,
+    refreshing: forecast.refreshing,
+  };
 }

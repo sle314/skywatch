@@ -1,4 +1,4 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarClock, RefreshCw } from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -27,6 +27,31 @@ export function ToolsActions({
     <div ref={ref} className={cn("flex flex-wrap items-center gap-2", WRAPPING_BUTTONS)}>
       {children}
     </div>
+  );
+}
+
+/** Off as `aria-disabled` while the forecast is on its way, so focus stays on it; its icon turns
+ * meanwhile. */
+export function RefreshButton({
+  busy,
+  onClick,
+  children,
+}: {
+  busy: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-disabled={busy}
+      onClick={onClick}
+      className="aria-disabled:opacity-50"
+    >
+      <RefreshCw aria-hidden="true" className={cn(busy && "animate-spin")} />
+      {children}
+    </Button>
   );
 }
 

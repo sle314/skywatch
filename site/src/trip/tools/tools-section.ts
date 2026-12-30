@@ -3,7 +3,8 @@ import { routeCards } from "@/trip/trip-workspace.helpers";
 import type { TripControls } from "@/trip/use-trip-controls";
 import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 
-/** The tools beside the routes: the routes found, advice on when to leave, and saving a list. */
+/** The tools beside the routes: the routes found, advice on when to leave, asking the forecast
+ * again, and saving the route. */
 export function toolsSection(
   core: TripCore,
   controls: TripControls,
@@ -37,6 +38,10 @@ export function toolsSection(
           leave: controls.leave,
         }
       : null,
+    refresh: {
+      run: core.refreshForecast,
+      busy: core.refreshing || core.forecast.status === "loading",
+    },
     list,
   };
 }

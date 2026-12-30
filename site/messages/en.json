@@ -556,6 +556,7 @@
     "saveRouteName": "Route name",
     "saveRouteAsNew": "Save as a new route",
     "openInCompare": "Open in Compare cities",
+    "refreshForecast": "Refresh forecast",
     "loadRoute": "Load route",
     "loadRouteTitle": "Load a saved route",
     "loadRouteDescription": "Opening a route replaces the trip you are planning.",

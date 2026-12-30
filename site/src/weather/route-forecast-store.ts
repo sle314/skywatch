@@ -137,11 +137,16 @@ function ask(group: MissingRequest<Place>, now: number, held: Map<string, Slot>)
 
 /** The hourly forecast at the places along a route over `days`, one entry per place in order,
  * cached per place and UTC day so only the place-days not yet held are asked; called off once
- * every caller still waiting for a request has aborted its `signal`. */
+ * every caller still waiting for a request has aborted its `signal`. `fresh` asks every place-day
+ * again, however recently it was asked, the answer replacing what is held. */
 export async function loadRouteForecast(
   places: Place[],
   days: Span,
-  { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
+  {
+    now = Date.now(),
+    signal,
+    fresh = false,
+  }: { now?: number; signal?: AbortSignal; fresh?: boolean } = {},
 ): Promise<Fetched<RouteForecast>> {
   restoreKept(now);
   const dayList = utcDays(days);
@@ -151,7 +156,7 @@ export async function loadRouteForecast(
     for (const day of dayList) {
       const key = slotKey(placeKey(place), day);
       const slot = slots.get(key);
-      if (held.has(key) || !slot || !isFresh(slot.at, now)) continue;
+      if (fresh || held.has(key) || !slot || !isFresh(slot.at, now)) continue;
       // Map order is use order, so the least recently used come first when making room.
       slots.delete(key);
       slots.set(key, slot);

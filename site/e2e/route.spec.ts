@@ -111,6 +111,15 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   await expect(stops(page).first()).toContainText("Clear");
   expect(calls).toMatchObject({ routes: 1, towns: 4 });
   expect(openMeteo.forecasts).toBe(forecastRequests);
+
+  // Refresh asks the forecast again, however recently it was asked, and nothing else; the
+  // forecast shown stays meanwhile.
+  await page.getByRole("button", { name: trip.refreshForecast }).click();
+  await expect.poll(() => openMeteo.forecasts).toBeGreaterThan(forecastRequests);
+  await expect(stops(page)).toHaveCount(55);
+  await expect(page.getByText(trip.loadingForecast)).toHaveCount(0);
+  await expect(stops(page).first()).toContainText("Clear");
+  expect(calls).toMatchObject({ routes: 1, towns: 4 });
 });
 
 test("folds the settings into one line once routes are found", async ({ page }) => {
