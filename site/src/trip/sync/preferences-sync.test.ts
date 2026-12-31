@@ -4,6 +4,8 @@ import { createSignedInStore, type SignedInStore } from "@/accounts/signed-in-st
 import { memoryStorage } from "@/shared/storage.fixture";
 import { createStoredChoice } from "@/shared/stored-choice";
 import { tickedChoice } from "@/shared/ticked-choice";
+import { type Breaks, DEFAULT_BREAKS, isDefaultBreaks, parseBreaks } from "@/trip/days/breaks";
+import type { BreaksStore } from "@/trip/days/breaks-store";
 import {
   DEFAULT_ROW_CHOICE,
   isDefaultRowChoice,
@@ -33,6 +35,7 @@ const held = (rowFields?: RowChoice) => answer(rowFields ? { rowFields } : {});
 
 let store: RowFieldsStore;
 let highlights: HighlightsStore;
+let breaks: BreaksStore;
 let signedIn: SignedInStore;
 let actions: {
   accountPreferences: ReturnType<typeof vi.fn>;
@@ -45,6 +48,7 @@ function start(read: Promise<PreferencesAnswer> | PreferencesAnswer = held()) {
     synced: {
       rowFields: { store, isDefault: isDefaultRowChoice },
       highlights: { store: highlights, isDefault: (ticked) => ticked.length === 0 },
+      breaks: { store: breaks, isDefault: isDefaultBreaks },
     },
     signedIn,
     actions: actions as PreferencesActions,
@@ -68,6 +72,18 @@ beforeEach(() => {
       events: null,
     }),
     toggleField,
+  );
+  breaks = tickedChoice(
+    createStoredChoice<Breaks>({
+      key: "breaks",
+      parse: parseBreaks,
+      format: JSON.stringify,
+      empty: DEFAULT_BREAKS,
+      logEvents: { readFailed: "read", saveFailed: "save" },
+      storage: () => storage,
+      events: null,
+    }),
+    (current) => current,
   );
   highlights = tickedChoice(
     createStoredChoice<readonly Highlight[]>({

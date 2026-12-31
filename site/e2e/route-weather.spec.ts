@@ -4,6 +4,7 @@ import { expect, flushAndClose, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
 import {
   daySections,
+  keepBreaks,
   openSettings,
   routeCards,
   routeStatus,
@@ -61,6 +62,8 @@ test("a shared trip loads by itself, and says where the forecast ends, in the wh
 test("advises when to leave only when asked, and leaves then", async ({ page }) => {
   const openMeteo = await fakeOpenMeteo(page);
   await fakeRouteApi(page);
+  // The fixture's weather is timed for a drive without breaks.
+  await keepBreaks(page, { on: false, everyHours: 2, minutes: 15 });
   // Leaving Sun 12:00, the trip arrives on Monday in the fixture's rain.
   await page.goto(`${sharedTrip}&depart=2026-12-20T12%3A00`);
   await expect(stops(page).last()).toContainText("2.4 mm");

@@ -206,7 +206,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   past the forecast or reaches an hour the forecast leaves out or gives no rain amount for,
   which no departure is compared on; "Leave then" sets that departure.
   Without a departure, the same advice without a rank. Nothing is asked until pressed.
-- **Driving per day** (in the route view): without it, arrivals assume driving without stops. List
+- **Driving per day** (in the route view): without it, arrivals assume no overnight stops. List
   the hours driven each day instead (0.5 to 16 h each, up to 14 days, the last repeating for
   later days, say 4 h, then 8 h a day): each night is at the town nearest the day's hours,
   whatever its size (the places passed and the destination counting as towns), from half (or
@@ -276,6 +276,15 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   many days, for the places searched next (kept in this tab only, not the address; dropped by an
   hours edit; New trip clears the field); the route's forecast waits for it, so only the spread days' stops
   are asked.
+- **Breaks** (in the route view's settings, under Driving per day): arrival times include a break
+  of some minutes after every so many hours of driving, counted afresh each day, none on
+  arriving just as one falls due. How often one stops is one's own, so the setting is kept in
+  the browser across trips (and in the account, signed in), not in the trip's address: 15 min
+  every 2 h until changed (every 0.5 to 12 h in half hours, 5 to 180 min in steps of 5), or
+  off. Driving times themselves are GraphHopper's, from each road's usual car speed without
+  traffic. The hours per day count driving only, so breaks move a day's arrival, not its night;
+  a day's line says its breaks ("8 h 5 min driving · 1 h breaks"), and the note under the stops
+  says what the times include.
 - **Share a day** (in the route view, once a day has weather): a Share button at the end of each
   day's heading (on a one-day trip, at the end of its figures) makes a picture of that day,
   drawn in the page itself with no outside service: always light, 1080 px wide, with the day's

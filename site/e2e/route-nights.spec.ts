@@ -244,7 +244,7 @@ test("ends a day at a chosen night within its reach from a shared link, splittin
   // Without stops, the night splits the trip, and either day's hours set every day.
   await page.goto(`${sharedTrip}&${night}`);
   await expect(daySections(page)).toHaveCount(2);
-  await expect(page.getByText(/^Nights at City 36; otherwise driving without stops/)).toBeVisible();
+  await expect(page.getByText(/^Nights at City 36 and no others,/)).toBeVisible();
   const first = daySections(page)
     .first()
     .getByRole("textbox", { name: "Hours per day, from day 1's section (blank: non-stop)" });

@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
 import { SPACING_KM } from "@/trip/address/trip-url";
-import { DriveDays } from "@/trip/days/drive-days";
+import { BreaksSetting, DriveDays } from "@/trip/days/drive-days";
 import type { DepartureFieldView } from "@/trip/departure/use-departure-field";
 import { PlaceField } from "@/trip/places/place-field";
 import { ViaList } from "@/trip/places/via-list";
@@ -177,6 +177,7 @@ export function TripSettingsForm({
           </SettingRow>
           <SettingsDrive>
             <DriveDays {...drive} />
+            <BreaksSetting />
           </SettingsDrive>
           <SettingsActions>
             <FindButton disabled={!canFind} onClick={find}>

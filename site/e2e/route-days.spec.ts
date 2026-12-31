@@ -218,11 +218,12 @@ test("ends each day near its hours at a night linked to places to stay, each day
   await expect(first.getByLabel("Day 1 leaves at")).toHaveValue("10:00");
   const times = (await first.getByText(/^Arrives \d\d:\d\d$/).textContent()) ?? "";
   const [hours = 0, minutes = 0] = times.slice(-5).split(":").map(Number);
-  // 8 h from 10:00, within half an hour either way.
-  expect(hours * 60 + minutes).toBeGreaterThanOrEqual(17 * 60 + 30);
-  expect(hours * 60 + minutes).toBeLessThanOrEqual(18 * 60 + 30);
+  // 8 h from 10:00 and its 15 min breaks, past where it would arrive without them.
+  expect(hours * 60 + minutes).toBeGreaterThanOrEqual(18 * 60 + 30);
+  expect(hours * 60 + minutes).toBeLessThanOrEqual(19 * 60 + 15);
   await expect(second.getByLabel("Day 2 leaves at")).toHaveValue("10:00");
   await expect(second.getByText(/^Arrives /)).toBeVisible();
+  await expect(first.getByText(/ driving · .+ breaks$/)).toBeVisible();
 
   const links = first.getByRole("list", { name: /^Places to stay in / });
   await expect(links.getByRole("link")).toHaveText(["Booking.com", "Google Maps", "Airbnb"]);
@@ -307,7 +308,7 @@ test("writes the hours driven each day to the address, and drives without stops 
   await settings.getByRole("button", { name: trip.driveNonStop }).click();
   await expect(page).not.toHaveURL(/drive=/);
   await expect(daySections(page)).toHaveCount(0);
-  await expect(page.getByText(trip.nonStop)).toBeVisible();
+  await expect(page.getByText(trip.nonStopBreaks)).toBeVisible();
 });
 
 test("spreads the driving over the days typed in the starting form, once the route is found", async ({
@@ -523,4 +524,38 @@ test("never writes typed hours from a page the visitor went back to", async ({ p
   await page.goForward();
   await expect(day1).toHaveValue("4");
   await expect(page).toHaveURL(/drive=4(&|$)/);
+});
+
+test("takes breaks as set, kept for the next trip, and none once turned off", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  const end = stops(page).last();
+  // 25 h 40 min of driving and twelve 15 min breaks, Lisbon an hour behind.
+  await expect(end).toContainText("13:40");
+  await expect(
+    page.getByText(
+      trip.breaksNote.replace("{minutes, number}", "15").replace("{hours, number}", "2"),
+    ),
+  ).toBeVisible();
+
+  const settings = await openSettings(page);
+  const every = settings.getByLabel(trip.breaksEveryLabel);
+  await every.fill("4,5");
+  await every.press("Enter");
+  const minutes = settings.getByLabel(trip.breaksMinutesLabel);
+  await minutes.fill("7");
+  await minutes.blur();
+  await expect(minutes).toHaveAttribute("aria-invalid", "true");
+  await minutes.fill("30");
+  await minutes.blur();
+  await expect(minutes).toHaveAttribute("aria-invalid", "false");
+  // Five 30 min breaks.
+  await expect(end).toContainText("13:10");
+
+  await page.reload();
+  await expect(end).toContainText("13:10");
+  await (await openSettings(page)).getByRole("checkbox", { name: trip.breaksOn }).click();
+  await expect(end).toContainText("10:40");
+  await expect(page.getByText(trip.nonStop)).toBeVisible();
 });

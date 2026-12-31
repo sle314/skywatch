@@ -4,6 +4,8 @@ import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { errorMessage } from "@/shared/error-message";
 import { tabStorage } from "@/shared/page-storage";
 import type { TickedChoice } from "@/shared/ticked-choice";
+import { isDefaultBreaks } from "@/trip/days/breaks";
+import { breaksStore } from "@/trip/days/breaks-store";
 import { retie } from "@/trip/save-list/route-list-tie";
 import { isDefaultRowChoice } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
@@ -172,6 +174,7 @@ export const preferencesSync = createPreferencesSync({
       },
       isDefault: (ticked) => ticked.length === 0,
     },
+    breaks: { store: breaksStore, isDefault: isDefaultBreaks },
   },
   signedIn: signedInStore,
   actions: { accountPreferences, saveAccountPreferences },

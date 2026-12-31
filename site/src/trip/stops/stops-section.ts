@@ -2,7 +2,7 @@ import { setAsideNotes } from "@/trip/days/trip-days.helpers";
 import type { TownOpener } from "@/trip/stops/use-town-opening";
 import type { TripDays } from "@/trip/stops/use-trip-days";
 import { TOWNS_CREDITS } from "@/trip/trip-text";
-import { driveNote } from "@/trip/trip-workspace.helpers";
+import { driveNote, withBreaks } from "@/trip/trip-workspace.helpers";
 import type { TripControls } from "@/trip/use-trip-controls";
 import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 
@@ -45,9 +45,12 @@ export function stopsSection(
     timesIn: weather?.zones?.some(Boolean)
       ? t("trip.timesLocal", { zone: timeZone })
       : t("trip.timesIn", { zone: timeZone }),
-    drivingNote:
+    drivingNote: withBreaks(
       driveNote(settings.drive, nightNames, core.departure, t, timeZone, core.leaveAt) ??
-      t("trip.nonStop"),
+        t(timed && core.breaks.on ? "trip.nonStopBreaks" : "trip.nonStop"),
+      timed ? core.breaks : null,
+      t,
+    ),
     setAside: placed ? setAsideNotes(placed.setAside, t) : [],
     toggleNight: tripNights.toggleListedNight,
     moveBack: dayMoves.moveBack,

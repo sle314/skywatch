@@ -17,6 +17,17 @@ export async function choose(page: Page, field: string, query: string, label: st
 export const summaryLine = (page: Page) =>
   page.getByRole("main").getByText(/ · a town every \d+ km$/);
 
+/** Breaks as this browser keeps them, set before the page loads. */
+export async function keepBreaks(
+  page: Page,
+  breaks: { on: boolean; everyHours: number; minutes: number },
+) {
+  await page.addInitScript(
+    (kept) => localStorage.setItem("trip-breaks", kept),
+    JSON.stringify(breaks),
+  );
+}
+
 /** Opens the settings folded once the routes are found, answering their region. */
 export async function openSettings(page: Page) {
   await page.getByRole("button", { name: trip.editTrip }).click();

@@ -1,5 +1,6 @@
 import { HOUR_MS } from "@/shared/clock";
 import { isRecord } from "@/shared/json";
+import { type Breaks, strictBreaks } from "@/trip/days/breaks";
 import { type RowChoice, rowChoiceOf, strictRowChoice } from "@/trip/stops/row-fields";
 import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 
@@ -7,6 +8,7 @@ import { HIGHLIGHTS, type Highlight } from "@/weather/highlights";
 export interface Preferences {
   rowFields?: RowChoice;
   highlights?: readonly Highlight[];
+  breaks?: Breaks;
 }
 
 export type PreferenceKey = keyof Preferences;
@@ -22,6 +24,8 @@ export function readPreferences(value: unknown): Preferences {
   if (rowFields) read.rowFields = rowFields;
   const { highlights } = value;
   if (Array.isArray(highlights)) read.highlights = HIGHLIGHTS.filter((h) => highlights.includes(h));
+  const breaks = strictBreaks(value.breaks);
+  if (breaks) read.breaks = breaks;
   return read;
 }
 
@@ -36,9 +40,9 @@ function strictHighlights(value: unknown): Highlight[] | null {
  * else null. */
 export function checkedPreferences(value: unknown): Preferences | null {
   if (!isRecord(value)) return null;
-  const { rowFields, highlights, ...rest } = value;
+  const { rowFields, highlights, breaks, ...rest } = value;
   if (Object.keys(rest).length > 0) return null;
-  if (rowFields === undefined && highlights === undefined) return null;
+  if (rowFields === undefined && highlights === undefined && breaks === undefined) return null;
   const checked: Preferences = {};
   if (rowFields !== undefined) {
     const choice = strictRowChoice(rowFields);
@@ -49,6 +53,11 @@ export function checkedPreferences(value: unknown): Preferences | null {
     const ticked = strictHighlights(highlights);
     if (!ticked) return null;
     checked.highlights = ticked;
+  }
+  if (breaks !== undefined) {
+    const kept = strictBreaks(breaks);
+    if (!kept) return null;
+    checked.breaks = kept;
   }
   return checked;
 }

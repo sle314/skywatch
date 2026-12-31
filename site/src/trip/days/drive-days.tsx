@@ -1,6 +1,9 @@
 import { useTranslations } from "next-intl";
 import {
   AddDayButton,
+  BreaksFieldset,
+  BreaksRow,
+  BreaksToggle,
   DriveActions,
   DriveChosenNight,
   DriveDayName,
@@ -16,7 +19,12 @@ import {
   RemoveNightButton,
 } from "@/trip/days/drive-days.style";
 import { TravelDays } from "@/trip/days/travel-days";
-import { type ChosenDay, useDriveDays } from "@/trip/days/use-drive-days";
+import {
+  type BreakField,
+  type ChosenDay,
+  useBreaksSetting,
+  useDriveDays,
+} from "@/trip/days/use-drive-days";
 import type { TravelDaysSpread } from "@/trip/days/use-travel-days";
 
 /** How long the car is driven each day, one entry per day, the last repeating for later days;
@@ -72,5 +80,41 @@ export function DriveDays(props: {
         )}
       </DriveActions>
     </DriveFieldset>
+  );
+}
+
+/** How often and how long one stops on a day of driving, which the arrival times include. */
+export function BreaksSetting() {
+  const t = useTranslations();
+  const { on, toggle, every, minutes } = useBreaksSetting(t);
+  return (
+    <BreaksFieldset legend={t("trip.breaks")}>
+      <BreaksToggle checked={on} onChange={toggle}>
+        {t("trip.breaksOn")}
+      </BreaksToggle>
+      <BreaksRow>
+        <DriveUnit>{t("trip.breaksEvery")}</DriveUnit>
+        <BreakInput field={every} />
+        <DriveUnit>{t("trip.breaksEveryUnit")}</DriveUnit>
+        <BreakInput field={minutes} />
+        <DriveUnit>{t("trip.breaksMinutesUnit")}</DriveUnit>
+        {every.error && <DriveHoursError id={every.errorId}>{every.error}</DriveHoursError>}
+        {minutes.error && <DriveHoursError id={minutes.errorId}>{minutes.error}</DriveHoursError>}
+      </BreaksRow>
+    </BreaksFieldset>
+  );
+}
+
+function BreakInput({ field }: { field: BreakField }) {
+  return (
+    <DriveHoursInput
+      label={field.label}
+      value={field.value}
+      disabled={field.disabled}
+      errorId={field.error ? field.errorId : null}
+      onChange={field.change}
+      onBlur={field.commit}
+      onKeyDown={field.commitOnEnter}
+    />
   );
 }

@@ -7,6 +7,7 @@ import { useStore } from "@/shared/use-store";
 import { departureInstant, nextFullHour } from "@/trip/address/trip-url";
 import { useKeptTrip } from "@/trip/address/use-kept-trip";
 import { useTripAddress } from "@/trip/address/use-trip-address";
+import { breaksStore } from "@/trip/days/breaks-store";
 import type { StripText } from "@/trip/days/day-strip.helpers";
 import { dayTimeline, stopTimes } from "@/trip/days/timeline";
 import { useSpreadMemo } from "@/trip/days/use-day-spread";
@@ -61,12 +62,18 @@ export function useTripCore(t: WorkspaceText) {
   const { route, placed } = stopsFound;
   const stops = placed?.stops ?? null;
   const departure = departureInstant(depart) ?? now.getTime();
+  const breaks = useStore(breaksStore);
   const timeline = useMemo(
     () =>
       placed && route
-        ? dayTimeline(placed.stops, placed.overnights, ferrySpans(route.points, route.ferries))
+        ? dayTimeline(
+            placed.stops,
+            placed.overnights,
+            ferrySpans(route.points, route.ferries),
+            breaks,
+          )
         : [],
-    [placed, route],
+    [placed, route, breaks],
   );
   // Without a departure there are no arrival hours: the graph shows every stop's weather now.
   const times = useMemo(
@@ -115,6 +122,7 @@ export function useTripCore(t: WorkspaceText) {
     stops,
     departure,
     timeline,
+    breaks,
     times,
     timeZone,
     forecast,

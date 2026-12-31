@@ -75,8 +75,9 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   const end = stops(page).last();
   await expect(end).toContainText("Lisbon");
   // Each stop by its own clock: Portugal keeps an hour behind the start's, which it also gives.
-  await expect(end).toContainText("10:40");
-  await expect(end).toContainText("Other time zone: 11:40 in Zagreb");
+  // 25 h 40 min of driving and, by default, twelve 15 min breaks.
+  await expect(end).toContainText("13:40");
+  await expect(end).toContainText("Other time zone: 14:40 in Zagreb");
   await expect(start).not.toContainText("Other time zone");
   await expect(end).toContainText("2,693 km");
   await expect(page.getByRole("link", { name: "GeoNames" })).toHaveAttribute(

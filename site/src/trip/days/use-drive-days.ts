@@ -8,7 +8,10 @@ import {
   useState,
 } from "react";
 import type { Translate } from "@/i18n";
+import { useStore } from "@/shared/use-store";
 import { DRIVE_HOURS } from "@/trip/address/trip-url";
+import { BREAK_LIMITS, type Breaks, typedBreakValue } from "@/trip/days/breaks";
+import { breaksStore } from "@/trip/days/breaks-store";
 import {
   allDays,
   committedDays,
@@ -161,5 +164,73 @@ export function useDriveDays(
       setMoveFocus("add");
       commit([]);
     },
+  };
+}
+
+export type BreaksSettingText = Translate<
+  | "trip.breaksEveryLabel"
+  | "trip.breaksMinutesLabel"
+  | "trip.breaksEveryWrong"
+  | "trip.breaksMinutesWrong"
+>;
+
+type Field = keyof typeof BREAK_LIMITS;
+
+/** One of the breaks' number fields: what is typed shows until it is taken, on leaving it or
+ * Enter, or refused with an error while it doesn't fit; dropped once breaks are turned off, here
+ * or from elsewhere, as a field disabled while focused gets no blur. */
+function useBreakField(field: Field, breaks: Breaks, label: string, wrong: string) {
+  const errorId = useId();
+  const [typed, setTyped] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const [wasOn, setWasOn] = useState(breaks.on);
+  if (wasOn !== breaks.on) {
+    setWasOn(breaks.on);
+    setTyped(null);
+    setRefused(false);
+  }
+  const commit = () => {
+    if (typed === null) return;
+    const value = typedBreakValue(typed, field);
+    setRefused(value === null);
+    if (value === null) return;
+    setTyped(null);
+    breaksStore.choose({ ...breaks, [field]: value });
+  };
+  return {
+    label,
+    value: typed ?? String(breaks[field]),
+    disabled: !breaks.on,
+    error: refused ? wrong : null,
+    errorId,
+    change: (event: ChangeEvent<HTMLInputElement>) => setTyped(event.target.value),
+    commit,
+    commitOnEnter: (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === "Enter") commit();
+    },
+  };
+}
+
+export type BreakField = ReturnType<typeof useBreakField>;
+
+/** The breaks taken on a day of driving, kept across trips, and their fields. */
+export function useBreaksSetting(t: BreaksSettingText) {
+  const breaks = useStore(breaksStore);
+  const { everyHours, minutes } = BREAK_LIMITS;
+  return {
+    on: breaks.on,
+    toggle: (on: boolean) => breaksStore.choose({ ...breaks, on }),
+    every: useBreakField(
+      "everyHours",
+      breaks,
+      t("trip.breaksEveryLabel"),
+      t("trip.breaksEveryWrong", { min: everyHours.min, max: everyHours.max }),
+    ),
+    minutes: useBreakField(
+      "minutes",
+      breaks,
+      t("trip.breaksMinutesLabel"),
+      t("trip.breaksMinutesWrong", { min: minutes.min, max: minutes.max, step: minutes.step }),
+    ),
   };
 }

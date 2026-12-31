@@ -131,7 +131,11 @@ export function SettingsOptions({ children }: { children: ReactNode }) {
 }
 
 export function SettingsDrive({ children }: { children: ReactNode }) {
-  return <div className="@4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">{children}</div>;
+  return (
+    <div className="flex flex-col gap-4 @4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">
+      {children}
+    </div>
+  );
 }
 
 /** Under the places once they change: searching waits for a press, which this asks for there,

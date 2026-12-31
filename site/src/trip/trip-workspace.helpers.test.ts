@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { messages } from "@/i18n/messages";
 import type { Route } from "@/routing/types";
 import { placesOf } from "@/trip/places/trip-places.helpers";
-import { driveNote, routeCards, routeOnFind } from "@/trip/trip-workspace.helpers";
+import { driveNote, routeCards, routeOnFind, withBreaks } from "@/trip/trip-workspace.helpers";
 
 const t = createTranslator({ locale: "en", messages });
 
@@ -91,8 +91,14 @@ describe("driveNote", () => {
       "Nights at Lyon and Bordeaux; otherwise drives 8 h a day, each day leaving at 08:00.",
     );
     expect(driveNote([], ["Lyon"], departure, t, "UTC")).toBe(
-      "Nights at Lyon; otherwise driving without stops, each day leaving at 08:00.",
+      "Nights at Lyon and no others, each day leaving at 08:00.",
     );
+    // A timed trip's breaks follow the note.
+    const breaks = { on: true, everyHours: 4.5, minutes: 20 };
+    expect(withBreaks("Drives 8 h a day.", breaks, t)).toBe(
+      "Drives 8 h a day. Times include a 20 min break every 4.5 h of driving.",
+    );
+    expect(withBreaks("Drives 8 h a day.", { ...breaks, on: false }, t)).toBe("Drives 8 h a day.");
   });
 
   it("says a later day may leave at its own time only when one does", () => {
@@ -110,7 +116,7 @@ describe("driveNote", () => {
       "Nights at Lyon; otherwise drives 8 h a day, leaving at 08:00 unless a day says otherwise.",
     );
     expect(driveNote([], ["Lyon"], departure, t, "UTC", own)).toBe(
-      "Nights at Lyon; otherwise driving without stops, leaving at 08:00 unless a day says otherwise.",
+      "Nights at Lyon and no others, leaving at 08:00 unless a day says otherwise.",
     );
   });
 });

@@ -1,6 +1,7 @@
 import { clockTime, countryName, instantTime, listText } from "@/i18n/format";
 import type { Route } from "@/routing/types";
 import type { Waiting } from "@/trip/address/trip-storage";
+import type { Breaks } from "@/trip/days/breaks";
 import { type Places, samePlaces } from "@/trip/places/trip-places.helpers";
 import { distinctRoads } from "@/trip/stops/route-labels";
 import { durationText, type TripText } from "@/trip/trip-text";
@@ -35,6 +36,14 @@ export function routeCards(routes: Route[], selected: number, t: TripText) {
  * nights that end a day (`nights`) when there are any, and "leaving at 08:00 unless a day says
  * otherwise" when a later day leaves at its own time (`leaveAt`); null when driving without
  * stops. */
+/** The trip's driving note, with the breaks its times include when it has times (`breaks`) and
+ * takes any. */
+export function withBreaks(note: string, breaks: Breaks | null, t: TripText): string {
+  return breaks?.on
+    ? `${note} ${t("trip.breaksNote", { minutes: breaks.minutes, hours: breaks.everyHours })}`
+    : note;
+}
+
 export function driveNote(
   drive: number[],
   nights: string[],

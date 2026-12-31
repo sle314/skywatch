@@ -1,6 +1,15 @@
 import { Plus, X } from "lucide-react";
 import type { ChangeEvent, FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
+
+function FieldsetLegend({ children }: { children: string }) {
+  return (
+    <legend className="mb-1.5 text-2xs font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
+      {children}
+    </legend>
+  );
+}
 
 export function DriveFieldset({
   ref,
@@ -15,9 +24,7 @@ export function DriveFieldset({
 }) {
   return (
     <fieldset ref={ref} onBlur={onBlur} className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-2xs font-medium tracking-wider text-muted-foreground uppercase sm:text-xs">
-        {legend}
-      </legend>
+      <FieldsetLegend>{legend}</FieldsetLegend>
       {children}
     </fieldset>
   );
@@ -35,20 +42,24 @@ export function DriveDayName({ children }: { children: string }) {
   return <span className="w-14 text-muted-foreground">{children}</span>;
 }
 
-/** A day's hours; `errorId` names the error shown for it, if any. */
+/** A day's hours, or one of the breaks' numbers; `errorId` names the error shown for it, if any. */
 export function DriveHoursInput({
   ref,
   label,
   value,
   errorId,
+  disabled = false,
   onChange,
+  onBlur,
   onKeyDown,
 }: {
   ref?: Ref<HTMLInputElement>;
   label: string;
   value: string;
   errorId: string | null;
+  disabled?: boolean;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onBlur?: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
@@ -61,9 +72,11 @@ export function DriveHoursInput({
       aria-invalid={errorId !== null}
       aria-describedby={errorId ?? undefined}
       value={value}
+      disabled={disabled}
       onChange={onChange}
+      onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="h-8 w-20 rounded-lg bg-secondary px-3 font-mono text-sm tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-2 aria-invalid:ring-destructive/50"
+      className="h-8 w-20 rounded-lg bg-secondary px-3 font-mono text-sm tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-destructive/50"
     />
   );
 }
@@ -142,4 +155,34 @@ export function RemoveNightButton({
       {children}
     </Button>
   );
+}
+
+export function BreaksFieldset({ legend, children }: { legend: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <FieldsetLegend>{legend}</FieldsetLegend>
+      {children}
+    </fieldset>
+  );
+}
+
+export function BreaksToggle({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: string;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
+      {children}
+    </label>
+  );
+}
+
+export function BreaksRow({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-2 text-sm">{children}</div>;
 }

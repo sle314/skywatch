@@ -107,7 +107,7 @@ test.describe("typing a departure into the field's parts", () => {
     await expect(stops(page).first()).toContainText("Mon, Dec 21");
     await expect(stops(page).first()).toContainText("12:00");
     await expect(stops(page).filter({ hasText: "Tue, Dec 22" })).toHaveCount(1);
-    await expect(stops(page).last()).toContainText("13:40");
+    await expect(stops(page).last()).toContainText("16:40");
 
     // The forecast's hours, 00:00 UTC on the pinned clock's day to 23:00 UTC on its sixteenth,
     // as Zagreb reads them.

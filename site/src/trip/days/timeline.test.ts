@@ -13,11 +13,11 @@ describe("dayTimeline", () => {
   it("ends a day at each overnight, numbering the days after it", () => {
     const timeline = dayTimeline([at(0), at(3), at(5), at(9), at(10)], [1, 3]);
     expect(timeline).toEqual([
-      { seconds: 0, day: 0, overnight: false, ferry: false },
-      { seconds: 3 * HOUR, day: 0, overnight: true, ferry: false },
-      { seconds: 5 * HOUR, day: 1, overnight: false, ferry: false },
-      { seconds: 9 * HOUR, day: 1, overnight: true, ferry: false },
-      { seconds: 10 * HOUR, day: 2, overnight: false, ferry: false },
+      { seconds: 0, breaks: 0, day: 0, overnight: false, ferry: false },
+      { seconds: 3 * HOUR, breaks: 0, day: 0, overnight: true, ferry: false },
+      { seconds: 5 * HOUR, breaks: 0, day: 1, overnight: false, ferry: false },
+      { seconds: 9 * HOUR, breaks: 0, day: 1, overnight: true, ferry: false },
+      { seconds: 10 * HOUR, breaks: 0, day: 2, overnight: false, ferry: false },
     ]);
   });
 
@@ -33,6 +33,7 @@ describe("dayTimeline", () => {
     expect(dayTimeline([at(0), at(20), at(40)], []).every((stop) => stop.day === 0)).toBe(true);
     expect(dayTimeline([at(0), at(20), at(40)], [2]).at(-1)).toEqual({
       seconds: 40 * HOUR,
+      breaks: 0,
       day: 0,
       overnight: false,
       ferry: false,
@@ -41,6 +42,23 @@ describe("dayTimeline", () => {
 });
 
 describe("stopTimes", () => {
+  it("arrives later by the breaks taken on the way, counted afresh each day", () => {
+    vi.stubEnv("TZ", "UTC");
+    const departure = Date.UTC(2026, 11, 19, 8);
+    const breaks = { on: true, everyHours: 2, minutes: 15 };
+    // 5 h on day 1 (two breaks), then 3 h on day 2 (one).
+    const timeline = dayTimeline([at(0), at(5), at(8)], [1], [], breaks);
+    expect(timeline.map((stop) => stop.breaks / 60)).toEqual([0, 30, 15]);
+    // Hours on board earn no break: 3 h of driving around a 10 h crossing take one.
+    const crossing = dayTimeline([at(0), at(13)], [], aboard(1, 11), breaks);
+    expect(crossing[1]?.breaks).toBe(15 * 60);
+    expect(stopTimes(timeline, departure).arrivals).toEqual([
+      departure,
+      Date.UTC(2026, 11, 19, 13, 30),
+      Date.UTC(2026, 11, 20, 11, 15),
+    ]);
+  });
+
   it("leaves each morning at the departure's time of day", () => {
     vi.stubEnv("TZ", "UTC");
     const departure = Date.UTC(2026, 11, 19, 8);

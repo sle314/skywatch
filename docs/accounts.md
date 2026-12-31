@@ -84,8 +84,8 @@ signed out.
 `accounts/preferences-actions.ts` (`"use server"`) exports only `accountPreferences` (a read, no
 fingerprint) and `saveAccountPreferences(preferences, account)`. Preferences are how the account
 likes the site shown: `rowFields` (which parts of a stop's row its line shows,
-`trip/stops/row-fields.ts`) and `highlights` (the weather ticked under Highlight,
-`weather/highlights.ts`). A save names only the keys it changes.
+`trip/stops/row-fields.ts`), `highlights` (the weather ticked under Highlight,
+`weather/highlights.ts`) and `breaks` (the breaks the arrival times include, `trip/days/breaks.ts`). A save names only the keys it changes.
 
 - A save is checked strictly (`checkedPreferences` in `accounts/preferences.ts`: an object of
   known keys, each as this version writes it), so only what this version sends is kept.

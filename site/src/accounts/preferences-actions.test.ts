@@ -65,6 +65,10 @@ describe("preferences actions", () => {
     expect(await saveAccountPreferences({ highlights: ["fog", "rain"] }, account())).toEqual(
       answer(both),
     );
+    const breaks = { on: true, everyHours: 4.5, minutes: 20 };
+    expect(await saveAccountPreferences({ breaks }, account())).toEqual(
+      answer({ ...both, breaks }),
+    );
     // Signed in as another since, in another tab.
     expect(await saveAccountPreferences(windOnRow, "another")).toEqual({ signedIn: false });
     const invalid = { signedIn: true, account: account(), ok: false, error: "invalid" };
@@ -75,6 +79,7 @@ describe("preferences actions", () => {
       { ...windOnRow, extra: 1 },
       { highlights: ["rain", "rain"] },
       { highlights: ["hail"] },
+      { breaks: { on: true, everyHours: 0, minutes: 15 } },
     ]) {
       expect(await saveAccountPreferences(bad, account())).toEqual(invalid);
     }

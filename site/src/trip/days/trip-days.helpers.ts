@@ -291,6 +291,16 @@ function moveBackButton(shape: MoveShape, index: number, previous: number, t: Tr
 const drivenToday = (stop: Stop | undefined, dayStart: Stop | undefined, t: TripText) =>
   stop && dayStart ? t("trip.kmFromStart", { km: stop.km - dayStart.km }) : null;
 
+/** A day's distance and driving time, and the breaks it takes when it takes any. */
+const dayDriveText = (km: number, seconds: number, breaks: number, t: TripText) =>
+  breaks > 0
+    ? t("trip.dayDriveBreaks", {
+        km,
+        duration: durationText(seconds, t),
+        breaks: durationText(breaks, t),
+      })
+    : t("trip.dayDrive", { km, duration: durationText(seconds, t) });
+
 /**
  * The stops split into the days of driving `timeline` gives them, each with its heading, from →
  * to, distance and driving time, the times it leaves and arrives (with `times`), the night that
@@ -413,10 +423,13 @@ export function tripDays(
       // By the title's clock, so a file named after the day matches its title.
       date: leaves == null ? null : instantDate(leaves, leavingZone),
       route: named ? t("trip.dayRoute", { from: stopName(start, t), to: stopName(end, t) }) : null,
-      drive: t("trip.dayDrive", {
-        km: (end?.km ?? 0) - (start?.km ?? 0),
-        duration: durationText(seconds, t),
-      }),
+      drive: dayDriveText(
+        (end?.km ?? 0) - (start?.km ?? 0),
+        seconds,
+        // Breaks only move the clock, so a trip without one shows none.
+        times ? (timeline[last]?.breaks ?? 0) : 0,
+        t,
+      ),
       // The input shows when the day leaves, unless it leaves later than that (after a late
       // arrival or a ferry), which the text then says.
       times:
