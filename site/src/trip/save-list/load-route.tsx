@@ -16,14 +16,13 @@ import {
 } from "@/trip/save-list/load-route.style";
 import { useLoadRoute } from "@/trip/save-list/use-load-route";
 
-/** Opens a saved route in the route view, in place of the trip being planned; `small` among the
- * tools beside the routes. */
-export function LoadRoute({ small = false }: { small?: boolean }) {
+/** Opens a saved route in the route view, in place of the trip being planned. */
+export function LoadRoute() {
   const t = useTranslations();
   const load = useLoadRoute(t);
   return (
     <Dialog open={load.open} onOpenChange={load.openChange}>
-      <LoadRouteTrigger small={small}>{t("trip.loadRoute")}</LoadRouteTrigger>
+      <LoadRouteTrigger>{t("trip.loadRoute")}</LoadRouteTrigger>
       <LoadRouteDialog>
         <DialogHeader>
           <DialogTitle>{t("trip.loadRouteTitle")}</DialogTitle>

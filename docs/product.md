@@ -110,7 +110,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   town every 50 km"; ending "· changes not searched yet" while places picked aren't searched,
   which also keep it open as routes load, after a reload too), which Edit (or a click anywhere on the line) opens again and closes;
   they stay open on an empty page, while searching
-  and after a failed search, and stay open once found when entered during the search. Load route, beside Find routes (beside Save route once routes are found), lists
+  and after a failed search, and stay open once found when entered during the search. Load route, beside Find routes, lists
   the routes saved (lists kept with a route's settings, below) and opens the one picked in place
   of the trip, as Open route on the Saved page does. Refresh forecast, in the row beside the routes,
   asks the route's forecast again however recently it was asked (it is kept in the tab and

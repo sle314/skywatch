@@ -3,7 +3,6 @@ import type { ComponentProps, RefCallback, RefObject } from "react";
 import type { CityListDraft } from "@/cities/city-lists";
 import { AdvicePanel } from "@/trip/departure/departure-advice";
 import type { DepartureAdviceTrip } from "@/trip/departure/use-departure-advice";
-import { LoadRoute } from "@/trip/save-list/load-route";
 import { SaveRouteList } from "@/trip/save-list/save-route-list";
 import { RoutePicker } from "@/trip/tools/route-picker";
 import {
@@ -18,8 +17,8 @@ import { useRouteTools } from "@/trip/tools/use-route-tools";
 const ADVICE_ID = "route-advice";
 
 /** The routes to choose from, and once they are found, the tools beside them (When to leave?,
- * Refresh forecast, Load route and Save route), kept in place while the stops reload; the advice
- * opens under the row. */
+ * Refresh forecast and Save route), kept in place while the stops reload; the advice opens under
+ * the row. */
 export function RouteTools({
   routes,
   advice,
@@ -57,7 +56,6 @@ export function RouteTools({
             <RefreshButton busy={refresh.busy} onClick={refresh.run}>
               {t("trip.refreshForecast")}
             </RefreshButton>
-            <LoadRoute small />
             <SaveRouteList draft={list} />
           </ToolsActions>
         )}

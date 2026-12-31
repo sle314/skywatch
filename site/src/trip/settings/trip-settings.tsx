@@ -182,8 +182,7 @@ export function TripSettingsForm({
             <FindButton disabled={!canFind} onClick={find}>
               {t("find")}
             </FindButton>
-            {/* Once routes are found it moves beside Save route, as the settings fold away. */}
-            {!summary && <LoadRoute />}
+            <LoadRoute />
             {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
           </SettingsActions>
         </SettingsOptions>
