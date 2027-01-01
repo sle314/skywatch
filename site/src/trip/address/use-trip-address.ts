@@ -29,7 +29,7 @@ export function useTripAddress(settings: TripSettings) {
 
   /** Writes `next` to the address, in place, or as a new page (`push`) where Back should bring
    * the trip before it back, opening `view` when given. Marked as a form edit, so the compared
-   * trips stay as they are, unless Edit above or an opening already marked it. */
+   * trips stay as they are, unless Edit places & dates or an opening already marked it. */
   const go = (next: TripSettings, how: "replace" | "push" = "replace", view?: RouteView) => {
     const trip = tripQuery(next);
     comparisonMarks.mark({ kind: "edit", trip });

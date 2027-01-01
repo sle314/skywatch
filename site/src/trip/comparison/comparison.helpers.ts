@@ -183,7 +183,7 @@ function selectColumn(
   return fromColumns(comparison, list);
 }
 
-/** Edit above on a column holding a copy of the trip shown: no trip changes, so only the outline
+/** Edit places & dates on a column holding a copy of the trip shown: no trip changes, so only the outline
  * moves, in the store alone. */
 export const selectShownCopy = (comparison: Comparison, id: string, shown: string, now: Date) =>
   selectColumn(comparison, id, shown, now);

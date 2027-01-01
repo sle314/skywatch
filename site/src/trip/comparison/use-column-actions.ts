@@ -32,7 +32,7 @@ import { pushRouteView } from "@/trip/views/route-view-address";
 
 export const headerId = (key: string) => `trip-column-${key}`;
 
-/** A column header to focus; after Edit above or removing the trip shown, once the column is the
+/** A column header to focus; after Edit places & dates or removing the trip shown, once the column is the
  * selected one, as it remounts then, unless the trip shown moves elsewhere first. */
 interface FocusRequest {
   id: string;

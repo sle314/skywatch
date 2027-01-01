@@ -143,7 +143,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   column 1 ("Leaves Sun, Dec 20", "Route 2 · 6 h a day", "Same as trip 1"), the trip the route view shows outlined ("Editing
   above"). Each column has Use this trip, which keeps that trip alone in the route view and
   ends comparing (Days tab; Undo brings the columns back, letting the trip go with its own Undo
-  if another trip opened since fills them), Edit above on the others, which
+  if another trip opened since fills them), Edit places & dates on the others, which
   shows its trip above instead (the columns stay put, only the outline moves; Back selects the
   one before again), both off with the reason while places are typed but not searched, the trip
   shown waits for Find routes, the column's routes aren't in or its departure is stale, and

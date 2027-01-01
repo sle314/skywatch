@@ -27,7 +27,7 @@ export function ColumnFrame({
   );
 }
 
-/** Focused after Edit above, or when the column next to it is removed; no tab stop of its own. */
+/** Focused after Edit places & dates, or when the column next to it is removed; no tab stop of its own. */
 export function ColumnHeader({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div

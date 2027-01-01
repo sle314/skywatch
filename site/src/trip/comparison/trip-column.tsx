@@ -20,7 +20,7 @@ import {
 } from "@/trip/comparison/trip-column.style";
 import { useOtherColumn } from "@/trip/comparison/use-trip-column";
 
-/** A compared trip: its header (Use this trip, Edit above on every column but the one shown,
+/** A compared trip: its header (Use this trip, Edit places & dates on every column but the one shown,
  * and Remove), what stands in for its summary while it has none, its notes, its summary lines
  * and its days. */
 export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: string }) {

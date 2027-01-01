@@ -112,7 +112,7 @@ export function dayCells<Day extends { key: string }>(days: Day[]) {
 export const typedOverWaiting = (form: Parameters<typeof selectRefusal>[0]) =>
   form.waiting !== null && !samePlaces(form.draft, placesOf(form.waiting));
 
-/** Why Edit above is off for the place fields: places typed but not searched would be lost, and
+/** Why Edit places & dates is off for the place fields: places typed but not searched would be lost, and
  * places waiting for Find routes have no trip to keep as a column. */
 export function selectRefusal(
   form: {
