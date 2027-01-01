@@ -10,6 +10,7 @@ import {
   newTripOrigin,
   pinned,
   removeEntry,
+  selectShownCopy,
   syncStep,
   undoRemove,
   waitingSearches,
@@ -61,6 +62,14 @@ describe("adding and removing trips", () => {
     const back = undoRemove(comparison, a, removed, now);
     expect(back && tripsOf(back, a)).toEqual([b, `*${a}`, c]);
     expect(undoRemove(comparison, b, removed, now)).toBeNull();
+  });
+});
+
+describe("selectShownCopy", () => {
+  it("moves only the outline to a column holding a copy of the trip shown", () => {
+    const moved = selectShownCopy(comparing([a], 1), "c0", a, now);
+    expect(tripsOf(moved, a)).toEqual([`*${a}`, a]);
+    expect(moved.selectedId).toBe("c0");
   });
 });
 

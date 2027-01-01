@@ -17,13 +17,16 @@ import {
   newTripOrigin,
   pinned,
   removeEntry,
+  sameTrip,
+  selectShownCopy,
   undoRemove,
   waitingSearches,
   withTrip,
 } from "@/trip/comparison/comparison.helpers";
 import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { comparisonStore, type Undo } from "@/trip/comparison/comparison-store";
-import { type ColumnText, columnView } from "@/trip/comparison/trip-column.helpers";
+import { type ColumnText, columnView, selectRefusal } from "@/trip/comparison/trip-column.helpers";
+import { saveTie } from "@/trip/save-list/route-list-tie";
 import type { TripCore } from "@/trip/use-trip-core";
 import { pushRouteView } from "@/trip/views/route-view-address";
 
@@ -50,6 +53,14 @@ const UNDO_TEXT = {
 } as const satisfies Record<Undo["kind"], string>;
 
 const headerId = (key: string) => `trip-column-${key}`;
+
+/** A column header to focus; after Select, once the column is the selected one, as it remounts
+ * then, unless the trip shown moves elsewhere first. */
+interface FocusRequest {
+  id: string;
+  selecting: { from: string | null; to: string } | null;
+}
+const COMPARE_REFUSED_ID = "route-compare-refused";
 const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
 
 /** The compared trips as columns, what the row above them offers (Find routes for every trip,
@@ -66,11 +77,18 @@ export function useTripColumns(
   const comparing = isComparing(comparison);
   const full = isFull(comparison, keptTrip);
 
-  // The header to focus once the columns have moved (after Remove, the neighbour's).
-  const focusNext = useRef<string | null>(null);
+  // The header to focus once the columns have moved: after Remove, the neighbour's.
+  const focusNext = useRef<FocusRequest | null>(null);
   useLayoutEffect(() => {
-    if (focusNext.current === null) return;
-    document.getElementById(headerId(focusNext.current))?.focus();
+    const request = focusNext.current;
+    if (request === null) return;
+    const { selecting } = request;
+    if (selecting && comparison.selectedId !== request.id) {
+      // Still on the trip before, or on the trip chosen while the store catches up.
+      const shows = (trip: string | null) =>
+        trip === keptTrip || (trip !== null && keptTrip !== null && sameTrip(trip, keptTrip, now));
+      if (shows(selecting.from) || shows(selecting.to)) return;
+    } else document.getElementById(headerId(request.id))?.focus();
     focusNext.current = null;
   });
 
@@ -80,11 +98,26 @@ export function useTripColumns(
     go(settingsOf(trip), "push", view);
   }
 
+  const selectRefused = selectRefusal(core, t);
+
+  /** Shows the column's trip above, pushed so Back brings the trip before back. */
+  function select(id: string, trip: string) {
+    focusNext.current = { id, selecting: { from: keptTrip, to: trip } };
+    if (keptTrip !== null && sameTrip(trip, keptTrip, now)) {
+      comparisonStore.set(selectShownCopy(comparison, id, keptTrip, now));
+      return;
+    }
+    // The route view's Save would otherwise update the list its trip was opened from.
+    saveTie(tabStorage(), null);
+    showTrip({ id, trip }, "trips");
+  }
+
   function remove(id: string) {
     const { comparison: next, removed } = removeEntry(comparison, id);
     if (!removed) return;
     const after = columns(next, keptTrip);
-    focusNext.current = (after[removed.column] ?? after.at(-1))?.id ?? null;
+    const neighbour = (after[removed.column] ?? after.at(-1))?.id;
+    focusNext.current = neighbour ? { id: neighbour, selecting: null } : null;
     comparisonStore.set(next, { kind: "removed", removed });
   }
 
@@ -133,6 +166,7 @@ export function useTripColumns(
           now,
           searchAllowed,
           remove: () => remove(slot.id),
+          select: { run: () => select(slot.id, trip), refused: selectRefused },
           move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
         },
       };
@@ -164,6 +198,7 @@ export function useTripColumns(
           now,
           move: (next) => go(settingsOf(next)),
           remove: null,
+          select: null,
         },
         t,
       ),
@@ -199,7 +234,8 @@ export function useTripColumns(
     },
     /** The tools that add a trip to compare, off with the reason when five are compared. */
     tools: {
-      refused: full ? t("trip.compare.full") : null,
+      refused: full ? { id: COMPARE_REFUSED_ID, text: t("trip.compare.full") } : null,
+      refusedId: full ? COMPARE_REFUSED_ID : null,
       addCopy: {
         text: t("trip.compare.addCopy"),
         run: () => {

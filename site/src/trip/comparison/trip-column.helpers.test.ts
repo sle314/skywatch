@@ -1,7 +1,8 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
-import { columnView } from "@/trip/comparison/trip-column.helpers";
+import { parseTrip } from "@/trip/address/trip-url";
+import { columnView, selectRefusal } from "@/trip/comparison/trip-column.helpers";
 
 const t = createTranslator({ locale: "en", messages });
 const now = new Date(2026, 11, 19, 9, 30);
@@ -10,7 +11,12 @@ const trip = (depart: string) =>
 const actions = { retry: () => {}, refresh: () => {}, refreshing: false };
 const idle = { status: "idle" as const, ...actions };
 
-const column = (depart: string, move = vi.fn()) =>
+const column = (
+  depart: string,
+  move = vi.fn(),
+  select: { run: () => void; refused: string | null } | null = null,
+  routesIn = false,
+) =>
   columnView(
     {
       number: 2,
@@ -19,8 +25,11 @@ const column = (depart: string, move = vi.fn()) =>
       now,
       move,
       remove: () => {},
+      select,
       plan: {
-        routes: { status: "failed", error: "unavailable", ...actions },
+        routes: routesIn
+          ? { status: "done", value: [], ...actions }
+          : { status: "failed", error: "unavailable", ...actions },
         route: null,
         towns: idle,
         forecast: idle,
@@ -56,5 +65,33 @@ describe("columnView", () => {
     expect(move).toHaveBeenCalledWith(trip("2026-12-20T08:00"));
     const beyond = column("2027-03-01T10:00").notes.find((note) => note.id === "departure");
     expect(beyond?.text).toBe("Past the forecast");
+  });
+
+  it("keeps Select off, saying why, until the column's routes are in and its departure is ahead", () => {
+    const select = { run: vi.fn(), refused: null };
+    const refused = (depart: string, routesIn: boolean) =>
+      column(depart, vi.fn(), select, routesIn).select?.refused?.text ?? null;
+    expect(refused("2026-12-20T10:00", false)).toBe("Its routes aren't in yet");
+    expect(refused("2026-12-17T10:00", true)).toBe("Move it to a day in the forecast first");
+    expect(refused("2026-12-20T10:00", true)).toBeNull();
+    const formSays = { run: vi.fn(), refused: "Find routes first" };
+    expect(column("2026-12-20T10:00", vi.fn(), formSays, true).select?.refusedId).toBe(
+      "select-refused-2",
+    );
+  });
+});
+
+describe("selectRefusal", () => {
+  it("refuses while places are typed but not searched, or the trip shown waits for Find routes", () => {
+    const shown = parseTrip(new URLSearchParams(trip("2026-12-20T10:00")));
+    const other = parseTrip(new URLSearchParams("from=Rome%2CItaly%2C41.89%2C12.51"));
+    const form = { draft: shown, waiting: null, settings: shown };
+    expect(selectRefusal(form, t)).toBeNull();
+    expect(selectRefusal({ ...form, draft: other }, t)).toBe(
+      "Find routes or undo the places you changed first",
+    );
+    expect(selectRefusal({ draft: shown, waiting: shown, settings: other }, t)).toBe(
+      "Find routes first",
+    );
   });
 });

@@ -137,7 +137,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   A route of more than 250 towns can't be saved (choose a wider spacing).
 - **Comparing trips**: Add a copy and New trip beside the routes put up to five trips side by
   side in the Trips tab, one column each, the trip the route view shows outlined ("Shown
-  above"); the others can be removed (Undo in the status line brings one back) and Stop
+  above"); Select on another column shows its trip above instead (the columns stay put, only
+  the outline moves; Back selects the one before again), off with the reason while places are
+  typed but not searched, the trip shown waits for Find routes, the column's routes aren't in
+  or its departure is stale. The columns not shown above can be removed (Undo in the status
+  line brings one back) and Stop
   comparing closes them all (Undo too). New trip keeps the trip shown as a column and adds an
   empty one ("Choose places above", with Cancel back to the trip before); it is off at five.
   Each column sums its trip up on the same lines, side by side: leaves, arrives, door to door,

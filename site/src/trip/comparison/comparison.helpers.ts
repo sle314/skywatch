@@ -160,6 +160,11 @@ function selectColumn(
   return fromColumns(comparison, list);
 }
 
+/** Select on a column holding a copy of the trip shown: no trip changes, so only the outline
+ * moves, in the store alone. */
+export const selectShownCopy = (comparison: Comparison, id: string, shown: string, now: Date) =>
+  selectColumn(comparison, id, shown, now);
+
 /** The column holding a trip equal to `trip`, other than the selected one. */
 const columnOf = (comparison: Comparison, trip: string, now: Date) =>
   comparison.others.find((entry) => sameTrip(entry.trip, trip, now)) ?? null;

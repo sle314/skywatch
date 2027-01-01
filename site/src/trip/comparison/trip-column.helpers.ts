@@ -1,12 +1,13 @@
 import type { Translate } from "@/i18n";
 import { clockTime } from "@/i18n/format";
-import { parseTrip } from "@/trip/address/trip-url";
+import { parseTrip, type TripSettings } from "@/trip/address/trip-url";
 import {
   SUMMARY_LINES,
   type SummaryText,
   tripSummary,
 } from "@/trip/comparison/column-summary.helpers";
 import { departureState, movedToNextDay } from "@/trip/comparison/comparison.helpers";
+import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import type { TripPlan } from "@/trip/use-trip-plan";
 import { type StatusText, statusNotes } from "@/trip/views/route-status.helpers";
 
@@ -16,6 +17,11 @@ export type ColumnText = SummaryText &
     | "trip.compare.column"
     | "trip.compare.shownAbove"
     | "trip.compare.remove"
+    | "trip.compare.select"
+    | "trip.compare.selectNoRoutes"
+    | "trip.compare.selectStale"
+    | "trip.compare.selectTyped"
+    | "trip.compare.selectWaiting"
     | "trip.compare.notSearched"
     | "trip.compare.searching"
     | "trip.compare.noRoute"
@@ -54,6 +60,9 @@ interface ColumnInput {
   /** Moves the trip to `next`, its departure on another day. */
   move: (next: string) => void;
   remove: (() => void) | null;
+  /** Shows this trip in the route view, or why the place fields stop it (`selectRefusal`); null
+   * on the trip shown. */
+  select: { run: () => void; refused: string | null } | null;
 }
 
 /** A note under a column's summary, with the one thing that may help. */
@@ -63,6 +72,45 @@ export interface ColumnNote {
   loading: boolean;
   /** Off (`run` null) when it can't help, saying why. */
   action: { text: string; run: (() => void) | null } | null;
+}
+
+/** Why Select is off for the place fields: places typed but not searched would be lost, and
+ * places waiting for Find routes have no trip to keep as a column. */
+export function selectRefusal(
+  form: {
+    draft: Pick<TripSettings, "from" | "vias" | "to">;
+    waiting: Pick<TripSettings, "from" | "vias" | "to"> | null;
+    settings: Pick<TripSettings, "from" | "vias" | "to">;
+  },
+  t: ColumnText,
+): string | null {
+  if (!samePlaces(form.draft, placesOf(form.waiting ?? form.settings))) {
+    return t("trip.compare.selectTyped");
+  }
+  return form.waiting ? t("trip.compare.selectWaiting") : null;
+}
+
+function selectView(
+  select: { run: () => void; refused: string | null },
+  number: number,
+  routesMissing: boolean,
+  stale: boolean,
+  t: ColumnText,
+) {
+  const refused =
+    select.refused ??
+    (routesMissing
+      ? t("trip.compare.selectNoRoutes")
+      : stale
+        ? t("trip.compare.selectStale")
+        : null);
+  const id = `select-refused-${number}`;
+  return {
+    text: t("trip.compare.select"),
+    run: select.run,
+    refused: refused ? { id, text: refused } : null,
+    refusedId: refused ? id : null,
+  };
 }
 
 /** A column's header, the state that stands in for its summary while it has none, its notes and
@@ -107,7 +155,8 @@ export function columnView(input: ColumnInput, t: ColumnText) {
             ],
       );
   const state = departureState(trip, now);
-  if (state === "left" || state === "beyond") {
+  const stale = state === "left" || state === "beyond";
+  if (stale) {
     const moved = movedToNextDay(trip, now);
     notes.push({
       id: "departure",
@@ -146,6 +195,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
     selected,
     shownAbove: selected ? t("trip.compare.shownAbove") : null,
     remove: input.remove && { text: t("trip.compare.remove"), run: input.remove },
+    select: input.select && selectView(input.select, number, routes.status !== "done", stale, t),
     notes,
     lines: summary
       ? SUMMARY_LINES.map((key) => ({

@@ -14,6 +14,7 @@ export function useOtherColumn(
     searchAllowed,
     remove,
     move,
+    select,
   }: {
     trip: string;
     number: number;
@@ -21,6 +22,7 @@ export function useOtherColumn(
     searchAllowed: boolean;
     remove: () => void;
     move: (next: string) => void;
+    select: { run: () => void; refused: string | null };
   },
   t: ColumnText,
 ) {
@@ -34,5 +36,5 @@ export function useOtherColumn(
     held: false,
     searchable: searchAllowed || routesHeld(settings),
   });
-  return columnView({ number, trip, selected: false, plan, now, move, remove }, t);
+  return columnView({ number, trip, selected: false, plan, now, move, remove, select }, t);
 }

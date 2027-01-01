@@ -2,13 +2,13 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
 import type { CityListDraft } from "@/cities/city-lists";
 import { RefusedNote } from "@/shared/notes";
+import { RefusedButton } from "@/shared/refused-button";
 import { AdvicePanel } from "@/trip/departure/departure-advice";
 import type { DepartureAdviceTrip } from "@/trip/departure/use-departure-advice";
 import { SaveRouteList } from "@/trip/save-list/save-route-list";
 import { RoutePicker } from "@/trip/tools/route-picker";
 import {
   AdviseButton,
-  CompareButton,
   RefreshButton,
   ToolsActions,
   ToolsArea,
@@ -17,7 +17,6 @@ import {
 import { useRouteTools } from "@/trip/tools/use-route-tools";
 
 const ADVICE_ID = "route-advice";
-const COMPARE_REFUSED_ID = "route-compare-refused";
 
 /** The routes to choose from, and once they are found, the tools beside them (When to leave?,
  * Refresh forecast and Save route), kept in place while the stops reload; the advice opens under
@@ -41,7 +40,8 @@ export function RouteTools({
   actionsRef: RefCallback<HTMLElement>;
   /** Adding a trip to compare: a copy of this one, or a new one; off with why at five. */
   compare: {
-    refused: string | null;
+    refused: { id: string; text: string } | null;
+    refusedId: string | null;
     addCopy: { text: string; run: () => void };
     newTrip: { text: string; run: () => void };
   };
@@ -67,20 +67,14 @@ export function RouteTools({
               {t("trip.refreshForecast")}
             </RefreshButton>
             <SaveRouteList draft={list} />
-            <CompareButton
-              refusedId={compare.refused && COMPARE_REFUSED_ID}
-              onClick={compare.addCopy.run}
-            >
+            <RefusedButton refusedId={compare.refusedId} onClick={compare.addCopy.run}>
               {compare.addCopy.text}
-            </CompareButton>
-            <CompareButton
-              refusedId={compare.refused && COMPARE_REFUSED_ID}
-              onClick={compare.newTrip.run}
-            >
+            </RefusedButton>
+            <RefusedButton refusedId={compare.refusedId} onClick={compare.newTrip.run}>
               {compare.newTrip.text}
-            </CompareButton>
+            </RefusedButton>
             {compare.refused && (
-              <RefusedNote id={COMPARE_REFUSED_ID}>{compare.refused}</RefusedNote>
+              <RefusedNote id={compare.refused.id}>{compare.refused.text}</RefusedNote>
             )}
           </ToolsActions>
         )}

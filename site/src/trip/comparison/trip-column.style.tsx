@@ -22,7 +22,7 @@ export function ColumnFrame({
   );
 }
 
-/** Focused when the column next to it is removed, so it takes a tab stop only then. */
+/** Focused after Select, or when the column next to it is removed; no tab stop of its own. */
 export function ColumnHeader({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div

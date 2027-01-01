@@ -87,26 +87,3 @@ export function AdviseButton({
     </Button>
   );
 }
-
-export function CompareButton({
-  refusedId,
-  onClick,
-  children,
-}: {
-  /** The note saying why it is off, when it is. */
-  refusedId: string | null;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={refusedId !== null}
-      aria-describedby={refusedId ?? undefined}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
-}
