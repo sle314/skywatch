@@ -2,7 +2,7 @@
 export const SEND_DELAY_MS = 1000;
 
 /** How long a failed write waits before it is tried again, the last wait repeating. */
-export const RETRY_DELAYS_MS: readonly number[] = [5_000, 30_000, 120_000];
+const RETRY_DELAYS_MS: readonly number[] = [5_000, 30_000, 120_000];
 
 export interface SendQueueOptions {
   delayMs?: number;

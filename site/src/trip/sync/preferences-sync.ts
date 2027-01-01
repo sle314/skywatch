@@ -9,10 +9,10 @@ import { breaksStore } from "@/trip/days/breaks-store";
 import { retie } from "@/trip/save-list/route-list-tie";
 import { isDefaultRowChoice } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
+import { SEND_DELAY_MS } from "@/trip/sync/send-queue";
 import { highlightsStore } from "@/weather/highlights-store";
 
 /** How long after the last tick the choices are sent, so a run of ticks costs one write. */
-const SEND_DELAY_MS = 1000;
 
 /** The preferences actions, as the server exports them; tests hand in fakes. */
 export interface PreferencesActions {

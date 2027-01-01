@@ -190,7 +190,7 @@ function keepShownAsColumn(
 }
 
 /** Why the route view's trip changed, as marked where the change started. */
-export type SyncCause =
+type SyncCause =
   | { kind: "edit" }
   | { kind: "newTrip"; carried: string; keep: boolean }
   | { kind: "select"; id: string }

@@ -95,7 +95,7 @@ route draft, which still holds the trip shown.
 - **Actions** `accounts/route-comparison-actions.ts` (`"use server"`): only
   `accountRouteComparison` and `saveAccountRouteComparison(value, account, basedOn)`, through
   `ownerActions` with their own limits (`ROUTE_COMPARISON_LIMITS`) and events
-  (`account_route_comparison_*`), `basedOn` checked by the draft's `basisOf`. The same revision
+  (`account_route_comparison_*`), `basedOn` checked by `basisOf` (`accounts/revision.ts`). The same revision
   rules and clash answers as the draft's.
 - **Storage:** `route_comparisons` (`owner`, `value`, `revision`, `updated_at`) through the same
   revision store as the draft's (the `ROUTE_COMPARISON` kind). A stored value that no longer reads

@@ -4,8 +4,8 @@ import type { RevisionResult, RevisionStore } from "@/accounts/revision-store";
 
 const ZAGREB = "Zagreb,Croatia,45.81444,15.97798";
 const LISBON = "Lisbon,Portugal,38.71667,-9.13333";
-const draftTrip = new URLSearchParams({ from: ZAGREB, to: LISBON }).toString();
-const draftOther = new URLSearchParams({ from: LISBON, drive: "4" }).toString();
+const tripA = new URLSearchParams({ from: ZAGREB, to: LISBON }).toString();
+const tripB = new URLSearchParams({ from: LISBON, drive: "4" }).toString();
 const compared = (trip: string) =>
   new URLSearchParams([
     ["with", trip],
@@ -21,17 +21,17 @@ export interface RevisionSamples {
 }
 
 export const DRAFT_SAMPLES: RevisionSamples = {
-  first: draftTrip,
-  second: draftOther,
+  first: tripA,
+  second: tripB,
   sent: `to=${LISBON}&from=${ZAGREB}&zoom=3`,
-  kept: draftTrip,
+  kept: tripA,
 };
 
 export const COMPARISON_SAMPLES: RevisionSamples = {
-  first: compared(draftTrip),
-  second: compared(draftOther),
+  first: compared(tripA),
+  second: compared(tripB),
   sent: compared(`to=${LISBON}&from=${ZAGREB}&zoom=3`),
-  kept: compared(draftTrip),
+  kept: compared(tripA),
 };
 
 const NONE: RevisionBasis = { revision: null };
@@ -64,7 +64,7 @@ export function revisionStoreContract<Store extends RevisionStore>(
   putUnreadable: (store: Store, owner: string) => void | Promise<void>,
   storesAny: (store: Store, owner: string) => boolean | Promise<boolean>,
 ) {
-  const { first: trip, second: other } = samples;
+  const { first: valueA, second: valueB } = samples;
   let store: Store;
   beforeEach(async () => {
     store = await makeStore();
@@ -82,52 +82,52 @@ export function revisionStoreContract<Store extends RevisionStore>(
   });
 
   it("writes over the value a save is based on, under a new revision each time", async () => {
-    const first = heldOf(await store.save("alice", trip, NONE));
-    const same = heldOf(await store.save("alice", trip, on(first)));
+    const first = heldOf(await store.save("alice", valueA, NONE));
+    const same = heldOf(await store.save("alice", valueA, on(first)));
     expect(same.revision).not.toBe(first.revision);
-    const replaced = heldOf(await store.save("alice", other, on(same)));
-    expect(replaced.value).toBe(other);
+    const replaced = heldOf(await store.save("alice", valueB, on(same)));
+    expect(replaced.value).toBe(valueB);
     expect([first.revision, same.revision]).not.toContain(replaced.revision);
     expect(answerOf(await store.get("alice"))).toEqual(replaced);
   });
 
   it("answers a clash with the value held now when it changed since, writing nothing", async () => {
-    const first = heldOf(await store.save("alice", trip, NONE));
-    const newer = heldOf(await store.save("alice", other, on(first)));
-    expect(await store.save("alice", trip, on(first))).toEqual(clash(newer));
-    expect(await store.save("alice", trip, { revision: UNSEEN })).toEqual(clash(newer));
-    expect(await store.save("alice", trip, NONE)).toEqual(clash(newer));
+    const first = heldOf(await store.save("alice", valueA, NONE));
+    const newer = heldOf(await store.save("alice", valueB, on(first)));
+    expect(await store.save("alice", valueA, on(first))).toEqual(clash(newer));
+    expect(await store.save("alice", valueA, { revision: UNSEEN })).toEqual(clash(newer));
+    expect(await store.save("alice", valueA, NONE)).toEqual(clash(newer));
     expect(answerOf(await store.get("alice"))).toEqual(newer);
   });
 
   it("answers a clash with none when the value a save is based on was deleted", async () => {
-    const first = heldOf(await store.save("alice", trip, NONE));
+    const first = heldOf(await store.save("alice", valueA, NONE));
     await store.remove("alice", on(first));
-    expect(await store.save("alice", other, on(first))).toEqual(clash(null));
+    expect(await store.save("alice", valueB, on(first))).toEqual(clash(null));
     expect(answerOf(await store.get("alice"))).toBeNull();
   });
 
   it("writes a value just chosen over whatever is held", async () => {
-    heldOf(await store.save("alice", trip, NONE));
-    const chosen = heldOf(await store.save("alice", other, "replace"));
-    expect(chosen.value).toBe(other);
+    heldOf(await store.save("alice", valueA, NONE));
+    const chosen = heldOf(await store.save("alice", valueB, "replace"));
+    expect(chosen.value).toBe(valueB);
     expect(answerOf(await store.get("alice"))).toEqual(chosen);
     await store.remove("alice", "replace");
-    expect(heldOf(await store.save("alice", trip, "replace")).value).toBe(trip);
+    expect(heldOf(await store.save("alice", valueA, "replace")).value).toBe(valueA);
   });
 
   it("deletes the value a removal is based on, keeping nothing, and saves a new one after", async () => {
-    const saved = heldOf(await store.save("alice", trip, NONE));
+    const saved = heldOf(await store.save("alice", valueA, NONE));
     expect(await store.remove("alice", on(saved))).toEqual({ ok: true, held: null });
     expect(answerOf(await store.get("alice"))).toBeNull();
     expect(await store.remove("alice", on(saved))).toEqual({ ok: true, held: null });
     expect(await store.remove("alice", NONE)).toEqual({ ok: true, held: null });
-    expect(heldOf(await store.save("alice", other, NONE)).value).toBe(other);
+    expect(heldOf(await store.save("alice", valueB, NONE)).value).toBe(valueB);
   });
 
   it("keeps a value changed since the one a removal is based on, answering a clash", async () => {
-    const first = heldOf(await store.save("alice", trip, NONE));
-    const newer = heldOf(await store.save("alice", other, on(first)));
+    const first = heldOf(await store.save("alice", valueA, NONE));
+    const newer = heldOf(await store.save("alice", valueB, on(first)));
     expect(await store.remove("alice", on(first))).toEqual(clash(newer));
     expect(await store.remove("alice", NONE)).toEqual(clash(newer));
     expect(answerOf(await store.get("alice"))).toEqual(newer);
@@ -136,17 +136,17 @@ export function revisionStoreContract<Store extends RevisionStore>(
   });
 
   it("keeps each owner's value apart", async () => {
-    const alice = heldOf(await store.save("alice", trip, NONE));
-    const bob = heldOf(await store.save("bob", other, NONE));
-    expect(answerOf(await store.get("alice"))?.value).toBe(trip);
-    expect(await store.save("bob", trip, on(alice))).toEqual(clash(bob));
+    const alice = heldOf(await store.save("alice", valueA, NONE));
+    const bob = heldOf(await store.save("bob", valueB, NONE));
+    expect(answerOf(await store.get("alice"))?.value).toBe(valueA);
+    expect(await store.save("bob", valueA, on(alice))).toEqual(clash(bob));
     await store.remove("bob", on(bob));
     expect(answerOf(await store.get("alice"))).toEqual(alice);
     expect(answerOf(await store.get("bob"))).toBeNull();
   });
 
   it("refuses a value that isn't of its kind before its basis, keeping the one stored", async () => {
-    const saved = heldOf(await store.save("alice", trip, NONE));
+    const saved = heldOf(await store.save("alice", valueA, NONE));
     for (const basis of [on(saved), NONE, { revision: UNSEEN }, "replace"] as const) {
       expect(await store.save("alice", "spacing=75", basis)).toEqual({
         ok: false,
@@ -159,9 +159,9 @@ export function revisionStoreContract<Store extends RevisionStore>(
   it("answers a stored value it can't read as none, which a save based on none replaces", async () => {
     await putUnreadable(store, "alice");
     expect(answerOf(await store.get("alice"))).toBeNull();
-    expect(await store.save("alice", trip, { revision: UNSEEN })).toEqual(clash(null));
+    expect(await store.save("alice", valueA, { revision: UNSEEN })).toEqual(clash(null));
     expect(await store.remove("alice", { revision: UNSEEN })).toEqual({ ok: true, held: null });
-    expect(heldOf(await store.save("alice", trip, NONE)).value).toBe(trip);
+    expect(heldOf(await store.save("alice", valueA, NONE)).value).toBe(valueA);
   });
 
   it("deletes a stored value it can't read on any removal", async () => {

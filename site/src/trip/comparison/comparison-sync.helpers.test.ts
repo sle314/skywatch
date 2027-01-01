@@ -22,7 +22,7 @@ describe("comparisonOpening", () => {
     );
   });
 
-  it("sends a change made here since, and keeps a tab's own that was never in step", () => {
+  it("sends a change made here, keeps a tab's own never in step, and confirms what agrees", () => {
     const record = { account, revision: "r20", value: value("20") };
     expect(comparisonOpening({ value: value("22"), record, account, held: held("20") })).toBe(
       "send",

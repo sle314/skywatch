@@ -108,7 +108,7 @@ export function useTripColumns(
   const comparing = isComparing(comparison);
   const full = isFull(comparison, keptTrip);
 
-  // The header to focus once the columns have moved: after Remove, the neighbour's.
+  // The header to focus once the columns have moved: after Remove the neighbour's, after Select the selected column's.
   const focusNext = useRef<FocusRequest | null>(null);
   useLayoutEffect(() => {
     const request = focusNext.current;
@@ -351,7 +351,7 @@ export function useTripColumns(
   };
 }
 
-/** Whether no trip can be added, and why. */
+/** Whether trips are compared, and why no more can be added. */
 export function useComparedTrips(keptTrip: string | null, t: ColumnsText) {
   const { comparison } = useStore(comparisonStore);
   return {

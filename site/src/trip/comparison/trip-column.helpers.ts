@@ -137,15 +137,12 @@ function selectView(
   };
 }
 
-/** A column's header, the state that stands in for its summary while it has none, its notes,
- * summary lines and days. */
-/** A line's Best tag until `markBest` gives one. */
-const NO_MARK: string | null = null;
-
 /** The rows a column spans, which the style files spell out for Tailwind: its header, its notes,
  * each summary line and each day. */
 export const COLUMN_ROWS = 2 + SUMMARY_LINES.length + DRIVE_HOURS.days;
 
+/** A column's header, the state that stands in for its summary while it has none, its notes,
+ * summary lines and days. */
 export function columnView(input: ColumnInput, t: ColumnText) {
   const { number, trip, selected, plan, now } = input;
   const label = t("trip.compare.column", { number });
@@ -238,7 +235,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
           key,
           label: t(`trip.compare.line.${key}`),
           value: summary.lines[key],
-          best: NO_MARK,
+          best: null as string | null,
         }))
       : null,
     report: {

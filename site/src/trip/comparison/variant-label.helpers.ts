@@ -105,7 +105,7 @@ export function variantLabel(base: string, trip: string, t: LabelText): string {
 
 /** Column 1's label: its departure, or its places when untimed; with its places first when any
  * other column goes elsewhere. */
-export function baseLabel(base: string, others: readonly string[], t: LabelText): string {
+function baseLabel(base: string, others: readonly string[], t: LabelText): string {
   const settings = tripSettings(base);
   const departure = settings.timed ? departureText(settings, t) : null;
   const elsewhere = others.some(

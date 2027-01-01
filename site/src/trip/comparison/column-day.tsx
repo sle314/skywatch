@@ -29,7 +29,7 @@ export function ColumnDayCell({ days }: { days: Day[] }) {
 
 /** A day of a compared trip, read only: its heading under the column's, its strip, and its stops
  * in a disclosure, one short line each. */
-export function ColumnDay({ day }: { day: Day }) {
+function ColumnDay({ day }: { day: Day }) {
   return (
     <DayBlock>
       <DayHeading header={day.header} join={null} level={4} />
@@ -49,7 +49,7 @@ export function ColumnDay({ day }: { day: Day }) {
 }
 
 /** A stop in a compared day: its time and town, and the weather then at a glance. */
-export function CompactStopRow({ row }: { row: Day["rows"][number] }) {
+function CompactStopRow({ row }: { row: Day["rows"][number] }) {
   const t = useTranslations("trip");
   return (
     <CompactRow>

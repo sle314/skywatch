@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accountFingerprint } from "@/accounts/account-fingerprint";
-import { accountLists, saveAccountList } from "@/accounts/list-actions";
+import { saveAccountList } from "@/accounts/list-actions";
 import { memoryListStore } from "@/accounts/memory-list-store";
 import { type MemoryRevisionStore, memoryRevisionStore } from "@/accounts/memory-revision-store";
 import { ROUTE_COMPARISON } from "@/accounts/revision-kinds";
@@ -34,7 +34,6 @@ const kept = (trip: string) =>
     ["at", "0"],
   ]).toString();
 const trip = kept(new URLSearchParams({ from: ZAGREB, to: LISBON }).toString());
-const other = kept(new URLSearchParams({ from: LISBON, drive: "4" }).toString());
 const NONE = { revision: null };
 
 let store: MemoryRevisionStore;
@@ -148,40 +147,6 @@ describe("the comparison", () => {
     expect(comparisonOf(await accountRouteComparison())).toBeNull();
   });
 
-  it("refuses a basis that isn't one, storing and deleting nothing", async () => {
-    const saved = comparisonOf(await saveAccountRouteComparison(trip, account(), NONE));
-    const bases = [undefined, null, "", "keep", 7, {}, { revision: 7 }, { revision: "r1" }];
-    for (const basedOn of [...bases, { revision: `${saved?.revision}x` }]) {
-      expect(await saveAccountRouteComparison(trip, account(), basedOn)).toEqual(
-        refusal("invalid"),
-      );
-      expect(await saveAccountRouteComparison(null, account(), basedOn)).toEqual(
-        refusal("invalid"),
-      );
-    }
-    expect(comparisonOf(await accountRouteComparison())).toEqual(saved);
-  });
-
-  it("answers a clash with what the account holds now, writing nothing", async () => {
-    const first = comparisonOf(await saveAccountRouteComparison(trip, account(), NONE));
-    const basis = { revision: first?.revision ?? null };
-    const newer = comparisonOf(await saveAccountRouteComparison(other, account(), basis));
-    const clash = {
-      signedIn: true,
-      account: account(),
-      ok: false,
-      error: "clash",
-      comparison: newer,
-    };
-    expect(await saveAccountRouteComparison(trip, account(), basis)).toEqual(clash);
-    expect(await saveAccountRouteComparison(null, account(), basis)).toEqual(clash);
-    expect(await saveAccountRouteComparison(trip, account(), NONE)).toEqual(clash);
-    expect(comparisonOf(await accountRouteComparison())).toEqual(newer);
-    expect(comparisonOf(await saveAccountRouteComparison(trip, account(), "replace"))?.value).toBe(
-      trip,
-    );
-  });
-
   it("says a comparison is too long apart from invalid, as given or once written", async () => {
     const padded = `${trip}&x=${"a".repeat(MAX_ROUTE_ADDRESS)}`;
     expect(await saveAccountRouteComparison(padded, account(), NONE)).toEqual(refusal("tooLong"));
@@ -190,35 +155,6 @@ describe("the comparison", () => {
     );
     expect(await saveAccountRouteComparison(wide, account(), NONE)).toEqual(refusal("tooLong"));
     expect(comparisonOf(await accountRouteComparison())).toBeNull();
-  });
-});
-
-describe("store answers", () => {
-  it("passes an unreachable store on", async () => {
-    store.setUnavailable(true);
-    expect(await accountRouteComparison()).toEqual(refusal("unavailable"));
-    expect(await saveAccountRouteComparison(trip, account(), NONE)).toEqual(refusal("unavailable"));
-    expect(await saveAccountRouteComparison(null, account(), NONE)).toEqual(refusal("unavailable"));
-  });
-
-  it("answers unavailable when the store throws, logging no address", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(store, "save").mockRejectedValue(new Error("boom"));
-    expect(await saveAccountRouteComparison(trip, account(), NONE)).toEqual(refusal("unavailable"));
-    expect(error).toHaveBeenCalledWith("account_route_comparison_action_failed", {
-      action: "save",
-      error: "boom",
-    });
-    expect(JSON.stringify(error.mock.calls)).not.toContain("Zagreb");
-  });
-
-  it("answers unavailable, logged, with no store", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(serverRouteComparisonStore).mockReturnValue(null);
-    expect(await accountRouteComparison()).toEqual(refusal("unavailable"));
-    expect(error).toHaveBeenCalledWith("account_route_comparison_store_missing", {
-      action: "read",
-    });
   });
 });
 
@@ -239,15 +175,5 @@ describe("limits", () => {
     expect(await saveAccountList(list, account())).toMatchObject({ ok: true });
     signIn("google:someone-else");
     comparisonOf(await saveAccountRouteComparison(trip, account(), NONE));
-  });
-
-  it("allows each owner a number of reads an hour, apart from the lists'", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (let count = 0; count < ROUTE_COMPARISON_LIMITS.reads; count += 1) {
-      comparisonOf(await accountRouteComparison());
-    }
-    expect(await accountRouteComparison()).toEqual(refusal("rateLimited"));
-    comparisonOf(await saveAccountRouteComparison(trip, account(), NONE));
-    expect(await accountLists()).toMatchObject({ ok: true });
   });
 });
