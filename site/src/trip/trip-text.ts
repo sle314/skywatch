@@ -22,7 +22,6 @@ export type TripText = ConditionText &
     | "trip.roads"
     | "trip.noRoads"
     | `trip.${RoutingError}`
-    | "trip.stops"
     | "trip.stopsSummary"
     | "trip.kmMark"
     | "town.forecastFor"

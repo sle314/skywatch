@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
-import { cn } from "@/shared/utils";
 import { HighlightIcon } from "@/weather/highlight-icon.style";
 import type { Highlight } from "@/weather/highlights";
 
@@ -33,26 +32,21 @@ export function StopsSummary({ children }: { children: string }) {
 
 /** The days of driving, up to four side by side as the results get wide enough (by their own
  * width), stacked on phones. */
-export function StopsDays({ single, children }: { single: boolean; children: ReactNode }) {
+export function StopsDays({ children }: { children: ReactNode }) {
   return (
     <div className="@container">
-      <div
-        className={cn(
-          "grid items-start gap-3",
-          !single && "@xl:grid-cols-2 @xl:gap-4 @4xl:grid-cols-3 @6xl:grid-cols-4",
-        )}
-      >
+      <div className="grid items-start gap-3 @xl:grid-cols-2 @xl:gap-4 @4xl:grid-cols-3 @6xl:grid-cols-4">
         {children}
       </div>
     </div>
   );
 }
 
-/** A day of driving as a card of its own; `label` names it, null for a trip of one day. */
-export function DaySection({ label, children }: { label: string | null; children: ReactNode }) {
+/** A day of driving as a card of its own, named by `label`. */
+export function DaySection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section
-      aria-label={label ?? undefined}
+      aria-label={label}
       className="@container flex min-w-0 flex-col divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
     >
       {children}
@@ -60,17 +54,10 @@ export function DaySection({ label, children }: { label: string | null; children
   );
 }
 
-/** A day's heading, route and figures; `slim` for a trip of one day, its figures alone. */
-export function DayHeader({ slim, children }: { slim: boolean; children: ReactNode }) {
+/** A day's heading, route and figures. */
+export function DayHeader({ children }: { children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-0.5 px-3 @md:px-4",
-        slim ? "py-2" : "bg-secondary/30 py-2.5",
-      )}
-    >
-      {children}
-    </div>
+    <div className="flex flex-col gap-0.5 bg-secondary/30 px-3 py-2.5 @md:px-4">{children}</div>
   );
 }
 
@@ -87,11 +74,6 @@ export function DayTitleRow({ children }: { children: ReactNode }) {
 /** The buttons at the end of a day's heading, side by side. */
 export function DayTitleActions({ children }: { children: ReactNode }) {
   return <div className="flex shrink-0 items-center gap-1">{children}</div>;
-}
-
-/** The end of a one-day trip's figures, pushed to the right, wrapping under them when narrow. */
-export function DayFactsEnd({ children }: { children: ReactNode }) {
-  return <div className="ms-auto">{children}</div>;
 }
 
 export function DayTitle({ children }: { children: string }) {

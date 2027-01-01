@@ -29,7 +29,6 @@ const row = (name: string, extra: Partial<DayPicture["rows"][number]> = {}) => (
 const picture: DayPicture = {
   day: 2,
   date: "2026-12-22",
-  single: false,
   title: "Day 2 · Tue, Dec 22",
   route: "Graz → Milan",
   facts: "620 km · 6 h 10 min",

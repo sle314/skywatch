@@ -305,8 +305,7 @@ const dayDriveText = (km: number, seconds: number, breaks: number, t: TripText) 
  * The stops split into the days of driving `timeline` gives them, each with its heading, from →
  * to, distance and driving time, the times it leaves and arrives (with `times`), the night that
  * ends it, the hours input that sets its driving (`drive` the address's hours) and its `rows`
- * (`stopRows`' for the same stops). A trip of one day has a slim header, its driving and hours
- * alone, and its rows dated as one list. A day after the first opens with the previous night's
+ * (`stopRows`' for the same stops). A day after the first opens with the previous night's
  * stop again, at the time it leaves, with the weather it is left in.
  * `nights` are the stops chosen to end a day at (indexes), and `freeNights` how many more may
  * be: a town, stop on the way or night's own stop gets a button to choose or drop it, and a
@@ -341,7 +340,6 @@ export function tripDays(
   const bounds = dayBounds(timeline);
   const choice = (stop: Stop | undefined, index: number) =>
     stop ? nightChoice(stop, nights.includes(index), freeNights > 0, t) : null;
-  const single = bounds.length === 1;
   const origin = originOf(rows, t, timeZone);
   const shape = { stops, bounds, drive, chosen: nights, freeNights };
   return bounds.map(([first, last], day) => {
@@ -374,21 +372,19 @@ export function tripDays(
     const headings = arrivals
       ? rowHeadings(
           leaves == null ? arrivals : [leaves, ...arrivals.slice(1)],
-          single ? null : (leaves ?? null),
+          leaves ?? null,
           dayZones,
         )
       : [];
     const start = stops[first];
     const end = stops[last];
-    const named = !single && start !== undefined && end !== undefined;
+    const named = start !== undefined && end !== undefined;
     const endsAtNight = last < stops.length - 1 && end !== undefined;
     const seconds = spanSeconds(stops, first, last);
     const chosenEnd = endsAtNight && nights.includes(last);
     const departure = times ? instantTime(times.arrivals[0] ?? 0, timeZone) : null;
     const leave =
-      single || leaves == null || departure === null
-        ? null
-        : dayLeaveField(day + 1, departure, leaveAt, t);
+      leaves == null || departure === null ? null : dayLeaveField(day + 1, departure, leaveAt, t);
     // By the clock where the day ends, with the start's where that differs, as its last row.
     const arrivalClock =
       leaves == null || !times
@@ -414,10 +410,8 @@ export function tripDays(
       leaves - (times?.arrivals[first] ?? 0) === MIN_REST_HOURS * HOUR_SECONDS * 1000;
 
     const header = {
-      slim: single,
-      title: single
-        ? null
-        : leaves == null
+      title:
+        leaves == null
           ? t("trip.drivingDay", { day: day + 1 })
           : t("trip.dayHeading", { day: day + 1, date: instantDay(leaves, leavingZone) }),
       // By the title's clock, so a file named after the day matches its title.
@@ -433,7 +427,7 @@ export function tripDays(
       // The input shows when the day leaves, unless it leaves later than that (after a late
       // arrival or a ferry), which the text then says.
       times:
-        single || leaves == null || arrives === null
+        leaves == null || arrives === null
           ? null
           : leave?.value === instantTime(leaves, timeZone)
             ? t("trip.dayArrives", { arrives })
@@ -455,7 +449,7 @@ export function tripDays(
     };
     return {
       key: `day-${day + 1}`,
-      label: single ? t("trip.stops") : t("trip.dayStops", { day: day + 1 }),
+      label: t("trip.dayStops", { day: day + 1 }),
       header,
       rows: dayRows.map(
         (row, index): DayRow => ({

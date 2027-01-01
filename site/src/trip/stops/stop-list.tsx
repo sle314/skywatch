@@ -18,7 +18,6 @@ import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
   DayFact,
   DayFacts,
-  DayFactsEnd,
   DayFooter,
   DayHeader,
   DayHighlight,
@@ -83,7 +82,6 @@ type ListedDay = Omit<TripDay, "removeNight" | "rows" | "header"> & {
 export function StopList({
   summary,
   days,
-  oneDay,
   timed,
   rowFields,
   drive,
@@ -108,7 +106,6 @@ export function StopList({
 }: {
   summary: string;
   days: ListedDay[];
-  oneDay: boolean;
   timed: boolean;
   /** Which parts of a row its line shows, chosen by the button by the list. */
   rowFields: ComponentProps<typeof RowFieldsMenu>;
@@ -165,29 +162,27 @@ export function StopList({
           ))}
         </NightNotes>
       )}
-      <StopsDays single={oneDay}>
+      <StopsDays>
         {/* Day 1 keeps its key and place whether or not the trip has others, so its hours input
             keeps focus and what is typed as a write splits or joins the days. */}
         {days.map((day) => (
           <DaySection key={day.key} label={day.header.title}>
-            <DayHeader slim={day.header.slim}>
-              {day.header.title && (
-                <DayTitleRow>
-                  <DayTitle>{day.header.title}</DayTitle>
-                  <DayTitleActions>
-                    {day.header.joinBack && (
-                      <JoinDayButton
-                        label={day.header.joinBack.label}
-                        refusedId={day.header.joinBack.refused?.id ?? null}
-                        onClick={day.header.joinBack.join}
-                      >
-                        {day.header.joinBack.text}
-                      </JoinDayButton>
-                    )}
-                    {day.picture && <ShareDayButton picture={day.picture} />}
-                  </DayTitleActions>
-                </DayTitleRow>
-              )}
+            <DayHeader>
+              <DayTitleRow>
+                <DayTitle>{day.header.title}</DayTitle>
+                <DayTitleActions>
+                  {day.header.joinBack && (
+                    <JoinDayButton
+                      label={day.header.joinBack.label}
+                      refusedId={day.header.joinBack.refused?.id ?? null}
+                      onClick={day.header.joinBack.join}
+                    >
+                      {day.header.joinBack.text}
+                    </JoinDayButton>
+                  )}
+                  {day.picture && <ShareDayButton picture={day.picture} />}
+                </DayTitleActions>
+              </DayTitleRow>
               {day.header.joinBack?.refused && (
                 <JoinDayRefused id={day.header.joinBack.refused.id}>
                   {day.header.joinBack.refused.text}
@@ -203,11 +198,6 @@ export function StopList({
                 />
                 {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
                 {day.header.times && <DayFact>{day.header.times}</DayFact>}
-                {day.header.slim && day.picture && (
-                  <DayFactsEnd>
-                    <ShareDayButton picture={day.picture} />
-                  </DayFactsEnd>
-                )}
               </DayFacts>
               <DayFact>{day.header.drive}</DayFact>
               {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}

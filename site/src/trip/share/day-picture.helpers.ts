@@ -41,8 +41,7 @@ interface PictureSourceRow {
 /** What a day's picture reads of the day the stop list shows. */
 export interface PictureDay {
   header: {
-    slim: boolean;
-    title: string | null;
+    title: string;
     date: string | null;
     route: string | null;
     drive: string;
@@ -111,7 +110,6 @@ export function dayPicture(
   const first = day.rows[0];
   const last = day.rows.at(-1);
   if (header.date === null || !first || !last || !day.rows.some((row) => row.weather)) return null;
-  const single = header.slim;
   const kind = (row: PictureSourceRow) => stops[row.index]?.kind;
   const night = (row: PictureSourceRow) => kind(row) === "night";
   const named = day.rows.filter((row) => kind(row) !== "mark");
@@ -121,9 +119,7 @@ export function dayPicture(
   return {
     day: header.hours.day,
     date: header.date,
-    single,
-    // A trip of one day has no title, its first row heading its date.
-    title: header.title ?? first.heading ?? "",
+    title: header.title,
     route: header.route ?? t("trip.dayRoute", { from: first.name, to: last.name }),
     facts: [header.drive, header.times].filter((fact) => fact !== null).join(" · "),
     highlights: header.highlights && {
@@ -153,8 +149,7 @@ export function dayPicture(
         time: row.time ?? "",
         name: row.name,
         night: night(row),
-        // The title already says a one-day trip's first date.
-        heading: single && row === first ? null : row.heading,
+        heading: row.heading,
         note: weather ? null : row.note,
         // Each row's time is its own place's, so another zone's says whose clock it is.
         zone: row.otherZone?.short ?? null,

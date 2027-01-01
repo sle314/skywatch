@@ -243,9 +243,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   arrival's day, or the day before for an arrival before 06:00, out on the leaving day; at a km
   mark, Google Maps alone, near its spot; none where the car drives straight on); the next day
   opens at that night's stop, in the weather it is left in. Rows show the date where it changes
-  within a day (one day without nights is one list, as before, under a slim header with its driving
-  and the hours per day, blank for non-stop). Each day's hours can be changed on the day: the
-  other days keep theirs, and day 14, the last the address keeps, sets every day after it
+  within a day. A trip of one day is a box like any day, headed "Day 1", with its route,
+  driving, leaving time and hours per day (blank for non-stop). Each day's hours can be changed
+  on the day: the other days keep theirs, and day 14, the last the address keeps, sets every day after it
   (later days show "8 h, as day 14"); on a one-day or non-stop trip the input sets every day,
   and blank drives without stops. From day 2, each day's header has "Join day 1" (the day before's
   number) beside its title: it drops the night between the two days, a chosen one included, and
@@ -286,8 +286,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   a day's line says its breaks ("8 h 5 min driving · 1 h breaks"), and the note under the stops
   says what the times include.
 - **Share a day** (in the route view, once a day has weather): a Share button at the end of each
-  day's heading (on a one-day trip, at the end of its figures) makes a picture of that day,
-  drawn in the page itself with no outside service: always light, 1080 px wide, with the day's
+  day's heading makes a picture of that day, drawn in the page itself with no outside service: always light, 1080 px wide, with the day's
   title, route, driving and times, the weather watched for when anything is ticked, its strip,
   and its stops (km marks left out while enough towns are named; past 18 stops, the first,
   last, nights, the places chosen to pass and every stop with weather watched for are kept, then

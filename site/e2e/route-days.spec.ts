@@ -307,7 +307,7 @@ test("writes the hours driven each day to the address, and drives without stops 
 
   await settings.getByRole("button", { name: trip.driveNonStop }).click();
   await expect(page).not.toHaveURL(/drive=/);
-  await expect(daySections(page)).toHaveCount(0);
+  await expect(daySections(page)).toHaveCount(1);
   await expect(page.getByText(trip.nonStopBreaks)).toBeVisible();
 });
 
@@ -474,7 +474,7 @@ test("splits a trip without stops from its results on a phone, keeping the input
   const calls = await fakeRouteApi(page);
   await page.goto(sharedTrip);
   await expect(stops(page)).toHaveCount(55);
-  await expect(daySections(page)).toHaveCount(0);
+  await expect(daySections(page)).toHaveCount(1);
   await expect(stopsRegion(page).getByRole("textbox", { name: /^Hours/ })).toHaveAccessibleName(
     trip.dayHoursEvery,
   );
@@ -499,7 +499,7 @@ test("splits a trip without stops from its results on a phone, keeping the input
   await hours.fill("");
   await hours.press("Enter");
   await expect(page).not.toHaveURL(/drive=/);
-  await expect(daySections(page)).toHaveCount(0);
+  await expect(daySections(page)).toHaveCount(1);
   await expect(hours).toBeFocused();
   expect(calls.routes).toBe(1);
 });

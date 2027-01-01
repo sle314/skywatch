@@ -14,13 +14,7 @@ import { pictureLayout } from "@/trip/share/picture-layout.helpers";
 import { downloadFile, shareFile, sharingCancelled, sharingRefused } from "@/trip/share/share-file";
 
 export type ShareDayText = Translate<
-  | "shareDay"
-  | "shareTrip"
-  | "shareDayReady"
-  | "shareTripReady"
-  | "shareFailed"
-  | "pictureMade"
-  | "pictureShareTitle"
+  "shareDay" | "shareDayReady" | "shareFailed" | "pictureMade" | "pictureShareTitle"
 >;
 
 type Status = "idle" | "busy" | "ready" | "failed";
@@ -114,9 +108,7 @@ export function useShareDay(picture: DayPicture, t: ShareDayText) {
     });
   };
 
-  const label = picture.single
-    ? t(ready ? "shareTripReady" : "shareTrip")
-    : t(ready ? "shareDayReady" : "shareDay", { day: picture.day });
+  const label = t(ready ? "shareDayReady" : "shareDay", { day: picture.day });
   return {
     label,
     busy: state.status === "busy",

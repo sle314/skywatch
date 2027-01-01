@@ -33,7 +33,6 @@ const row = (index: number, name: string, extra: Partial<Row> = {}): Row => ({
 
 const day = (rows: Row[]): PictureDay => ({
   header: {
-    slim: false,
     title: "Day 2 · Tue, Dec 22",
     date: "2026-12-22",
     route: "Graz → Milan",

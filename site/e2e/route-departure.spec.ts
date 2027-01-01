@@ -2,7 +2,15 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./csp";
 import { fakeOpenMeteo } from "./open-meteo";
 import { stubPicker } from "./pickers";
-import { choose, openSettings, sharedTrip, stops, summaryLine, trip } from "./route.helpers";
+import {
+  choose,
+  daySections,
+  openSettings,
+  sharedTrip,
+  stops,
+  summaryLine,
+  trip,
+} from "./route.helpers";
 import { fakeRouteApi } from "./routes-api";
 
 /** The note under the departure field once a time outside the forecast was left in it. */
@@ -104,7 +112,7 @@ test.describe("typing a departure into the field's parts", () => {
     await field.fill("2026-12-21T12:00");
     await expect(page).toHaveURL(/depart=2026-12-21T12%3A00(&|$)/);
     await expect(hintRegion).toBeEmpty();
-    await expect(stops(page).first()).toContainText("Mon, Dec 21");
+    await expect(daySections(page).first()).toHaveAccessibleName("Day 1 · Mon, Dec 21");
     await expect(stops(page).first()).toContainText("12:00");
     await expect(stops(page).filter({ hasText: "Tue, Dec 22" })).toHaveCount(1);
     await expect(stops(page).last()).toContainText("16:40");
@@ -155,7 +163,7 @@ test("lists only the towns without a departure, and keeps it so", async ({ page 
   await expect(page).toHaveURL(/depart=none/);
   await expect(page.getByLabel(trip.departure, { exact: true })).toHaveCount(0);
   await expect(stops(page)).toHaveCount(55);
-  const list = page.getByRole("list", { name: trip.stops });
+  const list = page.getByRole("list", { name: "Day 1 stops" });
   await expect(list).not.toContainText("10:00");
   await expect(list).not.toContainText("Sat, Dec 19");
   await expect(list).not.toContainText(/\d km\/h/);

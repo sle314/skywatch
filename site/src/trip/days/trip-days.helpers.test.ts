@@ -93,18 +93,16 @@ describe("tripDays", () => {
   beforeEach(() => vi.stubEnv("TZ", "UTC"));
   afterEach(() => vi.unstubAllEnvs());
 
-  it("keeps a trip without nights one list with a slim header, dated where the date changes", () => {
+  it("heads a trip without nights like day 1 of any trip, dated where the date changes", () => {
     const [day, ...more] = daysOf(driven, [], [], leaving);
     expect(more).toEqual([]);
-    expect(day).toMatchObject({ key: "day-1", label: "Along the way", night: null });
-    expect(day?.header).toEqual({
-      slim: true,
-      title: null,
+    expect(day).toMatchObject({ key: "day-1", label: "Day 1 stops", night: null });
+    expect(day?.header).toMatchObject({
+      title: "Day 1 · Sat, Dec 19",
       date: "2026-12-19",
-      route: null,
+      route: "Zagreb → Maribor",
       drive: "260 km · 3 h 0 min driving",
-      times: null,
-      leave: null,
+      leave: { day: 1, value: "22:00", label: "Day 1 leaves at" },
       hours: {
         day: 1,
         days: 1,
@@ -119,7 +117,7 @@ describe("tripDays", () => {
       highlights: null,
     });
     expect(day?.rows.map((row) => [row.name, row.time, row.heading])).toEqual([
-      ["Zagreb", "22:00", "Sat, Dec 19"],
+      ["Zagreb", "22:00", null],
       ["Ljubljana", "23:00", null],
       ["Celje", "00:30", "Sun, Dec 20"],
       ["Maribor", "01:00", null],
@@ -396,12 +394,11 @@ describe("tripDays", () => {
       expect(days[14]?.header.times).toMatch(/^Leaves 22:00, arrives /);
     });
 
-    it("has none on an untimed or one-day trip", () => {
+    it("has none on an untimed trip", () => {
       expect(daysOf(driven, [2], [1], () => null).map((day) => day.header.leave)).toEqual([
         null,
         null,
       ]);
-      expect(daysOf(driven, [], [], leaving)[0]?.header.leave).toBeNull();
     });
 
     it("keeps when a day really leaves in its header when that is later than its time", () => {

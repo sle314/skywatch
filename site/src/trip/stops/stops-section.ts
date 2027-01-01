@@ -33,7 +33,6 @@ export function stopsSection(
         removeNight: end && { ...end, remove: () => tripNights.toggleListedNight(end.index) },
       };
     }),
-    oneDay: days.length <= 1,
     timed,
     rowFields,
     drive: core.shownDrive,

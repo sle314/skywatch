@@ -51,13 +51,13 @@ export const routeStatus = (page: Page) => page.getByRole("status", { name: trip
  * links to places to stay under a night, nor the cards of a row's coming days). */
 export const stops = (page: Page) =>
   stopsRegion(page)
-    .getByRole("list", { name: /^(Along the way|Day \d+ stops)$/ })
+    .getByRole("list", { name: /^Day \d+ stops$/ })
     .locator(":scope > li");
 
 /** A stop row's moon, which chooses its night; every row also holds its town's button. */
 export const moon = /^Spend a night at /;
 
-/** The sections of a trip of more than one day; one day has none. */
+/** The route's days of driving, one section each. */
 export const daySections = (page: Page) => stopsRegion(page).getByRole("region");
 
 /** The fixture places a route request passes, told by their rounded latitude and longitude. */
