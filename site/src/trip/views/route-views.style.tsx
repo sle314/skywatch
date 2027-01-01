@@ -2,7 +2,7 @@ import { CalendarDays, ChartSpline, Columns3, MapIcon, Rows3 } from "lucide-reac
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Skeleton } from "@/layout/page-frame.style";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import type { RouteView } from "@/trip/views/route-views.helpers";
+import { type RouteView, viewTabId } from "@/trip/views/route-views.helpers";
 
 export function ViewsArea({
   ref,
@@ -70,7 +70,7 @@ const TAB_ICONS = {
 export function ViewTab({ value, children }: { value: RouteView; children: string }) {
   const Icon = TAB_ICONS[value];
   return (
-    <TabsTrigger value={value} className="flex-none px-3 py-1.5">
+    <TabsTrigger id={viewTabId(value)} value={value} className="flex-none px-3 py-1.5">
       <Icon aria-hidden="true" />
       {children}
     </TabsTrigger>

@@ -21,7 +21,9 @@ export function useOtherColumn(
     columnKey,
     marks,
     report,
+    variant,
   }: {
+    variant: string | null;
     trip: string;
     columnKey: string;
     /** The lines each column is marked Best on, worked out from every column's report. */
@@ -53,7 +55,7 @@ export function useOtherColumn(
     t,
   );
   const view = columnView(
-    { number, trip, selected: false, plan, now, move, remove, select, days },
+    { number, trip, selected: false, plan, now, move, remove, select, days, variant },
     t,
   );
   // Before paint, so the marks never show a frame without this column; dropped with the column.

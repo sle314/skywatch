@@ -32,17 +32,24 @@ import {
 import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { comparisonStore, type Undo } from "@/trip/comparison/comparison-store";
 import {
+  type QuickAdd,
+  type QuickAddRefusal,
+  quickAdds,
+} from "@/trip/comparison/quick-adds.helpers";
+import {
   type ColumnText,
   columnView,
   markBest,
   selectRefusal,
 } from "@/trip/comparison/trip-column.helpers";
+import { columnLabels, type LabelText } from "@/trip/comparison/variant-label.helpers";
 import { saveTie } from "@/trip/save-list/route-list-tie";
 import type { TripDays } from "@/trip/stops/use-trip-days";
 import type { TripCore } from "@/trip/use-trip-core";
 import { pushRouteView } from "@/trip/views/route-view-address";
 
 export type ColumnsText = ColumnText &
+  LabelText &
   Translate<
     | "trip.newTrip"
     | "trip.compare.columns"
@@ -53,7 +60,9 @@ export type ColumnsText = ColumnText &
     | "trip.compare.cancel"
     | "trip.compare.stop"
     | "trip.compare.findAll"
-    | "trip.compare.addCopy"
+    | "trip.compare.menu"
+    | `trip.compare.quick.${QuickAdd | Exclude<QuickAddRefusal, "full">}`
+    | "trip.compare.quick.newTripWaiting"
     | "trip.compare.full"
     | "trip.compare.removed"
     | "trip.compare.stopped"
@@ -75,12 +84,11 @@ interface FocusRequest {
   id: string;
   selecting: { from: string | null; to: string } | null;
 }
-const COMPARE_REFUSED_ID = "route-compare-refused";
 const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
 
 /** The compared trips as columns, what the row above them offers (Find routes for every trip,
- * Stop comparing), the tools that start comparing (Add a copy, New trip) and the note that can
- * undo the last change. */
+ * Stop comparing, the winners line), the Compare menu and the note that can undo the last
+ * change. */
 export function useTripColumns(
   core: TripCore,
   {
@@ -118,6 +126,20 @@ export function useTripColumns(
   }
 
   const selectRefused = selectRefusal(core, t);
+  const emptySelected = comparing && keptTrip === null && comparison.newTripFrom !== undefined;
+  const adds = keptTrip
+    ? quickAdds(comparison, keptTrip, { now, routesFound: core.found.length })
+    : [];
+
+  /** Adds the quick add's trips after the last column, then opens the Trips tab in one address
+   * write: a first comparison pins the trip shown. */
+  function addQuick(trips: string[], copy: boolean) {
+    if (keptTrip === null || trips.length === 0) return;
+    const pin = pinned(keptTrip, now);
+    comparisonStore.set(addTrips(comparison, pin, trips, { now, makeId: newId, copy }));
+    if (comparing) pushRouteView(pathname, "trips");
+    else go(settingsOf(pin), "replace", "trips");
+  }
 
   /** Shows the column's trip above, pushed so Back brings the trip before back. */
   function select(id: string, trip: string) {
@@ -173,6 +195,11 @@ export function useTripColumns(
     setReports(({ [key]: _, ...rest }) => (next ? { ...rest, [key]: next } : rest));
   }, []);
   const shown = columns(comparison, keptTrip);
+  const labels = columnLabels(
+    shown.map((slot) => slot.trip),
+    now,
+    t,
+  );
   const selectedSlot = shown.find((slot) => slot.selected && slot.trip !== null);
   const selectedView =
     selectedSlot &&
@@ -188,6 +215,7 @@ export function useTripColumns(
         remove: null,
         select: null,
         days,
+        variant: labels[shown.indexOf(selectedSlot)] ?? null,
       },
       t,
     );
@@ -226,6 +254,7 @@ export function useTripColumns(
           columnKey: slot.id,
           marks,
           report,
+          variant: labels[index] ?? null,
         },
       };
     }
@@ -271,7 +300,7 @@ export function useTripColumns(
                 }
               : null,
           columns: slots,
-          winners: winners && { label: t("trip.compare.winners"), text: winners },
+          winners: winners ? { label: t("trip.compare.winners"), text: winners } : null,
         }
       : null,
     undoNote: undo && {
@@ -279,31 +308,34 @@ export function useTripColumns(
       undoText: t("trip.compare.undo"),
       undo: () => undoLast(undo),
     },
-    /** The tools that add a trip to compare, off with the reason when five are compared. */
-    tools: {
-      refused: full ? { id: COMPARE_REFUSED_ID, text: t("trip.compare.full") } : null,
-      refusedId: full ? COMPARE_REFUSED_ID : null,
-      addCopy: {
-        text: t("trip.compare.addCopy"),
-        run: () => {
-          if (keptTrip === null || full) return;
-          const pin = pinned(keptTrip, now);
-          comparisonStore.set(addTrips(comparison, pin, [pin], { now, makeId: newId, copy: true }));
-          if (comparing) pushRouteView(pathname, "trips");
-          else go(settingsOf(pin), "replace", "trips");
+    /** The Compare menu: each quick add, and New trip, or why it is off. */
+    menu: {
+      label: t("trip.compare.menu"),
+      /** Why nothing can be added, said once for every item. */
+      full: full ? t("trip.compare.full") : null,
+      items: [
+        ...adds.map(({ add, trips, refused, copy }) => ({
+          key: add,
+          text: t(`trip.compare.quick.${add}`),
+          run: () => addQuick(trips, copy),
+          showsTrips: true,
+          refused:
+            refused === null || refused === "full" ? null : t(`trip.compare.quick.${refused}`),
+        })),
+        {
+          key: "newTrip",
+          text: t("trip.newTrip"),
+          run: () => startOver(true),
+          // New trip moves focus to the form itself.
+          showsTrips: false,
+          refused: emptySelected ? t("trip.compare.quick.newTripWaiting") : null,
         },
-      },
-      newTrip: {
-        text: t("trip.newTrip"),
-        run: () => {
-          if (!full) startOver(true);
-        },
-      },
+      ],
     },
     comparing,
     // Only after New trip: a trip also passes through nothing for a moment while a restore
     // brings it back.
-    emptySelected: comparing && keptTrip === null && comparison.newTripFrom !== undefined,
+    emptySelected,
   };
 }
 

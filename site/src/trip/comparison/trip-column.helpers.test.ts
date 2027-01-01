@@ -27,6 +27,7 @@ const column = (
       remove: () => {},
       select,
       days: [],
+      variant: null,
       plan: {
         routes: routesIn
           ? { status: "done", value: [], ...actions }

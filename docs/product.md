@@ -135,8 +135,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   one that finds the account out of reach, or the list no longer between the same ends or
   keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
-- **Comparing trips**: Add a copy and New trip beside the routes put up to five trips side by
-  side in the Trips tab, one column each, the trip the route view shows outlined ("Shown
+- **Comparing trips**: the Compare menu beside the routes adds trips built from the one shown
+  (Next day, Next 2 days, 2 h earlier or later, Other routes, Nights by hours, Fewer or More
+  hours a day, No nights, Add a copy) or New trip, each off with the reason when it can't add
+  one (already compared, outside the forecast's days, no departure, five trips). Up to five
+  trips sit side by side in the Trips tab, one column each, labelled by how they differ from
+  column 1 ("Leaves Sun, Dec 20", "Route 2 · 6 h a day", "Same as trip 1"), the trip the route view shows outlined ("Shown
   above"); Select on another column shows its trip above instead (the columns stay put, only
   the outline moves; Back selects the one before again), off with the reason while places are
   typed but not searched, the trip shown waits for Find routes, the column's routes aren't in

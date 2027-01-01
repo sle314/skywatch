@@ -32,7 +32,7 @@ export function useTripWorkspace(t: WorkspaceText) {
     heading: { title: t("trip.title"), subtitle: t("trip.subtitle") },
     clash: clash && { ...clash, noticeRef: controls.clashGoneRef },
     settings,
-    tools: { ...toolsSection(core, controls, list, t), compare: columns.tools },
+    tools: { ...toolsSection(core, controls, list, t), compare: columns.menu },
     views,
     columns: columns.row,
     // Outside the stop list, so an opening outlives the route going (the address changed under

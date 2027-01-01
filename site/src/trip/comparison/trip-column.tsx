@@ -10,6 +10,7 @@ import {
   ColumnLabel,
   ColumnNote,
   ColumnNotes,
+  ColumnVariant,
   NoteButton,
   NoteText,
   ShownAbove,
@@ -22,9 +23,10 @@ import { useOtherColumn } from "@/trip/comparison/use-trip-column";
  * stands in for its summary while it has none, its notes, its summary lines and its days. */
 export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: string }) {
   return (
-    <ColumnFrame label={view.label} selected={view.selected}>
+    <ColumnFrame label={view.regionLabel} selected={view.selected}>
       <ColumnHeader id={headerId}>
         <ColumnLabel>{view.label}</ColumnLabel>
+        {view.variant && <ColumnVariant>{view.variant}</ColumnVariant>}
         {view.shownAbove && <ShownAbove>{view.shownAbove}</ShownAbove>}
         {view.select && (
           <RefusedButton

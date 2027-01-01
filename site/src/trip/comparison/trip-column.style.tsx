@@ -40,6 +40,10 @@ export function ColumnLabel({ children }: { children: string }) {
   return <h3 className="text-sm font-semibold">{children}</h3>;
 }
 
+export function ColumnVariant({ children }: { children: string }) {
+  return <p className="order-last basis-full text-sm text-muted-foreground">{children}</p>;
+}
+
 export function ShownAbove({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground">{children}</span>;
 }

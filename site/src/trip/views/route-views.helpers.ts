@@ -55,3 +55,6 @@ export function openView(asked: RouteView, comparing: ComparingState, routeShown
     onlyTrips: comparing.emptySelected,
   };
 }
+
+/** A view's tab, so focus can move to it once it opens. */
+export const viewTabId = (view: RouteView) => `route-view-tab-${view}`;

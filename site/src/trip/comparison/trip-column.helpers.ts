@@ -19,6 +19,7 @@ export type ColumnText = SummaryText &
   StatusText &
   Translate<
     | "trip.compare.column"
+    | "trip.compare.columnRegion"
     | "trip.compare.shownAbove"
     | "trip.compare.bestTag"
     | "trip.compare.remove"
@@ -68,6 +69,8 @@ interface ColumnInput {
   /** Shows this trip in the route view, or why the place fields stop it (`selectRefusal`); null
    * on the trip shown. */
   select: { run: () => void; refused: string | null } | null;
+  /** How it differs from column 1 (`columnLabels`). */
+  variant: string | null;
   /** The trip's days of driving, as the route view works them out. */
   days: TripDays["days"];
 }
@@ -134,6 +137,7 @@ function selectView(
 export function columnView(input: ColumnInput, t: ColumnText) {
   const { number, trip, selected, plan, now } = input;
   const label = t("trip.compare.column", { number });
+  const { variant } = input;
   const { routes, route, stops } = plan;
   const blocking =
     routes.status === "idle"
@@ -208,6 +212,9 @@ export function columnView(input: ColumnInput, t: ColumnText) {
       : null;
   return {
     label,
+    /** How the trip differs from column 1, under its number. */
+    variant,
+    regionLabel: variant ? t("trip.compare.columnRegion", { number, label: variant }) : label,
     selected,
     shownAbove: selected ? t("trip.compare.shownAbove") : null,
     remove: input.remove && { text: t("trip.compare.remove"), run: input.remove },

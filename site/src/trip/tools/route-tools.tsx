@@ -1,8 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
 import type { CityListDraft } from "@/cities/city-lists";
-import { RefusedNote } from "@/shared/notes";
-import { RefusedButton } from "@/shared/refused-button";
+import { CompareMenu } from "@/trip/comparison/compare-menu";
 import { AdvicePanel } from "@/trip/departure/departure-advice";
 import type { DepartureAdviceTrip } from "@/trip/departure/use-departure-advice";
 import { SaveRouteList } from "@/trip/save-list/save-route-list";
@@ -19,7 +18,7 @@ import { useRouteTools } from "@/trip/tools/use-route-tools";
 const ADVICE_ID = "route-advice";
 
 /** The routes to choose from, and once they are found, the tools beside them (When to leave?,
- * Refresh forecast and Save route), kept in place while the stops reload; the advice opens under
+ * Refresh forecast, Save route and Compare), kept in place while the stops reload; the advice opens under
  * the row. */
 export function RouteTools({
   routes,
@@ -38,13 +37,8 @@ export function RouteTools({
   routesRef: RefObject<HTMLElement | null>;
   /** The tools beside the routes, which go with them. */
   actionsRef: RefCallback<HTMLElement>;
-  /** Adding a trip to compare: a copy of this one, or a new one; off with why at five. */
-  compare: {
-    refused: { id: string; text: string } | null;
-    refusedId: string | null;
-    addCopy: { text: string; run: () => void };
-    newTrip: { text: string; run: () => void };
-  };
+  /** The Compare menu: the usual comparisons, a copy and a new trip, each off with why. */
+  compare: ComponentProps<typeof CompareMenu>;
 }) {
   const t = useTranslations();
   const tools = useRouteTools({ advice, routesRef }, t);
@@ -67,15 +61,7 @@ export function RouteTools({
               {t("trip.refreshForecast")}
             </RefreshButton>
             <SaveRouteList draft={list} />
-            <RefusedButton refusedId={compare.refusedId} onClick={compare.addCopy.run}>
-              {compare.addCopy.text}
-            </RefusedButton>
-            <RefusedButton refusedId={compare.refusedId} onClick={compare.newTrip.run}>
-              {compare.newTrip.text}
-            </RefusedButton>
-            {compare.refused && (
-              <RefusedNote id={compare.refused.id}>{compare.refused.text}</RefusedNote>
-            )}
+            <CompareMenu {...compare} />
           </ToolsActions>
         )}
       </ToolsRow>
