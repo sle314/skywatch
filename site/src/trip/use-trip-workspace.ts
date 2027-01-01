@@ -11,7 +11,7 @@ import { useViewsSection } from "@/trip/views/use-views-section";
 /** Every section of the route view, from one trip. */
 export function useTripWorkspace(t: WorkspaceText) {
   const core = useTripCore(t);
-  const days = useTripDays(core, t);
+  const days = useTripDays({ ...core, pictures: true }, t);
   const controls = useTripControls(core, days, t);
   const townOpener = useTownOpening(core.stops, core.times, t);
   const list = tripListDraft(core);

@@ -14,19 +14,20 @@ import { planStops } from "@/trip/days/day-ends";
 import { heightsAlreadyAsked, loadRouteHeights } from "@/trip/graph/route-heights";
 import { townRadiusKm, tripSamples, viasOnRoute } from "@/trip/stops/stops";
 
-/** The routes found for the address's trip (`settings`), the one chosen, the towns along it, its
- * road (its points, with their heights once those are in), and its stops, planned by the hours driven each
- * day (`drive`), each of the `nights` ending a day. Heights are asked only when `askHeights`, and
- * used whenever they are already at hand. */
+/** The routes found for the address's trip (`settings`) when `searchable`, the one chosen, the
+ * towns along it, its road (its points, with their heights once those are in), and its stops,
+ * planned by the hours driven each day (`drive`), each of the `nights` ending a day. Heights are
+ * asked only when `askHeights`, and used whenever they are already at hand. */
 export function useRouteStops(
   settings: TripSettings,
   drive: number[],
   nights: TripNight[],
-  { askHeights }: { askHeights: boolean },
+  { askHeights, searchable }: { askHeights: boolean; searchable: boolean },
 ) {
   const { from, vias, to, spacing } = settings;
   const points = routePoints(settings);
-  const routesKey = points ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
+  const routesKey =
+    points && searchable ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
   const routes = useLoaded<Route[], RoutingError>(routesKey, async () => {
     const result = await loadRoutes(points ?? []);
     return result.ok ? { ok: true, value: result.routes } : result;

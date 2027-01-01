@@ -16,7 +16,7 @@ export function DayHoursInput({
   onBlur,
   onKeyDown,
 }: {
-  ref: Ref<HTMLInputElement>;
+  ref?: Ref<HTMLInputElement>;
   label: string;
   value: string;
   placeholder: string;

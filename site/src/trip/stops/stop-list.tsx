@@ -3,8 +3,7 @@ import type { ComponentProps, RefCallback, RefObject } from "react";
 import { CitySearch } from "@/cities/city-search";
 import type { TownsSource } from "@/routing/types";
 import type { TripNight } from "@/trip/address/trip-url";
-import { DayHours } from "@/trip/days/day-hours";
-import { DayLeave } from "@/trip/days/day-leave";
+import { DayHeading, type DayJoin } from "@/trip/days/day-heading";
 import { DayStrip } from "@/trip/days/day-strip";
 import type { DayStripView } from "@/trip/days/day-strip.helpers";
 import type { setAsideNotes, TripDay } from "@/trip/days/trip-days.helpers";
@@ -16,20 +15,9 @@ import { DepartDate } from "@/trip/stops/depart-date";
 import { RowFieldsMenu } from "@/trip/stops/row-fields-menu";
 import type { ListedRow } from "@/trip/stops/stop-list.helpers";
 import {
-  DayFact,
-  DayFacts,
   DayFooter,
-  DayHeader,
-  DayHighlight,
   DayNight,
-  DayRoute,
   DaySection,
-  DayTitle,
-  DayTitleActions,
-  DayTitleRow,
-  DayWarning,
-  JoinDayButton,
-  JoinDayRefused,
   NightNote,
   NightNotes,
   NightNoteText,
@@ -56,13 +44,11 @@ import type { DepartDateField } from "@/trip/stops/use-depart-date";
 import type { TOWNS_CREDITS } from "@/trip/trip-text";
 import type { City } from "@/weather/types";
 
-type JoinBack = NonNullable<TripDay["header"]["joinBack"]>;
-
 /** A day of the trip, its foot's Remove ready to drop the night it ends at, and its header's
  * join ready to join it to the day before. */
 type ListedDay = Omit<TripDay, "removeNight" | "rows" | "header"> & {
   header: Omit<TripDay["header"], "joinBack"> & {
-    joinBack: (JoinBack & { join: () => void }) | null;
+    joinBack: DayJoin | null;
   };
   rows: ListedRow[];
   removeNight: (NonNullable<TripDay["removeNight"]> & { remove: () => void }) | null;
@@ -167,48 +153,15 @@ export function StopList({
             keeps focus and what is typed as a write splits or joins the days. */}
         {days.map((day) => (
           <DaySection key={day.key} label={day.header.title}>
-            <DayHeader>
-              <DayTitleRow>
-                <DayTitle>{day.header.title}</DayTitle>
-                <DayTitleActions>
-                  {day.header.joinBack && (
-                    <JoinDayButton
-                      label={day.header.joinBack.label}
-                      refusedId={day.header.joinBack.refused?.id ?? null}
-                      onClick={day.header.joinBack.join}
-                    >
-                      {day.header.joinBack.text}
-                    </JoinDayButton>
-                  )}
-                  {day.picture && <ShareDayButton picture={day.picture} />}
-                </DayTitleActions>
-              </DayTitleRow>
-              {day.header.joinBack?.refused && (
-                <JoinDayRefused id={day.header.joinBack.refused.id}>
-                  {day.header.joinBack.refused.text}
-                </JoinDayRefused>
-              )}
-              {day.header.route && <DayRoute>{day.header.route}</DayRoute>}
-              <DayFacts>
-                <DayHours
-                  field={day.header.hours}
-                  drive={drive}
-                  change={changeDrive}
-                  inputRef={hoursRef(day.header.hours.day)}
-                />
-                {day.header.leave && <DayLeave field={day.header.leave} change={changeLeave} />}
-                {day.header.times && <DayFact>{day.header.times}</DayFact>}
-              </DayFacts>
-              <DayFact>{day.header.drive}</DayFact>
-              {day.header.longDay && <DayWarning>{day.header.longDay}</DayWarning>}
-              {day.header.highlights && (
-                <DayHighlight
-                  label={day.header.highlights.text}
-                  kinds={day.header.highlights.kinds}
-                  until={day.header.highlights.until}
-                />
-              )}
-            </DayHeader>
+            <DayHeading
+              header={day.header}
+              drive={drive}
+              changeDrive={changeDrive}
+              changeLeave={changeLeave}
+              inputRef={hoursRef(day.header.hours.day)}
+              join={day.header.joinBack}
+              actions={day.picture && <ShareDayButton picture={day.picture} />}
+            />
             <DayStrip
               strip={day.strip}
               missing={day.stripMissing}

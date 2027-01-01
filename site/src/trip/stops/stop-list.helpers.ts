@@ -29,6 +29,8 @@ export interface StopDaysInput {
   timeZone: string;
   /** Where the towns' names came from, whose credit a day's picture carries; null until known. */
   towns: TownsSource | null;
+  /** Whether each day gets the picture it can be shared as. */
+  pictures: boolean;
 }
 
 /** The stop list's rows and the days of driving they are listed in, each with its weather strip
@@ -79,7 +81,10 @@ export function stopDaysView(input: StopDaysInput, t: TripText & StripText & Pic
       stripMissing: stripsMissing?.[index] ?? null,
       stripWatching: ticked.length > 0,
     };
-    return { ...listed, picture: dayPicture(listed, stops ?? [], input.towns, t) };
+    return {
+      ...listed,
+      picture: input.pictures ? dayPicture(listed, stops ?? [], input.towns, t) : null,
+    };
   });
   return { rows, days };
 }

@@ -1,17 +1,31 @@
 import { useMemo } from "react";
 import { useStore } from "@/shared/use-store";
+import type { TripNight } from "@/trip/address/trip-url";
 import { nightsFree } from "@/trip/nights/trip-nights.helpers";
 import { rowFieldOptions } from "@/trip/stops/row-fields";
 import { rowFieldsStore } from "@/trip/stops/row-fields-store";
 import { stopDaysView } from "@/trip/stops/stop-list.helpers";
 import { stopName } from "@/trip/stops/stop-rows.helpers";
-import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
+import type { WorkspaceText } from "@/trip/use-trip-core";
+import type { TripPlan } from "@/trip/use-trip-plan";
+
+/** What the days are worked out from: a trip's plan and the hours, nights and leaving times shown. */
+export type TripDaysInput = Pick<
+  TripPlan,
+  "stops" | "timeline" | "times" | "weather" | "placed" | "towns" | "ticked" | "timeZone"
+> & {
+  shownDrive: number[];
+  nights: TripNight[];
+  leaveAt: readonly (string | null)[];
+  timed: boolean;
+  pictures: boolean;
+};
 
 /** The trip's stops as rows and days of driving, with the row fields chosen and the nights' names. */
-export function useTripDays(core: TripCore, t: WorkspaceText) {
-  const { stops, timeline, times, weather, shownDrive, placed, nights, leaveAt, ticked } = core;
-  const { timed, timeZone } = core;
-  const towns = core.towns.status === "done" ? core.towns.value.source : null;
+export function useTripDays(input: TripDaysInput, t: WorkspaceText) {
+  const { stops, timeline, times, weather, shownDrive, placed, nights, leaveAt, ticked } = input;
+  const { timed, timeZone, pictures } = input;
+  const towns = input.towns.status === "done" ? input.towns.value.source : null;
   const freeNights = nightsFree(nights);
   // Which parts of a stop's row its line shows, kept in the browser and, signed in, the account.
   const rowChoice = useStore(rowFieldsStore);
@@ -39,6 +53,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
           rowChoice,
           timeZone,
           towns,
+          pictures,
         },
         t,
       ),
@@ -55,6 +70,7 @@ export function useTripDays(core: TripCore, t: WorkspaceText) {
       rowChoice,
       timeZone,
       towns,
+      pictures,
       t,
     ],
   );

@@ -16,7 +16,7 @@ export function DayHours(props: {
   field: DayHoursField;
   drive: number[];
   change: (drive: number[]) => void;
-  inputRef: RefCallback<HTMLInputElement>;
+  inputRef?: RefCallback<HTMLInputElement>;
 }) {
   const t = useTranslations();
   const hours = useDayHours(props, t);
