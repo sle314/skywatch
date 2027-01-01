@@ -27,6 +27,7 @@ import {
   selectShownCopy,
   undoRemove,
   waitingSearches,
+  withoutTrip,
   withTrip,
 } from "@/trip/comparison/comparison.helpers";
 import { comparisonMarks } from "@/trip/comparison/comparison-marks";
@@ -41,6 +42,7 @@ import {
   columnView,
   markBest,
   selectRefusal,
+  typedOverWaiting,
 } from "@/trip/comparison/trip-column.helpers";
 import { columnLabels, type LabelText } from "@/trip/comparison/variant-label.helpers";
 import { saveTie } from "@/trip/save-list/route-list-tie";
@@ -79,6 +81,7 @@ const UNDO_TEXT = {
 } as const satisfies Record<Undo["kind"], string>;
 
 const headerId = (key: string) => `trip-column-${key}`;
+const FIND_ALL_REFUSED_ID = "trip-columns-find-refused";
 
 /** A column header to focus; after Select, once the column is the selected one, as it remounts
  * then, unless the trip shown moves elsewhere first. */
@@ -128,6 +131,7 @@ export function useTripColumns(
   }
 
   const selectRefused = selectRefusal(core, t);
+  const findRefused = typedOverWaiting(core);
   const emptySelected = comparing && keptTrip === null && comparison.newTripFrom !== undefined;
   const adds = keptTrip
     ? quickAdds(comparison, keptTrip, { now, routesFound: core.found.length })
@@ -179,7 +183,8 @@ export function useTripColumns(
       if (back) comparisonStore.set(back);
       else comparisonStore.forgetUndo();
     } else if (step.kind === "stopped") {
-      comparisonStore.set(step.comparison);
+      // The trip shown may have changed since (Back), into one of the columns put back.
+      comparisonStore.set(withoutTrip(step.comparison, keptTrip, now));
       pushRouteView(pathname, "trips");
     } else if (step.kind === "account") comparisonStore.set(step.comparison);
     else {
@@ -300,6 +305,11 @@ export function useTripColumns(
                     comparisonStore.allowSearch();
                     if (core.waiting) find();
                   },
+                  // Find would search the places typed, not the trip waiting that was counted.
+                  refused: findRefused
+                    ? { id: FIND_ALL_REFUSED_ID, text: t("trip.compare.selectTyped") }
+                    : null,
+                  refusedId: findRefused ? FIND_ALL_REFUSED_ID : null,
                 }
               : null,
           columns: slots,

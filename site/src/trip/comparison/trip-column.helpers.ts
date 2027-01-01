@@ -93,6 +93,11 @@ export function dayCells<Day extends { key: string }>(days: Day[]) {
   return cells.map((cell) => ({ key: cell[0]?.key ?? "", days: cell }));
 }
 
+/** Whether places typed in the fields differ from the ones waiting for Find routes, which Find
+ * would then search instead. */
+export const typedOverWaiting = (form: Parameters<typeof selectRefusal>[0]) =>
+  form.waiting !== null && !samePlaces(form.draft, placesOf(form.waiting));
+
 /** Why Select is off for the place fields: places typed but not searched would be lost, and
  * places waiting for Find routes have no trip to keep as a column. */
 export function selectRefusal(

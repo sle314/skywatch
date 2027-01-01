@@ -130,6 +130,16 @@ export function undoRemove(
   return fromColumns(comparison, list);
 }
 
+/** `comparison` without any column holding `trip` (null: nothing to drop), the selected column
+ * kept in place. */
+export function withoutTrip(comparison: Comparison, trip: string | null, now: Date): Comparison {
+  if (trip === null) return comparison;
+  const list = columns(comparison, null).filter(
+    (column) => column.selected || column.trip === null || !sameTrip(column.trip, trip, now),
+  );
+  return fromColumns(comparison, list);
+}
+
 /** The comparison whose columns are `list`, one of them selected. */
 function fromColumns(comparison: Comparison, list: Column[]): Comparison {
   const selectedAt = list.findIndex((column) => column.selected);
@@ -169,13 +179,6 @@ export const selectShownCopy = (comparison: Comparison, id: string, shown: strin
 const columnOf = (comparison: Comparison, trip: string, now: Date) =>
   comparison.others.find((entry) => sameTrip(entry.trip, trip, now)) ?? null;
 
-/** A Select that landed: the trip shown before it and the one it showed. Back and Forward over it
- * swap the columns back and again. */
-export interface SelectStep {
-  before: string;
-  after: string;
-}
-
 /** The trip shown kept as a column where it stood, its column now `selectedAt` under a new id. */
 function keepShownAsColumn(
   comparison: Comparison,
@@ -195,7 +198,7 @@ export type SyncCause =
   | { kind: "select"; id: string }
   | { kind: "opened" }
   | { kind: "account" }
-  | { kind: "unmarked"; steps: readonly SelectStep[] };
+  | { kind: "unmarked" };
 
 /** What the route view's trip changing from `previous` to `next` does to the columns, and the trip
  * an opening had to let go of for want of room (`replaced`). */
@@ -235,13 +238,10 @@ export function syncStep(
       };
     }
     case "unmarked": {
+      // Back or Forward: landing on a trip a column holds selects it, so no trip shows twice and
+      // the one left keeps a column.
       if (previous === null || next === null) return unchanged;
-      const overSelect = cause.steps.some(
-        ({ before, after }) =>
-          (sameTrip(after, previous, now) && sameTrip(before, next, now)) ||
-          (sameTrip(before, previous, now) && sameTrip(after, next, now)),
-      );
-      const match = overSelect ? columnOf(comparison, next, now) : null;
+      const match = columnOf(comparison, next, now);
       return match
         ? { comparison: selectColumn(comparison, match.id, previous, now), replaced: null }
         : unchanged;
@@ -305,13 +305,8 @@ export function waitingSearches(
 
 /** A pending mark as the cause of a change to `next`: one naming another trip didn't land (the
  * address moved elsewhere first), so the change counts as unmarked. */
-export function causeOf(
-  mark: Mark | null,
-  next: string,
-  steps: readonly SelectStep[],
-  now: Date,
-): SyncCause {
-  const unmarked = { kind: "unmarked" as const, steps };
+export function causeOf(mark: Mark | null, next: string, now: Date): SyncCause {
+  const unmarked = { kind: "unmarked" as const };
   if (mark === null || mark.kind === "newTrip") return unmarked;
   if (mark.kind === "edit") return sameTrip(mark.trip, next, now) ? { kind: "edit" } : unmarked;
   if (mark.kind === "select") {

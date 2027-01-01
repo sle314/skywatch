@@ -2,7 +2,12 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import { parseTrip } from "@/trip/address/trip-url";
-import { columnView, dayCells, selectRefusal } from "@/trip/comparison/trip-column.helpers";
+import {
+  columnView,
+  dayCells,
+  selectRefusal,
+  typedOverWaiting,
+} from "@/trip/comparison/trip-column.helpers";
 
 const t = createTranslator({ locale: "en", messages });
 const now = new Date(2026, 11, 19, 9, 30);
@@ -96,6 +101,8 @@ describe("selectRefusal", () => {
     expect(selectRefusal({ draft: shown, waiting: shown, settings: other }, t)).toBe(
       "Find routes first",
     );
+    expect(typedOverWaiting({ draft: other, waiting: shown, settings: shown })).toBe(true);
+    expect(typedOverWaiting({ draft: shown, waiting: shown, settings: other })).toBe(false);
   });
 });
 

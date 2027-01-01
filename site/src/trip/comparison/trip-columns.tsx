@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { RefusedNote } from "@/shared/notes";
+import { RefusedButton } from "@/shared/refused-button";
 import { Button } from "@/shared/ui/button";
 import { ColumnBody, EmptyColumn, OtherColumn } from "@/trip/comparison/trip-column";
 import { ColumnsArea, ColumnsBar, ColumnsRow, Winners } from "@/trip/comparison/trip-columns.style";
@@ -12,11 +14,18 @@ export function TripColumns({ label, stop, findAll, columns, winners }: Row) {
   return (
     <ColumnsArea>
       <ColumnsBar>
-        {findAll && <Button onClick={findAll.run}>{findAll.text}</Button>}
+        {findAll && (
+          <RefusedButton variant="default" refusedId={findAll.refusedId} onClick={findAll.run}>
+            {findAll.text}
+          </RefusedButton>
+        )}
         <Button variant="outline" onClick={stop.run}>
           {stop.text}
         </Button>
       </ColumnsBar>
+      {findAll?.refused && (
+        <RefusedNote id={findAll.refused.id}>{findAll.refused.text}</RefusedNote>
+      )}
       {winners && <Winners label={winners.label}>{winners.text}</Winners>}
       <ColumnsRow label={label}>
         {columns.map((column) => (

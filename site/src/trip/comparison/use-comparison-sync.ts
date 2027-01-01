@@ -1,12 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { tabStorage } from "@/shared/page-storage";
 import { loadTrip } from "@/trip/address/trip-storage";
-import { causeOf, newId, type SelectStep, syncStep } from "@/trip/comparison/comparison.helpers";
+import { causeOf, newId, syncStep } from "@/trip/comparison/comparison.helpers";
 import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { comparisonStore } from "@/trip/comparison/comparison-store";
-
-/** Select steps kept for Back and Forward over them. */
-const KEPT_STEPS = 20;
 
 /** Keeps the compared trips in step with the trip the route view shows (`keptTrip`): the one
  * place that changes them when it changes, by the cause marked where the change started. A layout
@@ -16,7 +13,6 @@ export function useComparisonSync(keptTrip: string | null, now: Date) {
   // opening that mounted the view still keeps the trip it replaced.
   const [initial] = useState(() => loadTrip(tabStorage()));
   const previous = useRef(initial);
-  const steps = useRef<SelectStep[]>([]);
   useLayoutEffect(() => {
     const before = previous.current;
     if (keptTrip === before) return;
@@ -34,7 +30,7 @@ export function useComparisonSync(keptTrip: string | null, now: Date) {
     }
     // A trip only passes through nothing while a restore brings it back.
     if (keptTrip === null) return;
-    const cause = causeOf(mark, keptTrip, steps.current, now);
+    const cause = causeOf(mark, keptTrip, now);
     comparisonMarks.clear();
     previous.current = keptTrip;
     const step = syncStep(cause, comparison, before, keptTrip, options);
@@ -44,9 +40,6 @@ export function useComparisonSync(keptTrip: string | null, now: Date) {
       before === null && step.comparison.newTripFrom !== undefined
         ? { ...step.comparison, newTripFrom: undefined }
         : step.comparison;
-    if (cause.kind === "select" && before !== null) {
-      steps.current = [...steps.current, { before, after: keptTrip }].slice(-KEPT_STEPS);
-    }
     if (replaced !== null) {
       comparisonStore.set(comparison, {
         kind: "replaced",

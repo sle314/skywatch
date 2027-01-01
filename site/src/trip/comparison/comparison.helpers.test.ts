@@ -14,6 +14,7 @@ import {
   syncStep,
   undoRemove,
   waitingSearches,
+  withoutTrip,
 } from "@/trip/comparison/comparison.helpers";
 
 const now = new Date(2026, 11, 19, 9, 30);
@@ -62,6 +63,10 @@ describe("adding and removing trips", () => {
     const back = undoRemove(comparison, a, removed, now);
     expect(back && tripsOf(back, a)).toEqual([b, `*${a}`, c]);
     expect(undoRemove(comparison, b, removed, now)).toBeNull();
+  });
+
+  it("drops a column holding the trip shown now, as Undo after Stop comparing puts the rest back", () => {
+    expect(tripsOf(withoutTrip(comparing([a, b], 2), b, now), c)).toEqual([a, `*${c}`]);
   });
 });
 
@@ -112,13 +117,12 @@ describe("syncStep", () => {
     expect(tripsOf(match, b)).toEqual([a, `*${b}`]);
   });
 
-  it("swaps back on Back over a Select, and on nothing else", () => {
+  it("selects a column Back or Forward lands on, keeping the trip left, and else changes nothing", () => {
     const afterSelect = comparing([a], 1);
-    const steps = [{ before: a, after: b }];
-    const back = syncStep({ kind: "unmarked", steps }, afterSelect, b, a, options).comparison;
+    const back = syncStep({ kind: "unmarked" }, afterSelect, b, a, options).comparison;
     expect(tripsOf(back, a)).toEqual([`*${a}`, b]);
-    const other = syncStep({ kind: "unmarked", steps: [] }, afterSelect, b, a, options);
-    expect(other.comparison).toBe(afterSelect);
+    const elsewhere = syncStep({ kind: "unmarked" }, afterSelect, b, c, options);
+    expect(elsewhere.comparison).toBe(afterSelect);
   });
 });
 
@@ -135,18 +139,14 @@ describe("a stale departure", () => {
 
 describe("causeOf", () => {
   it("takes a mark that names another trip as no mark, so a stale one can't eat a later change", () => {
-    const steps = [{ before: a, after: b }];
-    expect(causeOf({ kind: "edit", trip: a }, a, steps, now)).toEqual({ kind: "edit" });
-    expect(causeOf({ kind: "edit", trip: a }, c, steps, now)).toEqual({ kind: "unmarked", steps });
-    expect(causeOf({ kind: "select", expected: b, id: "c0" }, b, [], now)).toEqual({
+    expect(causeOf({ kind: "edit", trip: a }, a, now)).toEqual({ kind: "edit" });
+    expect(causeOf({ kind: "edit", trip: a }, c, now)).toEqual({ kind: "unmarked" });
+    expect(causeOf({ kind: "select", expected: b, id: "c0" }, b, now)).toEqual({
       kind: "select",
       id: "c0",
     });
-    expect(causeOf({ kind: "opened", trip: c }, c, [], now)).toEqual({ kind: "opened" });
-    expect(causeOf({ kind: "opened", trip: a }, c, [], now)).toEqual({
-      kind: "unmarked",
-      steps: [],
-    });
+    expect(causeOf({ kind: "opened", trip: c }, c, now)).toEqual({ kind: "opened" });
+    expect(causeOf({ kind: "opened", trip: a }, c, now)).toEqual({ kind: "unmarked" });
   });
 });
 
