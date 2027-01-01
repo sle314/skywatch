@@ -30,6 +30,7 @@ import {
 } from "@/trip/address/trip-url";
 import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { comparisonStore } from "@/trip/comparison/comparison-store";
+import { comparisonSync } from "@/trip/comparison/comparison-sync";
 import { keepTieFor, saveTie } from "@/trip/save-list/route-list-tie";
 import { draftSync } from "@/trip/sync/draft-sync";
 import {
@@ -248,6 +249,7 @@ export function useKeptTrip() {
       adopt,
       clear: clearShown,
     });
+    void comparisonSync.open(() => !visible.current);
   }, [signedIn, sync]);
 
   const clash = useStore(draftSync.clash);

@@ -67,6 +67,7 @@ export type ColumnsText = ColumnText &
     | "trip.compare.removed"
     | "trip.compare.stopped"
     | "trip.compare.replaced"
+    | "trip.compare.accountReplaced"
     | "trip.compare.undo"
   >;
 
@@ -74,6 +75,7 @@ const UNDO_TEXT = {
   removed: "trip.compare.removed",
   stopped: "trip.compare.stopped",
   replaced: "trip.compare.replaced",
+  account: "trip.compare.accountReplaced",
 } as const satisfies Record<Undo["kind"], string>;
 
 const headerId = (key: string) => `trip-column-${key}`;
@@ -179,7 +181,8 @@ export function useTripColumns(
     } else if (step.kind === "stopped") {
       comparisonStore.set(step.comparison);
       pushRouteView(pathname, "trips");
-    } else {
+    } else if (step.kind === "account") comparisonStore.set(step.comparison);
+    else {
       comparisonStore.forgetUndo();
       go(settingsOf(step.trip), "push");
     }

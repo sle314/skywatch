@@ -10,12 +10,13 @@ import {
   type Removed,
 } from "@/trip/comparison/comparison.helpers";
 
-/** One step back: a removed trip, the whole comparison after Stop comparing, or the trip an
- * opening let go of for want of room. */
+/** One step back: a removed trip, the whole comparison after Stop comparing, the trip an
+ * opening let go of for want of room, or this tab's comparison after the account's replaced it. */
 export type Undo =
   | { kind: "removed"; removed: Removed }
   | { kind: "stopped"; comparison: Comparison }
-  | { kind: "replaced"; trip: string; column: number };
+  | { kind: "replaced"; trip: string; column: number }
+  | { kind: "account"; comparison: Comparison };
 
 interface ComparisonState {
   comparison: Comparison;
@@ -51,6 +52,7 @@ const START: ComparisonState = { comparison: NO_COMPARISON, searchAllowed: false
 
 let state = START;
 let loaded = false;
+let fromBrowser = false;
 let stores: ComparisonStores = { tab: null, browser: null };
 const listeners = new Set<() => void>();
 
@@ -63,9 +65,12 @@ function publish(next: ComparisonState) {
 export const comparisonStore: ExternalStore<ComparisonState> & {
   load(into: ComparisonStores, addressNamesPlace: boolean): void;
   set(comparison: Comparison, undo?: Undo | null): void;
+  /** Takes a comparison from elsewhere (the account), whose trips wait for Find routes. */
+  seed(comparison: Comparison, undo: Undo | null): void;
   allowSearch(): void;
   forgetUndo(): void;
   comparing(): boolean;
+  fromBrowser(): boolean;
 } = {
   subscribe(onChange) {
     listeners.add(onChange);
@@ -81,7 +86,9 @@ export const comparisonStore: ExternalStore<ComparisonState> & {
     if (loaded) return;
     loaded = true;
     stores = into;
-    const found = kept.load(into.tab) ?? (addressNamesPlace ? null : kept.load(into.browser));
+    const inTab = kept.load(into.tab);
+    const found = inTab ?? (addressNamesPlace ? null : kept.load(into.browser));
+    fromBrowser = inTab === null && found !== null;
     if (found) state = { ...START, comparison: found };
   },
   /** Any change clears the undo step, unless it brings one. */
@@ -90,6 +97,11 @@ export const comparisonStore: ExternalStore<ComparisonState> & {
     kept.save(stores.browser, comparison);
     publish({ ...state, comparison, undo });
   },
+  seed(comparison, undo) {
+    kept.save(stores.tab, comparison);
+    kept.save(stores.browser, comparison);
+    publish({ comparison, searchAllowed: false, undo });
+  },
   allowSearch() {
     if (!state.searchAllowed) publish({ ...state, searchAllowed: true });
   },
@@ -97,11 +109,14 @@ export const comparisonStore: ExternalStore<ComparisonState> & {
     if (state.undo) publish({ ...state, undo: null });
   },
   comparing: () => state.comparison.others.length > 0,
+  /** Whether this tab's comparison was brought from the browser's copy as the page loaded. */
+  fromBrowser: () => fromBrowser,
 };
 
 /** For tests: back to a page that has read nothing. */
 export function resetComparisonStore() {
   state = START;
   loaded = false;
+  fromBrowser = false;
   stores = { tab: null, browser: null };
 }

@@ -25,10 +25,10 @@ const inStepRecord = storedValue<InStep>({
 });
 
 /** How long after the last change a draft is sent, so a burst of changes costs one write. */
-const DRAFT_SEND_DELAY_MS = 1000;
+export const DRAFT_SEND_DELAY_MS = 1000;
 
 /** How long a failed write waits before it is tried again, the last wait repeating. */
-const DRAFT_RETRY_DELAYS_MS: readonly number[] = [5_000, 30_000, 120_000];
+export const DRAFT_RETRY_DELAYS_MS: readonly number[] = [5_000, 30_000, 120_000];
 
 /** The route draft actions, as the server exports them; tests hand in fakes. */
 export interface RouteDraftActions {

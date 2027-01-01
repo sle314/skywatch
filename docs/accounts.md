@@ -1,7 +1,7 @@
-# Accounts: saved lists, route drafts, preferences, the database and sign-in
+# Accounts: saved lists, route drafts, comparisons, preferences, the database and sign-in
 
-Signed-in visitors' saved city lists, their route draft and their preferences live in their
-account; everyone else's, and everyone's working cities, stay in the browser. The rules an agent
+Signed-in visitors' saved city lists, their route draft, their compared trips and their
+preferences live in their account; everyone else's, and everyone's working cities, stay in the browser. The rules an agent
 must follow are in `AGENTS.md` (Accounts); this is the detail behind them. Paths are under `site/src/` unless they
 say otherwise.
 
@@ -78,6 +78,41 @@ signed out.
 - A typed `RouteDraftAnswer` (`accounts/route-draft.ts`): the draft (`{ address, revision }` or
   null), a clash or a reason, with the account's fingerprint.
 - Never the address in a log.
+
+## Comparison actions and sync
+
+Signed in, the trips compared beside the route view's (the Trips tab's other columns and where
+the selected one sits) are kept in the account too, one comparison per account, apart from the
+route draft, which still holds the trip shown.
+
+- **Value:** `with=<trip>&with=…&at=<n>` (`trip/comparison/comparison-value.ts`):
+  `checkedComparison` allows 1 to 4 `with` trips, each passing `checkedDraft` with no `with` or
+  `at` of its own, exactly one whole `at` from 0 to the count, no other keys, within
+  `MAX_ROUTE_ADDRESS` (`tooLong` past it, else `invalid`), and returns the rebuilt value the store
+  saves. No comparison is null, which deletes the row. `parseComparison` gives fresh ids and
+  pinned trips.
+- **Actions** `accounts/route-comparison-actions.ts` (`"use server"`): only
+  `accountRouteComparison` and `saveAccountRouteComparison(value, account, basedOn)`, through
+  `ownerActions` with their own limits (`ROUTE_COMPARISON_LIMITS`) and events
+  (`account_route_comparison_*`), `basedOn` checked by the draft's `basisOf`. The same revision
+  rules and clash answers as the draft's.
+- **Storage:** `route_comparisons` (`owner`, `comparison`, `revision`, `updated_at`) through
+  `RouteComparisonStore` (memory and Neon, SQL in `route-comparison-sql.ts`, behaviour shared in
+  `route-comparison-store.contract.ts`). A stored value that no longer reads counts as none. Never
+  the value in a log: it holds addresses.
+- **Browser sync** `trip/comparison/comparison-sync.ts`, opened from the same signed-in effect as
+  the draft's, once per page (again after a failed read or one made while the view was hidden):
+  - a record (`weather-comparison-account`: fingerprint, revision, value) beside the tab's and
+    the browser's copy, dropped once nobody is signed in;
+  - each change sent a second after the last, one call at a time, retried as the draft's, based
+    on the record's revision, else the one the opening read;
+  - opening (`comparisonOpening`): equal values only confirm the record; this account's record
+    with the value unchanged takes the account's, changed here sends it; no record, or another
+    account's, takes the account's into a tab with none and keeps a tab's own, unsent until its
+    next change;
+  - a clash takes the account's comparison, the one it replaced kept for Undo ("Comparison
+    replaced by the one in your account"), which puts it back as an ordinary change, sent in
+    turn. Taken trips wait for Find routes.
 
 ## Preferences actions
 

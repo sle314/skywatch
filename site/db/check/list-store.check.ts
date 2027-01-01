@@ -1,6 +1,6 @@
 // Run by `scripts/db-check.sh` against a throwaway Postgres: the logins' setup as an owner made as
-// Neon makes one (not a superuser), the migrations as the migrator, then the list, route draft and
-// preferences stores' shared contracts as the site's login, through each store's own code and SQL,
+// Neon makes one (not a superuser), the migrations as the migrator, then the list, route draft,
+// comparison and preferences stores' shared contracts as the site's login, through each store's own code and SQL,
 // as on Neon, and what each login must not be able to do.
 import { beforeAll, describe, expect, it } from "vitest";
 import { listStoreContract } from "../../src/accounts/list-store.contract.ts";
@@ -15,8 +15,10 @@ import {
 import { migrate } from "../../src/accounts/migrations.ts";
 import { sqlListStore } from "../../src/accounts/neon-list-store.ts";
 import { sqlPreferencesStore } from "../../src/accounts/neon-preferences-store.ts";
+import { sqlRouteComparisonStore } from "../../src/accounts/neon-route-comparison-store.ts";
 import { sqlRouteDraftStore } from "../../src/accounts/neon-route-draft-store.ts";
 import { preferencesStoreContract } from "../../src/accounts/preferences-store.contract.ts";
+import { routeComparisonStoreContract } from "../../src/accounts/route-comparison-store.contract.ts";
 import { routeDraftStoreContract } from "../../src/accounts/route-draft-store.contract.ts";
 import { checked } from "../../src/cities/checked-list.fixture.ts";
 import { migrationFiles } from "../migration-files.ts";
@@ -52,6 +54,11 @@ const emptyTable = async () => {
 const emptyDrafts = async () => {
   await db.query("delete from route_drafts", []);
   return sqlRouteDraftStore(db);
+};
+
+const emptyComparisons = async () => {
+  await db.query("delete from route_comparisons", []);
+  return sqlRouteComparisonStore(db);
 };
 
 const emptyPreferences = async () => {
@@ -151,6 +158,24 @@ describe("list store on Postgres", () => {
 
 // Inside this file, not one of its own: check files run in parallel, and this one's `beforeAll`
 // sets up the logins every test here relies on.
+describe("comparison store on Postgres", () => {
+  routeComparisonStoreContract(
+    emptyComparisons,
+    async (_store, owner) => {
+      await db.query(
+        "insert into route_comparisons (owner, comparison, revision) values ($1::text, 'spacing=75', gen_random_uuid()) on conflict (owner) do update set comparison = excluded.comparison, revision = excluded.revision",
+        [owner],
+      );
+    },
+    async (_store, owner) => {
+      const rows = await db.query("select 1 from route_comparisons where owner = $1::text", [
+        owner,
+      ]);
+      return rows.length > 0;
+    },
+  );
+});
+
 describe("route draft store on Postgres", () => {
   routeDraftStoreContract(
     emptyDrafts,
@@ -229,6 +254,7 @@ describe("logins", () => {
   it("hands the migrator the tables, and keeps the migration record with the owner", async () => {
     expect(await ownerOf("city_lists")).toEqual({ tableowner: MIGRATOR });
     expect(await ownerOf("route_drafts")).toEqual({ tableowner: MIGRATOR });
+    expect(await ownerOf("route_comparisons")).toEqual({ tableowner: MIGRATOR });
     expect(await ownerOf("account_preferences")).toEqual({ tableowner: MIGRATOR });
     expect(await ownerOf("made_before")).toEqual({ tableowner: MIGRATOR });
     const [others] = await owner.db.query(
@@ -255,6 +281,9 @@ describe("logins", () => {
       "truncate route_drafts",
       "alter table route_drafts add column extra integer",
       "drop table route_drafts",
+      "truncate route_comparisons",
+      "alter table route_comparisons add column extra integer",
+      "drop table route_comparisons",
       "truncate account_preferences",
       "alter table account_preferences add column extra integer",
       "drop table account_preferences",

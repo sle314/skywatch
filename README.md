@@ -146,7 +146,7 @@ Once per database:
 `scripts/db-check.sh` (needs Docker) runs the same setup against a throwaway
 `postgres:17-alpine` container, as an owner made as Neon makes one (`neondb_owner`, in a
 `neon_superuser` group, not a superuser, owning the database `neondb`), applies `site/db/migrations` as the migrator, and runs the list,
-route draft and preferences stores' contracts (`site/src/accounts/*-store.contract.ts`) as the
+route draft, comparison and preferences stores' contracts (`site/src/accounts/*-store.contract.ts`) as the
 site's login, through each store's own code and SQL, via `psql` inside the container; it also checks what each login must
 not be able to do. Not part of `scripts/check.sh`; CI runs it on every run.
 

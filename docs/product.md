@@ -161,7 +161,8 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   under way since the forecast's first hour says when it left. After a reload, the other columns wait for Find routes for n trips (it
   says how many searches that costs). Opening a trip (Load route, a link) keeps the one it
   replaced as a column while there is room, else says so with Undo. The compared trips are kept
-  per tab and in this browser, never in the account.
+  per tab and in this browser and, signed in, in the account: one comparison per account, the
+  account's taken at each opening, with Undo when it replaces columns shown.
 - **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs,
   Map, Trips while comparing, and Cities (the route's named towns, as Save route would keep them, in Compare
   cities' view, unsaved: the day stepped to and days chosen there last until the route's towns,
