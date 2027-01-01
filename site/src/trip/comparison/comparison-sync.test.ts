@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RouteComparisonAnswer } from "@/accounts/route-comparison";
-import type { RouteComparison } from "@/accounts/route-comparison-store";
-import type { DraftBasis } from "@/accounts/route-draft-store";
+import type { RevisionBasis } from "@/accounts/revision";
+import type { RouteComparison, RouteComparisonAnswer } from "@/accounts/route-comparison";
 import { createSignedInStore } from "@/accounts/signed-in-store";
 import { memoryStorage } from "@/shared/storage.fixture";
 import { type Comparison, NO_COMPARISON } from "@/trip/comparison/comparison.helpers";
@@ -34,11 +33,11 @@ const NOW = new Date("2026-12-19T08:00:00Z");
 /** One comparison per account, each write landing only over the revision it is based on. */
 function fakeAccount(held: Comparison | null) {
   let stored: RouteComparison | null = held && {
-    comparison: comparisonValue(held) ?? "",
+    value: comparisonValue(held) ?? "",
     revision: "r0",
   };
   let revisions = 0;
-  const bases: DraftBasis[] = [];
+  const bases: RevisionBasis[] = [];
   const actions: RouteComparisonActions = {
     accountRouteComparison: vi.fn(
       async (): Promise<RouteComparisonAnswer> => ({
@@ -49,7 +48,7 @@ function fakeAccount(held: Comparison | null) {
       }),
     ),
     saveAccountRouteComparison: vi.fn(async (value: unknown, _account, basedOn: unknown) => {
-      const basis = basedOn as DraftBasis;
+      const basis = basedOn as RevisionBasis;
       bases.push(basis);
       if (basis === "replace" || basis.revision !== (stored?.revision ?? null)) {
         return {
@@ -61,7 +60,7 @@ function fakeAccount(held: Comparison | null) {
         } as const;
       }
       revisions += 1;
-      stored = value === null ? null : { comparison: value as string, revision: `r${revisions}` };
+      stored = value === null ? null : { value: value as string, revision: `r${revisions}` };
       return { signedIn: true, account: A, ok: true, comparison: stored } as const;
     }),
   };
@@ -71,7 +70,7 @@ function fakeAccount(held: Comparison | null) {
     held: () => stored,
     changeElsewhere(comparison: Comparison) {
       revisions += 1;
-      stored = { comparison: comparisonValue(comparison) ?? "", revision: `r${revisions}` };
+      stored = { value: comparisonValue(comparison) ?? "", revision: `r${revisions}` };
     },
   };
 }
@@ -144,7 +143,7 @@ describe("comparison sync", () => {
     await vi.advanceTimersByTimeAsync(999);
     expect(account.actions.saveAccountRouteComparison).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(depart(account.held()?.comparison)).toEqual(["2026-12-20T10:00", "2026-12-21T10:00"]);
+    expect(depart(account.held()?.value)).toEqual(["2026-12-20T10:00", "2026-12-21T10:00"]);
     expect(account.bases).toEqual([{ revision: "r0" }]);
   });
 
@@ -155,7 +154,7 @@ describe("comparison sync", () => {
     expect(account.actions.saveAccountRouteComparison).not.toHaveBeenCalled();
     tab.set(comparing("22", "23"));
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(depart(account.held()?.comparison)).toEqual(["2026-12-22T10:00", "2026-12-23T10:00"]);
+    expect(depart(account.held()?.value)).toEqual(["2026-12-22T10:00", "2026-12-23T10:00"]);
   });
 
   it("brings the browser's record into a new tab, so an old comparison there is replaced", async () => {
@@ -175,7 +174,7 @@ describe("comparison sync", () => {
     await opening;
     expect(tab.days()).toEqual(["2026-12-22T10:00"]);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(depart(account.held()?.comparison)).toEqual(["2026-12-22T10:00"]);
+    expect(depart(account.held()?.value)).toEqual(["2026-12-22T10:00"]);
     expect(account.bases).toEqual([{ revision: "r0" }]);
   });
 
@@ -190,7 +189,7 @@ describe("comparison sync", () => {
     expect(tab.undo.at(-1)).toBe(mine);
     tab.set(mine);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(depart(account.held()?.comparison)).toEqual(["2026-12-20T10:00", "2026-12-21T10:00"]);
+    expect(depart(account.held()?.value)).toEqual(["2026-12-20T10:00", "2026-12-21T10:00"]);
   });
 
   it("reads and sends nothing signed out, or while the read found the view hidden", async () => {

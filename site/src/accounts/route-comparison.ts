@@ -1,5 +1,9 @@
-import type { RouteComparison } from "@/accounts/route-comparison-store";
+import type { Revisioned } from "@/accounts/revision";
 import { HOUR_MS } from "@/shared/clock";
+
+/** An account's compared trips (`comparisonValue`'s form), and the revision its last write gave
+ * it. */
+export type RouteComparison = Revisioned;
 
 /** Why a comparison action refused: a value that isn't one, one past `MAX_ROUTE_ADDRESS`, the
  * store unreachable, or more calls than `ROUTE_COMPARISON_LIMITS` allows. */

@@ -8,7 +8,7 @@ const value = (day: string) =>
     ["with", trip(day)],
     ["at", "0"],
   ]).toString();
-const held = (day: string) => ({ comparison: value(day), revision: `r${day}` });
+const held = (day: string) => ({ value: value(day), revision: `r${day}` });
 const account = "a1";
 
 describe("comparisonOpening", () => {

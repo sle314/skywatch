@@ -1,6 +1,8 @@
-import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
 import { HOUR_MS } from "@/shared/clock";
-import { isRecord } from "@/shared/json";
+
+/** An account's trip being planned: the route view's address query, and the revision its last
+ * write gave it. */
+export type RouteDraft = { address: string; revision: string };
 
 /** Why a route draft action refused: an address that isn't one, one past `MAX_ROUTE_ADDRESS`,
  * the store unreachable, or more calls than `ROUTE_DRAFT_LIMITS` allows. */
@@ -19,15 +21,3 @@ export type RouteDraftAnswer =
 /** Calls one account may make per window, counted per server instance and apart from the lists',
  * so a long planning session never stops lists saving. */
 export const ROUTE_DRAFT_LIMITS = { reads: 300, writes: 600, windowMs: HOUR_MS };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** A save's basis as a browser sent it, or null when it isn't one: a revision must be a uuid, as
- * the store compares it as one. */
-export function basisOf(value: unknown): DraftBasis | null {
-  if (value === "replace") return value;
-  if (!isRecord(value)) return null;
-  const { revision } = value;
-  if (revision === null) return { revision };
-  return typeof revision === "string" && UUID.test(revision) ? { revision } : null;
-}

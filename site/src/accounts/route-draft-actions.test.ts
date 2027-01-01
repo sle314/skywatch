@@ -2,10 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accountFingerprint } from "@/accounts/account-fingerprint";
 import { accountLists, saveAccountList } from "@/accounts/list-actions";
 import { memoryListStore } from "@/accounts/memory-list-store";
-import {
-  type MemoryRouteDraftStore,
-  memoryRouteDraftStore,
-} from "@/accounts/memory-route-draft-store";
+import { type MemoryRevisionStore, memoryRevisionStore } from "@/accounts/memory-revision-store";
+import { ROUTE_DRAFT } from "@/accounts/revision-kinds";
 import {
   ROUTE_DRAFT_LIMITS,
   type RouteDraftAnswer,
@@ -14,12 +12,15 @@ import {
 import * as actions from "@/accounts/route-draft-actions";
 import { accountRouteDraft, saveAccountRouteDraft } from "@/accounts/route-draft-actions";
 import { serverListStore } from "@/accounts/server-list-store";
-import { serverRouteDraftStore } from "@/accounts/server-route-draft-store";
+import { serverRouteDraftStore } from "@/accounts/server-revision-stores";
 import { currentOwner } from "@/accounts/session";
 import { MAX_ROUTE_ADDRESS } from "@/trip/save-list/list-route";
 
 vi.mock("@/accounts/session", () => ({ currentOwner: vi.fn() }));
-vi.mock("@/accounts/server-route-draft-store", () => ({ serverRouteDraftStore: vi.fn() }));
+vi.mock("@/accounts/server-revision-stores", () => ({
+  serverRouteDraftStore: vi.fn(),
+  serverRouteComparisonStore: vi.fn(),
+}));
 vi.mock("@/accounts/server-list-store", () => ({ serverListStore: vi.fn() }));
 
 const ZAGREB = "Zagreb,Croatia,45.81444,15.97798";
@@ -28,7 +29,7 @@ const trip = new URLSearchParams({ from: ZAGREB, to: LISBON }).toString();
 const other = new URLSearchParams({ from: LISBON, drive: "4" }).toString();
 const NONE = { revision: null };
 
-let store: MemoryRouteDraftStore;
+let store: MemoryRevisionStore;
 // Each test signs in as a new owner, as the actions' rate limits live as long as the module.
 let signedInAs: string;
 let owners = 0;
@@ -56,7 +57,7 @@ function draftOf(result: RouteDraftAnswer) {
 
 beforeEach(() => {
   vi.stubEnv("AUTH_SECRET", SECRET);
-  store = memoryRouteDraftStore();
+  store = memoryRevisionStore(ROUTE_DRAFT);
   vi.mocked(serverRouteDraftStore).mockReturnValue(store);
   vi.mocked(serverListStore).mockReturnValue(memoryListStore());
   owners += 1;
@@ -113,14 +114,14 @@ describe("the draft", () => {
     expect(draftOf(await accountRouteDraft())).toBeNull();
     expect(await store.get("google:other")).toEqual({
       ok: true,
-      draft: { address: trip, revision: expect.any(String) },
+      held: { value: trip, revision: expect.any(String) },
     });
   });
 
   it("answers only the declared fields, never the owner id", async () => {
     vi.spyOn(store, "get").mockResolvedValue({
       ok: true,
-      draft: { address: trip, revision: "r1", owner: signedInAs } as never,
+      held: { value: trip, revision: "r1", owner: signedInAs } as never,
     });
     const answer = await accountRouteDraft();
     expect(answer).toEqual({

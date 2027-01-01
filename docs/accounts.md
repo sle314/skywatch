@@ -53,7 +53,7 @@ signed out.
 
 ### Revisions and clashes
 
-- `basedOn` (`DraftBasis`, checked by `basisOf` in `accounts/route-draft.ts`, after the address)
+- `basedOn` (`RevisionBasis`, checked by `basisOf` in `accounts/revision.ts`, after the address)
   is the revision of the draft the browser last had from the account (`{ revision }`, a uuid, or
   null when it held none), or `"replace"` for a trip just chosen.
 - A write based on a revision lands only while the account still holds it, in one statement:
@@ -68,9 +68,10 @@ signed out.
 ### Storage, limits and answers
 
 - One draft per account, in `route_drafts` (`owner`, `address`, `revision` uuid made new on every
-  write, `updated_at`), through `RouteDraftStore` (`accounts/route-draft-store.ts`, SQL in
-  `route-draft-sql.ts`, `serverRouteDraftStore()` null with accounts off, behaviour shared in
-  `route-draft-store.contract.ts`).
+  write, `updated_at`), through the revision store the compared trips share
+  (`accounts/revision-store.ts`: memory and Neon, SQL built per kind in `revision-sql.ts`, each kind
+  in `revision-kinds.ts`, `serverRouteDraftStore()` in `server-revision-stores.ts` null with
+  accounts off, behaviour shared in `revision-store.contract.ts`, run for every kind).
 - A stored address that no longer reads as a draft is answered as none: the next save based on
   none replaces it, and any delete removes it.
 - Their own limits: 300 reads and 600 writes an hour per owner (`ROUTE_DRAFT_LIMITS`, apart from
@@ -96,9 +97,9 @@ route draft, which still holds the trip shown.
   `ownerActions` with their own limits (`ROUTE_COMPARISON_LIMITS`) and events
   (`account_route_comparison_*`), `basedOn` checked by the draft's `basisOf`. The same revision
   rules and clash answers as the draft's.
-- **Storage:** `route_comparisons` (`owner`, `comparison`, `revision`, `updated_at`) through
-  `RouteComparisonStore` (memory and Neon, SQL in `route-comparison-sql.ts`, behaviour shared in
-  `route-comparison-store.contract.ts`). A stored value that no longer reads counts as none. Never
+- **Storage:** `route_comparisons` (`owner`, `value`, `revision`, `updated_at`) through the same
+  revision store as the draft's (the `ROUTE_COMPARISON` kind). A stored value that no longer reads
+  counts as none. Never
   the value in a log: it holds addresses.
 - **Browser sync** `trip/comparison/comparison-sync.ts`, opened from the same signed-in effect as
   the draft's, once per page (again after a failed read or one made while the view was hidden):

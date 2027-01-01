@@ -4,17 +4,17 @@
 // arguments as `unknown` and answers a typed result, never a thrown error.
 
 import { ANY_ACCOUNT, ownerActions, ownerLimiters } from "@/accounts/owner-action";
+import { basisOf, type Revisioned } from "@/accounts/revision";
+import type { RevisionResult } from "@/accounts/revision-store";
 import {
   ROUTE_COMPARISON_LIMITS,
   type RouteComparisonAnswer,
   type RouteComparisonError,
 } from "@/accounts/route-comparison";
-import type { ComparisonResult, RouteComparison } from "@/accounts/route-comparison-store";
-import { basisOf } from "@/accounts/route-draft";
-import { serverRouteComparisonStore } from "@/accounts/server-route-comparison-store";
+import { serverRouteComparisonStore } from "@/accounts/server-revision-stores";
 import { checkedComparison } from "@/trip/comparison/comparison-value";
 
-type Outcome = ComparisonResult | { ok: false; error: RouteComparisonError };
+type Outcome = RevisionResult | { ok: false; error: RouteComparisonError };
 
 const refused = (error: RouteComparisonError): Outcome => ({ ok: false, error });
 
@@ -27,17 +27,16 @@ const { asOwner } = ownerActions({
     failed: "account_route_comparison_action_failed",
   },
   answer: (account, outcome: Outcome): RouteComparisonAnswer => {
-    const fields = (comparison: RouteComparison | null) =>
-      comparison && { comparison: comparison.comparison, revision: comparison.revision };
-    if (outcome.ok)
-      return { signedIn: true, account, ok: true, comparison: fields(outcome.comparison) };
+    const fields = (held: Revisioned | null) =>
+      held && { value: held.value, revision: held.revision };
+    if (outcome.ok) return { signedIn: true, account, ok: true, comparison: fields(outcome.held) };
     if (outcome.error === "clash") {
       return {
         signedIn: true,
         account,
         ok: false,
         error: "clash",
-        comparison: fields(outcome.comparison),
+        comparison: fields(outcome.held),
       };
     }
     return { signedIn: true, account, ok: false, error: outcome.error };
@@ -51,7 +50,7 @@ export async function accountRouteComparison(): Promise<RouteComparisonAnswer> {
 }
 
 /** Writes `value` as the account's compared trips, or deletes them for null (Stop comparing), over
- * the comparison `basedOn` names (`DraftBasis`); answers a clash when the account holds another now. */
+ * the comparison `basedOn` names (`RevisionBasis`); answers a clash when the account holds another now. */
 export async function saveAccountRouteComparison(
   value: unknown,
   account: unknown,

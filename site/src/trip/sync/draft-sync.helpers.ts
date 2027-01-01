@@ -1,4 +1,4 @@
-import type { RouteDraft } from "@/accounts/route-draft-store";
+import type { RouteDraft } from "@/accounts/route-draft";
 import { isRecord } from "@/shared/json";
 import type { Restore } from "@/trip/address/trip-storage";
 import { parseTrip, restoredQuery, tripQuery } from "@/trip/address/trip-url";

@@ -3,7 +3,7 @@
 -- the route draft's does. A new table the code before it never reads, so it deploys first.
 create table route_comparisons (
   owner text primary key,
-  comparison text not null,
+  value text not null,
   revision uuid not null,
   updated_at timestamptz not null default now()
 );

@@ -1,10 +1,9 @@
-import type { RouteComparisonAnswer } from "@/accounts/route-comparison";
+import type { RevisionBasis } from "@/accounts/revision";
+import type { RouteComparison, RouteComparisonAnswer } from "@/accounts/route-comparison";
 import {
   accountRouteComparison,
   saveAccountRouteComparison,
 } from "@/accounts/route-comparison-actions";
-import type { RouteComparison } from "@/accounts/route-comparison-store";
-import type { DraftBasis } from "@/accounts/route-draft-store";
 import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { errorMessage } from "@/shared/error-message";
 import { type KeyStorage, pageStorage, tabStorage } from "@/shared/page-storage";
@@ -22,7 +21,7 @@ import {
   comparisonValue,
   parseComparison,
 } from "@/trip/comparison/comparison-value";
-import { DRAFT_RETRY_DELAYS_MS, DRAFT_SEND_DELAY_MS } from "@/trip/sync/draft-sync";
+import { retryOnReturn, type SendQueueOptions, sendQueue } from "@/trip/sync/send-queue";
 
 const record = storedValue<ComparisonRecord>({
   key: "weather-comparison-account",
@@ -48,14 +47,11 @@ export interface ComparisonHolder {
   comparison: () => Comparison;
   /** Whether the comparison came from the browser's copy, whose record then comes with it. */
   fromBrowser: () => boolean;
-  /** Shows the account's comparison, `undo` putting back the one it replaced. */
+  /** Shows the account's comparison, Undo putting back `replaced`. */
   take: (comparison: Comparison, replaced: Comparison | null) => void;
 }
 
-export interface ComparisonSyncOptions {
-  delayMs?: number;
-  retryDelaysMs?: readonly number[];
-  onReturn?: (retry: () => void) => void;
+export interface ComparisonSyncOptions extends SendQueueOptions {
   now?: () => Date;
 }
 
@@ -71,12 +67,7 @@ export function createComparisonSync(
   signedIn: Pick<SignedInStore, "subscribe" | "getSnapshot" | "account" | "expire">,
   stores: () => { tab: KeyStorage | null; browser: KeyStorage | null },
   holder: ComparisonHolder,
-  {
-    delayMs = DRAFT_SEND_DELAY_MS,
-    retryDelaysMs = DRAFT_RETRY_DELAYS_MS,
-    onReturn,
-    now = () => new Date(),
-  }: ComparisonSyncOptions = {},
+  { now = () => new Date(), ...options }: ComparisonSyncOptions = {},
 ) {
   const current = () => (signedIn.getSnapshot() === "signedIn" ? signedIn.account() : null);
   const valueHere = () => keptValue(comparisonValue(holder.comparison()));
@@ -99,8 +90,10 @@ export function createComparisonSync(
   /** The value last sent, confirmed or taken here, so only a change made here is sent. */
   let lastValue: string | null = null;
 
-  function confirmed(account: string, held: RouteComparison | null): void {
-    lastValue = held?.comparison ?? null;
+  /** Records `held` as the account's; `sent` is the write it answers, if any. */
+  function confirmed(account: string, held: RouteComparison | null, sent?: object): void {
+    // A change made since is still to send: this tab shows that one, not the one confirmed.
+    if (unsent === null || unsent === sent) lastValue = held?.value ?? null;
     writeRecords({ account, revision: held?.revision ?? null, value: lastValue });
   }
 
@@ -111,10 +104,13 @@ export function createComparisonSync(
     const before = holder.comparison();
     const selectedId = before.selectedId;
     const next = held
-      ? (parseComparison(held.comparison, { makeId: newId, now: now(), selectedId }) ?? null)
+      ? parseComparison(held.value, { makeId: newId, now: now(), selectedId })
       : { ...NO_COMPARISON, selectedId };
+    if (!next) {
+      console.warn("comparison_unreadable", {});
+      return;
+    }
     confirmed(account, held);
-    if (!next) return;
     // Before the holder tells its listeners, so taking it is never sent back.
     lastValue = keptValue(comparisonValue(next));
     holder.take(next, clash || before.others.length > 0 ? before : null);
@@ -140,7 +136,7 @@ export function createComparisonSync(
     return null;
   }
 
-  function basisFor(account: string): DraftBasis {
+  function basisFor(account: string): RevisionBasis {
     const held = mark();
     if (held?.account === account) return { revision: held.revision };
     return { revision: seen?.account === account ? seen.revision : null };
@@ -168,10 +164,10 @@ export function createComparisonSync(
       return "failed";
     }
     const mine = forAccount(answer, write.account);
-    if (mine?.ok) confirmed(write.account, mine.comparison);
+    if (mine?.ok) confirmed(write.account, mine.comparison, write);
     else if (mine?.error === "clash") {
       // A change made since goes with the rest of this tab's, which Undo puts back.
-      if (mine.comparison?.comparison === write.value) confirmed(write.account, mine.comparison);
+      if (mine.comparison?.value === write.value) confirmed(write.account, mine.comparison, write);
       else take(write.account, mine.comparison, true);
       return "done";
     } else if (mine?.error === "invalid" || mine?.error === "tooLong") {
@@ -181,37 +177,8 @@ export function createComparisonSync(
     return "done";
   }
 
-  let sending: Promise<void> | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let failures = 0;
+  const sender = sendQueue(sendOnce, { pending: () => unsent !== null }, options);
 
-  function send(): Promise<void> {
-    if (sending) return sending;
-    if (retryTimer !== null) clearTimeout(retryTimer);
-    retryTimer = null;
-    sending = (async () => {
-      let sent: "done" | "failed";
-      do sent = await sendOnce();
-      while (sent === "done" && unsent);
-      if (sent === "failed") {
-        const wait = retryDelaysMs[Math.min(failures, retryDelaysMs.length - 1)];
-        failures += 1;
-        retryTimer = setTimeout(() => {
-          retryTimer = null;
-          void send();
-        }, wait);
-      } else failures = 0;
-    })().finally(() => {
-      sending = null;
-    });
-    return sending;
-  }
-
-  onReturn?.(() => {
-    if (retryTimer !== null) void send();
-  });
-
-  let timer: ReturnType<typeof setTimeout> | null = null;
   function queue(account: string, value: string | null): void {
     const checked = value === null ? null : checkedComparison(value);
     if (checked && !checked.ok) {
@@ -219,11 +186,7 @@ export function createComparisonSync(
       return;
     }
     unsent = { account, value };
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      void send();
-    }, delayMs);
+    sender.later();
   }
 
   holder.subscribe(() => {
@@ -280,14 +243,6 @@ export function createComparisonSync(
   };
 }
 
-function onReturn(retry: () => void): void {
-  if (typeof window === "undefined") return;
-  window.addEventListener("online", retry);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") retry();
-  });
-}
-
 export const comparisonSync = createComparisonSync(
   { accountRouteComparison, saveAccountRouteComparison },
   signedInStore,
@@ -299,5 +254,5 @@ export const comparisonSync = createComparisonSync(
     take: (comparison, replaced) =>
       comparisonStore.seed(comparison, replaced && { kind: "account", comparison: replaced }),
   },
-  { onReturn },
+  { onReturn: retryOnReturn },
 );

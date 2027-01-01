@@ -2,10 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accountFingerprint } from "@/accounts/account-fingerprint";
 import { accountLists, saveAccountList } from "@/accounts/list-actions";
 import { memoryListStore } from "@/accounts/memory-list-store";
-import {
-  type MemoryRouteComparisonStore,
-  memoryRouteComparisonStore,
-} from "@/accounts/memory-route-comparison-store";
+import { type MemoryRevisionStore, memoryRevisionStore } from "@/accounts/memory-revision-store";
+import { ROUTE_COMPARISON } from "@/accounts/revision-kinds";
 import {
   ROUTE_COMPARISON_LIMITS,
   type RouteComparisonAnswer,
@@ -17,12 +15,13 @@ import {
   saveAccountRouteComparison,
 } from "@/accounts/route-comparison-actions";
 import { serverListStore } from "@/accounts/server-list-store";
-import { serverRouteComparisonStore } from "@/accounts/server-route-comparison-store";
+import { serverRouteComparisonStore } from "@/accounts/server-revision-stores";
 import { currentOwner } from "@/accounts/session";
 import { MAX_ROUTE_ADDRESS } from "@/trip/save-list/list-route";
 
 vi.mock("@/accounts/session", () => ({ currentOwner: vi.fn() }));
-vi.mock("@/accounts/server-route-comparison-store", () => ({
+vi.mock("@/accounts/server-revision-stores", () => ({
+  serverRouteDraftStore: vi.fn(),
   serverRouteComparisonStore: vi.fn(),
 }));
 vi.mock("@/accounts/server-list-store", () => ({ serverListStore: vi.fn() }));
@@ -38,7 +37,7 @@ const trip = kept(new URLSearchParams({ from: ZAGREB, to: LISBON }).toString());
 const other = kept(new URLSearchParams({ from: LISBON, drive: "4" }).toString());
 const NONE = { revision: null };
 
-let store: MemoryRouteComparisonStore;
+let store: MemoryRevisionStore;
 // Each test signs in as a new owner, as the actions' rate limits live as long as the module.
 let signedInAs: string;
 let owners = 0;
@@ -66,7 +65,7 @@ function comparisonOf(result: RouteComparisonAnswer) {
 
 beforeEach(() => {
   vi.stubEnv("AUTH_SECRET", SECRET);
-  store = memoryRouteComparisonStore();
+  store = memoryRevisionStore(ROUTE_COMPARISON);
   vi.mocked(serverRouteComparisonStore).mockReturnValue(store);
   vi.mocked(serverListStore).mockReturnValue(memoryListStore());
   owners += 1;
@@ -114,30 +113,30 @@ describe("the comparison", () => {
   it("saves, reads back and deletes the signed-in owner's comparison only", async () => {
     await store.save("google:other", trip, NONE);
     expect(comparisonOf(await accountRouteComparison())).toBeNull();
-    const address = kept(`to=${LISBON}&from=${ZAGREB}`);
-    const saved = comparisonOf(await saveAccountRouteComparison(address, account(), NONE));
-    expect(saved).toEqual({ comparison: trip, revision: expect.any(String) });
+    const sent = kept(`to=${LISBON}&from=${ZAGREB}`);
+    const saved = comparisonOf(await saveAccountRouteComparison(sent, account(), NONE));
+    expect(saved).toEqual({ value: trip, revision: expect.any(String) });
     expect(comparisonOf(await accountRouteComparison())).toEqual(saved);
     const basis = { revision: saved?.revision ?? null };
     expect(comparisonOf(await saveAccountRouteComparison(null, account(), basis))).toBeNull();
     expect(comparisonOf(await accountRouteComparison())).toBeNull();
     expect(await store.get("google:other")).toEqual({
       ok: true,
-      comparison: { comparison: trip, revision: expect.any(String) },
+      held: { value: trip, revision: expect.any(String) },
     });
   });
 
   it("answers only the declared fields, never the owner id", async () => {
     vi.spyOn(store, "get").mockResolvedValue({
       ok: true,
-      comparison: { comparison: trip, revision: "r1", owner: signedInAs } as never,
+      held: { value: trip, revision: "r1", owner: signedInAs } as never,
     });
     const answer = await accountRouteComparison();
     expect(answer).toEqual({
       signedIn: true,
       account: account(),
       ok: true,
-      comparison: { comparison: trip, revision: "r1" },
+      comparison: { value: trip, revision: "r1" },
     });
     expect(JSON.stringify(answer)).not.toContain(signedInAs);
   });
@@ -178,9 +177,9 @@ describe("the comparison", () => {
     expect(await saveAccountRouteComparison(null, account(), basis)).toEqual(clash);
     expect(await saveAccountRouteComparison(trip, account(), NONE)).toEqual(clash);
     expect(comparisonOf(await accountRouteComparison())).toEqual(newer);
-    expect(
-      comparisonOf(await saveAccountRouteComparison(trip, account(), "replace"))?.comparison,
-    ).toBe(trip);
+    expect(comparisonOf(await saveAccountRouteComparison(trip, account(), "replace"))?.value).toBe(
+      trip,
+    );
   });
 
   it("says a comparison is too long apart from invalid, as given or once written", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RouteDraft } from "@/accounts/route-draft-store";
+import type { RouteDraft } from "@/accounts/route-draft";
 import { holdUnsearched } from "@/trip/address/trip-storage";
 import {
   adoptLanding,

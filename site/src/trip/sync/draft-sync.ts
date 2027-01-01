@@ -1,6 +1,6 @@
-import type { RouteDraftAnswer } from "@/accounts/route-draft";
+import type { RevisionBasis } from "@/accounts/revision";
+import type { RouteDraft, RouteDraftAnswer } from "@/accounts/route-draft";
 import { accountRouteDraft, saveAccountRouteDraft } from "@/accounts/route-draft-actions";
-import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
 import { takeSignInTab } from "@/accounts/sign-in-tab";
 import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { errorMessage } from "@/shared/error-message";
@@ -15,6 +15,7 @@ import {
   openingStep,
   sameTrip,
 } from "@/trip/sync/draft-sync.helpers";
+import { retryOnReturn, type SendQueueOptions, sendQueue } from "@/trip/sync/send-queue";
 import { checkedDraft } from "@/trip/sync/trip-draft";
 
 /** Beside each kept trip, the record of the trip last confirmed with an account. */
@@ -23,12 +24,6 @@ const inStepRecord = storedValue<InStep>({
   isValue: isInStep,
   logEvents: { readFailed: "route_draft_storage_failed", saveFailed: "route_draft_storage_failed" },
 });
-
-/** How long after the last change a draft is sent, so a burst of changes costs one write. */
-export const DRAFT_SEND_DELAY_MS = 1000;
-
-/** How long a failed write waits before it is tried again, the last wait repeating. */
-export const DRAFT_RETRY_DELAYS_MS: readonly number[] = [5_000, 30_000, 120_000];
 
 /** The route draft actions, as the server exports them; tests hand in fakes. */
 export interface RouteDraftActions {
@@ -53,12 +48,7 @@ export interface DraftView {
   clear: () => void;
 }
 
-export interface DraftSyncOptions {
-  delayMs?: number;
-  retryDelaysMs?: readonly number[];
-  /** Registers `retry`, which sends a failed write at once rather than at its next retry. */
-  onReturn?: (retry: () => void) => void;
-}
+export type DraftSyncOptions = SendQueueOptions;
 
 /** The account's trip changed on another device since this tab was in step with it, while the
  * trip here changed too: `draft` is what the account holds (null: cleared), and nothing is sent
@@ -87,11 +77,7 @@ export function createDraftSync(
   actions: RouteDraftActions,
   signedIn: Pick<SignedInStore, "subscribe" | "getSnapshot" | "account" | "expire">,
   stores: () => TripStores,
-  {
-    delayMs = DRAFT_SEND_DELAY_MS,
-    retryDelaysMs = DRAFT_RETRY_DELAYS_MS,
-    onReturn,
-  }: DraftSyncOptions = {},
+  options: DraftSyncOptions = {},
 ) {
   /** The account to sync with now, or null when nobody is signed in. */
   const current = () => (signedIn.getSnapshot() === "signedIn" ? signedIn.account() : null);
@@ -113,7 +99,7 @@ export function createDraftSync(
   function setClash(next: DraftClash | null): void {
     if (next === clash) return;
     clash = next;
-    if (next) cancelRetry();
+    if (next) sender.cancelRetry();
     for (const listener of clashListeners) listener();
   }
 
@@ -155,7 +141,7 @@ export function createDraftSync(
 
   /** What a write to `account` is based on: the revision kept over a clash, else the one the tab
    * was last in step with, else the one the opening read. */
-  function basisFor(account: string, replace: boolean): DraftBasis {
+  function basisFor(account: string, replace: boolean): RevisionBasis {
     if (replace) return "replace";
     if (override?.account === account) return { revision: override.revision };
     const mark = inStepRecord.load(stores().tab);
@@ -200,47 +186,13 @@ export function createDraftSync(
     return "done";
   }
 
-  let sending: Promise<void> | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let failures = 0;
-
-  function cancelRetry(): void {
-    if (retryTimer !== null) clearTimeout(retryTimer);
-    retryTimer = null;
-  }
-
-  function scheduleRetry(): void {
-    const wait = retryDelaysMs[Math.min(failures, retryDelaysMs.length - 1)];
-    failures += 1;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
-      void send();
-    }, wait);
-  }
-
-  /** Sends the latest change, one call in flight: one made meanwhile goes after it. Nothing while a
-   * clash waits for the person's choice. */
-  function send(): Promise<void> {
-    if (sending) return sending;
-    if (clash) return Promise.resolve();
-    cancelRetry();
-    sending = (async () => {
-      let sent: "done" | "failed";
-      do sent = await sendOnce();
-      while (sent === "done" && unsent && !clash);
-      if (sent === "failed") scheduleRetry();
-      else failures = 0;
-    })().finally(() => {
-      sending = null;
-    });
-    return sending;
-  }
-
-  onReturn?.(() => {
-    if (retryTimer !== null) void send();
-  });
-
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  // Nothing is sent while a clash waits for the person's choice.
+  const sender = sendQueue(
+    sendOnce,
+    { pending: () => unsent !== null, paused: () => clash !== null },
+    options,
+  );
+  const send = sender.send;
 
   /** Sends `address` (null deletes the draft) to `account` after the pause; `replace` for a trip
    * just chosen, which a change made to it before it is sent still is. */
@@ -254,11 +206,7 @@ export function createDraftSync(
     }
     const replacing = replace || (unsent?.account === account && unsent.replace);
     unsent = { account, address, replace: replacing };
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      void send();
-    }, delayMs);
+    sender.later();
   }
 
   /** The account's draft, or "failed" when it couldn't be read. */
@@ -424,18 +372,9 @@ export function createDraftSync(
   };
 }
 
-/** Retries a failed write as soon as the browser is back online or the page back in view. */
-function onReturn(retry: () => void): void {
-  if (typeof window === "undefined") return;
-  window.addEventListener("online", retry);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") retry();
-  });
-}
-
 export const draftSync = createDraftSync(
   { accountRouteDraft, saveAccountRouteDraft },
   signedInStore,
   () => ({ tab: tabStorage(), browser: pageStorage() }),
-  { onReturn },
+  { onReturn: retryOnReturn },
 );

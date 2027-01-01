@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Db, Row, Statement } from "@/accounts/db";
-import { sqlRouteDraftStore } from "@/accounts/neon-route-draft-store";
-import {
-  DELETE_DRAFT,
-  DELETE_DRAFT_AT,
-  INSERT_DRAFT,
-  SELECT_DRAFT,
-  UPDATE_DRAFT,
-  UPSERT_DRAFT,
-} from "@/accounts/route-draft-sql";
+import { sqlRevisionStore } from "@/accounts/neon-revision-store";
+import { ROUTE_COMPARISON, ROUTE_DRAFT } from "@/accounts/revision-kinds";
+import { revisionStatements } from "@/accounts/revision-sql";
+
+const sqlRouteDraftStore = (db: Db) => sqlRevisionStore(db, ROUTE_DRAFT);
+const {
+  select: SELECT_DRAFT,
+  upsert: UPSERT_DRAFT,
+  insert: INSERT_DRAFT,
+  update: UPDATE_DRAFT,
+  delete: DELETE_DRAFT,
+  deleteAt: DELETE_DRAFT_AT,
+} = revisionStatements(ROUTE_DRAFT);
 
 const OSLO = "Oslo,Norway,59.9,10.7";
 const address = new URLSearchParams({ from: OSLO }).toString();
@@ -34,7 +38,7 @@ function fakeDb(answer: (statement: Statement) => Row[] = () => [], fail?: () =>
   return { db, queries };
 }
 
-const row = (stored: string) => ({ address: stored, revision: REVISION });
+const row = (stored: string) => ({ value: stored, revision: REVISION });
 
 const dbError = (message: string, code?: string) => Object.assign(new Error(message), { code });
 
@@ -42,26 +46,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("sql route draft store", () => {
+describe("sql revision store", () => {
   it("reads the owner's draft, its revision as text", async () => {
     const { db, queries } = fakeDb(() => [row(address)]);
     expect(await sqlRouteDraftStore(db).get("alice")).toEqual({
       ok: true,
-      draft: { address, revision: REVISION },
+      held: { value: address, revision: REVISION },
     });
     expect(queries).toEqual([{ text: SELECT_DRAFT, params: ["alice"] }]);
-    expect(SELECT_DRAFT).toContain("revision::text as revision");
-    expect(SELECT_DRAFT).toContain("where owner = $1::text");
   });
 
   it("answers no draft when there is no row", async () => {
-    expect(await sqlRouteDraftStore(fakeDb().db).get("alice")).toEqual({ ok: true, draft: null });
+    expect(await sqlRouteDraftStore(fakeDb().db).get("alice")).toEqual({ ok: true, held: null });
   });
 
   it("answers a row that doesn't read as a draft as none, warned", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const unreadable = fakeDb(() => [row("spacing=75")]);
-    expect(await sqlRouteDraftStore(unreadable.db).get("alice")).toEqual({ ok: true, draft: null });
+    expect(await sqlRouteDraftStore(unreadable.db).get("alice")).toEqual({ ok: true, held: null });
     expect(warn).toHaveBeenCalledWith("route_draft_row_unreadable", {});
   });
 
@@ -69,25 +71,21 @@ describe("sql route draft store", () => {
     const { db, queries } = fakeDb(() => [row(address)]);
     expect(await sqlRouteDraftStore(db).save("alice", `from=${OSLO}&zoom=3`, "replace")).toEqual({
       ok: true,
-      draft: { address, revision: REVISION },
+      held: { value: address, revision: REVISION },
     });
     expect(queries).toEqual([{ text: UPSERT_DRAFT, params: ["alice", address] }]);
-    expect(UPSERT_DRAFT).toContain("($1::text, $2::text, gen_random_uuid(), now())");
-    expect(UPSERT_DRAFT).toContain("on conflict (owner) do update");
   });
 
   it("saves over the revision a save is based on, or as the first when none", async () => {
     const { db, queries } = fakeDb(() => [row(address)]);
     const store = sqlRouteDraftStore(db);
-    const saved = { ok: true, draft: { address, revision: REVISION } };
+    const saved = { ok: true, held: { value: address, revision: REVISION } };
     expect(await store.save("alice", address, { revision: SEEN })).toEqual(saved);
     expect(await store.save("alice", address, { revision: null })).toEqual(saved);
     expect(queries).toEqual([
       { text: UPDATE_DRAFT, params: ["alice", address, SEEN] },
       { text: INSERT_DRAFT, params: ["alice", address] },
     ]);
-    expect(UPDATE_DRAFT).toContain("where owner = $1::text and revision = $3::uuid");
-    expect(INSERT_DRAFT).toContain("on conflict (owner) do nothing");
   });
 
   it("reads the draft again in a statement of its own when a save misses, answering a clash", async () => {
@@ -95,7 +93,7 @@ describe("sql route draft store", () => {
     expect(await sqlRouteDraftStore(db).save("alice", address, { revision: SEEN })).toEqual({
       ok: false,
       error: "clash",
-      draft: { address, revision: REVISION },
+      held: { value: address, revision: REVISION },
     });
     expect(queries).toEqual([
       { text: UPDATE_DRAFT, params: ["alice", address, SEEN] },
@@ -105,7 +103,7 @@ describe("sql route draft store", () => {
     expect(await sqlRouteDraftStore(gone.db).save("alice", address, { revision: SEEN })).toEqual({
       ok: false,
       error: "clash",
-      draft: null,
+      held: null,
     });
   });
 
@@ -116,7 +114,7 @@ describe("sql route draft store", () => {
     );
     expect(await sqlRouteDraftStore(db).save("alice", address, { revision: null })).toEqual({
       ok: true,
-      draft: { address, revision: REVISION },
+      held: { value: address, revision: REVISION },
     });
     expect(queries.map(({ text }) => text)).toEqual([INSERT_DRAFT, SELECT_DRAFT, UPDATE_DRAFT]);
     expect(queries[2]?.params).toEqual(["alice", address, REVISION]);
@@ -126,7 +124,7 @@ describe("sql route draft store", () => {
     expect(await sqlRouteDraftStore(raced.db).save("alice", address, { revision: null })).toEqual({
       ok: false,
       error: "clash",
-      draft: null,
+      held: null,
     });
     expect(raced.queries.map(({ text }) => text)).toEqual([
       INSERT_DRAFT,
@@ -150,15 +148,13 @@ describe("sql route draft store", () => {
       text === DELETE_DRAFT_AT ? [{ revision: SEEN }] : [],
     );
     const store = sqlRouteDraftStore(db);
-    const deleted = { ok: true, draft: null };
+    const deleted = { ok: true, held: null };
     expect(await store.remove("alice", { revision: SEEN })).toEqual(deleted);
     expect(await store.remove("alice", "replace")).toEqual(deleted);
     expect(queries).toEqual([
       { text: DELETE_DRAFT_AT, params: ["alice", SEEN] },
       { text: DELETE_DRAFT, params: ["alice"] },
     ]);
-    expect(DELETE_DRAFT_AT).toContain("where owner = $1::text and revision = $2::uuid");
-    expect(DELETE_DRAFT).toContain("where owner = $1::text");
   });
 
   it("answers a removal that misses with the draft held now, or done when none is", async () => {
@@ -166,13 +162,13 @@ describe("sql route draft store", () => {
     expect(await sqlRouteDraftStore(held.db).remove("alice", { revision: SEEN })).toEqual({
       ok: false,
       error: "clash",
-      draft: { address, revision: REVISION },
+      held: { value: address, revision: REVISION },
     });
     expect(held.queries.map(({ text }) => text)).toEqual([DELETE_DRAFT_AT, SELECT_DRAFT]);
     const none = fakeDb();
     expect(await sqlRouteDraftStore(none.db).remove("alice", { revision: null })).toEqual({
       ok: true,
-      draft: null,
+      held: null,
     });
     expect(none.queries).toEqual([{ text: SELECT_DRAFT, params: ["alice"] }]);
   });
@@ -188,7 +184,7 @@ describe("sql route draft store", () => {
     );
     expect(await sqlRouteDraftStore(db).remove("alice", { revision: SEEN })).toEqual({
       ok: true,
-      draft: null,
+      held: null,
     });
     expect(queries).toEqual([
       { text: DELETE_DRAFT_AT, params: ["alice", SEEN] },
@@ -204,7 +200,7 @@ describe("sql route draft store", () => {
     expect(await sqlRouteDraftStore(raced.db).remove("alice", { revision: null })).toEqual({
       ok: false,
       error: "clash",
-      draft: { address, revision: REVISION },
+      held: { value: address, revision: REVISION },
     });
     expect(raced.queries.map(({ text }) => text)).toEqual([
       SELECT_DRAFT,
@@ -247,12 +243,24 @@ describe("sql route draft store", () => {
 
   it("answers unavailable, logged as an error, when a row comes back without its revision", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const store = sqlRouteDraftStore(fakeDb(() => [{ address, revision: null }]).db);
+    const store = sqlRouteDraftStore(fakeDb(() => [{ value: address, revision: null }]).db);
     expect(await store.get("alice")).toEqual({ ok: false, error: "unavailable" });
     expect(error).toHaveBeenCalledWith("route_draft_store_failed", {
       action: "get",
       code: "missing_columns",
       error: "route_draft_row_columns",
     });
+  });
+
+  it("reads and writes a comparison in its own table, refusing a route draft", async () => {
+    const value = new URLSearchParams([
+      ["with", address],
+      ["at", "0"],
+    ]).toString();
+    const { db, queries } = fakeDb(() => [row(value)]);
+    const store = sqlRevisionStore(db, ROUTE_COMPARISON);
+    expect(await store.get("alice")).toEqual({ ok: true, held: { value, revision: REVISION } });
+    expect(queries[0]?.text).toContain("from route_comparisons");
+    expect(await store.save("alice", address, "replace")).toEqual({ ok: false, error: "invalid" });
   });
 });

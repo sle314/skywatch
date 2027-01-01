@@ -1,4 +1,4 @@
-import type { RouteComparison } from "@/accounts/route-comparison-store";
+import type { RouteComparison } from "@/accounts/route-comparison";
 import { isRecord } from "@/shared/json";
 import { checkedComparison } from "@/trip/comparison/comparison-value";
 
@@ -42,7 +42,7 @@ export function comparisonOpening({
   held: RouteComparison | null;
 }): "confirm" | "take" | "send" | "keep" | "none" {
   const mine = keptValue(value);
-  const theirs = held?.comparison ?? null;
+  const theirs = held?.value ?? null;
   if (mine === theirs) return mine === null && record?.account !== account ? "none" : "confirm";
   if (record?.account === account) return mine === keptValue(record.value) ? "take" : "send";
   return mine === null ? "take" : "keep";

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RouteDraftAnswer } from "@/accounts/route-draft";
-import type { DraftBasis, RouteDraft } from "@/accounts/route-draft-store";
+import type { RevisionBasis } from "@/accounts/revision";
+import type { RouteDraft, RouteDraftAnswer } from "@/accounts/route-draft";
 import { markSignInTab } from "@/accounts/sign-in-tab";
 import { createSignedInStore, type SignedInStore } from "@/accounts/signed-in-store";
 import { memoryStorage } from "@/shared/storage.fixture";
@@ -31,7 +31,7 @@ function fakeAccount() {
   let signedInAs: string | null = A;
   let failure: "unavailable" | "invalid" | "throw" | null = null;
   const saved: (string | null)[] = [];
-  const bases: DraftBasis[] = [];
+  const bases: RevisionBasis[] = [];
   let reads = 0;
 
   const actions: RouteDraftActions = {
@@ -48,13 +48,13 @@ function fakeAccount() {
     }),
     saveAccountRouteDraft: vi.fn(async (address: unknown, account: unknown, basedOn: unknown) => {
       saved.push(address as string | null);
-      bases.push(basedOn as DraftBasis);
+      bases.push(basedOn as RevisionBasis);
       if (failure === "throw") throw new Error("offline");
       if (signedInAs === null || account !== signedInAs) return { signedIn: false } as const;
       if (failure)
         return { signedIn: true, account: signedInAs, ok: false, error: failure } as const;
       const held = drafts.get(signedInAs) ?? null;
-      const basis = basedOn as DraftBasis;
+      const basis = basedOn as RevisionBasis;
       const clash = basis !== "replace" && (held?.revision ?? null) !== basis.revision;
       if (clash && !(address === null && held === null)) {
         return {
