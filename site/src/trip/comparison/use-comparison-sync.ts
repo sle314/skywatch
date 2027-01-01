@@ -34,13 +34,17 @@ export function useComparisonSync(keptTrip: string | null, now: Date) {
     comparisonMarks.clear();
     previous.current = keptTrip;
     const step = syncStep(cause, comparison, before, keptTrip, options);
-    const { replaced } = step;
+    const { replaced, removed, stopped } = step;
     // The new trip has its places: its column is no longer the empty one New trip left.
     const next =
       before === null && step.comparison.newTripFrom !== undefined
         ? { ...step.comparison, newTripFrom: undefined }
         : step.comparison;
-    if (replaced !== null) {
+    if (stopped) {
+      comparisonStore.set(next, { kind: "stopped", comparison: stopped, shown: keptTrip });
+    } else if (removed) {
+      comparisonStore.set(next, { kind: "removed", removed });
+    } else if (replaced !== null) {
       comparisonStore.set(comparison, {
         kind: "replaced",
         trip: replaced,

@@ -113,7 +113,7 @@ test("keeps the trip in this browser only when nobody is signed in, until New tr
   // New trip goes away with the trip, so focus goes to the Start search.
   await expect(page.getByRole("searchbox", { name: trip.startSearch })).toBeFocused();
   await expect(summaryLine(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: trip.editTrip, exact: true })).toHaveCount(0);
   await expect(page.getByRole("searchbox", { name: trip.startSearch })).toHaveValue("");
   await expect(page.getByRole("searchbox", { name: trip.endSearch })).toHaveValue("");
   await expect(routeCards(page)).toHaveCount(0);

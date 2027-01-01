@@ -116,7 +116,7 @@ function baseLabel(base: string, others: readonly string[], t: LabelText): strin
   return elsewhere ? t("trip.compare.label.base", { places, departure }) : departure;
 }
 
-/** Every column's label, relative to the first column holding a trip, so Select doesn't change
+/** Every column's label, relative to the first column holding a trip, so Edit above doesn't change
  * them; null for the empty column. Each trip is pinned first, so one leaving at the next full hour
  * reads by its hour. */
 export function columnLabels(shown: readonly (string | null)[], now: Date, t: LabelText) {

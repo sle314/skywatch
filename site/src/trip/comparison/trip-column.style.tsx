@@ -27,7 +27,7 @@ export function ColumnFrame({
   );
 }
 
-/** Focused after Select, or when the column next to it is removed; no tab stop of its own. */
+/** Focused after Edit above, or when the column next to it is removed; no tab stop of its own. */
 export function ColumnHeader({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div
@@ -42,6 +42,10 @@ export function ColumnHeader({ id, children }: { id: string; children: ReactNode
 
 export function ColumnLabel({ children }: { children: string }) {
   return <h3 className="text-sm font-semibold">{children}</h3>;
+}
+
+export function ColumnActions({ children }: { children: ReactNode }) {
+  return <div className="order-last flex basis-full flex-wrap gap-2">{children}</div>;
 }
 
 export function ColumnVariant({ children }: { children: string }) {
@@ -59,14 +63,6 @@ export function BestOverall({ children }: { children: string }) {
 
 export function ShownAbove({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground">{children}</span>;
-}
-
-export function ColumnButton({ onClick, children }: { onClick: () => void; children: string }) {
-  return (
-    <Button size="sm" variant="outline" onClick={onClick}>
-      {children}
-    </Button>
-  );
 }
 
 export function ColumnNotes({ children }: { children: ReactNode }) {

@@ -15,7 +15,7 @@ import {
  * opening let go of for want of room, or this tab's comparison after the account's replaced it. */
 export type Undo =
   | { kind: "removed"; removed: Removed }
-  | { kind: "stopped"; comparison: Comparison }
+  | { kind: "stopped"; comparison: Comparison; shown: string | null }
   | { kind: "replaced"; trip: string; column: number }
   | { kind: "account"; comparison: Comparison };
 

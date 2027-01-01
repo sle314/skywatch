@@ -19,13 +19,18 @@ import {
   type Entry,
   isComparing,
   isFull,
+  isStale,
   NO_COMPARISON,
   newId,
   newTripOrigin,
   pinned,
   removeEntry,
+  removeShown,
+  restoreStopped,
+  type SelectAfter,
   sameTrip,
   selectShownCopy,
+  shownNeighbour,
   undoRemove,
   waitingSearches,
   withoutTrip,
@@ -92,8 +97,8 @@ const headerId = (key: string) => `trip-column-${key}`;
 const FIND_ALL_REFUSED_ID = "trip-columns-find-refused";
 const CANCEL_REFUSED_ID = "trip-columns-cancel-refused";
 
-/** A column header to focus; after Select, once the column is the selected one, as it remounts
- * then, unless the trip shown moves elsewhere first. */
+/** A column header to focus; after Edit above or removing the trip shown, once the column is the
+ * selected one, as it remounts then, unless the trip shown moves elsewhere first. */
 interface FocusRequest {
   id: string;
   selecting: { from: string | null; to: string } | null;
@@ -124,7 +129,6 @@ export function useTripColumns(
   const comparing = isComparing(comparison);
   const full = isFull(comparison, keptTrip);
 
-  // The header to focus once the columns have moved: after Remove the neighbour's, after Select the selected column's.
   const focusNext = useRef<FocusRequest | null>(null);
   useLayoutEffect(() => {
     const request = focusNext.current;
@@ -139,10 +143,16 @@ export function useTripColumns(
     focusNext.current = null;
   });
 
-  function showTrip({ id, trip }: Entry, view: "trips" | "days") {
+  /** Shows a column's trip through the address; the sync then moves the columns, and removes the
+   * trip it replaces or ends comparing as `after` says. */
+  function showTrip(
+    { id, trip }: Entry,
+    view: "trips" | "days",
+    { after, how = "push" }: { after?: SelectAfter; how?: "push" | "replace" } = {},
+  ) {
     savePicked(tabStorage(), null);
-    comparisonMarks.mark({ kind: "select", expected: trip, id });
-    go(tripSettings(trip), "push", view);
+    comparisonMarks.mark({ kind: "select", expected: trip, id, after });
+    go(tripSettings(trip), how, view);
   }
 
   const selectRefused = selectRefusal(core, t);
@@ -175,6 +185,33 @@ export function useTripColumns(
     showTrip({ id, trip }, "trips");
   }
 
+  /** Leaves the route view with the column's trip alone, the columns kept for Undo. */
+  function chooseTrip(entry: Entry) {
+    // A copy of the trip shown changes no address, so no sync step would end comparing.
+    if (keptTrip !== null && sameTrip(entry.trip, keptTrip, now)) {
+      const all = selectShownCopy(comparison, entry.id, keptTrip, now);
+      comparisonStore.set(NO_COMPARISON, { kind: "stopped", comparison: all, shown: keptTrip });
+      pushRouteView(pathname, "days");
+      return;
+    }
+    saveTie(tabStorage(), null);
+    showTrip(entry, "days", { after: "use" });
+  }
+
+  /** The trip shown goes like any column, its nearest neighbour shown in its place. Replaced, not
+   * pushed: Back to a trip no column holds any more would take the neighbour's column. */
+  function removeSelected(neighbour: Entry) {
+    if (keptTrip === null) return;
+    focusNext.current = { id: neighbour.id, selecting: { from: keptTrip, to: neighbour.trip } };
+    if (sameTrip(neighbour.trip, keptTrip, now)) {
+      const { comparison: next, removed } = removeShown(comparison, neighbour.id, keptTrip, now);
+      if (removed) comparisonStore.set(next, { kind: "removed", removed });
+      return;
+    }
+    saveTie(tabStorage(), null);
+    showTrip(neighbour, "trips", { after: "remove", how: "replace" });
+  }
+
   function remove(id: string) {
     const { comparison: next, removed } = removeEntry(comparison, id);
     if (!removed) return;
@@ -193,7 +230,11 @@ export function useTripColumns(
     const origin = found && !waitsForFind(found) ? found : null;
     // Undo brings back the columns but the trip shown again, so it isn't shown twice.
     const closed = origin ? removeEntry(comparison, origin.id).comparison : comparison;
-    comparisonStore.set(NO_COMPARISON, { kind: "stopped", comparison: closed });
+    comparisonStore.set(NO_COMPARISON, {
+      kind: "stopped",
+      comparison: closed,
+      shown: origin?.trip ?? keptTrip,
+    });
     if (origin) go(tripSettings(origin.trip), "push", "days");
     else pushRouteView(pathname, "days");
   }
@@ -204,8 +245,10 @@ export function useTripColumns(
       if (back) comparisonStore.set(back);
       else comparisonStore.forgetUndo();
     } else if (step.kind === "stopped") {
-      // The trip shown may have changed since (Back), into one of the columns put back.
-      comparisonStore.set(withoutTrip(step.comparison, keptTrip, now));
+      // The trip shown may have changed since (Back).
+      comparisonStore.set(
+        restoreStopped(step.comparison, step.shown, keptTrip, { now, makeId: newId }),
+      );
       pushRouteView(pathname, "trips");
     } else if (step.kind === "account") {
       comparisonStore.set(withoutTrip(step.comparison, keptTrip, now));
@@ -234,6 +277,15 @@ export function useTripColumns(
   const heldBesides = (id: string) =>
     shown.flatMap((each) => (each.id === id || each.trip === null ? [] : [each.trip]));
   const selectedSlot = shown.find((slot) => slot.selected && slot.trip !== null);
+  // Removing the trip shown shows its neighbour, which is refused as Edit would refuse it.
+  const neighbour = shownNeighbour(comparison);
+  const removeSelectedRefused =
+    selectRefused ??
+    (neighbour && !routesHeld(tripSettings(neighbour.trip))
+      ? t(searchAllowed ? "trip.compare.removeShownNoRoutes" : "trip.compare.removeShownWaits")
+      : neighbour && isStale(neighbour.trip, now)
+        ? t("trip.compare.removeShownStale")
+        : null);
   const selectedView =
     selectedSlot &&
     selectedSlot.trip !== null &&
@@ -246,8 +298,14 @@ export function useTripColumns(
         now,
         move: (next) => go(tripSettings(next)),
         held: heldBesides(selectedSlot.id),
-        remove: null,
+        remove: {
+          run: () => {
+            if (neighbour) removeSelected(neighbour);
+          },
+          refused: removeSelectedRefused,
+        },
         select: null,
+        use: stop,
         days,
         variant: labels[shown.indexOf(selectedSlot)] ?? null,
         edits: core.placed ? edits : null,
@@ -291,6 +349,7 @@ export function useTripColumns(
           searchAllowed,
           remove: () => remove(slot.id),
           select: { run: () => select(slot.id, trip), refused: selectRefused },
+          use: () => chooseTrip({ id: slot.id, trip }),
           move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
           change: (next: string) => comparisonStore.edit(withTrip(comparison, slot.id, next)),
           held: heldBesides(slot.id),

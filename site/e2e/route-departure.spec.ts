@@ -128,7 +128,7 @@ test.describe("typing a departure into the field's parts", () => {
     await expect(page).toHaveURL(/depart=2026-12-21T12%3A00(&|$)/);
 
     // Said once: folding the settings and opening them again drops it.
-    const edit = page.getByRole("button", { name: trip.editTrip });
+    const edit = page.getByRole("button", { name: trip.editTrip, exact: true });
     await edit.click();
     await expect(field).toBeHidden();
     await edit.click();

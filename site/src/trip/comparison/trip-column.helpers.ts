@@ -10,7 +10,7 @@ import {
   type SummaryText,
   tripSummary,
 } from "@/trip/comparison/column-summary.helpers";
-import { departureState, movedToNextDay } from "@/trip/comparison/comparison.helpers";
+import { departureState, isStale, movedToNextDay } from "@/trip/comparison/comparison.helpers";
 import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
 import type { TripDays } from "@/trip/stops/use-trip-days";
 import type { TripPlan } from "@/trip/use-trip-plan";
@@ -26,6 +26,10 @@ export type ColumnText = SummaryText &
     | "trip.compare.bestOverall"
     | "trip.compare.remove"
     | "trip.compare.select"
+    | "trip.compare.use"
+    | "trip.compare.removeShownWaits"
+    | "trip.compare.removeShownStale"
+    | "trip.compare.removeShownNoRoutes"
     | "trip.compare.selectNoRoutes"
     | "trip.compare.selectStale"
     | "trip.compare.selectTyped"
@@ -69,10 +73,14 @@ interface ColumnInput {
   move: (next: string) => void;
   /** The trips the other columns hold, which a move never repeats. */
   held?: string[];
-  remove: (() => void) | null;
-  /** Shows this trip in the route view, or why the place fields stop it (`selectRefusal`); null
-   * on the trip shown. */
+  /** Takes the trip out, or why it can't go now. */
+  remove: { run: () => void; refused: string | null };
+  /** Shows this trip in the route view's form to edit, or why the place fields stop it
+   * (`selectRefusal`); null on the trip shown. */
   select: { run: () => void; refused: string | null } | null;
+  /** Keeps this trip alone in the route view, ending the comparison; off on another column for
+   * the reasons Edit is. */
+  use: () => void;
   /** How it differs from column 1 (`columnLabels`). */
   variant: string | null;
   /** The trip's days of driving, as the route view works them out. */
@@ -104,7 +112,7 @@ export function dayCells<Day extends { key: string }>(days: Day[]) {
 export const typedOverWaiting = (form: Parameters<typeof selectRefusal>[0]) =>
   form.waiting !== null && !samePlaces(form.draft, placesOf(form.waiting));
 
-/** Why Select is off for the place fields: places typed but not searched would be lost, and
+/** Why Edit above is off for the place fields: places typed but not searched would be lost, and
  * places waiting for Find routes have no trip to keep as a column. */
 export function selectRefusal(
   form: {
@@ -118,6 +126,16 @@ export function selectRefusal(
     return t("trip.compare.selectTyped");
   }
   return form.waiting ? t("trip.compare.selectWaiting") : null;
+}
+
+/** A button, or why it is off, with the note's id for its description. */
+function refusable(action: { run: () => void; refused: string | null }, text: string, id: string) {
+  return {
+    text,
+    run: action.run,
+    refused: action.refused ? { id, text: action.refused } : null,
+    refusedId: action.refused ? id : null,
+  };
 }
 
 function selectView(
@@ -134,13 +152,11 @@ function selectView(
       : stale
         ? t("trip.compare.selectStale")
         : null);
-  const id = `select-refused-${number}`;
-  return {
-    text: t("trip.compare.select"),
-    run: select.run,
-    refused: refused ? { id, text: refused } : null,
-    refusedId: refused ? id : null,
-  };
+  return refusable(
+    { run: select.run, refused },
+    t("trip.compare.select"),
+    `select-refused-${number}`,
+  );
 }
 
 /** The rows a column spans, which the style files spell out for Tailwind: its header, its notes,
@@ -190,7 +206,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
             ],
       );
   const state = departureState(trip, now);
-  const stale = state === "left" || state === "beyond";
+  const stale = isStale(trip, now);
   if (stale) {
     const moved = movedToNextDay(trip, now, input.held);
     notes.push({
@@ -209,6 +225,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
       action: null,
     });
   }
+  const edit = input.select && selectView(input.select, number, routes.status !== "done", stale, t);
   const summary =
     !blocking && route && stops && plan.timeline.length > 0
       ? tripSummary(
@@ -235,8 +252,13 @@ export function columnView(input: ColumnInput, t: ColumnText) {
     /** "Best overall", on the one trip the verdict picks. */
     star: null as string | null,
     best: false,
-    remove: input.remove && { text: t("trip.compare.remove"), run: input.remove },
-    select: input.select && selectView(input.select, number, routes.status !== "done", stale, t),
+    remove: refusable(input.remove, t("trip.compare.remove"), `remove-refused-${number}`),
+    select: edit,
+    use: {
+      text: t("trip.compare.use"),
+      run: input.use,
+      refusedId: edit?.refusedId ?? null,
+    },
     notes,
     dayCells: dayCells(input.days),
     edits: input.edits,

@@ -130,7 +130,7 @@ test("folds the settings into one line once routes are found", async ({ page }) 
   await fakeRouteApi(page);
   await page.goto("/");
   const settings = page.getByRole("region", { name: trip.settings });
-  const edit = page.getByRole("button", { name: trip.editTrip });
+  const edit = page.getByRole("button", { name: trip.editTrip, exact: true });
   await expect(settings).toBeVisible();
   await expect(edit).toHaveCount(0);
 
@@ -175,7 +175,7 @@ test("fits the folded settings, the tabs and the stops on a 360 px phone set to 
   await page.goto(sharedTrip);
   await useLargeFont(page);
   await expect(stops(page).first()).toBeVisible();
-  const summary = page.getByRole("button", { name: trip.editTrip }).locator("..");
+  const summary = page.getByRole("button", { name: trip.editTrip, exact: true }).locator("..");
   const tabs = page.getByRole("tablist");
   await expectFitsCards(page, summary.or(tabs).or(stopsRegion(page)));
   // However the tabs wrap, the lowest stays above the tab's content rather than running over it.
@@ -202,7 +202,7 @@ test("keeps places chosen but not searched in an open form across a reload", asy
   await expect(settings).toBeVisible();
   await expect(settings).toContainText("Oslo, Norway");
   await expect(page.getByRole("button", { name: trip.find })).toBeEnabled();
-  const edit = page.getByRole("button", { name: trip.editTrip });
+  const edit = page.getByRole("button", { name: trip.editTrip, exact: true });
   await edit.click();
   await expect(settings).toHaveCount(0);
   await expect(page.getByRole("main").getByText(/ · changes not searched yet$/)).toBeVisible();
@@ -416,7 +416,7 @@ test("keeps the settings open while searching, and after a search route planning
   await expect(settings).toBeVisible();
   await expect(via).toBeFocused();
   await expect(via).toHaveValue("Par");
-  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: trip.editTrip, exact: true })).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -427,7 +427,7 @@ test("keeps the settings open while searching, and after a search route planning
   await failing.goto(sharedTrip);
   await expect(failing.getByRole("main").getByRole("alert")).toHaveText(trip.notConfigured);
   await expect(failing.getByRole("region", { name: trip.settings })).toBeVisible();
-  await expect(failing.getByRole("button", { name: trip.editTrip })).toHaveCount(0);
+  await expect(failing.getByRole("button", { name: trip.editTrip, exact: true })).toHaveCount(0);
   await expect(failing.getByRole("button", { name: trip.retry })).toHaveCount(0);
   await expect(routeCards(failing)).toHaveCount(0);
 });

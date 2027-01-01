@@ -21,6 +21,7 @@ export function useOtherColumn(
     change,
     held,
     select,
+    use,
     columnKey,
     marks,
     report,
@@ -37,6 +38,7 @@ export function useOtherColumn(
     now: Date;
     searchAllowed: boolean;
     remove: () => void;
+    use: () => void;
     move: (next: string) => void;
     /** Writes the trip as its days are edited. */
     change: (next: string) => void;
@@ -75,7 +77,21 @@ export function useOtherColumn(
       )
     : null;
   const view = columnView(
-    { number, trip, selected: false, plan, now, move, held, remove, select, days, variant, edits },
+    {
+      number,
+      trip,
+      selected: false,
+      plan,
+      now,
+      move,
+      held,
+      remove: { run: remove, refused: null },
+      select,
+      use,
+      days,
+      variant,
+      edits,
+    },
     t,
   );
   // Before paint, so the marks never show a frame without this column; dropped with the column.

@@ -63,7 +63,7 @@ test("compares trips side by side, never searching routes after a reload until a
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: compare.stop }).click();
-  await expect(columns(page)).toHaveCount(0);
+  await expect(viewTab(page, trip.tabTrips)).toHaveCount(0);
   await page.getByRole("button", { name: compare.undo }).click();
   await expect(columns(page)).toHaveCount(5);
 });
@@ -91,4 +91,40 @@ test("chooses where a compared trip sleeps in its own column, searching nothing"
   await expect(first.getByText("2 days, nights at City 52")).toBeVisible();
   await expect(second.getByText("2 days, nights at City 52")).toBeVisible();
   expect(calls.routes).toBe(1);
+});
+
+test("uses one compared trip, or removes the one being edited above", async ({ page }) => {
+  await fakeOpenMeteo(page);
+  await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  await quickAdd(page, compare.quick.nextTwoDays);
+  await expect(columns(page)).toHaveCount(3);
+
+  // Remove on the trip edited above shows the next one in its place.
+  await columns(page).first().getByRole("button", { name: compare.remove }).click();
+  await expect(columns(page)).toHaveCount(2);
+  await expect(columns(page).first().getByText(compare.shownAbove)).toBeVisible();
+  await expect(page).toHaveURL(/depart=2026-12-20/);
+
+  // Use this trip keeps that trip alone, in the Days tab.
+  await columns(page).nth(1).getByRole("button", { name: compare.use }).click();
+  await expect(viewTab(page, trip.tabDays)).toHaveAttribute("aria-selected", "true");
+  await expect(viewTab(page, trip.tabTrips)).toHaveCount(0);
+  await expect(page).toHaveURL(/depart=2026-12-21/);
+  // Back to the trip before, then Undo: both trips are columns again, the one shown selected.
+  await page.goBack();
+  await expect(page).toHaveURL(/depart=2026-12-20/);
+  await page.getByRole("button", { name: compare.undo }).click();
+  await viewTab(page, trip.tabTrips).click();
+  await expect(columns(page)).toHaveCount(2);
+  await expect(columns(page).first().getByText(compare.shownAbove)).toBeVisible();
+  await expect(columns(page).nth(1).getByText("Leaves Mon, Dec 21")).toBeVisible();
+
+  // Use on a copy of the trip shown ends comparing too, though the address stays.
+  await quickAdd(page, compare.quick.copy);
+  await expect(columns(page)).toHaveCount(3);
+  await columns(page).last().getByRole("button", { name: compare.use }).click();
+  await expect(viewTab(page, trip.tabDays)).toHaveAttribute("aria-selected", "true");
+  await expect(viewTab(page, trip.tabTrips)).toHaveCount(0);
 });

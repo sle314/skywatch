@@ -10,7 +10,9 @@ import {
   newTripOrigin,
   pinned,
   removeEntry,
+  restoreStopped,
   selectShownCopy,
+  shownNeighbour,
   syncStep,
   undoRemove,
   waitingSearches,
@@ -178,5 +180,32 @@ describe("waitingSearches", () => {
       trips: 0,
       searches: 0,
     });
+  });
+});
+
+describe("removing the trip shown, and Use this trip", () => {
+  it("shows the next column in its place, else the one before, and Undo puts it back", () => {
+    const middle = comparing([a, c], 1);
+    expect(shownNeighbour(middle)).toEqual({ id: "c1", trip: c });
+    expect(shownNeighbour(comparing([a], 1))?.trip).toBe(a);
+    const step = syncStep({ kind: "select", id: "c1", after: "remove" }, middle, b, c, options);
+    expect(tripsOf(step.comparison, c)).toEqual([a, `*${c}`]);
+    const back = step.removed && undoRemove(step.comparison, c, step.removed, now);
+    expect(back && tripsOf(back, c)).toEqual([a, b, `*${c}`]);
+  });
+
+  it("ends comparing on Use, and Undo after Back keeps both trips", () => {
+    const step = syncStep(
+      { kind: "select", id: "c1", after: "use" },
+      comparing([a, c], 1),
+      b,
+      c,
+      options,
+    );
+    expect(step.comparison).toEqual(NO_COMPARISON);
+    const stopped = step.stopped ?? NO_COMPARISON;
+    expect(tripsOf(restoreStopped(stopped, c, c, options), c)).toEqual([a, b, `*${c}`]);
+    // Back showed b again: its column is selected and c keeps one.
+    expect(tripsOf(restoreStopped(stopped, c, b, options), b)).toEqual([a, `*${b}`, c]);
   });
 });

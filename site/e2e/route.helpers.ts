@@ -30,7 +30,7 @@ export async function keepBreaks(
 
 /** Opens the settings folded once the routes are found, answering their region. */
 export async function openSettings(page: Page) {
-  await page.getByRole("button", { name: trip.editTrip }).click();
+  await page.getByRole("button", { name: trip.editTrip, exact: true }).click();
   return page.getByRole("region", { name: trip.settings });
 }
 

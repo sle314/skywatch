@@ -168,10 +168,39 @@ function selectColumn(
   return fromColumns(comparison, list);
 }
 
-/** Select on a column holding a copy of the trip shown: no trip changes, so only the outline
+/** Edit above on a column holding a copy of the trip shown: no trip changes, so only the outline
  * moves, in the store alone. */
 export const selectShownCopy = (comparison: Comparison, id: string, shown: string, now: Date) =>
   selectColumn(comparison, id, shown, now);
+
+/** The column shown in place of the trip shown when that is removed: the next one, else the one
+ * before. */
+export const shownNeighbour = (comparison: Comparison): Entry | null =>
+  comparison.others[comparison.selectedAt] ?? comparison.others[comparison.selectedAt - 1] ?? null;
+
+/** The trip shown (`previous`) taken out once column `id` is shown in its place, `removed` as a
+ * column would be, so Undo puts it back beside. */
+export function removeShown(comparison: Comparison, id: string, previous: string, now: Date) {
+  const swapped = selectColumn(comparison, id, previous, now);
+  return removeEntry(swapped, comparison.selectedId);
+}
+
+/** The columns after Stop comparing or Use this trip put back by Undo, the route view showing
+ * `kept`: a column holding it is selected and the trip shown then (`shown`) keeps a column; else
+ * `kept` shows in the selected column and `shown` keeps one beside while there is room. */
+export function restoreStopped(
+  comparison: Comparison,
+  shown: string | null,
+  kept: string | null,
+  options: { now: Date; makeId: () => string },
+): Comparison {
+  const { now } = options;
+  if (kept === null || shown === null || sameTrip(shown, kept, now)) return comparison;
+  const match = columnOf(comparison, kept, now);
+  if (match) return selectColumn(comparison, match.id, shown, now);
+  if (isFull(comparison, kept)) return comparison;
+  return keepShownAsColumn(comparison, shown, () => comparison.selectedAt + 1, options);
+}
 
 /** The column holding a trip equal to `trip`, other than the selected one. */
 const columnOf = (comparison: Comparison, trip: string, now: Date) =>
@@ -193,10 +222,13 @@ function keepShownAsColumn(
 type SyncCause =
   | { kind: "edit" }
   | { kind: "newTrip"; carried: string; keep: boolean }
-  | { kind: "select"; id: string }
+  | { kind: "select"; id: string; after?: SelectAfter }
   | { kind: "opened" }
   | { kind: "account" }
   | { kind: "unmarked" };
+
+/** What follows a column being shown: the trip it replaces removed, or comparing ended. */
+export type SelectAfter = "remove" | "use";
 
 /** What the route view's trip changing from `previous` to `next` does to the columns, and the trip
  * an opening had to let go of for want of room (`replaced`). */
@@ -206,7 +238,14 @@ export function syncStep(
   previous: string | null,
   next: string | null,
   options: { now: Date; makeId: () => string },
-): { comparison: Comparison; replaced: string | null } {
+): {
+  comparison: Comparison;
+  replaced: string | null;
+  /** The trip shown before, removed after Remove on it. */
+  removed?: Removed | null;
+  /** The columns Use this trip closed, for Undo. */
+  stopped?: Comparison;
+} {
   const { now } = options;
   const unchanged = { comparison, replaced: null };
   switch (cause.kind) {
@@ -221,8 +260,16 @@ export function syncStep(
       const kept = keepShownAsColumn(comparison, cause.carried, (count) => count, options);
       return { comparison: { ...kept, newTripFrom: comparison.selectedId }, replaced: null };
     }
-    case "select":
-      return { comparison: selectColumn(comparison, cause.id, previous, now), replaced: null };
+    case "select": {
+      if (cause.after === "remove" && previous !== null) {
+        const { comparison: next, removed } = removeShown(comparison, cause.id, previous, now);
+        return { comparison: next, replaced: null, removed };
+      }
+      const selected = selectColumn(comparison, cause.id, previous, now);
+      if (cause.after === "use")
+        return { comparison: NO_COMPARISON, replaced: null, stopped: selected };
+      return { comparison: selected, replaced: null };
+    }
     case "opened": {
       if (next === null) return unchanged;
       const match = columnOf(comparison, next, now);
@@ -253,6 +300,12 @@ export function syncStep(
 /** Where a trip's departure stands at `now`: untimed; ahead; under way since the forecast's first
  * hour; before it (`left`); or past its last (`beyond`). */
 type DepartureState = "untimed" | "ahead" | "started" | "left" | "beyond";
+
+/** Whether a trip's departure can no longer be driven: before the forecast or past it. */
+export const isStale = (trip: string, now: Date) => {
+  const state = departureState(trip, now);
+  return state === "left" || state === "beyond";
+};
 
 export function departureState(trip: string, now: Date): DepartureState {
   const { timed, depart } = tripSettings(trip);
@@ -313,7 +366,9 @@ export function causeOf(mark: Mark | null, next: string, now: Date): SyncCause {
   if (mark === null || mark.kind === "newTrip") return unmarked;
   if (mark.kind === "edit") return sameTrip(mark.trip, next, now) ? { kind: "edit" } : unmarked;
   if (mark.kind === "select") {
-    return sameTrip(mark.expected, next, now) ? { kind: "select", id: mark.id } : unmarked;
+    return sameTrip(mark.expected, next, now)
+      ? { kind: "select", id: mark.id, after: mark.after }
+      : unmarked;
   }
   if (mark.kind === "opened") return sameTrip(mark.trip, next, now) ? { kind: "opened" } : unmarked;
   return mark;
@@ -323,6 +378,6 @@ export function causeOf(mark: Mark | null, next: string, now: Date): SyncCause {
 export type Mark =
   | { kind: "edit"; trip: string }
   | { kind: "newTrip"; carried: string; keep: boolean }
-  | { kind: "select"; expected: string; id: string }
+  | { kind: "select"; expected: string; id: string; after?: SelectAfter }
   | { kind: "opened"; trip: string }
   | { kind: "account" };

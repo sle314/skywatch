@@ -5,7 +5,7 @@ import { ColumnDayCell } from "@/trip/comparison/column-day";
 import type { ColumnView } from "@/trip/comparison/trip-column.helpers";
 import {
   BestOverall,
-  ColumnButton,
+  ColumnActions,
   ColumnFrame,
   ColumnHeader,
   ColumnLabel,
@@ -20,8 +20,9 @@ import {
 } from "@/trip/comparison/trip-column.style";
 import { useOtherColumn } from "@/trip/comparison/use-trip-column";
 
-/** A compared trip: its header (Select and Remove, or "Shown above" on the trip shown), what
- * stands in for its summary while it has none, its notes, its summary lines and its days. */
+/** A compared trip: its header (Use this trip, Edit above on every column but the one shown,
+ * and Remove), what stands in for its summary while it has none, its notes, its summary lines
+ * and its days. */
 export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: string }) {
   return (
     <ColumnFrame label={view.regionLabel} selected={view.selected} best={view.best}>
@@ -30,20 +31,26 @@ export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: str
         {view.star && <BestOverall>{view.star}</BestOverall>}
         {view.shownAbove && <ShownAbove>{view.shownAbove}</ShownAbove>}
         {view.variant && <ColumnVariant>{view.variant}</ColumnVariant>}
-        {view.select && (
-          <RefusedButton
-            variant="default"
-            refusedId={view.select.refusedId}
-            onClick={view.select.run}
-          >
-            {view.select.text}
+        <ColumnActions>
+          <RefusedButton variant="default" refusedId={view.use.refusedId} onClick={view.use.run}>
+            {view.use.text}
           </RefusedButton>
-        )}
-        {view.remove && <ColumnButton onClick={view.remove.run}>{view.remove.text}</ColumnButton>}
+          {view.select && (
+            <RefusedButton refusedId={view.select.refusedId} onClick={view.select.run}>
+              {view.select.text}
+            </RefusedButton>
+          )}
+          <RefusedButton refusedId={view.remove.refusedId} onClick={view.remove.run}>
+            {view.remove.text}
+          </RefusedButton>
+        </ColumnActions>
       </ColumnHeader>
       <ColumnNotes>
         {view.select?.refused && (
           <RefusedNote id={view.select.refused.id}>{view.select.refused.text}</RefusedNote>
+        )}
+        {view.remove.refused && (
+          <RefusedNote id={view.remove.refused.id}>{view.remove.refused.text}</RefusedNote>
         )}
         {view.notes.map((note) => (
           <ColumnNote key={note.id} loading={note.loading}>

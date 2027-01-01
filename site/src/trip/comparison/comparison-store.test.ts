@@ -30,7 +30,7 @@ describe("comparisonStore", () => {
     const stores = { tab: memoryStorage(), browser: memoryStorage() };
     comparisonStore.load(stores, false);
     const comparison = JSON.parse(kept);
-    comparisonStore.set(comparison, { kind: "stopped", comparison });
+    comparisonStore.set(comparison, { kind: "stopped", comparison, shown: null });
     expect(stores.tab.getItem("weather-comparison")).toBe(kept);
     expect(stores.browser.getItem("weather-comparison")).toBe(kept);
     comparisonStore.set(comparison);

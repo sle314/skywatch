@@ -332,7 +332,7 @@ test("spreads the driving over the days typed in the starting form, once the rou
   await expect(page).toHaveURL(spreadHours);
   const hours = spreadHours.exec(page.url())?.[1] ?? "";
   // Find folds the form once the routes are found, as without a spread.
-  await expect(page.getByRole("button", { name: trip.editTrip })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: trip.editTrip, exact: true })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
