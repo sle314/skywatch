@@ -100,6 +100,21 @@ export interface Removed {
   column: number;
 }
 
+/** One step back: a removed trip, the whole comparison after Stop comparing or Use this trip, the
+ * trip an opening let go of for want of room, or this tab's comparison after the account's
+ * replaced it. */
+export type Undo =
+  | { kind: "removed"; removed: Removed }
+  | { kind: "stopped"; comparison: Comparison; shown: string | null }
+  | { kind: "replaced"; trip: string; column: number }
+  | { kind: "account"; comparison: Comparison };
+
+/** The columns after a step, and the note that can undo it. */
+export interface Step {
+  comparison: Comparison;
+  undo: Undo | null;
+}
+
 export function removeEntry(
   comparison: Comparison,
   id: string,
@@ -193,18 +208,36 @@ export function restoreStopped(
   shown: string | null,
   kept: string | null,
   options: { now: Date; makeId: () => string },
-): Comparison {
+): Step {
   const { now } = options;
-  if (kept === null || shown === null || sameTrip(shown, kept, now)) return comparison;
+  const unchanged = { comparison, undo: null };
+  if (kept === null || shown === null || sameTrip(shown, kept, now)) return unchanged;
   const match = columnOf(comparison, kept, now);
-  if (match) return selectColumn(comparison, match.id, shown, now);
-  if (isFull(comparison, kept)) return comparison;
-  return keepShownAsColumn(comparison, shown, () => comparison.selectedAt + 1, options);
+  if (match) return { comparison: selectColumn(comparison, match.id, shown, now), undo: null };
+  if (isFull(comparison, kept)) return unchanged;
+  return keepPrevious(comparison, shown, options);
 }
 
 /** The column holding a trip equal to `trip`, other than the selected one. */
 const columnOf = (comparison: Comparison, trip: string, now: Date) =>
   comparison.others.find((entry) => sameTrip(entry.trip, trip, now)) ?? null;
+
+/** The trip shown before (`previous`) kept as a column beside the selected one, or, with no room,
+ * let go with an Undo that brings it back. */
+function keepPrevious(
+  comparison: Comparison,
+  previous: string,
+  options: { now: Date; makeId: () => string },
+): Step {
+  if (isFull(comparison, previous)) {
+    return {
+      comparison,
+      undo: { kind: "replaced", trip: previous, column: comparison.selectedAt },
+    };
+  }
+  const after = comparison.selectedAt + 1;
+  return { comparison: keepShownAsColumn(comparison, previous, () => after, options), undo: null };
+}
 
 /** The trip shown kept as a column where it stood, its column now `selectedAt` under a new id. */
 function keepShownAsColumn(
@@ -230,24 +263,18 @@ type SyncCause =
 /** What follows a column being shown: the trip it replaces removed, or comparing ended. */
 export type SelectAfter = "remove" | "use";
 
-/** What the route view's trip changing from `previous` to `next` does to the columns, and the trip
- * an opening had to let go of for want of room (`replaced`). */
+/** What the route view's trip changing from `previous` to `next` does to the columns, and the
+ * note that can undo it. */
 export function syncStep(
   cause: SyncCause,
   comparison: Comparison,
   previous: string | null,
   next: string | null,
   options: { now: Date; makeId: () => string },
-): {
-  comparison: Comparison;
-  replaced: string | null;
-  /** The trip shown before, removed after Remove on it. */
-  removed?: Removed | null;
-  /** The columns Use this trip closed, for Undo. */
-  stopped?: Comparison;
-} {
+): Step {
   const { now } = options;
-  const unchanged = { comparison, replaced: null };
+  const unchanged = { comparison, undo: null };
+  const moved = (to: Comparison) => ({ comparison: to, undo: null });
   switch (cause.kind) {
     // The account's trip lands while its comparison is read: changing the columns then would be
     // sent as this tab's own change over the account's.
@@ -258,41 +285,38 @@ export function syncStep(
       // Kept as a column only while there is room for it: at five New trip is off anyway.
       if (!cause.keep || next !== null || isFull(comparison, previous)) return unchanged;
       const kept = keepShownAsColumn(comparison, cause.carried, (count) => count, options);
-      return { comparison: { ...kept, newTripFrom: comparison.selectedId }, replaced: null };
+      return moved({ ...kept, newTripFrom: comparison.selectedId });
     }
     case "select": {
       if (cause.after === "remove" && previous !== null) {
         const { comparison: next, removed } = removeShown(comparison, cause.id, previous, now);
-        return { comparison: next, replaced: null, removed };
+        return { comparison: next, undo: removed && { kind: "removed", removed } };
       }
       const selected = selectColumn(comparison, cause.id, previous, now);
-      if (cause.after === "use")
-        return { comparison: NO_COMPARISON, replaced: null, stopped: selected };
-      return { comparison: selected, replaced: null };
+      if (cause.after === "use") {
+        return {
+          comparison: NO_COMPARISON,
+          undo: { kind: "stopped", comparison: selected, shown: next },
+        };
+      }
+      return moved(selected);
     }
     case "opened": {
       if (next === null) return unchanged;
       const match = columnOf(comparison, next, now);
-      if (match)
-        return { comparison: selectColumn(comparison, match.id, previous, now), replaced: null };
+      if (match) return moved(selectColumn(comparison, match.id, previous, now));
       if (previous === null || sameTrip(previous, next, now) || !isComparing(comparison)) {
         return unchanged;
       }
-      if (isFull(comparison, previous)) return { comparison, replaced: previous };
-      const after = comparison.selectedAt + 1;
-      return {
-        comparison: keepShownAsColumn(comparison, previous, () => after, options),
-        replaced: null,
-      };
+      return keepPrevious(comparison, previous, options);
     }
     case "unmarked": {
       // Back or Forward: landing on a trip a column holds selects it, so no trip shows twice and
-      // the one left keeps a column.
+      // the one left keeps a column. Elsewhere, as after an edit, the trip shown just changes.
       if (previous === null || next === null) return unchanged;
       const match = columnOf(comparison, next, now);
-      return match
-        ? { comparison: selectColumn(comparison, match.id, previous, now), replaced: null }
-        : unchanged;
+      if (match) return moved(selectColumn(comparison, match.id, previous, now));
+      return unchanged;
     }
   }
 }

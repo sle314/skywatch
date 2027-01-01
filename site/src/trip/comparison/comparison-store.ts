@@ -8,16 +8,8 @@ import {
   isComparing,
   MAX_TRIPS,
   NO_COMPARISON,
-  type Removed,
+  type Undo,
 } from "@/trip/comparison/comparison.helpers";
-
-/** One step back: a removed trip, the whole comparison after Stop comparing, the trip an
- * opening let go of for want of room, or this tab's comparison after the account's replaced it. */
-export type Undo =
-  | { kind: "removed"; removed: Removed }
-  | { kind: "stopped"; comparison: Comparison; shown: string | null }
-  | { kind: "replaced"; trip: string; column: number }
-  | { kind: "account"; comparison: Comparison };
 
 interface ComparisonState {
   comparison: Comparison;

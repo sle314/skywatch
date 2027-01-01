@@ -115,7 +115,10 @@ describe("syncStep", () => {
     expect(tripsOf(kept.comparison, c)).toEqual([a, `*${c}`, b]);
     const full = comparing([b, c, d, trip("2026-12-23T10:00")]);
     const opened = syncStep({ kind: "opened" }, full, a, trip("2026-12-24T10:00"), options);
-    expect(opened).toEqual({ comparison: full, replaced: a });
+    expect(opened).toEqual({
+      comparison: full,
+      undo: { kind: "replaced", trip: a, column: full.selectedAt },
+    });
     // Opening a trip a column holds selects that column.
     const match = syncStep({ kind: "opened" }, comparing([b]), a, b, options).comparison;
     expect(tripsOf(match, b)).toEqual([a, `*${b}`]);
@@ -190,7 +193,8 @@ describe("removing the trip shown, and Use this trip", () => {
     expect(shownNeighbour(comparing([a], 1))?.trip).toBe(a);
     const step = syncStep({ kind: "select", id: "c1", after: "remove" }, middle, b, c, options);
     expect(tripsOf(step.comparison, c)).toEqual([a, `*${c}`]);
-    const back = step.removed && undoRemove(step.comparison, c, step.removed, now);
+    const back =
+      step.undo?.kind === "removed" && undoRemove(step.comparison, c, step.undo.removed, now);
     expect(back && tripsOf(back, c)).toEqual([a, b, `*${c}`]);
   });
 
@@ -203,9 +207,11 @@ describe("removing the trip shown, and Use this trip", () => {
       options,
     );
     expect(step.comparison).toEqual(NO_COMPARISON);
-    const stopped = step.stopped ?? NO_COMPARISON;
-    expect(tripsOf(restoreStopped(stopped, c, c, options), c)).toEqual([a, b, `*${c}`]);
+    expect(step.undo).toMatchObject({ kind: "stopped", shown: c });
+    const stopped = step.undo?.kind === "stopped" ? step.undo.comparison : NO_COMPARISON;
+    const restored = (kept: string, from = stopped) => restoreStopped(from, c, kept, options);
+    expect(tripsOf(restored(c).comparison, c)).toEqual([a, b, `*${c}`]);
     // Back showed b again: its column is selected and c keeps one.
-    expect(tripsOf(restoreStopped(stopped, c, b, options), b)).toEqual([a, `*${b}`, c]);
+    expect(tripsOf(restored(b).comparison, b)).toEqual([a, `*${b}`, c]);
   });
 });
