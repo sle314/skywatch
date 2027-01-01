@@ -9,7 +9,7 @@ import type { TripColumns as Columns } from "@/trip/comparison/use-trip-columns"
 type Row = NonNullable<Columns["row"]>;
 
 /** The compared trips side by side, under Find routes for every trip waiting, Stop comparing and
- * the line naming the best trip on each measure. */
+ * the line saying which trip is best and why. */
 export function TripColumns({ label, stop, findAll, columns, winners }: Row) {
   return (
     <ColumnsArea>
@@ -26,7 +26,9 @@ export function TripColumns({ label, stop, findAll, columns, winners }: Row) {
       {findAll?.refused && (
         <RefusedNote id={findAll.refused.id}>{findAll.refused.text}</RefusedNote>
       )}
-      {winners && <Winners label={winners.label}>{winners.text}</Winners>}
+      <Winners label={winners.label} starred={winners.starred}>
+        {winners.text}
+      </Winners>
       <ColumnsRow label={label}>
         {columns.map((column) => (
           <Fragment key={column.key}>

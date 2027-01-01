@@ -665,7 +665,21 @@
         "days": "Fewest days"
       },
       "winner": "{line}: {trips}",
-      "winners": "Best of the trips compared",
+      "winners": "Which trip is best",
+      "verdict": {
+        "best": {
+          "weather": "{trip} is best: less bad weather on the way than {other}{rivals, plural, =1 {} other {, the closest}}.",
+          "wet": "{trip} is best: {time} less driving in rain or snow than {other}{rivals, plural, =1 {} other {, the closest}}.",
+          "door": "{trip} is best: about the same weather as {other}{rivals, plural, =1 {} other {, the closest}}, and {time} quicker door to door.",
+          "days": "{trip} is best: about the same weather and time as {other}{rivals, plural, =1 {} other {, the closest}}, in fewer days."
+        },
+        "worst": "{trip} is worst: the most bad weather on the way.",
+        "worstStretch": "{trip} is worst: {kind, select, rain {rain} snow {snow} ice {ice} wind {strong wind} fog {fog} heat {heat} other {bad weather}} for {time} of the drive, starting around {place}.",
+        "beaten": "{trip} meets {kind, select, rain {rain} snow {snow} ice {ice} wind {strong wind} fog {fog} heat {heat} other {bad weather}} for {time} of the drive, starting around {place}.",
+        "even": "No trip is clearly best: {trips} are about even on weather and time.",
+        "left": "{trips} can't be weighed yet: {count, plural, one {it needs} other {they need}} routes, a departure in the forecast and a forecast to the end."
+      },
+      "bestOverall": "Best overall",
       "remove": "Remove",
       "select": "Select",
       "selectTyped": "Find routes or undo the places you changed first",

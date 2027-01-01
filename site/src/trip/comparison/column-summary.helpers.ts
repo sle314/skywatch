@@ -63,6 +63,12 @@ interface SummaryInput {
   timeZone?: string;
 }
 
+interface Stretch {
+  kind: Highlight;
+  seconds: number;
+  place: string;
+}
+
 /** What the columns are compared on: null where a trip can't be measured on it. */
 export interface TripFigures {
   /** Bad weather per hour of driving. */
@@ -71,6 +77,10 @@ export interface TripFigures {
   doorSeconds: number | null;
   drivingSeconds: number;
   days: number;
+  /** The watched weather met for the most driving, and the first stop it is met at. */
+  worst: Stretch | null;
+  /** The same among rain and snow, which the wet line counts. */
+  worstWet: Stretch | null;
 }
 
 const DAY_SECONDS = 24 * HOUR_SECONDS;
@@ -148,6 +158,8 @@ export function tripSummary(input: SummaryInput, t: SummaryText) {
     doorSeconds: null,
     drivingSeconds: driving,
     days: dayCount,
+    worst: null,
+    worstWet: null,
   };
   const arrival = times?.arrivals.at(-1);
   if (!times || arrival === undefined) return { lines, figures };
@@ -181,6 +193,8 @@ export function tripSummary(input: SummaryInput, t: SummaryText) {
       0,
     );
     figures.wetSeconds = wet;
+    figures.worst = worstStretch(HIGHLIGHTS, kinds, weights, stops, t);
+    figures.worstWet = worstStretch(WET_KINDS, kinds, weights, stops, t);
     lines.wet = t("trip.compare.wetOf", {
       wet: durationText(wet, t),
       total: durationText(timeline.at(-1)?.seconds ?? 0, t),
@@ -216,6 +230,28 @@ export function tripSummary(input: SummaryInput, t: SummaryText) {
   return { lines, figures };
 }
 
+const WET_KINDS: readonly Highlight[] = ["rain", "snow"];
+
+function worstStretch(
+  among: readonly Highlight[],
+  kinds: Highlight[][],
+  weights: number[],
+  stops: Stop[],
+  t: SummaryText,
+) {
+  let worst: Stretch | null = null;
+  for (const kind of among) {
+    const met = kinds.flatMap((found, index) => (found.includes(kind) ? [index] : []));
+    const seconds = met.reduce((sum, index) => sum + (weights[index] ?? 0), 0);
+    const first = met[0];
+    const stop = first === undefined ? undefined : stops[first];
+    if (stop && seconds > (worst?.seconds ?? 0)) {
+      worst = { kind, seconds, place: stopName(stop, t) };
+    }
+  }
+  return worst;
+}
+
 /** The lines a column can be marked Best on. */
 export const BEST_LINES = ["weather", "wet", "door", "driving", "days"] as const;
 export type BestLine = (typeof BEST_LINES)[number];
@@ -229,7 +265,7 @@ const FIGURE_OF = {
 } as const satisfies Record<BestLine, keyof TripFigures>;
 
 /** A wet drive only wins by this much less time in rain or snow than every other. */
-const WET_MARGIN_SECONDS = 30 * 60;
+export const WET_MARGIN_SECONDS = 30 * 60;
 
 /** What a column tells the others to be compared: null figures when it can't be measured
  * (failed, not searched, or its departure stale). */
@@ -285,11 +321,13 @@ export function bestTrips(reports: Record<string, ColumnReport>) {
   return marks;
 }
 
-export type BestMarks = ReturnType<typeof bestTrips>;
+export type LineMarks = ReturnType<typeof bestTrips>;
+/** Each line's Best, and the one trip best overall. */
+export type BestMarks = LineMarks & { overall: string | null };
 
 /** The line above the columns naming each line's winners, null when nothing is marked. */
 export function winnersLine(
-  marks: BestMarks,
+  marks: LineMarks,
   reports: Record<string, ColumnReport>,
   t: Translate<`trip.compare.best.${BestLine}` | "trip.compare.winner">,
 ) {

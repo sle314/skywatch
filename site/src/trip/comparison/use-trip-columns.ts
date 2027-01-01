@@ -45,6 +45,11 @@ import {
   typedOverWaiting,
 } from "@/trip/comparison/trip-column.helpers";
 import { columnLabels, type LabelText } from "@/trip/comparison/variant-label.helpers";
+import {
+  overallVerdict,
+  type VerdictText,
+  verdictSentences,
+} from "@/trip/comparison/verdict.helpers";
 import { saveTie } from "@/trip/save-list/route-list-tie";
 import type { TripDays } from "@/trip/stops/use-trip-days";
 import type { TripCore } from "@/trip/use-trip-core";
@@ -52,6 +57,7 @@ import { pushRouteView } from "@/trip/views/route-view-address";
 
 export type ColumnsText = ColumnText &
   LabelText &
+  VerdictText &
   Translate<
     | "trip.newTrip"
     | "trip.compare.columns"
@@ -248,8 +254,13 @@ export function useTripColumns(
     }),
   );
   // Trips waiting for Find routes can't be measured yet, so no trip is Best of only some.
-  const marks = bestTrips(waiting.trips > 0 ? {} : current);
-  const winners = winnersLine(marks, current, t);
+  const measuredNow = waiting.trips > 0 ? {} : current;
+  const verdict = overallVerdict(measuredNow);
+  const lineMarks = bestTrips(measuredNow);
+  const marks = { ...lineMarks, overall: verdict?.best?.key ?? null };
+  const winners = verdict
+    ? verdictSentences(verdict, current, t)
+    : winnersLine(lineMarks, current, t);
 
   const slots = shown.map((slot, index) => {
     const number = index + 1;
@@ -333,7 +344,12 @@ export function useTripColumns(
                 }
               : null,
           columns: slots,
-          winners: winners ? { label: t("trip.compare.winners"), text: winners } : null,
+          // Kept while a column loads, empty, so the live region announces the verdict it gets.
+          winners: {
+            label: t("trip.compare.winners"),
+            text: winners ?? "",
+            starred: marks.overall !== null,
+          },
         }
       : null,
     undoNote: undo && {

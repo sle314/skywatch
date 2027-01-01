@@ -25,6 +25,12 @@ test("compares trips side by side, never searching routes after a reload until a
   await expect(columns(page)).toHaveCount(2);
   // The same places: the next day's trip reuses the routes found.
   await expect.poll(() => calls.routes).toBe(1);
+  // Once both are in, one sentence says which is best and why, and its column is starred.
+  await expect(
+    page.getByText("Trip 1 is best: less bad weather on the way than Trip 2."),
+  ).toBeVisible();
+  await expect(columns(page).first().getByText(compare.bestOverall)).toBeVisible();
+  await expect(columns(page).nth(1).getByText(compare.bestOverall)).toHaveCount(0);
 
   // The trip shown now passes Oslo, so the next day's trip has places of its own.
   await openSettings(page);

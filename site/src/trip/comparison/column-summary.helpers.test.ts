@@ -70,7 +70,13 @@ describe("tripSummary", () => {
       forecast: null,
     });
     expect(lines.weather).not.toBeNull();
-    expect(figures).toMatchObject({ days: 2, drivingSeconds: 16 * HOUR, wetSeconds: 4 * HOUR });
+    expect(figures).toMatchObject({
+      days: 2,
+      drivingSeconds: 16 * HOUR,
+      wetSeconds: 4 * HOUR,
+      worst: { kind: "rain", seconds: 4 * HOUR, place: "Lisbon" },
+      worstWet: { kind: "rain", seconds: 4 * HOUR, place: "Lisbon" },
+    });
     expect(figures.doorSeconds).toBeGreaterThan(16 * HOUR);
   });
 
@@ -92,6 +98,8 @@ describe("bestTrips", () => {
     doorSeconds: 10 * 3600,
     drivingSeconds: 8 * 3600,
     days: 1,
+    worst: null,
+    worstWet: null,
     ...over,
   });
   const report = (label: string, over?: Partial<TripFigures> | null, loading = false) => ({

@@ -1,22 +1,26 @@
+import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
-/** A column spans the row's 28 rows (`COLUMN_ROWS`) as a subgrid, the one shown above outlined; each part keeps
- * its own space below, as the rows have no gap. */
+/** A column spans the row's 28 rows (`COLUMN_ROWS`) as a subgrid, the one shown above outlined
+ * and the best overall tinted; each part keeps its own space below, as the rows have no gap. */
 export function ColumnFrame({
   label,
   selected,
+  best,
   children,
 }: {
   label: string;
   selected: boolean;
+  best: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       aria-label={label}
       data-selected={selected || undefined}
-      className="row-span-28 grid snap-start grid-rows-subgrid rounded-xl bg-card p-3 ring-1 ring-foreground/10 data-selected:ring-2 data-selected:ring-primary"
+      data-best={best || undefined}
+      className="row-span-28 grid snap-start grid-rows-subgrid rounded-xl bg-card p-3 ring-1 ring-foreground/10 data-best:bg-amber-50 data-selected:ring-2 data-selected:ring-primary dark:data-best:bg-amber-950/40"
     >
       {children}
     </section>
@@ -42,6 +46,15 @@ export function ColumnLabel({ children }: { children: string }) {
 
 export function ColumnVariant({ children }: { children: string }) {
   return <p className="order-last basis-full text-sm text-muted-foreground">{children}</p>;
+}
+
+export function BestOverall({ children }: { children: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-950">
+      <Star aria-hidden className="size-3.5 fill-current" />
+      {children}
+    </span>
+  );
 }
 
 export function ShownAbove({ children }: { children: string }) {

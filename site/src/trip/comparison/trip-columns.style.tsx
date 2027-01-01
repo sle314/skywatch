@@ -1,3 +1,4 @@
+import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function ColumnsArea({ children }: { children: ReactNode }) {
@@ -23,12 +24,32 @@ export function ColumnsRow({ label, children }: { label: string; children: React
   );
 }
 
-/** The best trip on each measure, read without scrolling through the columns. */
-export function Winners({ label, children }: { label: string; children: string }) {
+/** Which trip is best and why, read without scrolling through the columns; starred, as its
+ * column is, only when one trip is picked. */
+export function Winners({
+  label,
+  starred,
+  children,
+}: {
+  label: string;
+  starred: boolean;
+  children: string;
+}) {
   return (
-    <p aria-live="polite" className="text-sm">
-      <span className="sr-only">{label}: </span>
-      {children}
+    <p
+      aria-live="polite"
+      data-starred={starred || undefined}
+      className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium empty:sr-only data-starred:bg-amber-50 dark:data-starred:bg-amber-950/40"
+    >
+      {starred && (
+        <Star aria-hidden className="mt-0.5 size-4 shrink-0 fill-amber-500 text-amber-500" />
+      )}
+      {children && (
+        <span>
+          <span className="sr-only">{label}: </span>
+          {children}
+        </span>
+      )}
     </p>
   );
 }

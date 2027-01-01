@@ -4,6 +4,7 @@ import { RefusedButton } from "@/shared/refused-button";
 import { ColumnDayCell } from "@/trip/comparison/column-day";
 import type { ColumnView } from "@/trip/comparison/trip-column.helpers";
 import {
+  BestOverall,
   ColumnButton,
   ColumnFrame,
   ColumnHeader,
@@ -23,11 +24,12 @@ import { useOtherColumn } from "@/trip/comparison/use-trip-column";
  * stands in for its summary while it has none, its notes, its summary lines and its days. */
 export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: string }) {
   return (
-    <ColumnFrame label={view.regionLabel} selected={view.selected}>
+    <ColumnFrame label={view.regionLabel} selected={view.selected} best={view.best}>
       <ColumnHeader id={headerId}>
         <ColumnLabel>{view.label}</ColumnLabel>
-        {view.variant && <ColumnVariant>{view.variant}</ColumnVariant>}
+        {view.star && <BestOverall>{view.star}</BestOverall>}
         {view.shownAbove && <ShownAbove>{view.shownAbove}</ShownAbove>}
+        {view.variant && <ColumnVariant>{view.variant}</ColumnVariant>}
         {view.select && (
           <RefusedButton
             variant="default"
@@ -87,7 +89,7 @@ export function EmptyColumn({
   cancel: NonNullable<ColumnView["select"]>;
 }) {
   return (
-    <ColumnFrame label={label} selected>
+    <ColumnFrame label={label} selected best={false}>
       <ColumnHeader id={headerId}>
         <ColumnLabel>{label}</ColumnLabel>
         <RefusedButton refusedId={cancel.refusedId} onClick={cancel.run}>

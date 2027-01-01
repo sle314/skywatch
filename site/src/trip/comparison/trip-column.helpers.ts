@@ -22,6 +22,7 @@ export type ColumnText = SummaryText &
     | "trip.compare.columnRegion"
     | "trip.compare.shownAbove"
     | "trip.compare.bestTag"
+    | "trip.compare.bestOverall"
     | "trip.compare.remove"
     | "trip.compare.select"
     | "trip.compare.selectNoRoutes"
@@ -228,6 +229,9 @@ export function columnView(input: ColumnInput, t: ColumnText) {
     regionLabel: variant ? t("trip.compare.columnRegion", { number, label: variant }) : label,
     selected,
     shownAbove: selected ? t("trip.compare.shownAbove") : null,
+    /** "Best overall", on the one trip the verdict picks. */
+    star: null as string | null,
+    best: false,
     remove: input.remove && { text: t("trip.compare.remove"), run: input.remove },
     select: input.select && selectView(input.select, number, routes.status !== "done", stale, t),
     notes,
@@ -250,16 +254,21 @@ export function columnView(input: ColumnInput, t: ColumnText) {
 
 export type ColumnView = ReturnType<typeof columnView>;
 
-/** The column with the Best tag on each line it won, as a word, not colour alone. */
+/** The column with the Best tag on each line it won and, if the verdict picked it, "Best overall":
+ * words, not colour alone. */
 export function markBest(view: ColumnView, marks: BestMarks, key: string, t: ColumnText) {
   const won = new Set<string>(BEST_LINES.filter((line) => marks[line].includes(key)));
-  if (won.size === 0 || !view.lines) return view;
+  const star = marks.overall === key ? t("trip.compare.bestOverall") : null;
+  if ((won.size === 0 || !view.lines) && !star) return view;
   return {
     ...view,
-    lines: view.lines.map((line) => ({
-      ...line,
-      best: won.has(line.key) ? t("trip.compare.bestTag") : null,
-    })),
+    star,
+    best: star !== null,
+    lines:
+      view.lines?.map((line) => ({
+        ...line,
+        best: won.has(line.key) ? t("trip.compare.bestTag") : null,
+      })) ?? null,
   };
 }
 export type ColumnDay = TripDays["days"][number];
