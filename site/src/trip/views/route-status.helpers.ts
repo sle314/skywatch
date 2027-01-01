@@ -50,8 +50,9 @@ export function statusNotes(
   });
 }
 
-/** The notes that concern the open tab: Compare draws its towns from the route's forecast but
- * shows no heights. */
+/** The notes that concern the open tab: Cities draws its towns from the route's forecast but
+ * shows no heights, and each compared trip shows its own. */
 export function notesForView<Note extends { id: string }>(notes: Note[], view: RouteView) {
+  if (view === "trips") return [];
   return view === "compare" ? notes.filter((note) => note.id !== "heights") : notes;
 }

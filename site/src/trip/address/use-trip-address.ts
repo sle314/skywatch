@@ -1,7 +1,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useOptimistic, useState } from "react";
 import { type TripSettings, tripQuery } from "@/trip/address/trip-url";
-import { routeViewOf, withRouteView } from "@/trip/views/route-views.helpers";
+import { comparisonMarks } from "@/trip/comparison/comparison-marks";
+import { type RouteView, routeViewOf, withRouteView } from "@/trip/views/route-views.helpers";
 
 /** The trip's settings as shown until the address has them, and the writer of the address. */
 export function useTripAddress(settings: TripSettings) {
@@ -27,11 +28,16 @@ export function useTripAddress(settings: TripSettings) {
   const [leaveAt, showLeave] = useOptimistic(settings.leaveAt);
 
   /** Writes `next` to the address, in place, or as a new page (`push`) where Back should bring
-   * the trip before it back. */
-  const go = (next: TripSettings, how: "replace" | "push" = "replace") => {
+   * the trip before it back, opening `view` when given. Marked as a form edit, so the compared
+   * trips stay as they are, unless a Select or an opening already marked it. */
+  const go = (next: TripSettings, how: "replace" | "push" = "replace", view?: RouteView) => {
+    const trip = tripQuery(next);
+    comparisonMarks.mark({ kind: "edit", trip });
     // The open tab as the address has it now: a tab chosen a moment ago may not be rendered yet.
-    const view = routeViewOf(new URLSearchParams(window.location.search));
-    const query = withRouteView(tripQuery(next), view);
+    const query = withRouteView(
+      trip,
+      view ?? routeViewOf(new URLSearchParams(window.location.search)),
+    );
     router[how](query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 

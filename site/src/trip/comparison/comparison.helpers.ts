@@ -1,0 +1,325 @@
+import { laterDate } from "@/i18n/format";
+import { placesQuery } from "@/trip/address/trip-storage";
+import {
+  departureInstant,
+  departureWindow,
+  nextFullHour,
+  parseTrip,
+  type TripSettings,
+  tripQuery,
+} from "@/trip/address/trip-url";
+
+/** The most trips compared side by side, the route view's own included. */
+export const MAX_TRIPS = 5;
+
+/** A compared trip other than the one the route view shows: a stable id and its address query. */
+export interface Entry {
+  id: string;
+  trip: string;
+}
+
+/** The trips compared beside the route view's own: `others` in order, and where the route view's
+ * trip sits among them (`selectedAt`, 0 to `others.length`) under its own column id. */
+export interface Comparison {
+  others: Entry[];
+  selectedAt: number;
+  selectedId: string;
+  /** The column New trip kept the trip shown in, which Cancel goes back to. */
+  newTripFrom?: string;
+}
+
+export const NO_COMPARISON: Comparison = { others: [], selectedAt: 0, selectedId: "selected" };
+
+export const isComparing = (comparison: Comparison) => comparison.others.length > 0;
+
+export const newId = () => crypto.randomUUID();
+
+const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
+
+/** `trip` with a departure fixed to the next full hour when it leaves "now", so a kept copy
+ * doesn't move on with the clock. An untimed trip stays untimed. */
+export function pinned(trip: string, now: Date): string {
+  const settings = settingsOf(trip);
+  if (!settings.timed || settings.depart !== null) return tripQuery(settings);
+  return tripQuery({ ...settings, depart: nextFullHour(now) });
+}
+
+export const sameTrip = (a: string, b: string, now: Date) => pinned(a, now) === pinned(b, now);
+
+/** A column: a compared trip, or the route view's own (`selected`), null while New trip waits for
+ * its places. */
+export interface Column {
+  id: string;
+  trip: string | null;
+  selected: boolean;
+}
+
+export function columns(comparison: Comparison, selected: string | null): Column[] {
+  const { others, selectedAt, selectedId } = comparison;
+  const list: Column[] = others.map(({ id, trip }) => ({ id, trip, selected: false }));
+  list.splice(Math.min(selectedAt, list.length), 0, {
+    id: selectedId,
+    trip: selected,
+    selected: true,
+  });
+  return list;
+}
+
+/** Whether no trip can be added: an empty selected column doesn't count toward `MAX_TRIPS`. */
+export const isFull = (comparison: Comparison, selected: string | null) =>
+  comparison.others.length + (selected === null ? 0 : 1) >= MAX_TRIPS;
+
+const shownTrips = (comparison: Comparison, selected: string | null) => [
+  ...comparison.others.map((entry) => entry.trip),
+  ...(selected === null ? [] : [selected]),
+];
+
+/** `trips` added after the last column, pinned, as many as fit; one equal to a column is left out
+ * unless `copy`. */
+export function addTrips(
+  comparison: Comparison,
+  selected: string | null,
+  trips: readonly string[],
+  { now, makeId, copy = false }: { now: Date; makeId: () => string; copy?: boolean },
+): Comparison {
+  let next = comparison;
+  for (const trip of trips) {
+    if (isFull(next, selected)) break;
+    const kept = pinned(trip, now);
+    if (!copy && shownTrips(next, selected).some((each) => sameTrip(each, kept, now))) continue;
+    next = { ...next, others: [...next.others, { id: makeId(), trip: kept }] };
+  }
+  return next;
+}
+
+function withOthers(comparison: Comparison, others: Entry[], selectedAt: number): Comparison {
+  return { ...comparison, others, selectedAt: Math.min(Math.max(0, selectedAt), others.length) };
+}
+
+/** What Undo brings back after a Remove: the trip and where it stood among the columns. */
+export interface Removed {
+  entry: Entry;
+  column: number;
+}
+
+export function removeEntry(
+  comparison: Comparison,
+  id: string,
+): { comparison: Comparison; removed: Removed | null } {
+  const index = comparison.others.findIndex((entry) => entry.id === id);
+  const entry = comparison.others[index];
+  if (!entry) return { comparison, removed: null };
+  const others = comparison.others.filter((each) => each.id !== id);
+  const column = index < comparison.selectedAt ? index : index + 1;
+  const selectedAt =
+    index < comparison.selectedAt ? comparison.selectedAt - 1 : comparison.selectedAt;
+  return { comparison: withOthers(comparison, others, selectedAt), removed: { entry, column } };
+}
+
+/** The removed trip back where it stood, or null when there is no room or it is a column again. */
+export function undoRemove(
+  comparison: Comparison,
+  selected: string | null,
+  { entry, column }: Removed,
+  now: Date,
+): Comparison | null {
+  if (isFull(comparison, selected)) return null;
+  if (shownTrips(comparison, selected).some((trip) => sameTrip(trip, entry.trip, now))) return null;
+  const list = columns(comparison, selected);
+  list.splice(Math.min(column, list.length), 0, { ...entry, selected: false });
+  return fromColumns(comparison, list);
+}
+
+/** The comparison whose columns are `list`, one of them selected. */
+function fromColumns(comparison: Comparison, list: Column[]): Comparison {
+  const selectedAt = list.findIndex((column) => column.selected);
+  const others = list.flatMap((column) =>
+    column.selected || column.trip === null ? [] : [{ id: column.id, trip: column.trip }],
+  );
+  const chosen = list[selectedAt];
+  return {
+    others,
+    selectedAt: Math.max(0, selectedAt),
+    selectedId: chosen ? chosen.id : comparison.selectedId,
+  };
+}
+
+/** The column `id` shown in the route view: it leaves the others, and the trip shown before
+ * (`previous`, pinned; dropped when empty) keeps its column. The columns stay where they are;
+ * only which one is selected moves. */
+function selectColumn(
+  comparison: Comparison,
+  id: string,
+  previous: string | null,
+  now: Date,
+): Comparison {
+  const list = columns(comparison, previous === null ? null : pinned(previous, now))
+    .filter((column) => !(column.selected && column.trip === null))
+    .map((column) => ({ ...column, selected: column.id === id }));
+  if (!list.some((column) => column.selected)) return comparison;
+  return fromColumns(comparison, list);
+}
+
+/** The column holding a trip equal to `trip`, other than the selected one. */
+const columnOf = (comparison: Comparison, trip: string, now: Date) =>
+  comparison.others.find((entry) => sameTrip(entry.trip, trip, now)) ?? null;
+
+/** A Select that landed: the trip shown before it and the one it showed. Back and Forward over it
+ * swap the columns back and again. */
+export interface SelectStep {
+  before: string;
+  after: string;
+}
+
+/** The trip shown kept as a column where it stood, its column now `selectedAt` under a new id. */
+function keepShownAsColumn(
+  comparison: Comparison,
+  trip: string,
+  selectedAt: (others: number) => number,
+  { now, makeId }: { now: Date; makeId: () => string },
+): Comparison {
+  const others = [...comparison.others];
+  others.splice(comparison.selectedAt, 0, { id: comparison.selectedId, trip: pinned(trip, now) });
+  return { others, selectedAt: selectedAt(others.length), selectedId: makeId() };
+}
+
+/** Why the route view's trip changed, as marked where the change started. */
+export type SyncCause =
+  | { kind: "edit" }
+  | { kind: "newTrip"; carried: string; keep: boolean }
+  | { kind: "select"; id: string }
+  | { kind: "opened" }
+  | { kind: "account" }
+  | { kind: "unmarked"; steps: readonly SelectStep[] };
+
+/** What the route view's trip changing from `previous` to `next` does to the columns, and the trip
+ * an opening had to let go of for want of room (`replaced`). */
+export function syncStep(
+  cause: SyncCause,
+  comparison: Comparison,
+  previous: string | null,
+  next: string | null,
+  options: { now: Date; makeId: () => string },
+): { comparison: Comparison; replaced: string | null } {
+  const { now } = options;
+  const unchanged = { comparison, replaced: null };
+  switch (cause.kind) {
+    case "edit":
+    case "account":
+      return unchanged;
+    case "newTrip": {
+      if (!cause.keep || next !== null) return unchanged;
+      const kept = keepShownAsColumn(comparison, cause.carried, (count) => count, options);
+      return { comparison: { ...kept, newTripFrom: comparison.selectedId }, replaced: null };
+    }
+    case "select":
+      return { comparison: selectColumn(comparison, cause.id, previous, now), replaced: null };
+    case "opened": {
+      if (next === null) return unchanged;
+      const match = columnOf(comparison, next, now);
+      if (match)
+        return { comparison: selectColumn(comparison, match.id, previous, now), replaced: null };
+      if (previous === null || sameTrip(previous, next, now) || !isComparing(comparison)) {
+        return unchanged;
+      }
+      if (isFull(comparison, previous)) return { comparison, replaced: previous };
+      const after = comparison.selectedAt + 1;
+      return {
+        comparison: keepShownAsColumn(comparison, previous, () => after, options),
+        replaced: null,
+      };
+    }
+    case "unmarked": {
+      if (previous === null || next === null) return unchanged;
+      const overSelect = cause.steps.some(
+        ({ before, after }) =>
+          (sameTrip(after, previous, now) && sameTrip(before, next, now)) ||
+          (sameTrip(before, previous, now) && sameTrip(after, next, now)),
+      );
+      const match = overSelect ? columnOf(comparison, next, now) : null;
+      return match
+        ? { comparison: selectColumn(comparison, match.id, previous, now), replaced: null }
+        : unchanged;
+    }
+  }
+}
+
+/** Where a trip's departure stands at `now`: untimed; ahead; under way since the forecast's first
+ * hour; before it (`left`); or past its last (`beyond`). */
+type DepartureState = "untimed" | "ahead" | "started" | "left" | "beyond";
+
+export function departureState(trip: string, now: Date): DepartureState {
+  const { timed, depart } = settingsOf(trip);
+  if (!timed || depart === null) return timed ? "ahead" : "untimed";
+  const window = departureWindow(now);
+  if (depart < window.min) return "left";
+  if (depart > window.max) return "beyond";
+  return (departureInstant(depart) ?? now.getTime()) < now.getTime() ? "started" : "ahead";
+}
+
+/** `trip` leaving at the same time of day on the first date it is still ahead and within the
+ * forecast; null when there is none. */
+export function movedToNextDay(trip: string, now: Date): string | null {
+  const settings = settingsOf(trip);
+  if (!settings.timed || settings.depart === null) return null;
+  const time = settings.depart.slice(11);
+  const earliest = nextFullHour(now);
+  const { max } = departureWindow(now);
+  for (let day = earliest.slice(0, 10); day <= max.slice(0, 10); day = laterDate(day, 1)) {
+    const depart = `${day}T${time}`;
+    if (depart >= earliest && depart <= max) return tripQuery({ ...settings, depart });
+  }
+  return null;
+}
+
+/** The trip New trip kept as a column, which Cancel and Stop comparing go back to; the last
+ * column when it has gone. */
+export function newTripOrigin(comparison: Comparison): Entry | null {
+  const { others, newTripFrom } = comparison;
+  return others.find((entry) => entry.id === newTripFrom) ?? others.at(-1) ?? null;
+}
+
+export const withTrip = (comparison: Comparison, id: string, trip: string): Comparison => ({
+  ...comparison,
+  others: comparison.others.map((entry) => (entry.id === id ? { ...entry, trip } : entry)),
+});
+
+/** The compared trips (and the trip shown, when its places wait for Find routes) that wait for a
+ * search, and how many searches finding them all costs: one per set of places. */
+export function waitingSearches(
+  comparison: Comparison,
+  shownWaiting: TripSettings | null,
+  { searchAllowed, held }: { searchAllowed: boolean; held: (settings: TripSettings) => boolean },
+) {
+  const others = searchAllowed
+    ? []
+    : comparison.others.map((entry) => settingsOf(entry.trip)).filter((each) => !held(each));
+  const waiting = shownWaiting ? [...others, shownWaiting] : others;
+  return { trips: waiting.length, searches: new Set(waiting.map(placesQuery)).size };
+}
+
+/** A pending mark as the cause of a change to `next`: one naming another trip didn't land (the
+ * address moved elsewhere first), so the change counts as unmarked. */
+export function causeOf(
+  mark: Mark | null,
+  next: string,
+  steps: readonly SelectStep[],
+  now: Date,
+): SyncCause {
+  const unmarked = { kind: "unmarked" as const, steps };
+  if (mark === null || mark.kind === "newTrip") return unmarked;
+  if (mark.kind === "edit") return sameTrip(mark.trip, next, now) ? { kind: "edit" } : unmarked;
+  if (mark.kind === "select") {
+    return sameTrip(mark.expected, next, now) ? { kind: "select", id: mark.id } : unmarked;
+  }
+  if (mark.kind === "opened") return sameTrip(mark.trip, next, now) ? { kind: "opened" } : unmarked;
+  return mark;
+}
+
+/** Why the route view's trip is about to change, marked where the change starts. */
+export type Mark =
+  | { kind: "edit"; trip: string }
+  | { kind: "newTrip"; carried: string; keep: boolean }
+  | { kind: "select"; expected: string; id: string }
+  | { kind: "opened"; trip: string }
+  | { kind: "account" };

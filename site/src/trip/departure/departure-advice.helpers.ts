@@ -21,7 +21,7 @@ const MIXED_BELOW = 1;
 
 type Verdict = "clear" | "mixed" | "rough";
 
-const verdictOf = (score: number): Verdict =>
+export const verdictOf = (score: number): Verdict =>
   score < CLEAR_BELOW ? "clear" : score < MIXED_BELOW ? "mixed" : "rough";
 
 /** A best departure less than this much better than the viewer's own, in either measure, is
@@ -88,7 +88,7 @@ export type Unscorable = "beyond" | "weatherUnknown";
 
 /** Scores a departure by the hazard at each stop when the car gets there, averaged over the
  * driving time each stop stands for, so a score is per hour of driving; or why it can't be. */
-function departureScorer(
+export function departureScorer(
   timeline: TimelineStop[],
   hours: TimedWeather[][],
   leaveAt: readonly (string | null)[],

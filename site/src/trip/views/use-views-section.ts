@@ -1,3 +1,4 @@
+import type { TripColumns } from "@/trip/comparison/use-trip-columns";
 import { useGraphDraw } from "@/trip/graph/use-graph-draw";
 import { routeMapView } from "@/trip/map/route-map.helpers";
 import type { TripListDraft } from "@/trip/save-list/trip-list-draft";
@@ -11,14 +12,15 @@ import { statusNotes } from "@/trip/views/route-status.helpers";
 import { useRouteCompare } from "@/trip/views/use-route-compare";
 import { highlightsStore } from "@/weather/highlights-store";
 
-/** The route's views (Days, Graphs, Map, Compare), the highlight ticks over them, and the notes on
- * what is still loading or failed. */
+/** The route's views (Days, Graphs, Map, Trips, Cities), the highlight ticks over them, and the
+ * notes on what is still loading or failed or can be undone. */
 export function useViewsSection(
   core: TripCore,
   { rows }: TripDays,
   controls: TripControls,
   list: TripListDraft,
   { openTown }: TownOpener,
+  { comparing, emptySelected, undoNote }: TripColumns,
   t: WorkspaceText,
 ) {
   const { stops, weather, times, timeline, stopZones, timeZone, road, thisHour, ticked } = core;
@@ -49,6 +51,8 @@ export function useViewsSection(
   );
   return {
     shown: route !== null,
+    comparing: { on: comparing, emptySelected, searching: routes.status === "loading" },
+    undoNote,
     highlights: showsHighlights
       ? { options: highlightOptions(ticked, t), toggle: highlightsStore.toggle }
       : null,

@@ -69,8 +69,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   for a route only the trip's whole UTC days and one either side, so its towns' first and last
   local dates are whole (each request asks a local day further out, for each stop's zone), and
   the stops reached or left within them, all 16 days only
-  when advice on when to leave is asked; the route's Compare tab reads the route's forecast and
-  asks nothing; the route's forecast is cached per place and UTC day,
+  when advice on when to leave is asked; the route's Cities tab reads the route's forecast and
+  asks nothing; each trip compared in the Trips tab asks its own, only while that tab is open; the route's forecast is cached per place and UTC day,
   kept 30 minutes across reloads (`route-forecast-store.ts`); the road's heights are asked only
   once Altitude is ticked in the graphs or moved onto the rows, and kept in the browser for good,
   per route (`trip/graph/kept-heights.ts`). A forecast is called off once no view waits for it
@@ -81,8 +81,8 @@ most training data: read `site/node_modules/next/dist/docs/` before using a Next
   `routing/providers/` (its `.helpers.ts`, tests with a fake `fetch`), registered in
   `provider.ts`, and a recorded answer in `provider.test.ts`. Never send `GRAPHHOPPER_API_KEY`
   to the browser or log it, and never ask GraphHopper for elevation (heights come from
-  Open-Meteo). Every search costs credits, so fetch routes only on "Find routes" or a shared
-  link; `/api/routes` and `/api/towns` keep their per-IP hourly limits. Tests fake `fetch`; e2e
+  Open-Meteo). Every search costs credits, so fetch routes only on "Find routes" (or "Find routes for
+  n trips" in the Trips tab) or a shared link; `/api/routes` and `/api/towns` keep their per-IP hourly limits. Tests fake `fetch`; e2e
   answers `/api/*` with `page.route` (`e2e/routes-api.ts`).
 - OpenStreetMap tiles (detail in `docs/map.md`): only from `site/src/map/osm-tiles.ts`'s one
   URL, and the map mounts only while the Map tab is open; Leaflet only through `next/dynamic` with

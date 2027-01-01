@@ -1,5 +1,6 @@
 import { sliderValue } from "@/shared/slider-value";
 import { holdsTrip } from "@/trip/address/trip-url";
+import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { chosenDayRows } from "@/trip/days/trip-days.helpers";
 import { nightsOnFind } from "@/trip/nights/trip-nights.helpers";
 import { foldedSummary, tripSummary } from "@/trip/settings/trip-summary.helpers";
@@ -13,10 +14,21 @@ export function settingsSection(
   core: TripCore,
   { days }: TripDays,
   controls: TripControls,
+  { comparing, full }: { comparing: boolean; full: string | null },
   t: WorkspaceText,
 ) {
   const { settings, places, draft, changed, go, waiting, depart, routes, address } = core;
   const { fold, departField, current, tripNights, daySpread, ready, routesFound } = controls;
+  function startOver(keep: boolean) {
+    if (core.keptTrip !== null) {
+      comparisonMarks.mark({ kind: "newTrip", carried: core.keptTrip, keep });
+    }
+    core.forget(keep ? { view: "trips" } : {});
+    places.clear();
+    departField.reset();
+    daySpread.startOver();
+    fold.onStartOver();
+  }
   return {
     // Told from the address, the trip searched, whatever is being edited; the nights counted
     // from the address until the stops are placed, so it doesn't read "Non-stop" meanwhile.
@@ -74,13 +86,10 @@ export function settingsSection(
     // Picking places never searches by itself (each search costs), so say Find is waited for.
     unsearched: routesFound && ready && changed,
     canStartOver: holdsTrip(settings) || holdsTrip(draft) || waiting !== null,
-    startOver: () => {
-      core.forget();
-      places.clear();
-      departField.reset();
-      daySpread.startOver();
-      fold.onStartOver();
-    },
+    startOverRefused: full,
+    startOver: () => startOver(comparing),
+    /** New trip, keeping the trip shown as a compared trip when `keep`. */
+    newTrip: startOver,
     // Finding the same places again only retries a failed search.
     find: () => {
       if (!ready) return;

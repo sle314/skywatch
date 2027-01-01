@@ -4,6 +4,7 @@ import { hourStart } from "@/shared/clock";
 import { useClock } from "@/shared/use-clock";
 import { useKeptTrip } from "@/trip/address/use-kept-trip";
 import { useTripAddress } from "@/trip/address/use-trip-address";
+import type { ColumnsText } from "@/trip/comparison/use-trip-columns";
 import type { StripText } from "@/trip/days/day-strip.helpers";
 import { useSpreadMemo } from "@/trip/days/use-day-spread";
 import type { GraphText } from "@/trip/graph/route-graph.helpers";
@@ -24,7 +25,8 @@ export type WorkspaceText = GraphText &
   MapText &
   StatusText &
   RouteCompareText &
-  PictureText;
+  PictureText &
+  ColumnsText;
 
 /** The trip every section of the route view reads: its address and the places being chosen, the
  * route found and its stops, when each is reached, and their forecast. */
@@ -35,7 +37,7 @@ export function useTripCore(t: WorkspaceText) {
   const now = useClock("hour");
   // The address's trip, or the kept one while the view brings it back; parsed once per address, so
   // the places keep their identity for the memos below.
-  const { settings, waiting, forget, clash } = useKeptTrip();
+  const { settings, waiting, keptTrip, forget, clash } = useKeptTrip();
   // Places being chosen; routes are found only for the ones in the address, which "Find routes"
   // or a shared link sets.
   const addressPlaces = placesOf(settings);
@@ -66,6 +68,7 @@ export function useTripCore(t: WorkspaceText) {
     thisHour: hourStart(now),
     settings,
     waiting,
+    keptTrip,
     forget,
     clash,
     addressPlaces,

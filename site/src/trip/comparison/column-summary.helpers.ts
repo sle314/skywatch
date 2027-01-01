@@ -1,0 +1,205 @@
+import type { Translate } from "@/i18n";
+import { clockTime, instantDay, listText } from "@/i18n/format";
+import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
+import { departureScorer, stopWeights, verdictOf } from "@/trip/departure/departure-advice.helpers";
+import { stopName } from "@/trip/stops/stop-rows.helpers";
+import type { Stop } from "@/trip/stops/stops";
+import { durationText, type TripText } from "@/trip/trip-text";
+import { HIGHLIGHTS, type Highlight, highlightsOf } from "@/weather/highlights";
+import { nearestHour } from "@/weather/open-meteo.helpers";
+import type { TimedWeather } from "@/weather/types";
+
+/** The summary's lines, in order, so every column lines up with the others. */
+export const SUMMARY_LINES = [
+  "leaves",
+  "arrives",
+  "door",
+  "driving",
+  "days",
+  "distance",
+  "weather",
+  "wet",
+  "watched",
+  "rain",
+  "temperatures",
+  "forecast",
+] as const;
+type SummaryLine = (typeof SUMMARY_LINES)[number];
+
+export type SummaryText = TripText &
+  Translate<
+    | `trip.compare.line.${SummaryLine}`
+    | `trip.compare.weather.${"clear" | "mixed" | "rough"}`
+    | "trip.compare.noDeparture"
+    | "trip.compare.noNights"
+    | "trip.compare.days"
+    | "trip.compare.durationDays"
+    | "trip.compare.wetOf"
+    | "trip.compare.watched"
+    | "trip.compare.rainAt"
+    | "trip.compare.temperatures"
+    | "trip.compare.forecastUntil"
+    | "trip.compare.noForecast"
+    | "trip.compare.distance"
+    | "trip.summaryDeparture"
+    | `trip.highlight.${Highlight}`
+  >;
+
+interface SummaryInput {
+  stops: Stop[];
+  timeline: TimelineStop[];
+  times: StopTimes | null;
+  /** Each stop's forecast hours, null until the forecast is in. */
+  hours: TimedWeather[][] | null;
+  departure: number;
+  leaveAt: readonly (string | null)[];
+  distanceKm: number;
+  timeZone?: string;
+}
+
+/** What the columns are compared on: null where a trip can't be measured on it. */
+export interface TripFigures {
+  /** Bad weather per hour of driving. */
+  weather: number | null;
+  wetSeconds: number | null;
+  doorSeconds: number | null;
+  drivingSeconds: number;
+  days: number;
+}
+
+const HOUR_SECONDS = 3600;
+
+function longDuration(seconds: number, t: SummaryText) {
+  const days = Math.floor(seconds / (24 * HOUR_SECONDS));
+  if (days === 0) return durationText(seconds, t);
+  const hours = Math.round((seconds - days * 24 * HOUR_SECONDS) / HOUR_SECONDS);
+  return t("trip.compare.durationDays", { days, hours });
+}
+
+const moment = (instant: number, t: SummaryText, timeZone?: string) =>
+  t("trip.summaryDeparture", {
+    day: instantDay(instant, timeZone),
+    time: clockTime(instant, timeZone),
+  });
+
+/** The driving time with the breaks: each day's last stop holds the breaks taken on that day. */
+function drivingWithBreaks(timeline: TimelineStop[]) {
+  const last = timeline.at(-1);
+  if (!last) return 0;
+  const breaks = timeline
+    .filter((stop, index) => stop.overnight || index === timeline.length - 1)
+    .reduce((sum, stop) => sum + stop.breaks, 0);
+  return last.seconds + breaks;
+}
+
+/** Each stop's weather in the hour the car gets there, null where the forecast holds none. */
+function arrivalWeather(hours: TimedWeather[][], times: StopTimes) {
+  return times.arrivals.map((arrival, index) => {
+    const hour = nearestHour(arrival);
+    return hours[index]?.find((each) => each.time === hour) ?? null;
+  });
+}
+
+/** A trip's summary lines (null for a line it has nothing to say on) and the figures the columns
+ * are compared on. An untimed trip has no arrival hours, so only its days, distance and driving
+ * read. */
+export function tripSummary(input: SummaryInput, t: SummaryText) {
+  const { stops, timeline, times, hours, departure, timeZone } = input;
+  const driving = drivingWithBreaks(timeline);
+  const dayCount = (timeline.at(-1)?.day ?? 0) + 1;
+  const nightTowns = timeline.flatMap((stop, index) => {
+    const at = stops[index];
+    return stop.overnight && at ? [stopName(at, t)] : [];
+  });
+  const lines: Record<SummaryLine, string | null> = {
+    leaves: times ? moment(departure, t, timeZone) : t("trip.compare.noDeparture"),
+    arrives: null,
+    door: null,
+    driving: durationText(driving, t),
+    days:
+      nightTowns.length > 0
+        ? t("trip.compare.days", { count: dayCount, towns: listText(nightTowns) })
+        : t("trip.compare.noNights"),
+    distance: t("trip.compare.distance", { km: Math.round(input.distanceKm) }),
+    weather: null,
+    wet: null,
+    watched: null,
+    rain: null,
+    temperatures: null,
+    forecast: null,
+  };
+  const figures: TripFigures = {
+    weather: null,
+    wetSeconds: null,
+    doorSeconds: null,
+    drivingSeconds: driving,
+    days: dayCount,
+  };
+  const arrival = times?.arrivals.at(-1);
+  if (!times || arrival === undefined) return { lines, figures };
+
+  figures.doorSeconds = (arrival - departure) / 1000;
+  lines.arrives = moment(arrival, t, timeZone);
+  lines.door = longDuration(figures.doorSeconds, t);
+  if (!hours) return { lines, figures };
+
+  const score = departureScorer(timeline, hours, input.leaveAt)(departure);
+  if (typeof score === "number") {
+    figures.weather = score;
+    lines.weather = t(`trip.compare.weather.${verdictOf(score)}`);
+  }
+  const weather = arrivalWeather(hours, times);
+  const lastKnown = weather.findLastIndex((each) => each !== null);
+  const lastStop = stops[lastKnown];
+  if (lastKnown === -1 || !lastStop) {
+    lines.forecast = t("trip.compare.noForecast");
+    return { lines, figures };
+  }
+  if (lastKnown < weather.length - 1) {
+    lines.forecast = t("trip.compare.forecastUntil", { place: stopName(lastStop, t) });
+  }
+
+  const weights = stopWeights(timeline.map((stop) => stop.seconds));
+  const kinds = weather.map((each) => (each ? highlightsOf(each) : []));
+  // Only a trip the forecast covers whole can say how long it drives in rain or snow.
+  if (lastKnown === weather.length - 1) {
+    const wet = kinds.reduce(
+      (sum, found, index) =>
+        found.includes("rain") || found.includes("snow") ? sum + (weights[index] ?? 0) : sum,
+      0,
+    );
+    figures.wetSeconds = wet;
+    lines.wet = t("trip.compare.wetOf", {
+      wet: durationText(wet, t),
+      total: durationText(timeline.at(-1)?.seconds ?? 0, t),
+    });
+  }
+  const watched = HIGHLIGHTS.flatMap((kind) => {
+    const count = kinds.filter((found) => found.includes(kind)).length;
+    return count > 0
+      ? [t("trip.compare.watched", { kind: t(`trip.highlight.${kind}`), count })]
+      : [];
+  });
+  lines.watched = watched.length > 0 ? watched.join(" · ") : null;
+
+  const known = weather.flatMap((each, index) => (each ? [{ each, index }] : []));
+  const rain = known.reduce((sum, { each }) => sum + (each.precipitation ?? 0), 0);
+  const wettest = known.reduce((most, next) =>
+    (next.each.precipitation ?? 0) > (most.each.precipitation ?? 0) ? next : most,
+  );
+  const wettestStop = stops[wettest.index];
+  const wettestAt = times.arrivals[wettest.index];
+  if (rain > 0 && wettestStop && wettestAt !== undefined) {
+    lines.rain = t("trip.compare.rainAt", {
+      mm: Math.round(rain * 10) / 10,
+      place: stopName(wettestStop, t),
+      time: clockTime(wettestAt, timeZone),
+    });
+  }
+  const temperatures = known.map(({ each }) => Math.round(each.temperature));
+  lines.temperatures = t("trip.compare.temperatures", {
+    low: Math.min(...temperatures),
+    high: Math.max(...temperatures),
+  });
+  return { lines, figures };
+}

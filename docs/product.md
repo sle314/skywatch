@@ -64,7 +64,7 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   out, its scale's warmest and coldest figures on its left, the rain's top on its right and the
   day's first and last hour under its ends, summed up in that line ("8 to 13 °C, 2.4 mm at Milan", "(snow)" or ", snow at Brenner"
   for snow; "; forecast until Lyon" when the forecast stops partway through the day; for a day past it, saying there is no forecast yet). With a departure,
-  "Highlight" under the routes, over every tab (Compare marks nothing; while some of the trip has a
+  "Highlight" under the routes, over every tab (Cities marks nothing; while some of the trip has a
   forecast, and while a route's towns first load; while they reload it stays as it was, so the
   tabs under it hold still), ticks the weather to watch for: rain (drizzle, rain, showers and
   storms by the condition shown, or 0.1 mm or more of rain), snow, ice (freezing rain, rime fog, or rain at 0 °C or colder), strong
@@ -135,8 +135,23 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   one that finds the account out of reach, or the list no longer between the same ends or
   keeping settings, says that instead. New trip forgets the list.
   A route of more than 250 towns can't be saved (choose a wider spacing).
+- **Comparing trips**: Add a copy and New trip beside the routes put up to five trips side by
+  side in the Trips tab, one column each, the trip the route view shows outlined ("Shown
+  above"); the others can be removed (Undo in the status line brings one back) and Stop
+  comparing closes them all (Undo too). New trip keeps the trip shown as a column and adds an
+  empty one ("Choose places above", with Cancel back to the trip before); it is off at five.
+  Each column sums its trip up on the same lines, side by side: leaves, arrives, door to door,
+  driving, days and nights, distance, how bad the weather is per hour of driving, the time
+  driven in rain or snow, how many stops meet each kind of weather Highlight offers, rain,
+  temperatures and how far the forecast reaches; an untimed trip says "No departure" and shows
+  only its driving, days and distance. A compared trip leaves at a fixed time, so a departure
+  gone stale says "Already left" or "Past the forecast" with Move to next possible day, and one
+  under way since the forecast's first hour says when it left. After a reload, the other columns wait for Find routes for n trips (it
+  says how many searches that costs). Opening a trip (Load route, a link) keeps the one it
+  replaced as a column while there is room, else says so with Undo. The compared trips are kept
+  per tab and in this browser, never in the account.
 - **Tabs** (in the route view, once routes are found): Days (the stops, the default), Graphs,
-  Map and Compare (the route's named towns, as Save route would keep them, in Compare
+  Map, Trips while comparing, and Cities (the route's named towns, as Save route would keep them, in Compare
   cities' view, unsaved: the day stepped to and days chosen there last until the route's towns,
   days or first day change, and are never saved or put in the address; drawn from the route's
   own forecast, so it asks nothing more: each town shows its own day of the trip, the stepper

@@ -80,6 +80,13 @@ describe("an address with no place", () => {
     });
   });
 
+  it("keeps a stale departure while comparing, so the trip shown can't become now", () => {
+    const kept = stores();
+    const stale = `${query}&depart=2026-12-18T08%3A00`;
+    saveTrip(kept, stale);
+    expect(queryToRestore(address(""), kept, now, true)).toBe(stale);
+  });
+
   it("counts nights alone as naming no place, so the kept trip comes back with its own", () => {
     const kept = stores();
     saveTrip(kept, `${query}&night=Bordeaux%2CFrance%2C44.84%2C-0.58`);

@@ -58,15 +58,19 @@ export function returnsToKeptTrip(
 }
 
 /** The kept trip as it comes back at `now`, this tab's before the browser's; null when nothing is
- * kept or the address names any place, so a broken link isn't swapped for another trip. */
+ * kept or the address names any place, so a broken link isn't swapped for another trip. A stale
+ * departure is kept when `keepDeparture` (while comparing, so the trip shown can't become "now"
+ * while its copies read "Already left"). */
 export function queryToRestore(
   address: Pick<URLSearchParams, "has">,
   stores: TripStores,
   now: number,
+  keepDeparture = false,
 ): string | null {
   if (namesPlace(address)) return null;
   const kept = loadTrip(stores.tab) ?? loadTrip(stores.browser);
-  return kept === null ? null : restoredQuery(kept, now);
+  if (kept === null) return null;
+  return keepDeparture ? kept : restoredQuery(kept, now);
 }
 
 /** The address a kept trip comes back at: its query, then every key of the current address the

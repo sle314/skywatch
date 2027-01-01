@@ -1,4 +1,4 @@
-import { CalendarDays, ChartSpline, Columns3, MapIcon } from "lucide-react";
+import { CalendarDays, ChartSpline, Columns3, MapIcon, Rows3 } from "lucide-react";
 import type { ReactNode, Ref, RefCallback } from "react";
 import { Skeleton } from "@/layout/page-frame.style";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -63,6 +63,7 @@ const TAB_ICONS = {
   days: CalendarDays,
   graphs: ChartSpline,
   map: MapIcon,
+  trips: Rows3,
   compare: Columns3,
 } as const;
 
@@ -97,6 +98,15 @@ export function StatusLoading({ children }: { children: string }) {
         <Skeleton size="row" />
       </div>
       <p className="text-xs text-muted-foreground">{children}</p>
+    </div>
+  );
+}
+
+export function UndoNote({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <p>{text}</p>
+      {children}
     </div>
   );
 }

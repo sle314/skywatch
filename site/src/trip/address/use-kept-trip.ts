@@ -28,6 +28,8 @@ import {
   tripParamsQuery,
   tripQuery,
 } from "@/trip/address/trip-url";
+import { comparisonMarks } from "@/trip/comparison/comparison-marks";
+import { comparisonStore } from "@/trip/comparison/comparison-store";
 import { keepTieFor, saveTie } from "@/trip/save-list/route-list-tie";
 import { draftSync } from "@/trip/sync/draft-sync";
 import {
@@ -36,12 +38,18 @@ import {
   keptQueryOf,
   opensNewTrip,
 } from "@/trip/sync/draft-sync.helpers";
-import { routeViewOf, withReturningView } from "@/trip/views/route-views.helpers";
+import {
+  type RouteView,
+  routeViewOf,
+  withReturningView,
+  withRouteView,
+} from "@/trip/views/route-views.helpers";
 
 const tripStores = (): TripStores => ({ tab: tabStorage(), browser: pageStorage() });
 
 function keptToShow(address: Pick<URLSearchParams, "has">): Restore | null {
-  const kept = queryToRestore(address, tripStores(), Date.now());
+  comparisonStore.load(tripStores(), namesPlace(address));
+  const kept = queryToRestore(address, tripStores(), Date.now(), comparisonStore.comparing());
   return kept === null ? null : holdUnsearched(kept, holdsRoutes);
 }
 
@@ -107,6 +115,16 @@ export function useKeptTrip() {
     setWaiting((held) => toRestore.waiting ?? held);
   });
   const visible = useRef(false);
+  // Before the compared trips follow the trip shown (a layout effect after this one), once: a
+  // re-show isn't another opening.
+  const openingMarked = useRef(false);
+  const markOpening = useEffectEvent(() => {
+    if (chosen && inAddress && !openingMarked.current) {
+      comparisonMarks.mark({ kind: "opened", trip: tripQuery(address) });
+    }
+    openingMarked.current = true;
+  });
+  useLayoutEffect(() => markOpening(), []);
   useLayoutEffect(() => {
     visible.current = true;
     return () => {
@@ -190,7 +208,8 @@ export function useKeptTrip() {
     } else sync.note(query);
   }, [query, sync]);
 
-  function drop() {
+  /** Empties the view; `view` keeps that tab open through the next trip's search. */
+  function drop(view?: RouteView) {
     dropped.current = shownTrip(restored, address) ?? searchParams.toString();
     shownQuery.current = null;
     clearTrip(tripStores());
@@ -199,7 +218,8 @@ export function useKeptTrip() {
     setAdopting(null);
     setRestored(null);
     setWaiting(null);
-    router.replace(pathname, { scroll: false });
+    const query = view ? withRouteView("", view) : "";
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
   const adopt = useEffectEvent((draft: string) => {
@@ -208,6 +228,7 @@ export function useKeptTrip() {
     // another device's trip over the list this tab's trip was opened from.
     keepTieFor(tabStorage(), keptQueryOf(restore));
     const from = [tripQuery(address), restored].filter((trip) => trip !== null);
+    comparisonMarks.mark({ kind: "account" });
     setAdopting({ query: restore.query, from });
     showRestore(restore);
     return keptQueryOf(restore);
@@ -231,11 +252,14 @@ export function useKeptTrip() {
 
   const clash = useStore(draftSync.clash);
 
+  const shown = shownTrip(restored, address);
   return {
     settings,
     waiting,
-    forget: () => {
-      drop();
+    /** The trip shown, with its places waiting for Find routes; null for none. */
+    keptTrip: waiting ? tripQuery({ ...settings, ...waiting }) : shown,
+    forget: ({ view }: { view?: RouteView } = {}) => {
+      drop(view);
       sync.note(null, true);
     },
     /** Another device changed the account's trip as this one did: which to keep, until chosen. */

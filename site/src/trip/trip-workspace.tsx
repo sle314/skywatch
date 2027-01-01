@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { TownDialog } from "@/forecast/town-dialog";
 import { WorkspacePage } from "@/layout/workspace-page";
+import { TripColumns } from "@/trip/comparison/trip-columns";
 import { TripSettingsForm } from "@/trip/settings/trip-settings";
 import { StopList } from "@/trip/stops/stop-list";
 import { DraftClash } from "@/trip/sync/draft-clash";
@@ -23,7 +24,11 @@ export function TripWorkspace() {
         <TripSettingsForm {...trip.settings} />
         <TripResults>
           <RouteTools {...trip.tools} />
-          <RouteViews {...trip.views} days={<StopList {...trip.stops} />} />
+          <RouteViews
+            {...trip.views}
+            days={<StopList {...trip.stops} />}
+            trips={trip.columns && <TripColumns {...trip.columns} />}
+          />
         </TripResults>
       </TripBody>
       <TownDialog {...trip.town} />

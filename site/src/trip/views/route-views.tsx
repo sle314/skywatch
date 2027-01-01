@@ -10,10 +10,12 @@ import type { RouteMapView } from "@/trip/map/route-map.helpers";
 import { HighlightPicker } from "@/trip/stops/highlight-picker";
 import type { highlightOptions } from "@/trip/stops/highlight-view.helpers";
 import type { statusNotes } from "@/trip/views/route-status.helpers";
+import type { ComparingState } from "@/trip/views/route-views.helpers";
 import {
   StatusArea,
   StatusFailed,
   StatusLoading,
+  UndoNote,
   ViewPanel,
   ViewsArea,
   ViewTab,
@@ -23,11 +25,14 @@ import {
 import { useRouteViews } from "@/trip/views/use-route-views";
 import type { Highlight } from "@/weather/highlights";
 
-/** The chosen route's places as Days, Graphs, Map and Compare tabs, the open one in the address,
- * under the Highlight checkboxes (Compare marks nothing); between the tab list and the open tab, a
- * status line saying what still loads or failed. */
+/** The chosen route's places as Days, Graphs, Map, Trips and Cities tabs, the open one in the
+ * address, under the Highlight checkboxes (Cities marks nothing); between the tab list and the
+ * open tab, a status line saying what still loads or failed, or what can be undone. */
 export function RouteViews({
   shown,
+  comparing,
+  undoNote,
+  trips,
   highlights,
   status,
   graph,
@@ -38,6 +43,11 @@ export function RouteViews({
   days,
 }: {
   shown: boolean;
+  comparing: ComparingState;
+  /** The last change to the compared trips, while it can be undone. */
+  undoNote: { text: string; undoText: string; undo: () => void } | null;
+  /** The Trips tab's content: the compared trips. */
+  trips: ReactNode;
   /** The Highlight checkboxes, null when the stops show no weather to colour. */
   highlights: {
     options: ReturnType<typeof highlightOptions>;
@@ -56,19 +66,27 @@ export function RouteViews({
   days: ReactNode;
 }) {
   const t = useTranslations("trip");
-  const views = useRouteViews(routesRef, status);
-  if (!shown) return null;
+  const views = useRouteViews(routesRef, status, { shown, comparing });
+  if (!views.shown) return null;
   return (
     <ViewsArea ref={views.goneRef}>
       {highlights && <HighlightPicker options={highlights.options} toggle={highlights.toggle} />}
       <ViewTabs value={views.view} onValueChange={views.select}>
         <ViewTabList ref={views.listRef} label={t("views")}>
-          <ViewTab value="days">{t("tabDays")}</ViewTab>
-          <ViewTab value="graphs">{t("tabGraphs")}</ViewTab>
-          <ViewTab value="map">{t("tabMap")}</ViewTab>
-          <ViewTab value="compare">{t("tabCompare")}</ViewTab>
+          {!views.onlyTrips && <ViewTab value="days">{t("tabDays")}</ViewTab>}
+          {!views.onlyTrips && <ViewTab value="graphs">{t("tabGraphs")}</ViewTab>}
+          {!views.onlyTrips && <ViewTab value="map">{t("tabMap")}</ViewTab>}
+          {views.comparing && <ViewTab value="trips">{t("tabTrips")}</ViewTab>}
+          {!views.onlyTrips && <ViewTab value="compare">{t("tabCities")}</ViewTab>}
         </ViewTabList>
         <StatusArea label={t("routeStatus")}>
+          {undoNote && (
+            <UndoNote text={undoNote.text}>
+              <Button ref={views.goneRef} size="sm" variant="outline" onClick={undoNote.undo}>
+                {undoNote.undoText}
+              </Button>
+            </UndoNote>
+          )}
           {views.notes.map((note) =>
             note.loading ? (
               <StatusLoading key={note.id}>{note.text}</StatusLoading>
@@ -92,6 +110,9 @@ export function RouteViews({
         </ViewPanel>
         <ViewPanel ref={views.goneRef} value="map">
           {map && <RouteMap map={map} />}
+        </ViewPanel>
+        <ViewPanel ref={views.goneRef} value="trips">
+          {trips}
         </ViewPanel>
         <ViewPanel ref={views.goneRef} value="compare">
           {compare && <CompareView {...compare} />}

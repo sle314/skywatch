@@ -1,0 +1,160 @@
+import type { Translate } from "@/i18n";
+import { clockTime } from "@/i18n/format";
+import { parseTrip } from "@/trip/address/trip-url";
+import {
+  SUMMARY_LINES,
+  type SummaryText,
+  tripSummary,
+} from "@/trip/comparison/column-summary.helpers";
+import { departureState, movedToNextDay } from "@/trip/comparison/comparison.helpers";
+import type { TripPlan } from "@/trip/use-trip-plan";
+import { type StatusText, statusNotes } from "@/trip/views/route-status.helpers";
+
+export type ColumnText = SummaryText &
+  StatusText &
+  Translate<
+    | "trip.compare.column"
+    | "trip.compare.shownAbove"
+    | "trip.compare.remove"
+    | "trip.compare.notSearched"
+    | "trip.compare.searching"
+    | "trip.compare.noRoute"
+    | "trip.compare.alreadyLeft"
+    | "trip.compare.pastForecast"
+    | "trip.compare.leftAt"
+    | "trip.compare.moveDay"
+    | "trip.compare.cantMove"
+    | "trip.retry"
+    | `trip.${"notConfigured" | "badInput" | "quotaExceeded" | "tooMany" | "unavailable"}`
+  >;
+
+/** What a column shows of its trip's plan. */
+type ColumnPlan = Pick<
+  TripPlan,
+  | "routes"
+  | "route"
+  | "towns"
+  | "forecast"
+  | "heights"
+  | "stops"
+  | "timeline"
+  | "times"
+  | "weather"
+  | "departure"
+  | "timeZone"
+>;
+
+interface ColumnInput {
+  /** The column's place in the row, from 1. */
+  number: number;
+  trip: string;
+  selected: boolean;
+  plan: ColumnPlan;
+  now: Date;
+  /** Moves the trip to `next`, its departure on another day. */
+  move: (next: string) => void;
+  remove: (() => void) | null;
+}
+
+/** A note under a column's summary, with the one thing that may help. */
+export interface ColumnNote {
+  id: string;
+  text: string;
+  loading: boolean;
+  /** Off (`run` null) when it can't help, saying why. */
+  action: { text: string; run: (() => void) | null } | null;
+}
+
+/** A column's header, the state that stands in for its summary while it has none, its notes and
+ * summary lines. */
+export function columnView(input: ColumnInput, t: ColumnText) {
+  const { number, trip, selected, plan, now } = input;
+  const label = t("trip.compare.column", { number });
+  const { routes, route, stops } = plan;
+  const blocking =
+    routes.status === "idle"
+      ? { text: t("trip.compare.notSearched"), retry: null, loading: false }
+      : routes.status === "loading"
+        ? { text: t("trip.compare.searching"), retry: null, loading: true }
+        : routes.status === "failed"
+          ? {
+              text: t(`trip.${routes.error}`),
+              retry: routes.error === "unavailable" ? routes.retry : null,
+              loading: false,
+            }
+          : route === null
+            ? { text: t("trip.compare.noRoute"), retry: null, loading: false }
+            : null;
+  const notes: ColumnNote[] = blocking
+    ? [
+        {
+          id: "blocking",
+          text: blocking.text,
+          loading: blocking.loading,
+          action: blocking.retry && { text: t("trip.retry"), run: blocking.retry },
+        },
+      ]
+    : statusNotes(plan, t).flatMap((note) =>
+        note.id === "heights"
+          ? []
+          : [
+              {
+                id: note.id,
+                text: note.text,
+                loading: note.loading,
+                action: note.retry && { text: t("trip.retry"), run: note.retry },
+              },
+            ],
+      );
+  const state = departureState(trip, now);
+  if (state === "left" || state === "beyond") {
+    const moved = movedToNextDay(trip, now);
+    notes.push({
+      id: "departure",
+      text: t(state === "left" ? "trip.compare.alreadyLeft" : "trip.compare.pastForecast"),
+      loading: false,
+      action: moved
+        ? { text: t("trip.compare.moveDay"), run: () => input.move(moved) }
+        : { text: t("trip.compare.cantMove"), run: null },
+    });
+  } else if (state === "started") {
+    notes.push({
+      id: "departure",
+      text: t("trip.compare.leftAt", { time: clockTime(plan.departure, plan.timeZone) }),
+      loading: false,
+      action: null,
+    });
+  }
+  const summary =
+    !blocking && route && stops && plan.timeline.length > 0
+      ? tripSummary(
+          {
+            stops,
+            timeline: plan.timeline,
+            times: plan.times,
+            hours: plan.weather?.hours ?? null,
+            departure: plan.departure,
+            leaveAt: parseTrip(new URLSearchParams(trip)).leaveAt,
+            distanceKm: route.distanceKm,
+            timeZone: plan.timeZone,
+          },
+          t,
+        )
+      : null;
+  return {
+    label,
+    selected,
+    shownAbove: selected ? t("trip.compare.shownAbove") : null,
+    remove: input.remove && { text: t("trip.compare.remove"), run: input.remove },
+    notes,
+    lines: summary
+      ? SUMMARY_LINES.map((key) => ({
+          key,
+          label: t(`trip.compare.line.${key}`),
+          value: summary.lines[key],
+        }))
+      : null,
+  };
+}
+
+export type ColumnView = ReturnType<typeof columnView>;

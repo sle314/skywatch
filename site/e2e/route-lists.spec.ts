@@ -358,7 +358,7 @@ test("compares the route's towns in its Compare tab from the route's forecast, k
   await expect.poll(() => calls.routeForecasts.length).toBeGreaterThan(0);
   await expect(routeStatus(page)).not.toContainText(trip.loadingForecast);
   const asked = calls.forecasts;
-  await viewTab(page, trip.tabCompare).click();
+  await viewTab(page, trip.tabCities).click();
   await expect(page).toHaveURL(/[?&]view=compare/);
   const panel = page.getByRole("tabpanel");
   await expect(panel.getByRole("heading", { name: "Monday" })).toBeVisible();
@@ -386,7 +386,7 @@ test("compares the route's towns in its Compare tab from the route's forecast, k
   await expect(next).toBeDisabled();
   await viewTab(page, trip.tabDays).click();
   await expect(stops(page)).toHaveCount(55);
-  await viewTab(page, trip.tabCompare).click();
+  await viewTab(page, trip.tabCities).click();
   await expect(page.getByRole("tabpanel").getByRole("heading", { name: "Tuesday" })).toBeVisible();
   // Nothing asked beyond the route's own forecast, not even that again.
   expect(calls.forecasts).toBe(asked);

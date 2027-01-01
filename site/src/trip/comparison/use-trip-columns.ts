@@ -1,0 +1,236 @@
+import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef } from "react";
+import type { Translate } from "@/i18n";
+import { routesHeld } from "@/routing/route-api";
+import { tabStorage } from "@/shared/page-storage";
+import { useStore } from "@/shared/use-store";
+import { savePicked } from "@/trip/address/trip-storage";
+import { parseTrip } from "@/trip/address/trip-url";
+import {
+  addTrips,
+  columns,
+  type Entry,
+  isComparing,
+  isFull,
+  NO_COMPARISON,
+  newId,
+  newTripOrigin,
+  pinned,
+  removeEntry,
+  undoRemove,
+  waitingSearches,
+  withTrip,
+} from "@/trip/comparison/comparison.helpers";
+import { comparisonMarks } from "@/trip/comparison/comparison-marks";
+import { comparisonStore, type Undo } from "@/trip/comparison/comparison-store";
+import { type ColumnText, columnView } from "@/trip/comparison/trip-column.helpers";
+import type { TripCore } from "@/trip/use-trip-core";
+import { pushRouteView } from "@/trip/views/route-view-address";
+
+export type ColumnsText = ColumnText &
+  Translate<
+    | "trip.newTrip"
+    | "trip.compare.columns"
+    | "trip.compare.chooseAbove"
+    | "trip.compare.cancel"
+    | "trip.compare.stop"
+    | "trip.compare.findAll"
+    | "trip.compare.addCopy"
+    | "trip.compare.full"
+    | "trip.compare.removed"
+    | "trip.compare.stopped"
+    | "trip.compare.replaced"
+    | "trip.compare.undo"
+  >;
+
+const UNDO_TEXT = {
+  removed: "trip.compare.removed",
+  stopped: "trip.compare.stopped",
+  replaced: "trip.compare.replaced",
+} as const satisfies Record<Undo["kind"], string>;
+
+const headerId = (key: string) => `trip-column-${key}`;
+const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
+
+/** The compared trips as columns, what the row above them offers (Find routes for every trip,
+ * Stop comparing), the tools that start comparing (Add a copy, New trip) and the note that can
+ * undo the last change. */
+export function useTripColumns(
+  core: TripCore,
+  { find, startOver }: { find: () => void; startOver: (keep: boolean) => void },
+  t: ColumnsText,
+) {
+  const pathname = usePathname();
+  const { comparison, searchAllowed, undo } = useStore(comparisonStore);
+  const { keptTrip, now, go } = core;
+  const comparing = isComparing(comparison);
+  const full = isFull(comparison, keptTrip);
+
+  // The header to focus once the columns have moved (after Remove, the neighbour's).
+  const focusNext = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (focusNext.current === null) return;
+    document.getElementById(headerId(focusNext.current))?.focus();
+    focusNext.current = null;
+  });
+
+  function showTrip({ id, trip }: Entry, view: "trips" | "days") {
+    savePicked(tabStorage(), null);
+    comparisonMarks.mark({ kind: "select", expected: trip, id });
+    go(settingsOf(trip), "push", view);
+  }
+
+  function remove(id: string) {
+    const { comparison: next, removed } = removeEntry(comparison, id);
+    if (!removed) return;
+    const after = columns(next, keptTrip);
+    focusNext.current = (after[removed.column] ?? after.at(-1))?.id ?? null;
+    comparisonStore.set(next, { kind: "removed", removed });
+  }
+
+  function stop() {
+    const origin = keptTrip === null ? newTripOrigin(comparison) : null;
+    // Undo brings back the columns but the trip shown again, so it isn't shown twice.
+    const closed = origin ? removeEntry(comparison, origin.id).comparison : comparison;
+    comparisonStore.set(NO_COMPARISON, { kind: "stopped", comparison: closed });
+    if (origin) go(settingsOf(origin.trip), "push", "days");
+    else pushRouteView(pathname, "days");
+  }
+
+  function undoLast(step: Undo) {
+    if (step.kind === "removed") {
+      const back = undoRemove(comparison, keptTrip, step.removed, now);
+      if (back) comparisonStore.set(back);
+      else comparisonStore.forgetUndo();
+    } else if (step.kind === "stopped") {
+      comparisonStore.set(step.comparison);
+      pushRouteView(pathname, "trips");
+    } else {
+      comparisonStore.forgetUndo();
+      go(settingsOf(step.trip), "push");
+    }
+  }
+
+  const shownWaiting = core.waiting && { ...core.settings, ...core.waiting };
+  const waiting = waitingSearches(comparison, shownWaiting, { searchAllowed, held: routesHeld });
+
+  const slots = columns(comparison, keptTrip).map((slot, index) => {
+    const number = index + 1;
+    const base = {
+      key: slot.id,
+      headerId: headerId(slot.id),
+      selected: null,
+      empty: null,
+      other: null,
+    };
+    if (!slot.selected && slot.trip !== null) {
+      const { trip } = slot;
+      return {
+        ...base,
+        other: {
+          trip,
+          number,
+          now,
+          searchAllowed,
+          remove: () => remove(slot.id),
+          move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
+        },
+      };
+    }
+    if (slot.trip === null) {
+      const origin = newTripOrigin(comparison);
+      return {
+        ...base,
+        empty: {
+          label: t("trip.newTrip"),
+          text: t("trip.compare.chooseAbove"),
+          cancel: {
+            text: t("trip.compare.cancel"),
+            run: () => {
+              if (origin) showTrip(origin, "trips");
+            },
+          },
+        },
+      };
+    }
+    return {
+      ...base,
+      selected: columnView(
+        {
+          number,
+          trip: slot.trip,
+          selected: true,
+          plan: core,
+          now,
+          move: (next) => go(settingsOf(next)),
+          remove: null,
+        },
+        t,
+      ),
+    };
+  });
+
+  return {
+    /** The Trips tab's columns; null when not comparing. */
+    row: comparing
+      ? {
+          label: t("trip.compare.columns"),
+          stop: { text: t("trip.compare.stop"), run: stop },
+          findAll:
+            waiting.trips > 0
+              ? {
+                  text: t("trip.compare.findAll", {
+                    count: waiting.trips,
+                    searches: waiting.searches,
+                  }),
+                  run: () => {
+                    comparisonStore.allowSearch();
+                    if (core.waiting) find();
+                  },
+                }
+              : null,
+          columns: slots,
+        }
+      : null,
+    undoNote: undo && {
+      text: t(UNDO_TEXT[undo.kind], { number: undo.kind === "replaced" ? undo.column + 1 : 0 }),
+      undoText: t("trip.compare.undo"),
+      undo: () => undoLast(undo),
+    },
+    /** The tools that add a trip to compare, off with the reason when five are compared. */
+    tools: {
+      refused: full ? t("trip.compare.full") : null,
+      addCopy: {
+        text: t("trip.compare.addCopy"),
+        run: () => {
+          if (keptTrip === null || full) return;
+          const pin = pinned(keptTrip, now);
+          comparisonStore.set(addTrips(comparison, pin, [pin], { now, makeId: newId, copy: true }));
+          if (comparing) pushRouteView(pathname, "trips");
+          else go(settingsOf(pin), "replace", "trips");
+        },
+      },
+      newTrip: {
+        text: t("trip.newTrip"),
+        run: () => {
+          if (!full) startOver(true);
+        },
+      },
+    },
+    comparing,
+    // Only after New trip: a trip also passes through nothing for a moment while a restore
+    // brings it back.
+    emptySelected: comparing && keptTrip === null && comparison.newTripFrom !== undefined,
+  };
+}
+
+/** Whether no trip can be added, and why. */
+export function useComparedTrips(keptTrip: string | null, t: ColumnsText) {
+  const { comparison } = useStore(comparisonStore);
+  return {
+    comparing: isComparing(comparison),
+    full: isFull(comparison, keptTrip) ? t("trip.compare.full") : null,
+  };
+}
+
+export type TripColumns = ReturnType<typeof useTripColumns>;

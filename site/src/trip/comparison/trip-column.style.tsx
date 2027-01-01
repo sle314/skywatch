@@ -1,0 +1,101 @@
+import type { ReactNode } from "react";
+import { Button } from "@/shared/ui/button";
+
+/** A column spans the row's 14 rows as a subgrid, the one shown above outlined. */
+export function ColumnFrame({
+  label,
+  selected,
+  children,
+}: {
+  label: string;
+  selected: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={label}
+      data-selected={selected || undefined}
+      className="row-span-14 grid snap-start grid-rows-subgrid gap-y-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 data-selected:ring-2 data-selected:ring-primary"
+    >
+      {children}
+    </section>
+  );
+}
+
+/** Focused when the column next to it is removed, so it takes a tab stop only then. */
+export function ColumnHeader({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div
+      id={id}
+      tabIndex={-1}
+      className="flex flex-wrap items-center justify-between gap-2 rounded-md outline-offset-2"
+    >
+      {children}
+    </div>
+  );
+}
+
+export function ColumnLabel({ children }: { children: string }) {
+  return <h3 className="text-sm font-semibold">{children}</h3>;
+}
+
+export function ShownAbove({ children }: { children: string }) {
+  return <span className="text-xs text-muted-foreground">{children}</span>;
+}
+
+export function ColumnButton({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <Button size="sm" variant="outline" onClick={onClick}>
+      {children}
+    </Button>
+  );
+}
+
+export function ColumnNotes({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-2 text-sm">{children}</div>;
+}
+
+export function ColumnNote({ loading, children }: { loading: boolean; children: ReactNode }) {
+  return (
+    <div
+      data-loading={loading || undefined}
+      className="flex flex-wrap items-center gap-2 text-muted-foreground data-loading:animate-pulse"
+    >
+      {children}
+    </div>
+  );
+}
+
+export function NoteText({ children }: { children: string }) {
+  return <p>{children}</p>;
+}
+
+export function NoteButton({
+  onClick,
+  children,
+}: {
+  /** Null while it can't help: the button shows, off. */
+  onClick: (() => void) | null;
+  children: string;
+}) {
+  return (
+    <Button size="sm" variant="outline" disabled={onClick === null} onClick={onClick ?? undefined}>
+      {children}
+    </Button>
+  );
+}
+
+/** A summary line named in every column, so a column read alone still says what each line is. */
+export function SummaryCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-2xs text-muted-foreground">{label}</span>
+      <span className="text-sm">{value}</span>
+    </div>
+  );
+}
+
+/** Keeps a line's row where a trip has nothing to say on it. */
+export function SummaryBlank() {
+  return <div aria-hidden="true" />;
+}

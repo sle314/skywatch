@@ -97,6 +97,12 @@ export function holdsRoutes(points: LatLon[]): boolean {
   return routesFound.has(JSON.stringify(routesBody(points)));
 }
 
+/** Whether this page holds the routes for a trip's places; false until it names both ends. */
+export function routesHeld(places: { from: LatLon | null; vias: LatLon[]; to: LatLon | null }) {
+  const { from, vias, to } = places;
+  return from !== null && to !== null && holdsRoutes([from, ...vias, to]);
+}
+
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
   const body = { samples: samples.map(bareLatLon), radiusKm };
   return cached(townsCache, JSON.stringify(body), () =>

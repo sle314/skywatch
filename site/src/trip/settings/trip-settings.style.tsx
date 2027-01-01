@@ -342,9 +342,23 @@ export function FindButton({
   );
 }
 
-export function StartOverButton({ onClick, children }: { onClick: () => void; children: string }) {
+export function StartOverButton({
+  onClick,
+  refusedId,
+  children,
+}: {
+  onClick: () => void;
+  /** The note saying why it is off, when it is. */
+  refusedId: string | null;
+  children: string;
+}) {
   return (
-    <Button variant="ghost" onClick={onClick}>
+    <Button
+      variant="ghost"
+      onClick={onClick}
+      disabled={refusedId !== null}
+      aria-describedby={refusedId ?? undefined}
+    >
       <RotateCcw aria-hidden="true" />
       {children}
     </Button>

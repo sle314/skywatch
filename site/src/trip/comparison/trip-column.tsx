@@ -1,0 +1,82 @@
+import { useTranslations } from "next-intl";
+import type { ColumnView } from "@/trip/comparison/trip-column.helpers";
+import {
+  ColumnButton,
+  ColumnFrame,
+  ColumnHeader,
+  ColumnLabel,
+  ColumnNote,
+  ColumnNotes,
+  NoteButton,
+  NoteText,
+  ShownAbove,
+  SummaryBlank,
+  SummaryCell,
+} from "@/trip/comparison/trip-column.style";
+import { useOtherColumn } from "@/trip/comparison/use-trip-column";
+
+/** A compared trip: its header (Remove, or "Shown above" on the trip the route view shows), what
+ * stands in for its summary while it has none, its notes, and its summary lines. */
+export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: string }) {
+  return (
+    <ColumnFrame label={view.label} selected={view.selected}>
+      <ColumnHeader id={headerId}>
+        <ColumnLabel>{view.label}</ColumnLabel>
+        {view.shownAbove && <ShownAbove>{view.shownAbove}</ShownAbove>}
+        {view.remove && <ColumnButton onClick={view.remove.run}>{view.remove.text}</ColumnButton>}
+      </ColumnHeader>
+      <ColumnNotes>
+        {view.notes.map((note) => (
+          <ColumnNote key={note.id} loading={note.loading}>
+            <NoteText>{note.text}</NoteText>
+            {note.action && <NoteButton onClick={note.action.run}>{note.action.text}</NoteButton>}
+          </ColumnNote>
+        ))}
+      </ColumnNotes>
+      {view.lines?.map((line) =>
+        line.value ? (
+          <SummaryCell key={line.key} label={line.label} value={line.value} />
+        ) : (
+          <SummaryBlank key={line.key} />
+        ),
+      )}
+    </ColumnFrame>
+  );
+}
+
+/** A compared trip other than the one shown, running its own plan. */
+export function OtherColumn({
+  headerId,
+  ...column
+}: Parameters<typeof useOtherColumn>[0] & { headerId: string }) {
+  const t = useTranslations();
+  const view = useOtherColumn(column, t);
+  return <ColumnBody view={view} headerId={headerId} />;
+}
+
+/** The new trip's column, until places are chosen above. */
+export function EmptyColumn({
+  headerId,
+  label,
+  text,
+  cancel,
+}: {
+  headerId: string;
+  label: string;
+  text: string;
+  cancel: { text: string; run: () => void };
+}) {
+  return (
+    <ColumnFrame label={label} selected>
+      <ColumnHeader id={headerId}>
+        <ColumnLabel>{label}</ColumnLabel>
+        <ColumnButton onClick={cancel.run}>{cancel.text}</ColumnButton>
+      </ColumnHeader>
+      <ColumnNotes>
+        <ColumnNote loading={false}>
+          <NoteText>{text}</NoteText>
+        </ColumnNote>
+      </ColumnNotes>
+    </ColumnFrame>
+  );
+}

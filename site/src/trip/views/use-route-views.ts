@@ -2,7 +2,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import { useFocusHandoff } from "@/trip/use-focus-handoff";
 import { notesForView, type statusNotes } from "@/trip/views/route-status.helpers";
-import { isRouteView, routeViewOf, withRouteView } from "@/trip/views/route-views.helpers";
+import { pushRouteView } from "@/trip/views/route-view-address";
+import { type ComparingState, openView, routeViewOf } from "@/trip/views/route-views.helpers";
 
 /** The open tab, read from the address, the status notes that concern it, and the focus of what
  * leaves under it: a closing panel or a pressed Try again hands it to the tab now open, the tabs
@@ -10,9 +11,11 @@ import { isRouteView, routeViewOf, withRouteView } from "@/trip/views/route-view
 export function useRouteViews(
   routesRef: RefObject<HTMLElement | null>,
   status: ReturnType<typeof statusNotes>,
+  { shown, comparing }: { shown: boolean; comparing: ComparingState },
 ) {
   const pathname = usePathname();
-  const view = routeViewOf(useSearchParams());
+  const open = openView(routeViewOf(useSearchParams()), comparing, shown);
+  const { view } = open;
   const listRef = useRef<HTMLDivElement>(null);
   const selectedTab = () =>
     listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? null;
@@ -23,16 +26,13 @@ export function useRouteViews(
     if (document.activeElement?.closest('[role="tabpanel"][inert]')) selectedTab()?.focus();
   });
   return {
+    shown: open.shown,
+    onlyTrips: open.onlyTrips,
+    comparing: comparing.on,
     view,
     notes: notesForView(status, view),
     listRef,
     goneRef,
-    // A tab is a page of its own for Back, written without asking the server for anything.
-    select: (next: unknown) => {
-      const current = new URLSearchParams(window.location.search);
-      if (!isRouteView(next) || next === routeViewOf(current)) return;
-      const query = withRouteView(current.toString(), next);
-      window.history.pushState(null, "", query ? `${pathname}?${query}` : pathname);
-    },
+    select: (next: unknown) => pushRouteView(pathname, next),
   };
 }

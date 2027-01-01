@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, RefCallback, RefObject } from "react";
+import { RefusedNote } from "@/shared/notes";
 import { SPACING_KM } from "@/trip/address/trip-url";
 import { BreaksSetting, DriveDays } from "@/trip/days/drive-days";
 import type { DepartureFieldView } from "@/trip/departure/use-departure-field";
@@ -35,6 +36,7 @@ const FORM_ID = "trip-settings";
 const DEPARTURE_ID = "trip-departure";
 const DEPARTURE_HINT_ID = "trip-departure-hint";
 const SPACING_LABEL = "trip-spacing-label";
+const START_OVER_REFUSED_ID = "trip-start-over-refused";
 
 interface Field {
   place: string | null;
@@ -73,6 +75,7 @@ export function TripSettingsForm({
   unsearched,
   find,
   canStartOver,
+  startOverRefused,
   startOver,
 }: {
   summary: string | null;
@@ -101,6 +104,8 @@ export function TripSettingsForm({
   unsearched: boolean;
   find: () => void;
   canStartOver: boolean;
+  /** Why New trip is off, or null. */
+  startOverRefused: string | null;
   startOver: () => void;
 }) {
   const t = useTranslations("trip");
@@ -184,7 +189,17 @@ export function TripSettingsForm({
               {t("find")}
             </FindButton>
             <LoadRoute />
-            {canStartOver && <StartOverButton onClick={startOver}>{t("newTrip")}</StartOverButton>}
+            {canStartOver && (
+              <StartOverButton
+                onClick={startOver}
+                refusedId={startOverRefused && START_OVER_REFUSED_ID}
+              >
+                {t("newTrip")}
+              </StartOverButton>
+            )}
+            {canStartOver && startOverRefused && (
+              <RefusedNote id={START_OVER_REFUSED_ID}>{startOverRefused}</RefusedNote>
+            )}
           </SettingsActions>
         </SettingsOptions>
       </SettingsPanel>

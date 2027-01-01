@@ -4,6 +4,14 @@ export function NoteText({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground">{children}</p>;
 }
 
+export function RefusedText({ id, children }: { id: string; children: string }) {
+  return (
+    <p id={id} className="text-xs text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
 export function StatusText({ failed, children }: { failed: boolean; children: string }) {
   return (
     <p
