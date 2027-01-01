@@ -36,4 +36,15 @@ describe("comparisonStore", () => {
     comparisonStore.set(comparison);
     expect(comparisonStore.getSnapshot().undo).toBeNull();
   });
+
+  it("keeps the undo step on an edit within a column, but not the account clash's", () => {
+    comparisonStore.load({ tab: memoryStorage(), browser: memoryStorage() }, false);
+    const comparison = JSON.parse(kept);
+    comparisonStore.set(comparison, { kind: "stopped", comparison, shown: null });
+    comparisonStore.edit(comparison);
+    expect(comparisonStore.getSnapshot().undo).toMatchObject({ kind: "stopped" });
+    comparisonStore.seed(comparison, { kind: "account", comparison });
+    comparisonStore.edit(comparison);
+    expect(comparisonStore.getSnapshot().undo).toBeNull();
+  });
 });

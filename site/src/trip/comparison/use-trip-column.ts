@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo } from "react";
 import { routesHeld } from "@/routing/route-api";
-import { tripSettings } from "@/trip/address/trip-url";
+import { tripQuery, tripSettings } from "@/trip/address/trip-url";
+import { columnEdits } from "@/trip/comparison/column-edits.helpers";
 import type { BestMarks, ColumnReport } from "@/trip/comparison/column-summary.helpers";
 import { columnView, markBest } from "@/trip/comparison/trip-column.helpers";
 import { useTripDays } from "@/trip/stops/use-trip-days";
@@ -17,6 +18,7 @@ export function useOtherColumn(
     searchAllowed,
     remove,
     move,
+    change,
     held,
     select,
     columnKey,
@@ -36,6 +38,8 @@ export function useOtherColumn(
     searchAllowed: boolean;
     remove: () => void;
     move: (next: string) => void;
+    /** Writes the trip as its days are edited. */
+    change: (next: string) => void;
     held: string[];
     select: { run: () => void; refused: string | null };
   },
@@ -56,8 +60,22 @@ export function useOtherColumn(
     { ...plan, shownDrive: drive, nights, leaveAt, timed, pictures: false },
     t,
   );
+  const edits = plan.placed
+    ? columnEdits(
+        {
+          settings,
+          depart: plan.depart,
+          placed: plan.placed,
+          viaPlaces: plan.viaPlaces,
+          dayCount: days.length,
+        },
+        now,
+        (next) => change(tripQuery(next)),
+        t,
+      )
+    : null;
   const view = columnView(
-    { number, trip, selected: false, plan, now, move, held, remove, select, days, variant },
+    { number, trip, selected: false, plan, now, move, held, remove, select, days, variant, edits },
     t,
   );
   // Before paint, so the marks never show a frame without this column; dropped with the column.

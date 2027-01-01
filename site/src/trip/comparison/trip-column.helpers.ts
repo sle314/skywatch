@@ -1,6 +1,7 @@
 import type { Translate } from "@/i18n";
 import { clockTime } from "@/i18n/format";
 import { DRIVE_HOURS, type TripSettings, tripSettings } from "@/trip/address/trip-url";
+import type { ColumnEdits } from "@/trip/comparison/column-edits.helpers";
 import {
   BEST_LINES,
   type BestMarks,
@@ -76,6 +77,8 @@ interface ColumnInput {
   variant: string | null;
   /** The trip's days of driving, as the route view works them out. */
   days: TripDays["days"];
+  /** Its nights, hours and leaving times, once its stops are planned. */
+  edits: ColumnEdits | null;
 }
 
 /** A note under a column's summary, with the one thing that may help. */
@@ -236,6 +239,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
     select: input.select && selectView(input.select, number, routes.status !== "done", stale, t),
     notes,
     dayCells: dayCells(input.days),
+    edits: input.edits,
     lines: summary
       ? SUMMARY_LINES.map((key) => ({
           key,

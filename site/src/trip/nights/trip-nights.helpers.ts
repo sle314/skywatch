@@ -3,6 +3,7 @@ import { projectOnRoute } from "@/routing/geometry";
 import type { Route } from "@/routing/types";
 import type { Waiting } from "@/trip/address/trip-storage";
 import { DRIVE_HOURS, type TripNight, type TripSettings } from "@/trip/address/trip-url";
+import type { PlannedStops } from "@/trip/days/day-ends";
 import { type Places, sameSpot, sameVias } from "@/trip/places/trip-places.helpers";
 import {
   legOfRoute,
@@ -130,4 +131,19 @@ export function nightsWith(
 export function nightsWithout(nights: TripNight[], ends: NightEnd[], index: number): TripNight[] {
   const dropped = new Set(ends.flatMap((end) => (end.index === index ? [end.night] : [])));
   return nights.filter((night) => !dropped.has(night));
+}
+
+/** The nights after a stop's button is pressed: its night chosen, or the nights ending the day
+ * there dropped; null for a stop the plan doesn't hold. */
+export function toggledNights(
+  nights: TripNight[],
+  placed: Pick<PlannedStops, "stops" | "nights" | "ends" | "setAside">,
+  vias: ViaOnRoute[],
+  index: number,
+): TripNight[] | null {
+  const stop = placed.stops[index];
+  if (!stop) return null;
+  return placed.nights.includes(index)
+    ? nightsWithout(nights, placed.ends, index)
+    : nightsWith(placed.ends, placed.setAside, [{ night: stopNight(stop, vias), index }]);
 }

@@ -33,6 +33,7 @@ const column = (
       remove: () => {},
       select,
       days: [],
+      edits: null,
       variant: null,
       plan: {
         routes: routesIn

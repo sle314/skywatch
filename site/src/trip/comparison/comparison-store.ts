@@ -71,6 +71,9 @@ function publish(next: ComparisonState) {
 export const comparisonStore: ExternalStore<ComparisonState> & {
   load(into: ComparisonStores, addressNamesPlace: boolean): void;
   set(comparison: Comparison, undo?: Undo | null): void;
+  /** An edit within a column: keeps the undo step, but drops the account-clash Undo, which would
+   * throw the edit away. */
+  edit(comparison: Comparison): void;
   /** Takes a comparison from elsewhere (the account), whose trips wait for Find routes. */
   seed(comparison: Comparison, undo: Undo | null): void;
   allowSearch(): void;
@@ -101,6 +104,10 @@ export const comparisonStore: ExternalStore<ComparisonState> & {
   set(comparison, undo = null) {
     keep(comparison);
     publish({ ...state, comparison, undo });
+  },
+  edit(comparison) {
+    keep(comparison);
+    publish({ ...state, comparison, undo: state.undo?.kind === "account" ? null : state.undo });
   },
   seed(comparison, undo) {
     keep(comparison);

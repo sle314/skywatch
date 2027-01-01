@@ -67,3 +67,28 @@ test("compares trips side by side, never searching routes after a reload until a
   await page.getByRole("button", { name: compare.undo }).click();
   await expect(columns(page)).toHaveCount(5);
 });
+
+test("chooses where a compared trip sleeps in its own column, searching nothing", async ({
+  page,
+}) => {
+  await fakeOpenMeteo(page);
+  const calls = await fakeRouteApi(page);
+  await page.goto(sharedTrip);
+  await expect(stops(page)).toHaveCount(55);
+  await quickAdd(page, compare.quick.nextDay);
+  const second = columns(page).nth(1);
+  await expect(second.getByText("No nights")).toBeVisible();
+
+  await second.getByText("Day 1 stops").click();
+  await second.getByRole("button", { name: "Spend a night at City 52" }).click();
+  await expect(second.getByText("2 days, nights at City 52")).toBeVisible();
+  // The trip shown above keeps its own nights, and chooses them in its column too.
+  const first = columns(page).first();
+  await expect(first.getByText("No nights")).toBeVisible();
+  await first.getByText("Day 1 stops").click();
+  await first.getByRole("button", { name: "Spend a night at City 52" }).click();
+  await expect(page).toHaveURL(/night=City\+52/);
+  await expect(first.getByText("2 days, nights at City 52")).toBeVisible();
+  await expect(second.getByText("2 days, nights at City 52")).toBeVisible();
+  expect(calls.routes).toBe(1);
+});

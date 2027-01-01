@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { RefCallback } from "react";
+import { NightButton } from "@/trip/nights/night-button";
 import { SleepElsewhere } from "@/trip/nights/sleep-elsewhere";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
 import type { ListedRow } from "@/trip/stops/stop-list.helpers";
@@ -7,7 +8,6 @@ import {
   Detail,
   DetailList,
   MoveBackButton,
-  NightButton,
   RowToggle,
   RowToggles,
   StopCondition,

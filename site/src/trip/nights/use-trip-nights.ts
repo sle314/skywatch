@@ -7,12 +7,7 @@ import {
   sleepElsewhereKind,
   sleepElsewhereTrip,
 } from "@/trip/nights/sleep-elsewhere.helpers";
-import {
-  nightsWith,
-  nightsWithout,
-  searchedNight,
-  stopNight,
-} from "@/trip/nights/trip-nights.helpers";
+import { searchedNight, toggledNights } from "@/trip/nights/trip-nights.helpers";
 import { useNightFocus } from "@/trip/nights/use-night-focus";
 import type { SleepElsewhereActions } from "@/trip/nights/use-sleep-elsewhere";
 import { stopRowId } from "@/trip/stops/stop-rows.helpers";
@@ -55,15 +50,9 @@ export function useTripNights({
       showNights(next);
       go({ ...current, nights: next });
     });
-  // A stop's button chooses its night, or drops the nights ending the day there.
   const toggleNight = (index: number) => {
-    const stop = stops?.[index];
-    if (!placed || !stop) return;
-    changeNights(
-      placed.nights.includes(index)
-        ? nightsWithout(nights, placed.ends, index)
-        : nightsWith(placed.ends, placed.setAside, [{ night: stopNight(stop, viaPlaces), index }]),
-    );
+    const next = placed && toggledNights(nights, placed, viaPlaces, index);
+    if (next) changeNights(next);
   };
   const sleepElsewhere: SleepElsewhereActions | null =
     route && placed

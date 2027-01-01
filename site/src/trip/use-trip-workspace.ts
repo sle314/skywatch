@@ -22,7 +22,16 @@ export function useTripWorkspace(t: WorkspaceText) {
   const { newTrip, ...settings } = settingsSection(core, days, controls, compared, t);
   const columns = useTripColumns(
     core,
-    { days: days.days, find: settings.find, startOver: newTrip },
+    {
+      days: days.days,
+      edits: {
+        hours: { drive: core.shownDrive, change: controls.changeDrive },
+        changeLeave: controls.changeLeave,
+        toggleNight: controls.tripNights.toggleNight,
+      },
+      find: settings.find,
+      startOver: newTrip,
+    },
     t,
   );
   const views = useViewsSection(core, days, controls, list, townOpener, columns, t);

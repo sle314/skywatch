@@ -60,7 +60,7 @@ export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: str
         ),
       )}
       {view.dayCells.map((cell) => (
-        <ColumnDayCell key={cell.key} days={cell.days} />
+        <ColumnDayCell key={cell.key} days={cell.days} edits={view.edits} />
       ))}
     </ColumnFrame>
   );

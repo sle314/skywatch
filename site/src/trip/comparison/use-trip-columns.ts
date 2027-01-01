@@ -6,6 +6,7 @@ import { tabStorage } from "@/shared/page-storage";
 import { useStore } from "@/shared/use-store";
 import { savePicked } from "@/trip/address/trip-storage";
 import { tripSettings } from "@/trip/address/trip-url";
+import type { ColumnEdits } from "@/trip/comparison/column-edits.helpers";
 import {
   type BestLine,
   bestTrips,
@@ -105,9 +106,16 @@ export function useTripColumns(
   core: TripCore,
   {
     days,
+    edits,
     find,
     startOver,
-  }: { days: TripDays["days"]; find: () => void; startOver: (keep: boolean) => void },
+  }: {
+    days: TripDays["days"];
+    /** The route view's own controls, which the selected column's days use. */
+    edits: ColumnEdits;
+    find: () => void;
+    startOver: (keep: boolean) => void;
+  },
   t: ColumnsText,
 ) {
   const pathname = usePathname();
@@ -242,6 +250,7 @@ export function useTripColumns(
         select: null,
         days,
         variant: labels[shown.indexOf(selectedSlot)] ?? null,
+        edits: core.placed ? edits : null,
       },
       t,
     );
@@ -283,6 +292,7 @@ export function useTripColumns(
           remove: () => remove(slot.id),
           select: { run: () => select(slot.id, trip), refused: selectRefused },
           move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
+          change: (next: string) => comparisonStore.edit(withTrip(comparison, slot.id, next)),
           held: heldBesides(slot.id),
           columnKey: slot.id,
           marks,
