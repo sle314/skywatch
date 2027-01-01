@@ -167,8 +167,10 @@ export function createComparisonSync(
     if (mine?.ok) confirmed(write.account, mine.comparison, write);
     else if (mine?.error === "clash") {
       // A change made since goes with the rest of this tab's, which Undo puts back.
-      if (mine.comparison?.value === write.value) confirmed(write.account, mine.comparison, write);
-      else take(write.account, mine.comparison, true);
+      if (mine.comparison?.value === write.value) {
+        confirmed(write.account, mine.comparison, write);
+        drop();
+      } else take(write.account, mine.comparison, true);
       return "done";
     } else if (mine?.error === "invalid" || mine?.error === "tooLong") {
       console.warn("comparison_refused", { error: mine.error });
@@ -196,53 +198,58 @@ export function createComparisonSync(
     changes += 1;
     const account = current();
     if (account && settled) queue(account, value);
+    // A read that failed is tried again on the next change, so the page never stops syncing.
+    else if (account && !opened && openedWith) void open(openedWith);
   });
 
-  return {
-    /** Once per page while signed in, again after a failed read or one made while hidden: reads
-     * the account's comparison and takes, sends, keeps or confirms this tab's. */
-    async open(hidden: () => boolean): Promise<void> {
-      const account = current();
-      if (opened || !account) return;
-      opened = true;
-      const { tab, browser } = stores();
-      if (holder.fromBrowser() && !mark()) record.save(tab, record.load(browser));
-      // What the page opened with, so a publish that changes nothing isn't a change made here.
-      lastValue = valueHere();
-      const before = changes;
-      let held: RouteComparison | null;
-      try {
-        const answer = forAccount(await actions.accountRouteComparison(), account);
-        if (!answer?.ok) {
-          if (answer) console.warn("comparison_read_refused", { error: answer.error });
-          opened = false;
-          return;
-        }
-        held = answer.comparison;
-      } catch (error) {
-        console.warn("comparison_call_failed", { error: errorMessage(error) });
+  let openedWith: (() => boolean) | null = null;
+
+  /** Once per page while signed in, again after a failed read or one made while hidden: reads
+   * the account's comparison and takes, sends, keeps or confirms this tab's. */
+  async function open(hidden: () => boolean): Promise<void> {
+    const account = current();
+    if (opened || !account) return;
+    opened = true;
+    openedWith = hidden;
+    const { tab, browser } = stores();
+    if (holder.fromBrowser() && !mark()) record.save(tab, record.load(browser));
+    // What the page opened with, so a publish that changes nothing isn't a change made here.
+    lastValue = valueHere();
+    const before = changes;
+    let held: RouteComparison | null;
+    try {
+      const answer = forAccount(await actions.accountRouteComparison(), account);
+      if (!answer?.ok) {
+        if (answer) console.warn("comparison_read_refused", { error: answer.error });
         opened = false;
         return;
       }
-      if (hidden() || current() !== account) {
-        opened = false;
-        return;
-      }
-      seen = { account, revision: held?.revision ?? null };
-      settled = true;
-      const value = valueHere();
-      lastValue = value;
-      // A change made during the read is this tab's to send, based on the revision just read.
-      if (changes !== before) {
-        queue(account, value);
-        return;
-      }
-      const step = comparisonOpening({ value, record: mark(), account, held });
-      if (step === "take") take(account, held, false);
-      else if (step === "send") queue(account, value);
-      else if (step === "confirm") confirmed(account, held);
-    },
-  };
+      held = answer.comparison;
+    } catch (error) {
+      console.warn("comparison_call_failed", { error: errorMessage(error) });
+      opened = false;
+      return;
+    }
+    if (hidden() || current() !== account) {
+      opened = false;
+      return;
+    }
+    seen = { account, revision: held?.revision ?? null };
+    settled = true;
+    const value = valueHere();
+    lastValue = value;
+    // A change made during the read is this tab's to send, based on the revision just read.
+    if (changes !== before) {
+      queue(account, value);
+      return;
+    }
+    const step = comparisonOpening({ value, record: mark(), account, held });
+    if (step === "take") take(account, held, false);
+    else if (step === "send") queue(account, value);
+    else if (step === "confirm") confirmed(account, held);
+  }
+
+  return { open };
 }
 
 export const comparisonSync = createComparisonSync(

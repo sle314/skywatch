@@ -92,6 +92,8 @@ describe("syncStep", () => {
     expect(tripsOf(comparison, null)).toEqual([a, b, "*null"]);
     const without = syncStep({ ...cause, keep: false }, start, a, null, options).comparison;
     expect(without).toBe(start);
+    const full = comparing([b, c, d, trip("2026-12-23T10:00")], 0);
+    expect(syncStep(cause, full, a, null, options).comparison).toBe(full);
   });
 
   it("moves only the outline on Select: the trip shown before keeps its place", () => {
@@ -134,6 +136,8 @@ describe("a stale departure", () => {
     expect(departureState(trip("2027-02-01T10:00"), now)).toBe("beyond");
     expect(movedToNextDay(trip("2026-12-17T08:00"), now)).toBe(trip("2026-12-20T08:00"));
     expect(movedToNextDay(trip("2026-12-17T11:00"), now)).toBe(trip("2026-12-19T11:00"));
+    const held = [trip("2026-12-20T08:00")];
+    expect(movedToNextDay(trip("2026-12-17T08:00"), now, held)).toBe(trip("2026-12-21T08:00"));
   });
 });
 

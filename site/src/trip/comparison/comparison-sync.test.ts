@@ -217,6 +217,37 @@ describe("comparison sync", () => {
     expect(depart(account.held()?.value)).toEqual(["2026-12-20T10:00", "2026-12-21T10:00"]);
   });
 
+  it("saves once when the other device made the same change, and Stop comparing deletes it", async () => {
+    const { account, tab, sync } = setUp(NO_COMPARISON, comparing("20"));
+    await sync.open(() => false);
+    account.changeElsewhere(comparing("20", "21"));
+    tab.set(comparing("20", "21"));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(account.actions.saveAccountRouteComparison).toHaveBeenCalledTimes(1);
+    expect(tab.undo).toEqual([null]);
+    tab.set(NO_COMPARISON);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(account.held()).toBeNull();
+  });
+
+  it("tries a failed read again on the next change, then sends it", async () => {
+    const { account, tab, sync } = setUp(NO_COMPARISON, comparing("20"));
+    vi.mocked(account.actions.accountRouteComparison).mockResolvedValueOnce({
+      signedIn: true,
+      account: A,
+      ok: false,
+      error: "unavailable",
+    });
+    await sync.open(() => false);
+    expect(tab.days()).toEqual([]);
+    tab.set(comparing("22"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(account.actions.accountRouteComparison).toHaveBeenCalledTimes(2);
+    tab.set(comparing("22", "23"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(depart(account.held()?.value)).toEqual(["2026-12-22T10:00", "2026-12-23T10:00"]);
+  });
+
   it("reads and sends nothing signed out, or while the read found the view hidden", async () => {
     const { account, tab, signedIn, sync } = setUp(comparing("22"), comparing("20"));
     await sync.open(() => true);

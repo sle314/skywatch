@@ -17,6 +17,7 @@ export function useOtherColumn(
     searchAllowed,
     remove,
     move,
+    held,
     select,
     columnKey,
     marks,
@@ -35,6 +36,7 @@ export function useOtherColumn(
     searchAllowed: boolean;
     remove: () => void;
     move: (next: string) => void;
+    held: string[];
     select: { run: () => void; refused: string | null };
   },
   t: WorkspaceText,
@@ -55,7 +57,7 @@ export function useOtherColumn(
     t,
   );
   const view = columnView(
-    { number, trip, selected: false, plan, now, move, remove, select, days, variant },
+    { number, trip, selected: false, plan, now, move, held, remove, select, days, variant },
     t,
   );
   // Before paint, so the marks never show a frame without this column; dropped with the column.

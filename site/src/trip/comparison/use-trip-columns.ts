@@ -144,7 +144,8 @@ export function useTripColumns(
     if (keptTrip === null || trips.length === 0) return;
     const pin = pinned(keptTrip, now);
     comparisonStore.set(addTrips(comparison, pin, trips, { now, makeId: newId, copy }));
-    if (comparing) pushRouteView(pathname, "trips");
+    // The trip shown is pinned on every add, so its departure can't drift from the trips added.
+    if (comparing && pin === keptTrip) pushRouteView(pathname, "trips");
     else go(tripSettings(pin), "replace", "trips");
   }
 
@@ -242,7 +243,8 @@ export function useTripColumns(
       return [[slot.id, reports[slot.id] ?? { label: "", loading: true, figures: null }]];
     }),
   );
-  const marks = bestTrips(current);
+  // Trips waiting for Find routes can't be measured yet, so no trip is Best of only some.
+  const marks = bestTrips(waiting.trips > 0 ? {} : current);
   const winners = winnersLine(marks, current, t);
 
   const slots = shown.map((slot, index) => {
@@ -266,6 +268,15 @@ export function useTripColumns(
           remove: () => remove(slot.id),
           select: { run: () => select(slot.id, trip), refused: selectRefused },
           move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
+          held: shown.flatMap((each) =>
+            each.id === slot.id
+              ? []
+              : each.selected && keptTrip
+                ? [keptTrip]
+                : each.trip
+                  ? [each.trip]
+                  : [],
+          ),
           columnKey: slot.id,
           marks,
           report,

@@ -77,10 +77,11 @@ const DAY_SECONDS = 24 * HOUR_SECONDS;
 
 /** A door-to-door time as it reads: to the minute under a day, to the hour from a day on. */
 function shownDuration(seconds: number) {
-  const days = Math.floor(seconds / DAY_SECONDS);
-  if (days === 0) return { days, hours: 0, seconds: Math.round(seconds / 60) * 60 };
-  const hours = Math.round((seconds - days * DAY_SECONDS) / HOUR_SECONDS);
-  return { days, hours, seconds: days * DAY_SECONDS + hours * HOUR_SECONDS };
+  if (seconds < DAY_SECONDS) return { days: 0, hours: 0, seconds: Math.round(seconds / 60) * 60 };
+  const total = Math.round(seconds / HOUR_SECONDS);
+  const days = Math.floor(total / 24);
+  const hours = total - days * 24;
+  return { days, hours, seconds: total * HOUR_SECONDS };
 }
 
 function longDuration(seconds: number, t: SummaryText) {

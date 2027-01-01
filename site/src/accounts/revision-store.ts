@@ -19,12 +19,12 @@ export interface RevisionStore {
   remove(owner: string, basis: RevisionBasis): Promise<RevisionResult>;
 }
 
-/** One kind of value an account keeps: how it is checked, its table and column, and the prefix of
- * its log events. */
+/** One kind of value an account keeps: how it is checked, its table and column, and its log
+ * events, spelled out so each can be searched for. */
 export interface RevisionKind {
   /** The value as it is kept, or null when it doesn't read as this kind. */
   check: (value: unknown) => string | null;
   table: string;
   column: string;
-  event: string;
+  events: { columns: string; unreadable: string; failed: string; unreachable: string };
 }

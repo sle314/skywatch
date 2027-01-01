@@ -65,6 +65,8 @@ interface ColumnInput {
   now: Date;
   /** Moves the trip to `next`, its departure on another day. */
   move: (next: string) => void;
+  /** The trips the other columns hold, which a move never repeats. */
+  held?: string[];
   remove: (() => void) | null;
   /** Shows this trip in the route view, or why the place fields stop it (`selectRefusal`); null
    * on the trip shown. */
@@ -186,7 +188,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
   const state = departureState(trip, now);
   const stale = state === "left" || state === "beyond";
   if (stale) {
-    const moved = movedToNextDay(trip, now);
+    const moved = movedToNextDay(trip, now, input.held);
     notes.push({
       id: "departure",
       text: t(state === "left" ? "trip.compare.alreadyLeft" : "trip.compare.pastForecast"),

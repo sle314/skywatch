@@ -22,21 +22,17 @@ export function sqlRevisionStore(db: Db, kind: RevisionKind): RevisionStore {
   function heldOf(rows: Row[]): { revision: string; held: Revisioned | null } | null {
     const [row] = rows;
     if (!row) return null;
-    if (typeof row.revision !== "string") throw new MissingColumns(`${kind.event}_row_columns`);
+    if (typeof row.revision !== "string") throw new MissingColumns(kind.events.columns);
     const value = kind.check(row.value);
     if (value !== null) return { revision: row.revision, held: { value, revision: row.revision } };
-    console.warn(`${kind.event}_row_unreadable`, {});
+    console.warn(kind.events.unreadable, {});
     return { revision: row.revision, held: null };
   }
   const storedOf = (rows: Row[]) => heldOf(rows)?.held ?? null;
 
   /** A failed call as the store's answer, logged without the value. */
   function failure(action: string, error: unknown): RevisionResult {
-    const events = {
-      failed: `${kind.event}_store_failed`,
-      unreachable: `${kind.event}_store_unreachable`,
-    };
-    logStoreFailure(events, action, error);
+    logStoreFailure(kind.events, action, error);
     return UNAVAILABLE;
   }
 

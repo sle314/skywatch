@@ -51,12 +51,18 @@ export const otherRoute = (trip: string, route: number) =>
 
 /** The hours a day choose where the nights fall. */
 export const nightsByHours = (trip: string) =>
-  withSettings(trip, () => ({ nights: [], leaveAt: [] }));
+  withSettings(trip, (settings) => ({
+    drive: settings.drive.length > 0 ? settings.drive : [DRIVE_HOURS.default],
+    nights: [],
+    leaveAt: [],
+  }));
 
-/** Every day `delta` hours more (or fewer), each within the hours a day allowed, from 8 when it
- * drove without stops; its nights cleared so the days really split anew. Null at the limit. */
+/** Every day `delta` hours more (or fewer), each within the hours a day allowed, fewer from 8
+ * when it drove straight through (more than straight through is no different); its nights
+ * cleared so the days really split anew. Null at the limit. */
 export function withHours(trip: string, delta: number): string | null {
   const { drive } = tripSettings(trip);
+  if (drive.length === 0 && delta > 0) return null;
   const clamp = (hours: number) => Math.min(DRIVE_HOURS.max, Math.max(DRIVE_HOURS.min, hours));
   const next = (drive.length > 0 ? drive : [DRIVE_HOURS.default]).map((hours) =>
     clamp(hours + delta),
@@ -86,13 +92,18 @@ export type QuickAdd =
 /** Why a quick add is off. */
 export type QuickAddRefusal = "full" | "already" | "outsideWindow" | "noDeparture" | "hoursLimit";
 
+/** A departure button never adds a trip already under way: from the next full hour on. */
+const departureWindowFrom = (now: Date) => ({ ...departureWindow(now), min: nextFullHour(now) });
+
 const DEPARTURE_ADDS = new Set<QuickAdd>(["nextDay", "nextTwoDays", "earlier", "later"]);
 
 /** The first day after the trip no column holds yet, so pressed again it adds the next one. */
 function nextDay(trip: string, held: string[], now: Date) {
+  const window = departureWindowFrom(now);
   for (let days = 1; days <= DRIVE_HOURS.days; days++) {
     const later = laterDays(trip, days);
     if (later === null) return [];
+    if (!departureInWindow(tripSettings(later).depart, window)) continue;
     if (!held.some((each) => sameTrip(each, later, now))) return [later];
   }
   return [];
@@ -144,8 +155,7 @@ export function quickAdds(
     column.trip === null ? [] : [column.trip],
   );
   const full = isFull(comparison, selected);
-  // A departure button never adds a trip already under way: from the next full hour on.
-  const window = { ...departureWindow(now), min: nextFullHour(now) };
+  const window = departureWindowFrom(now);
   const offered: QuickAdd[] = [
     "nextDay",
     "nextTwoDays",

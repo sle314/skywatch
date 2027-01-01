@@ -317,6 +317,7 @@ describe("logins", () => {
       for (const statement of [
         "truncate city_lists",
         "truncate route_drafts",
+        "truncate route_comparisons",
         "truncate made_later",
         "select version from schema_migrations",
         "create table site_made (id integer)",

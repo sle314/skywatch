@@ -3,6 +3,7 @@ import { parseTrip } from "@/trip/address/trip-url";
 import { type Comparison, NO_COMPARISON } from "@/trip/comparison/comparison.helpers";
 import {
   laterDays,
+  nightsByHours,
   quickAdds,
   shiftedHours,
   withHours,
@@ -42,6 +43,11 @@ describe("quick add builders", () => {
     expect(settings(withHours(trip("2026-12-19T10:00", "&drive=16,10"), 2)).drive).toEqual([
       16, 12,
     ]);
+    // Driven straight through: more hours is the same trip, fewer splits it from 8.
+    expect(withHours(shown, 2)).toBeNull();
+    expect(settings(withHours(shown, -2)).drive).toEqual([6]);
+    const chosen = trip("2026-12-19T10:00", "&night=Lyon%2CFrance%2C45.76%2C4.84~3");
+    expect(settings(nightsByHours(chosen))).toMatchObject({ drive: [8], nights: [] });
   });
 });
 
@@ -49,6 +55,10 @@ describe("quickAdds", () => {
   it("adds the next day not yet compared, and says why a button is off", () => {
     const adds = addsOf(comparing([laterDays(shown, 1) ?? ""]));
     expect(adds.nextDay?.trips.map((each) => settings(each).depart)).toEqual(["2026-12-21T10:00"]);
+    const leftYesterday = addsOf(NO_COMPARISON, trip("2026-12-18T08:00"));
+    expect(leftYesterday.nextDay?.trips.map((each) => settings(each).depart)).toEqual([
+      "2026-12-20T08:00",
+    ]);
     expect(adds.otherRoutes).toBeUndefined();
     expect(addsOf(NO_COMPARISON, trip("none")).later?.refused).toBe("noDeparture");
     const full = comparing(["1", "2", "3", "4"].map((day) => laterDays(shown, Number(day)) ?? ""));

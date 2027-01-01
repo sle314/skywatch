@@ -10,7 +10,12 @@ export const ROUTE_DRAFT: RevisionKind = {
   },
   table: "route_drafts",
   column: "address",
-  event: "route_draft",
+  events: {
+    columns: "route_draft_row_columns",
+    unreadable: "route_draft_row_unreadable",
+    failed: "route_draft_store_failed",
+    unreachable: "route_draft_store_unreachable",
+  },
 };
 
 /** The trips compared beside it. */
@@ -21,5 +26,10 @@ export const ROUTE_COMPARISON: RevisionKind = {
   },
   table: "route_comparisons",
   column: "value",
-  event: "route_comparison",
+  events: {
+    columns: "route_comparison_row_columns",
+    unreadable: "route_comparison_row_unreadable",
+    failed: "route_comparison_store_failed",
+    unreachable: "route_comparison_store_unreachable",
+  },
 };

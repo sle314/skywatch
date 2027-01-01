@@ -216,7 +216,8 @@ export function syncStep(
     case "account":
       return unchanged;
     case "newTrip": {
-      if (!cause.keep || next !== null) return unchanged;
+      // Kept as a column only while there is room for it: at five New trip is off anyway.
+      if (!cause.keep || next !== null || isFull(comparison, previous)) return unchanged;
       const kept = keepShownAsColumn(comparison, cause.carried, (count) => count, options);
       return { comparison: { ...kept, newTripFrom: comparison.selectedId }, replaced: null };
     }
@@ -264,7 +265,7 @@ export function departureState(trip: string, now: Date): DepartureState {
 
 /** `trip` leaving at the same time of day on the first date it is still ahead and within the
  * forecast; null when there is none. */
-export function movedToNextDay(trip: string, now: Date): string | null {
+export function movedToNextDay(trip: string, now: Date, held: string[] = []): string | null {
   const settings = tripSettings(trip);
   if (!settings.timed || settings.depart === null) return null;
   const time = settings.depart.slice(11);
@@ -272,7 +273,9 @@ export function movedToNextDay(trip: string, now: Date): string | null {
   const { max } = departureWindow(now);
   for (let day = earliest.slice(0, 10); day <= max.slice(0, 10); day = laterDate(day, 1)) {
     const depart = `${day}T${time}`;
-    if (depart >= earliest && depart <= max) return tripQuery({ ...settings, depart });
+    if (depart < earliest || depart > max) continue;
+    const moved = tripQuery({ ...settings, depart });
+    if (!held.some((other) => sameTrip(other, moved, now))) return moved;
   }
   return null;
 }
