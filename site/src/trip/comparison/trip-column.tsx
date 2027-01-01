@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { RefusedNote } from "@/shared/notes";
 import { RefusedButton } from "@/shared/refused-button";
+import { ColumnDayCell } from "@/trip/comparison/column-day";
 import type { ColumnView } from "@/trip/comparison/trip-column.helpers";
 import {
   ColumnButton,
@@ -18,7 +19,7 @@ import {
 import { useOtherColumn } from "@/trip/comparison/use-trip-column";
 
 /** A compared trip: its header (Select and Remove, or "Shown above" on the trip shown), what
- * stands in for its summary while it has none, its notes, and its summary lines. */
+ * stands in for its summary while it has none, its notes, its summary lines and its days. */
 export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: string }) {
   return (
     <ColumnFrame label={view.label} selected={view.selected}>
@@ -54,6 +55,9 @@ export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: str
           <SummaryBlank key={line.key} />
         ),
       )}
+      {view.dayCells.map((cell) => (
+        <ColumnDayCell key={cell.key} days={cell.days} />
+      ))}
     </ColumnFrame>
   );
 }

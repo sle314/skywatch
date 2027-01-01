@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import { clockTime } from "@/i18n/format";
-import { parseTrip, type TripSettings } from "@/trip/address/trip-url";
+import { DRIVE_HOURS, parseTrip, type TripSettings } from "@/trip/address/trip-url";
 import {
   SUMMARY_LINES,
   type SummaryText,
@@ -8,6 +8,7 @@ import {
 } from "@/trip/comparison/column-summary.helpers";
 import { departureState, movedToNextDay } from "@/trip/comparison/comparison.helpers";
 import { placesOf, samePlaces } from "@/trip/places/trip-places.helpers";
+import type { TripDays } from "@/trip/stops/use-trip-days";
 import type { TripPlan } from "@/trip/use-trip-plan";
 import { type StatusText, statusNotes } from "@/trip/views/route-status.helpers";
 
@@ -63,6 +64,8 @@ interface ColumnInput {
   /** Shows this trip in the route view, or why the place fields stop it (`selectRefusal`); null
    * on the trip shown. */
   select: { run: () => void; refused: string | null } | null;
+  /** The trip's days of driving, as the route view works them out. */
+  days: TripDays["days"];
 }
 
 /** A note under a column's summary, with the one thing that may help. */
@@ -72,6 +75,15 @@ export interface ColumnNote {
   loading: boolean;
   /** Off (`run` null) when it can't help, saying why. */
   action: { text: string; run: (() => void) | null } | null;
+}
+
+/** A cell per day in the rows the columns share, the days past the last row together in its
+ * cell, as a grid's shared rows can't grow for one column. */
+export function dayCells<Day extends { key: string }>(days: Day[]) {
+  const last = DRIVE_HOURS.days - 1;
+  const cells = days.slice(0, last).map((day) => [day]);
+  if (days.length > last) cells.push(days.slice(last));
+  return cells.map((cell) => ({ key: cell[0]?.key ?? "", days: cell }));
 }
 
 /** Why Select is off for the place fields: places typed but not searched would be lost, and
@@ -113,8 +125,8 @@ function selectView(
   };
 }
 
-/** A column's header, the state that stands in for its summary while it has none, its notes and
- * summary lines. */
+/** A column's header, the state that stands in for its summary while it has none, its notes,
+ * summary lines and days. */
 export function columnView(input: ColumnInput, t: ColumnText) {
   const { number, trip, selected, plan, now } = input;
   const label = t("trip.compare.column", { number });
@@ -197,6 +209,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
     remove: input.remove && { text: t("trip.compare.remove"), run: input.remove },
     select: input.select && selectView(input.select, number, routes.status !== "done", stale, t),
     notes,
+    dayCells: dayCells(input.days),
     lines: summary
       ? SUMMARY_LINES.map((key) => ({
           key,
@@ -208,3 +221,4 @@ export function columnView(input: ColumnInput, t: ColumnText) {
 }
 
 export type ColumnView = ReturnType<typeof columnView>;
+export type ColumnDay = TripDays["days"][number];

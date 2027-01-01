@@ -12,7 +12,15 @@ import type { TripPlan } from "@/trip/use-trip-plan";
 /** What the days are worked out from: a trip's plan and the hours, nights and leaving times shown. */
 export type TripDaysInput = Pick<
   TripPlan,
-  "stops" | "timeline" | "times" | "weather" | "placed" | "towns" | "ticked" | "timeZone"
+  | "stops"
+  | "timeline"
+  | "times"
+  | "weather"
+  | "placed"
+  | "towns"
+  | "ticked"
+  | "timeZone"
+  | "forecast"
 > & {
   shownDrive: number[];
   nights: TripNight[];
@@ -84,7 +92,10 @@ export function useTripDays(input: TripDaysInput, t: WorkspaceText) {
         : [],
     [placed, t],
   );
-  return { canAddNight: freeNights > 0, rowFields, rows, days, nightNames };
+  // A day's strip waits while the forecast loads; a trip without a departure has none to wait for.
+  const stripLoading = timed && input.forecast.status === "loading";
+  const listed = useMemo(() => days.map((day) => ({ ...day, stripLoading })), [days, stripLoading]);
+  return { canAddNight: freeNights > 0, rowFields, rows, days: listed, nightNames };
 }
 
 export type TripDays = ReturnType<typeof useTripDays>;

@@ -14,7 +14,6 @@ import {
   StopCountry,
   StopDetails,
   StopFact,
-  StopHighlight,
   StopItem,
   StopNote,
   StopPlace,
@@ -31,7 +30,7 @@ import {
 import type { OpenTown, TownAt } from "@/trip/stops/stop-rows.helpers";
 import { TownDays } from "@/trip/stops/town-days";
 import { useStopRow } from "@/trip/stops/use-stop-row";
-import { Chance, ConditionIcon, Temperature } from "@/weather/weather-marks";
+import { Chance, ConditionIcon, FoundHighlight, Temperature } from "@/weather/weather-marks";
 
 /** A stop: its time, place and weather at a glance, with the parts the visitor chose on its line,
  * the rest in details it opens in place, and its coming days opened beside. */
@@ -59,9 +58,9 @@ export function StopRow({
   const { open, toggle, detailsId, daysOpen, toggleDays, daysId, daysToggle, daysToggleNow } =
     useStopRow(hasDetails);
   const hint = line.watched && (
-    <StopHighlight lead={t("highlightLead")} types={line.watched.types}>
+    <FoundHighlight lead={t("highlightLead")} types={line.watched.types}>
       {line.watched.text}
-    </StopHighlight>
+    </FoundHighlight>
   );
   return (
     <StopItem
@@ -119,9 +118,9 @@ export function StopRow({
               ))}
             </DetailList>
             {detailsHighlight && (
-              <StopHighlight lead={t("highlightLead")} types={detailsHighlight.types}>
+              <FoundHighlight lead={t("highlightLead")} types={detailsHighlight.types}>
                 {detailsHighlight.text}
-              </StopHighlight>
+              </FoundHighlight>
             )}
           </StopDetails>
         )

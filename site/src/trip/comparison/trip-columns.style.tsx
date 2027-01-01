@@ -9,13 +9,14 @@ export function ColumnsBar({ children }: { children: ReactNode }) {
 }
 
 /** The columns side by side, at least 16rem each; narrower, the row scrolls sideways, a phone's
- * column leaving room for the next to peek in. Its 14 rows (the header, the notes, then the 12
- * summary lines) are shared by every column, so the lines of different trips sit side by side. */
+ * column leaving room for the next to peek in. Its 28 rows (the header, the notes, the 12
+ * summary lines, then up to 14 days) are shared by every column, so the lines and days of
+ * different trips sit side by side; a row no column fills takes no room, as rows have no gap. */
 export function ColumnsRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section
       aria-label={label}
-      className="grid grid-rows-[repeat(14,auto)] snap-x snap-mandatory auto-cols-[85%] grid-flow-col gap-x-3 overflow-x-auto pb-2 sm:auto-cols-[minmax(16rem,1fr)]"
+      className="grid grid-rows-[repeat(28,auto)] snap-x snap-mandatory auto-cols-[85%] grid-flow-col gap-x-3 overflow-x-auto pb-2 sm:auto-cols-[minmax(16rem,1fr)]"
     >
       {children}
     </section>

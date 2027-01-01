@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
-/** A column spans the row's 14 rows as a subgrid, the one shown above outlined. */
+/** A column spans the row's 28 rows as a subgrid, the one shown above outlined; each part keeps
+ * its own space below, as the rows have no gap. */
 export function ColumnFrame({
   label,
   selected,
@@ -15,7 +16,7 @@ export function ColumnFrame({
     <section
       aria-label={label}
       data-selected={selected || undefined}
-      className="row-span-14 grid snap-start grid-rows-subgrid gap-y-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 data-selected:ring-2 data-selected:ring-primary"
+      className="row-span-28 grid snap-start grid-rows-subgrid rounded-xl bg-card p-3 ring-1 ring-foreground/10 data-selected:ring-2 data-selected:ring-primary"
     >
       {children}
     </section>
@@ -28,7 +29,7 @@ export function ColumnHeader({ id, children }: { id: string; children: ReactNode
     <div
       id={id}
       tabIndex={-1}
-      className="flex flex-wrap items-center justify-between gap-2 rounded-md outline-offset-2"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-md pb-2 outline-offset-2"
     >
       {children}
     </div>
@@ -52,7 +53,7 @@ export function ColumnButton({ onClick, children }: { onClick: () => void; child
 }
 
 export function ColumnNotes({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-2 text-sm">{children}</div>;
+  return <div className="flex flex-col gap-2 pb-2 text-sm">{children}</div>;
 }
 
 export function ColumnNote({ loading, children }: { loading: boolean; children: ReactNode }) {
@@ -88,7 +89,7 @@ export function NoteButton({
 /** A summary line named in every column, so a column read alone still says what each line is. */
 export function SummaryCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col pb-2">
       <span className="text-2xs text-muted-foreground">{label}</span>
       <span className="text-sm">{value}</span>
     </div>

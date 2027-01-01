@@ -20,7 +20,11 @@ export function useTripWorkspace(t: WorkspaceText) {
   const list = tripListDraft(core);
   const compared = useComparedTrips(core.keptTrip, t);
   const { newTrip, ...settings } = settingsSection(core, days, controls, compared, t);
-  const columns = useTripColumns(core, { find: settings.find, startOver: newTrip }, t);
+  const columns = useTripColumns(
+    core,
+    { days: days.days, find: settings.find, startOver: newTrip },
+    t,
+  );
   const views = useViewsSection(core, days, controls, list, townOpener, columns, t);
   const { town } = townOpener;
   const { clash } = core;

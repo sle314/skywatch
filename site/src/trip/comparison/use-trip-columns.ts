@@ -27,6 +27,7 @@ import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { comparisonStore, type Undo } from "@/trip/comparison/comparison-store";
 import { type ColumnText, columnView, selectRefusal } from "@/trip/comparison/trip-column.helpers";
 import { saveTie } from "@/trip/save-list/route-list-tie";
+import type { TripDays } from "@/trip/stops/use-trip-days";
 import type { TripCore } from "@/trip/use-trip-core";
 import { pushRouteView } from "@/trip/views/route-view-address";
 
@@ -68,7 +69,11 @@ const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
  * undo the last change. */
 export function useTripColumns(
   core: TripCore,
-  { find, startOver }: { find: () => void; startOver: (keep: boolean) => void },
+  {
+    days,
+    find,
+    startOver,
+  }: { days: TripDays["days"]; find: () => void; startOver: (keep: boolean) => void },
   t: ColumnsText,
 ) {
   const pathname = usePathname();
@@ -199,6 +204,7 @@ export function useTripColumns(
           move: (next) => go(settingsOf(next)),
           remove: null,
           select: null,
+          days,
         },
         t,
       ),

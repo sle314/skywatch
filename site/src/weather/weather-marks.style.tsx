@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/utils";
 import type { ChanceLevel, ConditionKind } from "@/weather/conditions";
+import { HighlightIcon } from "@/weather/highlight-icon.style";
+import type { Highlight } from "@/weather/highlights";
 import { BANDS, CHANCES, LOOKS } from "@/weather/weather-looks";
 
 export function ConditionIconBox({ kind }: { kind: ConditionKind }) {
@@ -44,6 +46,28 @@ export function HourMarkText({ children }: { children: string }) {
   return (
     <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-2xs font-semibold whitespace-nowrap text-primary-foreground">
       {children}
+    </span>
+  );
+}
+
+export function FoundHighlightText({
+  lead,
+  types,
+  iconsOnly,
+  children,
+}: {
+  lead: string;
+  types: readonly Highlight[];
+  iconsOnly: boolean;
+  children: string;
+}) {
+  return (
+    <span data-highlight className="flex items-center gap-1 font-medium text-highlight">
+      {types.map((type) => (
+        <HighlightIcon key={type} type={type} found />
+      ))}
+      <span className="sr-only">{lead}</span>
+      <span className={iconsOnly ? "sr-only" : undefined}>{children}</span>
     </span>
   );
 }

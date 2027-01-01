@@ -2,8 +2,6 @@ import { ArrowUpToLine, CalendarRange, ChevronDown, Moon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
-import { HighlightIcon } from "@/weather/highlight-icon.style";
-import type { Highlight } from "@/weather/highlights";
 
 const COLUMNS = {
   timed:
@@ -326,22 +324,3 @@ export function Detail({ term, children }: { term: string; children: ReactNode }
 
 /** The weather ticked to watch for that the stop brings: each kind's icon, then its words, on the
  * row's line or in its details (never both, so one `data-highlight` per row). */
-export function StopHighlight({
-  lead,
-  types,
-  children,
-}: {
-  lead: string;
-  types: readonly Highlight[];
-  children: string;
-}) {
-  return (
-    <span data-highlight className="flex items-center gap-1 font-medium text-highlight">
-      {types.map((type) => (
-        <HighlightIcon key={type} type={type} found />
-      ))}
-      <span className="sr-only">{lead}</span>
-      {children}
-    </span>
-  );
-}

@@ -14,7 +14,7 @@ export function stopsSection(
   { townAt, openTown }: TownOpener,
   t: WorkspaceText,
 ) {
-  const { stops, settings, timed, forecast, weather, timeZone, placed, towns } = core;
+  const { stops, settings, timed, weather, timeZone, placed, towns } = core;
   const { tripNights, dayMoves } = controls;
   return {
     summary: stops ? t("trip.stopsSummary", { count: stops.length, km: settings.spacing }) : "",
@@ -29,14 +29,12 @@ export function stopsSection(
           ...day.header,
           joinBack: joinBack && { ...joinBack, join: () => dayMoves.joinDay(index + 1) },
         },
-        stripLoading: timed && forecast.status === "loading",
         removeNight: end && { ...end, remove: () => tripNights.toggleListedNight(end.index) },
       };
     }),
     timed,
     rowFields,
-    drive: core.shownDrive,
-    changeDrive: controls.changeDrive,
+    hours: { drive: core.shownDrive, change: controls.changeDrive },
     hoursRef: dayMoves.hoursRef,
     changeLeave: controls.changeLeave,
     departDate: controls.departDate,

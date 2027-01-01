@@ -2,7 +2,7 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import { parseTrip } from "@/trip/address/trip-url";
-import { columnView, selectRefusal } from "@/trip/comparison/trip-column.helpers";
+import { columnView, dayCells, selectRefusal } from "@/trip/comparison/trip-column.helpers";
 
 const t = createTranslator({ locale: "en", messages });
 const now = new Date(2026, 11, 19, 9, 30);
@@ -26,6 +26,7 @@ const column = (
       move,
       remove: () => {},
       select,
+      days: [],
       plan: {
         routes: routesIn
           ? { status: "done", value: [], ...actions }
@@ -93,5 +94,16 @@ describe("selectRefusal", () => {
     expect(selectRefusal({ draft: shown, waiting: shown, settings: other }, t)).toBe(
       "Find routes first",
     );
+  });
+});
+
+describe("dayCells", () => {
+  it("gives each day its own row, the days past the last row together in it", () => {
+    const days = Array.from({ length: 16 }, (_, index) => ({ key: `day-${index + 1}` }));
+    const cells = dayCells(days);
+    expect(cells).toHaveLength(14);
+    expect(cells[0]?.days).toEqual([{ key: "day-1" }]);
+    expect(cells[13]?.days.map((day) => day.key)).toEqual(["day-14", "day-15", "day-16"]);
+    expect(dayCells(days.slice(0, 3))).toHaveLength(3);
   });
 });

@@ -23,25 +23,27 @@ import type { DayLeaveChange } from "@/trip/days/use-day-leave";
 export type DayJoin = NonNullable<TripDay["header"]["joinBack"]> & { join: () => void };
 
 /** A day's heading: its title, route, hours, leaving time, times, driving and the weather watched
- * for. Without `changeDrive` or `changeLeave` the hours or leaving time show as text. */
+ * for. Without `hours` or `changeLeave` the hours or leaving time show as text. */
 export function DayHeading({
   header,
-  drive,
-  changeDrive,
+  hours,
   changeLeave,
   inputRef,
   join,
   actions,
+  level = 3,
 }: {
   header: Omit<TripDay["header"], "joinBack">;
-  drive: number[];
-  changeDrive?: (drive: number[]) => void;
+  /** The hours driven each day and the setter, for a day whose hours can be changed. */
+  hours?: { drive: number[]; change: (drive: number[]) => void };
   changeLeave?: DayLeaveChange;
   inputRef?: RefCallback<HTMLInputElement>;
   /** The button joining the day to the one before, and why it can't, if it can't. */
   join: DayJoin | null;
   /** Buttons at the end of the title, such as Share. */
   actions?: ReactNode;
+  /** Its heading's level, one below the heading it sits under. */
+  level?: 3 | 4;
 }) {
   const t = useTranslations();
   const { hoursText, leaveText, joinRefusedId } = dayHeadingView(
@@ -53,7 +55,7 @@ export function DayHeading({
   return (
     <DayHeader>
       <DayTitleRow>
-        <DayTitle>{header.title}</DayTitle>
+        <DayTitle level={level}>{header.title}</DayTitle>
         <DayTitleActions>
           {join && (
             <JoinDayButton label={join.label} refusedId={joinRefusedId} onClick={join.join}>
@@ -66,8 +68,13 @@ export function DayHeading({
       {join?.refused && <JoinDayRefused id={join.refused.id}>{join.refused.text}</JoinDayRefused>}
       {header.route && <DayRoute>{header.route}</DayRoute>}
       <DayFacts>
-        {changeDrive ? (
-          <DayHours field={header.hours} drive={drive} change={changeDrive} inputRef={inputRef} />
+        {hours ? (
+          <DayHours
+            field={header.hours}
+            drive={hours.drive}
+            change={hours.change}
+            inputRef={inputRef}
+          />
         ) : (
           <DayFact>{hoursText}</DayFact>
         )}

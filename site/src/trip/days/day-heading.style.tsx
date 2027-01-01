@@ -25,9 +25,12 @@ export function DayTitleActions({ children }: { children: ReactNode }) {
   return <div className="flex shrink-0 items-center gap-1">{children}</div>;
 }
 
-export function DayTitle({ children }: { children: string }) {
+export function DayTitle({ level, children }: { level: 3 | 4; children: string }) {
+  const Heading = level === 3 ? "h3" : "h4";
   return (
-    <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">{children}</h3>
+    <Heading className="text-xs font-semibold tracking-wider text-primary uppercase">
+      {children}
+    </Heading>
   );
 }
 

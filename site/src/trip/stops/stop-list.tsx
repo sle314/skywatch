@@ -70,8 +70,7 @@ export function StopList({
   days,
   timed,
   rowFields,
-  drive,
-  changeDrive,
+  hours,
   hoursRef,
   changeLeave,
   departDate,
@@ -96,8 +95,7 @@ export function StopList({
   /** Which parts of a row its line shows, chosen by the button by the list. */
   rowFields: ComponentProps<typeof RowFieldsMenu>;
   /** The hours driven each day, which each day's header sets. */
-  drive: number[];
-  changeDrive: (drive: number[]) => void;
+  hours: { drive: number[]; change: (drive: number[]) => void };
   /** Registers a day's hours input, by its day, so focus can move to it. */
   hoursRef: (day: number) => RefCallback<HTMLInputElement>;
   /** Sets when a day leaves, answering why a time was refused, if it was. */
@@ -155,8 +153,7 @@ export function StopList({
           <DaySection key={day.key} label={day.header.title}>
             <DayHeading
               header={day.header}
-              drive={drive}
-              changeDrive={changeDrive}
+              hours={hours}
               changeLeave={changeLeave}
               inputRef={hoursRef(day.header.hours.day)}
               join={day.header.joinBack}
