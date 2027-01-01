@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { loadRoutes, loadTowns } from "@/routing/route-api";
+import { loadRoutes, loadTowns, peekRoutes, peekTowns } from "@/routing/route-api";
 import type {
   Route,
   RoutePoint,
@@ -11,8 +11,15 @@ import type {
 import { useLoaded } from "@/shared/use-loaded";
 import { routePoints, type TripNight, type TripSettings } from "@/trip/address/trip-url";
 import { planStops } from "@/trip/days/day-ends";
-import { heightsAlreadyAsked, loadRouteHeights } from "@/trip/graph/route-heights";
+import {
+  heightsAlreadyAsked,
+  loadRouteHeights,
+  peekRouteHeights,
+} from "@/trip/graph/route-heights";
 import { townRadiusKm, tripSamples, viasOnRoute } from "@/trip/stops/stops";
+
+const held = <T>(value: T | undefined) =>
+  value === undefined ? undefined : { ok: true as const, value };
 
 /** The routes found for the address's trip (`settings`) when `searchable`, the one chosen, the
  * towns along it, its road (its points, with their heights once those are in), and its stops,
@@ -28,10 +35,14 @@ export function useRouteStops(
   const points = routePoints(settings);
   const routesKey =
     points && searchable ? JSON.stringify(points.map((p) => [p.latitude, p.longitude])) : null;
-  const routes = useLoaded<Route[], RoutingError>(routesKey, async () => {
-    const result = await loadRoutes(points ?? []);
-    return result.ok ? { ok: true, value: result.routes } : result;
-  });
+  const routes = useLoaded<Route[], RoutingError>(
+    routesKey,
+    async () => {
+      const result = await loadRoutes(points ?? []);
+      return result.ok ? { ok: true, value: result.routes } : result;
+    },
+    { peek: () => held(peekRoutes(points ?? [])) },
+  );
   const found = routes.status === "done" ? routes.value : [];
   const selected = Math.min(settings.route, Math.max(0, found.length - 1));
   const route = found[selected] ?? null;
@@ -45,6 +56,7 @@ export function useRouteStops(
   const heights = useLoaded<RoutePoint[], "unavailable">(
     route && heightsWanted ? `${routesKey}|${route.id}` : null,
     (signal) => loadRouteHeights(route?.points ?? [], signal),
+    { peek: () => held(route ? peekRouteHeights(route.points) : undefined) },
   );
   const road = heights.status === "done" ? heights.value : (route?.points ?? null);
 
@@ -57,6 +69,7 @@ export function useRouteStops(
       const result = await loadTowns(samples.slice(1, -1), radiusKm);
       return result.ok ? { ok: true, value: result } : result;
     },
+    { peek: () => held(peekTowns(samples.slice(1, -1), radiusKm)) },
   );
 
   // Without town names the trip is still listed, by km along the way.

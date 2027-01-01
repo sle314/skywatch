@@ -24,6 +24,18 @@ describe("loadedState", () => {
     });
   });
 
+  it("shows an answer the page holds for a new key at once, but a retry still loads", () => {
+    const held = () => ({ ok: true as const, value: "held" });
+    expect(loadedState("b", 0, settled("a", 0, true), held)).toEqual({
+      status: "done",
+      value: "held",
+    });
+    expect(loadedState("b", 0, settled("a", 0, true), () => undefined)).toEqual({
+      status: "loading",
+    });
+    expect(loadedState("a", 1, settled("a", 0, false), held)).toEqual({ status: "loading" });
+  });
+
   it("treats an answer for another key or an earlier try as stale", () => {
     // The key changed while the old key's answer was on its way.
     expect(loadedState("b", 0, settled("a", 0, true))).toEqual({ status: "loading" });

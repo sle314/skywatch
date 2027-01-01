@@ -21,8 +21,14 @@ export function loadedState<T, E>(
   key: string | null,
   attempt: number,
   settled: Settled<T, E> | null,
+  peek?: () => Outcome<T, E> | undefined,
 ): Loaded<T, E> {
   if (key === null) return { status: "idle" };
+  // A new key whose answer the page already holds shows it at once; a retry still loads.
+  if (settled?.key !== key) {
+    const held = peek?.();
+    if (held?.ok) return { status: "done", value: held.value };
+  }
   if (!settled || settled.key !== key || settled.attempt !== attempt) return { status: "loading" };
   const { outcome } = settled;
   return outcome.ok

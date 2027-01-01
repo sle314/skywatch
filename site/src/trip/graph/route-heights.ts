@@ -13,6 +13,9 @@ const known = new WeakMap<RoutePoint[], RoutePoint[]>();
 // request already counts against the viewer's limit, so unticking Altitude keeps their answer.
 const asked = new WeakSet<RoutePoint[]>();
 
+/** The route's heights this page already worked out, the same array each time, or undefined. */
+export const peekRouteHeights = (points: RoutePoint[]) => known.get(points);
+
 /** The route's `points` with their altitudes, from Open-Meteo's heights at `heightSamples`. */
 export async function loadRouteHeights(
   points: RoutePoint[],

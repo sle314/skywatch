@@ -42,7 +42,14 @@ function refreshWhileShown(refresh: () => void, refreshMs: number): () => void {
 export function useLoaded<T, E>(
   key: string | null,
   load: (signal: AbortSignal, fresh: boolean) => Promise<Outcome<T, E>>,
-  { refreshMs }: { refreshMs?: number } = {},
+  {
+    refreshMs,
+    peek,
+  }: {
+    refreshMs?: number;
+    /** The answer the page already holds for the key, if any, shown without a loading state. */
+    peek?: () => Outcome<T, E> | undefined;
+  } = {},
 ): Loaded<T, E | "unavailable"> & { retry: () => void; refresh: () => void; refreshing: boolean } {
   const [settled, setSettled] = useState<Settled<T, E | "unavailable"> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -73,7 +80,7 @@ export function useLoaded<T, E>(
   }, [key, attempt, refreshMs]);
 
   const retry = () => setAttempt((count) => count + 1);
-  const state = loadedState(key, attempt, settled);
+  const state = loadedState(key, attempt, settled, peek);
   const refresh = () => {
     if (key === null || refreshing || state.status === "loading") return;
     setRefreshing(true);

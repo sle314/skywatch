@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { holdsRoutes, loadRoutes, loadTowns } from "@/routing/route-api";
+import { holdsRoutes, loadRoutes, loadTowns, peekRoutes, peekTowns } from "@/routing/route-api";
 
 const zagreb = { latitude: 45.81, longitude: 15.98 };
 const lisbon = { latitude: 38.72, longitude: -9.14 };
@@ -85,9 +85,12 @@ describe("loadRoutes", () => {
     expect(holdsRoutes([madrid, lisbon])).toBe(false);
     const answer = loadRoutes([madrid, lisbon]);
     expect(holdsRoutes([madrid, lisbon])).toBe(false);
-    await answer;
+    const result = await answer;
     expect(holdsRoutes([madrid, lisbon])).toBe(true);
     expect(holdsRoutes([lisbon, madrid])).toBe(false);
+    // The same routes each time, so a view showing them at once never re-plans its stops.
+    expect(result.ok && peekRoutes([madrid, lisbon])).toBe(result.ok && result.routes);
+    expect(peekRoutes([lisbon, madrid])).toBeUndefined();
   });
 
   it("holds no routes for a search that failed", async () => {
@@ -126,10 +129,12 @@ describe("loadTowns", () => {
       Response.json({ ok: true, candidates: [[]], source: "geonames" }),
     );
     vi.stubGlobal("fetch", fetch);
-    await loadTowns([zagreb], 15);
+    const first = await loadTowns([zagreb], 15);
     await loadTowns([zagreb], 15);
     await loadTowns([zagreb], 10);
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(peekTowns([zagreb], 15)).toBe(first);
+    expect(peekTowns([zagreb], 20)).toBeUndefined();
     expect(fetch.mock.calls[0]?.[0]).toBe("/api/towns");
   });
 

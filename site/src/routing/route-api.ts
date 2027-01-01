@@ -63,8 +63,9 @@ const bareLatLon = ({ latitude, longitude }: LatLon) => ({ latitude, longitude }
 
 const routesBody = (points: LatLon[]) => ({ points: points.map(bareLatLon) });
 
-// The searches answered with routes; the cache also holds those still on their way.
-const routesFound = new Set<string>();
+// The searches answered with routes, by request; the cache also holds those still on their way.
+const routesFound = new Map<string, Route[]>();
+const townsFound = new Map<string, TownsResult & { ok: true }>();
 
 export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
   const body = routesBody(points);
@@ -76,8 +77,9 @@ export function loadRoutes(points: LatLon[]): Promise<RoutingResult> {
       limited: TOO_MANY,
     });
     if (!result.ok) return result;
-    routesFound.add(key);
-    return { ok: true, routes: result.routes.map(normalised) };
+    const routes = result.routes.map(normalised);
+    routesFound.set(key, routes);
+    return { ok: true, routes };
   });
 }
 
@@ -103,13 +105,28 @@ export function routesHeld(places: { from: LatLon | null; vias: LatLon[]; to: La
   return from !== null && to !== null && holdsRoutes([from, ...vias, to]);
 }
 
+/** The routes this page found through `points`, the same array each time, or undefined. */
+export const peekRoutes = (points: LatLon[]) => routesFound.get(JSON.stringify(routesBody(points)));
+
+const townsBody = (samples: LatLon[], radiusKm: number) => ({
+  samples: samples.map(bareLatLon),
+  radiusKm,
+});
+
 export function loadTowns(samples: LatLon[], radiusKm: number): Promise<TownsResult> {
-  const body = { samples: samples.map(bareLatLon), radiusKm };
-  return cached(townsCache, JSON.stringify(body), () =>
-    post("/api/towns", body, {
+  const body = townsBody(samples, radiusKm);
+  const key = JSON.stringify(body);
+  return cached(townsCache, key, async () => {
+    const result = await post("/api/towns", body, {
       isAnswer: isTownsAnswer,
       failed: { ok: false, error: "unavailable" },
       limited: TOO_MANY,
-    }),
-  );
+    });
+    if (result.ok) townsFound.set(key, result);
+    return result;
+  });
 }
+
+/** The towns this page found for `samples`, the same answer each time, or undefined. */
+export const peekTowns = (samples: LatLon[], radiusKm: number) =>
+  townsFound.get(JSON.stringify(townsBody(samples, radiusKm)));
