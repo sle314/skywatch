@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useEffectEvent, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type TripSettings, tripQuery } from "@/trip/address/trip-url";
 import type { PlannedStops } from "@/trip/days/day-ends";
 import { type SpreadOutcome, spreadOutcome } from "@/trip/days/drive-days.helpers";
@@ -73,11 +73,17 @@ export function useDaySpread({
   };
 
   const arrived = memo.landing ? placed : null;
-  const applyWaiting = useEffectEvent(apply);
-  const waitingDays = waiting?.days ?? null;
+  // Each wait lands once: until its transition commits the wait still shows, and a spread begun
+  // again on every new plan would keep replacing that transition on a slow device, never landing.
+  const landed = useRef<typeof waiting>(null);
+  const applyWaiting = useEffectEvent((plan: PlannedStops) => {
+    if (!waiting || landed.current === waiting) return;
+    landed.current = waiting;
+    apply(plan, waiting.days);
+  });
   useEffect(() => {
-    if (arrived && waitingDays !== null) applyWaiting(arrived, waitingDays);
-  }, [arrived, waitingDays]);
+    if (arrived && waiting) applyWaiting(arrived);
+  }, [arrived, waiting]);
 
   const routeShown = placed !== null && samePlaces(draft, addressPlaces);
   return {
