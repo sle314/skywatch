@@ -123,6 +123,8 @@ describe("syncStep", () => {
     expect(tripsOf(back, a)).toEqual([`*${a}`, b]);
     const elsewhere = syncStep({ kind: "unmarked" }, afterSelect, b, c, options);
     expect(elsewhere.comparison).toBe(afterSelect);
+    const adopted = syncStep({ kind: "account" }, afterSelect, b, a, options).comparison;
+    expect(tripsOf(adopted, a)).toEqual([`*${a}`, b]);
   });
 });
 

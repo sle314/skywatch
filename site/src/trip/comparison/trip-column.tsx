@@ -84,18 +84,31 @@ export function EmptyColumn({
   headerId: string;
   label: string;
   text: string;
-  cancel: { text: string; run: () => void };
+  cancel: {
+    text: string;
+    run: () => void;
+    /** Why it is off, or null. */
+    refused: { id: string; text: string } | null;
+    refusedId: string | null;
+  };
 }) {
   return (
     <ColumnFrame label={label} selected>
       <ColumnHeader id={headerId}>
         <ColumnLabel>{label}</ColumnLabel>
-        <ColumnButton onClick={cancel.run}>{cancel.text}</ColumnButton>
+        <RefusedButton refusedId={cancel.refusedId} onClick={cancel.run}>
+          {cancel.text}
+        </RefusedButton>
       </ColumnHeader>
       <ColumnNotes>
         <ColumnNote loading={false}>
           <NoteText>{text}</NoteText>
         </ColumnNote>
+        {cancel.refused && (
+          <ColumnNote loading={false}>
+            <RefusedNote id={cancel.refused.id}>{cancel.refused.text}</RefusedNote>
+          </ColumnNote>
+        )}
       </ColumnNotes>
     </ColumnFrame>
   );

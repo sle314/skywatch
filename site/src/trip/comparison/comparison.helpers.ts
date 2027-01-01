@@ -211,7 +211,6 @@ export function syncStep(
   const unchanged = { comparison, replaced: null };
   switch (cause.kind) {
     case "edit":
-    case "account":
       return unchanged;
     case "newTrip": {
       if (!cause.keep || next !== null) return unchanged;
@@ -235,6 +234,8 @@ export function syncStep(
         replaced: null,
       };
     }
+    // The account's trip, like Back or Forward, may be one a column holds.
+    case "account":
     case "unmarked": {
       // Back or Forward: landing on a trip a column holds selects it, so no trip shows twice and
       // the one left keeps a column.

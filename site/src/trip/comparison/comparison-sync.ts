@@ -8,7 +8,13 @@ import { type SignedInStore, signedInStore } from "@/accounts/signed-in-store";
 import { errorMessage } from "@/shared/error-message";
 import { type KeyStorage, pageStorage, tabStorage } from "@/shared/page-storage";
 import { storedValue } from "@/shared/stored-value";
-import { type Comparison, NO_COMPARISON, newId } from "@/trip/comparison/comparison.helpers";
+import { loadTrip } from "@/trip/address/trip-storage";
+import {
+  type Comparison,
+  NO_COMPARISON,
+  newId,
+  withoutTrip,
+} from "@/trip/comparison/comparison.helpers";
 import { comparisonStore } from "@/trip/comparison/comparison-store";
 import {
   type ComparisonRecord,
@@ -45,6 +51,8 @@ export interface RouteComparisonActions {
 export interface ComparisonHolder {
   subscribe: (listener: () => void) => () => void;
   comparison: () => Comparison;
+  /** The trip the route view keeps now, which no column taken from the account repeats. */
+  shown: () => string | null;
   /** Whether the comparison came from the browser's copy, whose record then comes with it. */
   fromBrowser: () => boolean;
   /** Shows the account's comparison, Undo putting back `replaced`. */
@@ -94,7 +102,7 @@ export function createComparisonSync(
   function confirmed(account: string, held: RouteComparison | null, sent?: object): void {
     // A change made since is still to send: this tab shows that one, not the one confirmed.
     if (unsent === null || unsent === sent) lastValue = held?.value ?? null;
-    writeRecords({ account, revision: held?.revision ?? null, value: lastValue });
+    writeRecords({ account, revision: held?.revision ?? null, value: held?.value ?? null });
   }
 
   /** Shows the account's comparison (none: no columns), confirmed as this tab's; `clash` keeps
@@ -103,9 +111,10 @@ export function createComparisonSync(
     unsent = null;
     const before = holder.comparison();
     const selectedId = before.selectedId;
-    const next = held
+    const parsed = held
       ? parseComparison(held.value, { makeId: newId, now: now(), selectedId })
       : { ...NO_COMPARISON, selectedId };
+    const next = parsed && withoutTrip(parsed, holder.shown(), now());
     if (!next) {
       console.warn("comparison_unreadable", {});
       return;
@@ -250,6 +259,7 @@ export const comparisonSync = createComparisonSync(
   {
     subscribe: comparisonStore.subscribe,
     comparison: () => comparisonStore.getSnapshot().comparison,
+    shown: () => loadTrip(tabStorage()),
     fromBrowser: comparisonStore.fromBrowser,
     take: (comparison, replaced) =>
       comparisonStore.seed(comparison, replaced && { kind: "account", comparison: replaced }),

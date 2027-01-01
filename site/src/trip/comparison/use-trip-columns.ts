@@ -70,6 +70,7 @@ export type ColumnsText = ColumnText &
     | "trip.compare.stopped"
     | "trip.compare.replaced"
     | "trip.compare.accountReplaced"
+    | "trip.compare.cancelWaits"
     | "trip.compare.undo"
   >;
 
@@ -82,6 +83,7 @@ const UNDO_TEXT = {
 
 const headerId = (key: string) => `trip-column-${key}`;
 const FIND_ALL_REFUSED_ID = "trip-columns-find-refused";
+const CANCEL_REFUSED_ID = "trip-columns-cancel-refused";
 
 /** A column header to focus; after Select, once the column is the selected one, as it remounts
  * then, unless the trip shown moves elsewhere first. */
@@ -167,8 +169,13 @@ export function useTripColumns(
     comparisonStore.set(next, { kind: "removed", removed });
   }
 
+  /** Whether showing `entry` would search its routes before Find routes for every trip. */
+  const waitsForFind = (entry: Entry) => !searchAllowed && !routesHeld(tripSettings(entry.trip));
+
   function stop() {
-    const origin = keptTrip === null ? newTripOrigin(comparison) : null;
+    const found = keptTrip === null ? newTripOrigin(comparison) : null;
+    // A trip whose routes wait stays a column for Undo rather than being searched now.
+    const origin = found && !waitsForFind(found) ? found : null;
     // Undo brings back the columns but the trip shown again, so it isn't shown twice.
     const closed = origin ? removeEntry(comparison, origin.id).comparison : comparison;
     comparisonStore.set(NO_COMPARISON, { kind: "stopped", comparison: closed });
@@ -185,8 +192,9 @@ export function useTripColumns(
       // The trip shown may have changed since (Back), into one of the columns put back.
       comparisonStore.set(withoutTrip(step.comparison, keptTrip, now));
       pushRouteView(pathname, "trips");
-    } else if (step.kind === "account") comparisonStore.set(step.comparison);
-    else {
+    } else if (step.kind === "account") {
+      comparisonStore.set(withoutTrip(step.comparison, keptTrip, now));
+    } else {
       comparisonStore.forgetUndo();
       go(tripSettings(step.trip), "push");
     }
@@ -277,6 +285,11 @@ export function useTripColumns(
             run: () => {
               if (origin) showTrip(origin, "trips");
             },
+            refused:
+              origin && waitsForFind(origin)
+                ? { id: CANCEL_REFUSED_ID, text: t("trip.compare.cancelWaits") }
+                : null,
+            refusedId: origin && waitsForFind(origin) ? CANCEL_REFUSED_ID : null,
           },
         },
       };

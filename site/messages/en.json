@@ -674,6 +674,7 @@
       "selectStale": "Move it to a day in the forecast first",
       "chooseAbove": "Choose places above",
       "cancel": "Cancel",
+      "cancelWaits": "Find routes for every trip first, so its routes are searched with the rest",
       "stop": "Stop comparing",
       "findAll": "Find routes for {count, plural, one {# trip} other {# trips}} · {searches, plural, one {# search} other {# searches}}",
       "notSearched": "Not searched yet",

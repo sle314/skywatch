@@ -89,6 +89,7 @@ function fakeHolder(start: Comparison, fromBrowser = false) {
       return () => listeners.delete(listener);
     },
     comparison: () => comparison,
+    shown: () => null,
     fromBrowser: () => fromBrowser,
     take(next, replaced) {
       undo.push(replaced);
