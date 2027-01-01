@@ -75,7 +75,7 @@ function fakeAccount(held: Comparison | null) {
   };
 }
 
-function fakeHolder(start: Comparison, fromBrowser = false) {
+function fakeHolder(start: Comparison, fromBrowser = false, shown: string | null = null) {
   let comparison = start;
   const listeners = new Set<() => void>();
   const undo: (Comparison | null)[] = [];
@@ -89,7 +89,7 @@ function fakeHolder(start: Comparison, fromBrowser = false) {
       return () => listeners.delete(listener);
     },
     comparison: () => comparison,
-    shown: () => null,
+    shown: () => shown,
     fromBrowser: () => fromBrowser,
     take(next, replaced) {
       undo.push(replaced);
@@ -107,13 +107,18 @@ function fakeHolder(start: Comparison, fromBrowser = false) {
 function setUp(
   here: Comparison,
   held: Comparison | null,
-  { fromBrowser = false, browser = memoryStorage() } = {},
+  {
+    fromBrowser = false,
+    browser = memoryStorage(),
+    tabStorage = memoryStorage(),
+    shown = null as string | null,
+  } = {},
 ) {
   const account = fakeAccount(held);
-  const tab = fakeHolder(here, fromBrowser);
+  const tab = fakeHolder(here, fromBrowser, shown);
   const signedIn = createSignedInStore();
   signedIn.publish(A);
-  const storage = { tab: memoryStorage(), browser };
+  const storage = { tab: tabStorage, browser };
   const sync = createComparisonSync(account.actions, signedIn, () => storage, tab.holder, {
     now: () => NOW,
   });
@@ -179,10 +184,35 @@ describe("comparison sync", () => {
     expect(account.bases).toEqual([{ revision: "r0" }]);
   });
 
-  it("takes the account's over a clash, keeping this tab's for Undo", async () => {
-    const { account, tab, sync } = setUp(NO_COMPARISON, comparing("20"));
+  it("still sends a change made during a write after a reload", async () => {
+    const { account, tab, sync, storage } = setUp(NO_COMPARISON, comparing("20"));
     await sync.open(() => false);
-    account.changeElsewhere(comparing("24"));
+    const save = vi.mocked(account.actions.saveAccountRouteComparison);
+    const landed = save.getMockImplementation();
+    let release = () => {};
+    save.mockImplementationOnce(async (...args) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return landed?.(...args) as ReturnType<RouteComparisonActions["saveAccountRouteComparison"]>;
+    });
+    // The newer change's write never answers: the page reloads while it is out.
+    save.mockImplementationOnce(() => new Promise(() => {}));
+    tab.set(comparing("21"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    tab.set(comparing("22"));
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    const reloaded = setUp(comparing("22"), null, { ...storage, tabStorage: storage.tab });
+    reloaded.account.changeElsewhere(comparing("21"));
+    await reloaded.sync.open(() => false);
+    expect(reloaded.tab.days()).toEqual(["2026-12-22T10:00"]);
+  });
+
+  it("takes the account's over a clash, keeping this tab's for Undo, without the trip shown", async () => {
+    const { account, tab, sync } = setUp(NO_COMPARISON, comparing("20"), { shown: trip("25") });
+    await sync.open(() => false);
+    account.changeElsewhere(comparing("24", "25"));
     const mine = comparing("20", "21");
     tab.set(mine);
     await vi.advanceTimersByTimeAsync(1_000);

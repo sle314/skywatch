@@ -275,6 +275,10 @@ export function useTripColumns(
     }
     if (slot.trip === null) {
       const origin = newTripOrigin(comparison);
+      const cancelRefused =
+        origin && waitsForFind(origin)
+          ? { id: CANCEL_REFUSED_ID, text: t("trip.compare.cancelWaits") }
+          : null;
       return {
         ...base,
         empty: {
@@ -285,11 +289,8 @@ export function useTripColumns(
             run: () => {
               if (origin) showTrip(origin, "trips");
             },
-            refused:
-              origin && waitsForFind(origin)
-                ? { id: CANCEL_REFUSED_ID, text: t("trip.compare.cancelWaits") }
-                : null,
-            refusedId: origin && waitsForFind(origin) ? CANCEL_REFUSED_ID : null,
+            refused: cancelRefused,
+            refusedId: cancelRefused?.id ?? null,
           },
         },
       };

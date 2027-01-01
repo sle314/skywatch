@@ -104,7 +104,8 @@ route draft, which still holds the trip shown.
 - **Browser sync** `trip/comparison/comparison-sync.ts`, opened from the same signed-in effect as
   the draft's, once per page (again after a failed read or one made while the view was hidden):
   - a record (`weather-comparison-account`: fingerprint, revision, value) beside the tab's and
-    the browser's copy, dropped once nobody is signed in;
+    the browser's copy, dropped once nobody is signed in; it keeps what the account holds, so a
+    change made during a write is still sent after a reload;
   - each change sent a second after the last, one call at a time, retried as the draft's, based
     on the record's revision, else the one the opening read;
   - opening (`comparisonOpening`): equal values only confirm the record; this account's record
@@ -113,7 +114,9 @@ route draft, which still holds the trip shown.
     next change;
   - a clash takes the account's comparison, the one it replaced kept for Undo ("Comparison
     replaced by the one in your account"), which puts it back as an ordinary change, sent in
-    turn. Taken trips wait for Find routes.
+    turn. Taken trips wait for Find routes. A taken comparison (and its Undo) drops a column
+    holding the trip shown, and when the account's route draft brings a trip a column holds,
+    that column is selected, as Back does.
 
 ## Preferences actions
 

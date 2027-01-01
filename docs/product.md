@@ -147,7 +147,9 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   or its departure is stale. The columns not shown above can be removed (Undo in the status
   line brings one back) and Stop
   comparing closes them all (Undo too). New trip keeps the trip shown as a column and adds an
-  empty one ("Choose places above", with Cancel back to the trip before); it is off at five.
+  empty one ("Choose places above", with Cancel back to the trip before: off, saying why, while that trip's
+  routes wait for Find routes, when Stop comparing keeps it as a column rather than searching
+  it); it is off at five.
   Each column sums its trip up on the same lines, side by side: leaves, arrives, door to door,
   driving, days and nights, distance, how bad the weather is per hour of driving, the time
   driven in rain or snow, how many stops meet each kind of weather Highlight offers, rain,

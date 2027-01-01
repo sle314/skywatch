@@ -84,13 +84,7 @@ export function EmptyColumn({
   headerId: string;
   label: string;
   text: string;
-  cancel: {
-    text: string;
-    run: () => void;
-    /** Why it is off, or null. */
-    refused: { id: string; text: string } | null;
-    refusedId: string | null;
-  };
+  cancel: NonNullable<ColumnView["select"]>;
 }) {
   return (
     <ColumnFrame label={label} selected>

@@ -51,7 +51,7 @@ export interface RouteComparisonActions {
 export interface ComparisonHolder {
   subscribe: (listener: () => void) => () => void;
   comparison: () => Comparison;
-  /** The trip the route view keeps now, which no column taken from the account repeats. */
+  /** The trip the route view shows; a comparison taken from the account drops a column repeating it. */
   shown: () => string | null;
   /** Whether the comparison came from the browser's copy, whose record then comes with it. */
   fromBrowser: () => boolean;
