@@ -140,13 +140,18 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   hours a day, No nights, Add a copy) or New trip, each off with the reason when it can't add
   one (already compared, outside the forecast's days, no departure, five trips). Up to five
   trips sit side by side in the Trips tab, one column each, labelled by how they differ from
-  column 1 ("Leaves Sun, Dec 20", "Route 2 · 6 h a day", "Same as trip 1"), the trip the route view shows outlined ("Shown
-  above"); Select on another column shows its trip above instead (the columns stay put, only
-  the outline moves; Back selects the one before again), off with the reason while places are
-  typed but not searched, the trip shown waits for Find routes, the column's routes aren't in
-  or its departure is stale. The columns not shown above can be removed (Undo in the status
-  line brings one back) and Stop
-  comparing closes them all (Undo too). New trip keeps the trip shown as a column and adds an
+  column 1 ("Leaves Sun, Dec 20", "Route 2 · 6 h a day", "Same as trip 1"), the trip the route view shows outlined ("Editing
+  above"). Each column has Use this trip, which keeps that trip alone in the route view and
+  ends comparing (Days tab; Undo brings the columns back), Edit above on the others, which
+  shows its trip above instead (the columns stay put, only the outline moves; Back selects the
+  one before again), both off with the reason while places are typed but not searched, the trip
+  shown waits for Find routes, the column's routes aren't in or its departure is stale, and
+  Remove (Undo in the status line brings one back): on the trip shown it shows its nearest
+  neighbour in its place (the address replaced, not pushed), off while places are typed but not
+  searched, or while that trip's routes aren't in or its departure is stale. Stop comparing
+  closes them all (Undo too). Each column's days have the Days tab's hours and leaving-time
+  fields and a moon on every stop in its stops list, changing that trip alone and searching
+  nothing (an edit keeps the status line's Undo). New trip keeps the trip shown as a column and adds an
   empty one ("Choose places above", with Cancel back to the trip before: off, saying why, while that trip's
   routes wait for Find routes, when Stop comparing keeps it as a column rather than searching
   it); it is off at five.
@@ -155,8 +160,12 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   driven in rain or snow, how many stops meet each kind of weather Highlight offers, rain,
   temperatures and how far the forecast reaches; an untimed trip says "No departure" and shows
   only its driving, days and distance. A Best tag marks the clear winner on the weather, rain
-  or snow, door to door, driving and days lines, and a line above the columns names each
-  winner; nothing is marked while a column loads, where every trip ties, or for a trip that
+  or snow, door to door, driving and days lines. One trip is picked best overall, weather
+  first, then less driving in rain or snow (30 min or more), then door to door (an hour or
+  more), then fewer days: its column says "Best overall" with a star, and a sentence above the
+  columns says why, names the worst of three or more when its weather is clearly worse, and which
+  trips can't be weighed; trips about even get no star and the sentence says so (while no two
+  trips can be weighed, it names each line's winner instead); nothing is marked while a column loads, where every trip ties, or for a trip that
   can't be measured (failed, not searched, stale, and on the weather and time lines untimed or
   past the forecast's reach). A compared trip leaves at a fixed time, so a departure
   gone stale says "Already left" or "Past the forecast" with Move to next possible day, and one
