@@ -1,7 +1,12 @@
 import type { Translate } from "@/i18n";
 import { clockTime, instantDay, listText } from "@/i18n/format";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
-import { departureScorer, stopWeights, verdictOf } from "@/trip/departure/departure-advice.helpers";
+import {
+  aboutAsGood,
+  departureScorer,
+  stopWeights,
+  verdictOf,
+} from "@/trip/departure/departure-advice.helpers";
 import { stopName } from "@/trip/stops/stop-rows.helpers";
 import type { Stop } from "@/trip/stops/stops";
 import { durationText, type TripText } from "@/trip/trip-text";
@@ -69,11 +74,20 @@ export interface TripFigures {
 
 const HOUR_SECONDS = 3600;
 
+const DAY_SECONDS = 24 * HOUR_SECONDS;
+
+/** A door-to-door time as it reads: to the minute under a day, to the hour from a day on. */
+function shownDuration(seconds: number) {
+  const days = Math.floor(seconds / DAY_SECONDS);
+  if (days === 0) return { days, hours: 0, seconds: Math.round(seconds / 60) * 60 };
+  const hours = Math.round((seconds - days * DAY_SECONDS) / HOUR_SECONDS);
+  return { days, hours, seconds: days * DAY_SECONDS + hours * HOUR_SECONDS };
+}
+
 function longDuration(seconds: number, t: SummaryText) {
-  const days = Math.floor(seconds / (24 * HOUR_SECONDS));
-  if (days === 0) return durationText(seconds, t);
-  const hours = Math.round((seconds - days * 24 * HOUR_SECONDS) / HOUR_SECONDS);
-  return t("trip.compare.durationDays", { days, hours });
+  const shown = shownDuration(seconds);
+  if (shown.days === 0) return durationText(seconds, t);
+  return t("trip.compare.durationDays", { days: shown.days, hours: shown.hours });
 }
 
 const moment = (instant: number, t: SummaryText, timeZone?: string) =>
@@ -144,10 +158,7 @@ export function tripSummary(input: SummaryInput, t: SummaryText) {
   if (!hours) return { lines, figures };
 
   const score = departureScorer(timeline, hours, input.leaveAt)(departure);
-  if (typeof score === "number") {
-    figures.weather = score;
-    lines.weather = t(`trip.compare.weather.${verdictOf(score)}`);
-  }
+  if (typeof score === "number") lines.weather = t(`trip.compare.weather.${verdictOf(score)}`);
   const weather = arrivalWeather(hours, times);
   const lastKnown = weather.findLastIndex((each) => each !== null);
   const lastStop = stops[lastKnown];
@@ -161,8 +172,9 @@ export function tripSummary(input: SummaryInput, t: SummaryText) {
 
   const weights = stopWeights(timeline.map((stop) => stop.seconds));
   const kinds = weather.map((each) => (each ? highlightsOf(each) : []));
-  // Only a trip the forecast covers whole can say how long it drives in rain or snow.
+  // Only a trip the forecast covers whole can be measured on its weather against the others.
   if (lastKnown === weather.length - 1) {
+    if (typeof score === "number") figures.weather = score;
     const wet = kinds.reduce(
       (sum, found, index) =>
         found.includes("rain") || found.includes("snow") ? sum + (weights[index] ?? 0) : sum,
@@ -202,4 +214,98 @@ export function tripSummary(input: SummaryInput, t: SummaryText) {
     high: Math.max(...temperatures),
   });
   return { lines, figures };
+}
+
+/** The lines a column can be marked Best on. */
+export const BEST_LINES = ["weather", "wet", "door", "driving", "days"] as const;
+export type BestLine = (typeof BEST_LINES)[number];
+
+const FIGURE_OF = {
+  weather: "weather",
+  wet: "wetSeconds",
+  door: "doorSeconds",
+  driving: "drivingSeconds",
+  days: "days",
+} as const satisfies Record<BestLine, keyof TripFigures>;
+
+/** A wet drive only wins by this much less time in rain or snow than every other. */
+const WET_MARGIN_SECONDS = 30 * 60;
+
+/** What a column tells the others to be compared: null figures when it can't be measured
+ * (failed, not searched, or its departure stale). */
+export interface ColumnReport {
+  label: string;
+  loading: boolean;
+  figures: TripFigures | null;
+}
+
+/** The columns marked Best on each line, by key: none while any column loads, on a line fewer than
+ * two can be measured on, or where every one ties. Weather marks one only when no other is about
+ * as good; driving in rain or snow only when it is 30 minutes less than every other. */
+export function bestTrips(reports: Record<string, ColumnReport>) {
+  const marks: Record<BestLine, string[]> = {
+    weather: [],
+    wet: [],
+    door: [],
+    driving: [],
+    days: [],
+  };
+  const all = Object.entries(reports);
+  if (all.some(([, report]) => report.loading)) return marks;
+  for (const line of BEST_LINES) {
+    const measured = all.flatMap(([key, { figures }]) => {
+      const value = figures?.[FIGURE_OF[line]];
+      if (typeof value !== "number") return [];
+      // Times are compared as they read, so a gap the text doesn't show doesn't decide.
+      return [
+        {
+          key,
+          value:
+            line === "door"
+              ? shownDuration(value).seconds
+              : line === "driving"
+                ? Math.round(value / 60)
+                : value,
+        },
+      ];
+    });
+    if (measured.length < 2) continue;
+    const least = Math.min(...measured.map((each) => each.value));
+    const winners = measured.filter((each) => each.value === least);
+    const rest = measured.filter((each) => each.value !== least);
+    if (rest.length === 0) continue;
+    const clear =
+      line === "weather"
+        ? winners.length === 1 && rest.every((each) => !aboutAsGood(each.value, least))
+        : line === "wet"
+          ? rest.every((each) => each.value - least >= WET_MARGIN_SECONDS)
+          : true;
+    if (clear) marks[line] = winners.map((each) => each.key);
+  }
+  return marks;
+}
+
+export type BestMarks = ReturnType<typeof bestTrips>;
+
+/** The line above the columns naming each line's winners, null when nothing is marked. */
+export function winnersLine(
+  marks: BestMarks,
+  reports: Record<string, ColumnReport>,
+  t: Translate<`trip.compare.best.${BestLine}` | "trip.compare.winner">,
+) {
+  const parts = BEST_LINES.flatMap((line) => {
+    const labels = marks[line].flatMap((key) => {
+      const report = reports[key];
+      return report ? [report.label] : [];
+    });
+    return labels.length > 0
+      ? [
+          t("trip.compare.winner", {
+            line: t(`trip.compare.best.${line}`),
+            trips: listText(labels),
+          }),
+        ]
+      : [];
+  });
+  return parts.length > 0 ? parts.join(" · ") : null;
 }

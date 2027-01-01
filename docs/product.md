@@ -148,7 +148,11 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   driving, days and nights, distance, how bad the weather is per hour of driving, the time
   driven in rain or snow, how many stops meet each kind of weather Highlight offers, rain,
   temperatures and how far the forecast reaches; an untimed trip says "No departure" and shows
-  only its driving, days and distance. A compared trip leaves at a fixed time, so a departure
+  only its driving, days and distance. A Best tag marks the clear winner on the weather, rain
+  or snow, door to door, driving and days lines, and a line above the columns names each
+  winner; nothing is marked while a column loads, where every trip ties, or for a trip that
+  can't be measured (failed, not searched, stale, and on the weather and time lines untimed or
+  past the forecast's reach). A compared trip leaves at a fixed time, so a departure
   gone stale says "Already left" or "Past the forecast" with Move to next possible day, and one
   under way since the forecast's first hour says when it left. After a reload, the other columns wait for Find routes for n trips (it
   says how many searches that costs). Opening a trip (Load route, a link) keeps the one it

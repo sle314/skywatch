@@ -87,10 +87,26 @@ export function NoteButton({
 }
 
 /** A summary line named in every column, so a column read alone still says what each line is. */
-export function SummaryCell({ label, value }: { label: string; value: string }) {
+export function SummaryCell({
+  label,
+  value,
+  best,
+}: {
+  label: string;
+  value: string;
+  /** The Best tag, on the line this trip wins. */
+  best: string | null;
+}) {
   return (
     <div className="flex flex-col pb-2">
-      <span className="text-2xs text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
+        {label}
+        {best && (
+          <span className="rounded-sm bg-primary px-1 font-semibold text-primary-foreground">
+            {best}
+          </span>
+        )}
+      </span>
       <span className="text-sm">{value}</span>
     </div>
   );

@@ -617,6 +617,16 @@
       "columns": "Compared trips",
       "column": "Trip {number}",
       "shownAbove": "Shown above",
+      "bestTag": "Best",
+      "best": {
+        "weather": "Least bad weather",
+        "wet": "Least rain or snow",
+        "door": "Shortest door to door",
+        "driving": "Least driving",
+        "days": "Fewest days"
+      },
+      "winner": "{line}: {trips}",
+      "winners": "Best of the trips compared",
       "remove": "Remove",
       "select": "Select",
       "selectTyped": "Find routes or undo the places you changed first",

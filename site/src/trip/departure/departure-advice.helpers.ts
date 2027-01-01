@@ -29,7 +29,9 @@ export const verdictOf = (score: number): Verdict =>
 const AS_GOOD_SHARE = 0.2;
 const AS_GOOD_SCORE = 0.5;
 
-const aboutAsGood = (own: number, best: number) =>
+/** Whether a score is close enough to the best to call it as good: the same verdict and a small
+ * gap. */
+export const aboutAsGood = (own: number, best: number) =>
   verdictOf(own) === verdictOf(best) &&
   (own - best < AS_GOOD_SCORE || own - best < AS_GOOD_SHARE * own);
 

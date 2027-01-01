@@ -2,6 +2,9 @@ import type { Translate } from "@/i18n";
 import { clockTime } from "@/i18n/format";
 import { DRIVE_HOURS, parseTrip, type TripSettings } from "@/trip/address/trip-url";
 import {
+  BEST_LINES,
+  type BestMarks,
+  type ColumnReport,
   SUMMARY_LINES,
   type SummaryText,
   tripSummary,
@@ -17,6 +20,7 @@ export type ColumnText = SummaryText &
   Translate<
     | "trip.compare.column"
     | "trip.compare.shownAbove"
+    | "trip.compare.bestTag"
     | "trip.compare.remove"
     | "trip.compare.select"
     | "trip.compare.selectNoRoutes"
@@ -215,10 +219,29 @@ export function columnView(input: ColumnInput, t: ColumnText) {
           key,
           label: t(`trip.compare.line.${key}`),
           value: summary.lines[key],
+          best: null as string | null,
         }))
       : null,
+    report: {
+      label,
+      loading: notes.some((note) => note.loading),
+      figures: stale ? null : (summary?.figures ?? null),
+    } satisfies ColumnReport,
   };
 }
 
 export type ColumnView = ReturnType<typeof columnView>;
+
+/** The column with the Best tag on each line it won, as a word, not colour alone. */
+export function markBest(view: ColumnView, marks: BestMarks, key: string, t: ColumnText) {
+  const won = new Set<string>(BEST_LINES.filter((line) => marks[line].includes(key)));
+  if (won.size === 0 || !view.lines) return view;
+  return {
+    ...view,
+    lines: view.lines.map((line) => ({
+      ...line,
+      best: won.has(line.key) ? t("trip.compare.bestTag") : null,
+    })),
+  };
+}
 export type ColumnDay = TripDays["days"][number];

@@ -22,3 +22,13 @@ export function ColumnsRow({ label, children }: { label: string; children: React
     </section>
   );
 }
+
+/** The best trip on each measure, read without scrolling through the columns. */
+export function Winners({ label, children }: { label: string; children: string }) {
+  return (
+    <p aria-live="polite" className="text-sm">
+      <span className="sr-only">{label}: </span>
+      {children}
+    </p>
+  );
+}

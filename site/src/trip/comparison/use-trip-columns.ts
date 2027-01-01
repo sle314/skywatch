@@ -1,11 +1,17 @@
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Translate } from "@/i18n";
 import { routesHeld } from "@/routing/route-api";
 import { tabStorage } from "@/shared/page-storage";
 import { useStore } from "@/shared/use-store";
 import { savePicked } from "@/trip/address/trip-storage";
 import { parseTrip } from "@/trip/address/trip-url";
+import {
+  type BestLine,
+  bestTrips,
+  type ColumnReport,
+  winnersLine,
+} from "@/trip/comparison/column-summary.helpers";
 import {
   addTrips,
   columns,
@@ -25,7 +31,12 @@ import {
 } from "@/trip/comparison/comparison.helpers";
 import { comparisonMarks } from "@/trip/comparison/comparison-marks";
 import { comparisonStore, type Undo } from "@/trip/comparison/comparison-store";
-import { type ColumnText, columnView, selectRefusal } from "@/trip/comparison/trip-column.helpers";
+import {
+  type ColumnText,
+  columnView,
+  markBest,
+  selectRefusal,
+} from "@/trip/comparison/trip-column.helpers";
 import { saveTie } from "@/trip/save-list/route-list-tie";
 import type { TripDays } from "@/trip/stops/use-trip-days";
 import type { TripCore } from "@/trip/use-trip-core";
@@ -35,6 +46,9 @@ export type ColumnsText = ColumnText &
   Translate<
     | "trip.newTrip"
     | "trip.compare.columns"
+    | "trip.compare.winners"
+    | "trip.compare.winner"
+    | `trip.compare.best.${BestLine}`
     | "trip.compare.chooseAbove"
     | "trip.compare.cancel"
     | "trip.compare.stop"
@@ -152,7 +166,43 @@ export function useTripColumns(
   const shownWaiting = core.waiting && { ...core.settings, ...core.waiting };
   const waiting = waitingSearches(comparison, shownWaiting, { searchAllowed, held: routesHeld });
 
-  const slots = columns(comparison, keptTrip).map((slot, index) => {
+  // What each other column can be compared on, by key, reported once its plan is worked out and
+  // dropped (null) when it unmounts.
+  const [reports, setReports] = useState<Record<string, ColumnReport>>({});
+  const report = useCallback((key: string, next: ColumnReport | null) => {
+    setReports(({ [key]: _, ...rest }) => (next ? { ...rest, [key]: next } : rest));
+  }, []);
+  const shown = columns(comparison, keptTrip);
+  const selectedSlot = shown.find((slot) => slot.selected && slot.trip !== null);
+  const selectedView =
+    selectedSlot &&
+    selectedSlot.trip !== null &&
+    columnView(
+      {
+        number: shown.indexOf(selectedSlot) + 1,
+        trip: selectedSlot.trip,
+        selected: true,
+        plan: core,
+        now,
+        move: (next) => go(settingsOf(next)),
+        remove: null,
+        select: null,
+        days,
+      },
+      t,
+    );
+  // A column not yet reported counts as loading, so it holds the marks back.
+  const current = Object.fromEntries(
+    shown.flatMap((slot): [string, ColumnReport][] => {
+      if (slot.trip === null) return [];
+      if (slot.selected) return selectedView ? [[slot.id, selectedView.report]] : [];
+      return [[slot.id, reports[slot.id] ?? { label: "", loading: true, figures: null }]];
+    }),
+  );
+  const marks = bestTrips(current);
+  const winners = winnersLine(marks, current, t);
+
+  const slots = shown.map((slot, index) => {
     const number = index + 1;
     const base = {
       key: slot.id,
@@ -173,6 +223,9 @@ export function useTripColumns(
           remove: () => remove(slot.id),
           select: { run: () => select(slot.id, trip), refused: selectRefused },
           move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
+          columnKey: slot.id,
+          marks,
+          report,
         },
       };
     }
@@ -194,20 +247,7 @@ export function useTripColumns(
     }
     return {
       ...base,
-      selected: columnView(
-        {
-          number,
-          trip: slot.trip,
-          selected: true,
-          plan: core,
-          now,
-          move: (next) => go(settingsOf(next)),
-          remove: null,
-          select: null,
-          days,
-        },
-        t,
-      ),
+      selected: selectedView ? markBest(selectedView, marks, slot.id, t) : null,
     };
   });
 
@@ -231,6 +271,7 @@ export function useTripColumns(
                 }
               : null,
           columns: slots,
+          winners: winners && { label: t("trip.compare.winners"), text: winners },
         }
       : null,
     undoNote: undo && {

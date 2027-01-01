@@ -50,7 +50,7 @@ export function ColumnBody({ view, headerId }: { view: ColumnView; headerId: str
       </ColumnNotes>
       {view.lines?.map((line) =>
         line.value ? (
-          <SummaryCell key={line.key} label={line.label} value={line.value} />
+          <SummaryCell key={line.key} label={line.label} value={line.value} best={line.best} />
         ) : (
           <SummaryBlank key={line.key} />
         ),

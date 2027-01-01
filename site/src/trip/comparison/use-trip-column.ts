@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { routesHeld } from "@/routing/route-api";
 import { parseTrip } from "@/trip/address/trip-url";
-import { columnView } from "@/trip/comparison/trip-column.helpers";
+import type { BestMarks, ColumnReport } from "@/trip/comparison/column-summary.helpers";
+import { columnView, markBest } from "@/trip/comparison/trip-column.helpers";
 import { useTripDays } from "@/trip/stops/use-trip-days";
 import type { WorkspaceText } from "@/trip/use-trip-core";
 import { useTripPlan } from "@/trip/use-trip-plan";
@@ -17,8 +18,16 @@ export function useOtherColumn(
     remove,
     move,
     select,
+    columnKey,
+    marks,
+    report,
   }: {
     trip: string;
+    columnKey: string;
+    /** The lines each column is marked Best on, worked out from every column's report. */
+    marks: BestMarks;
+    /** Tells the columns what this one can be compared on. */
+    report: (key: string, report: ColumnReport | null) => void;
     number: number;
     now: Date;
     searchAllowed: boolean;
@@ -43,5 +52,15 @@ export function useOtherColumn(
     { ...plan, shownDrive: drive, nights, leaveAt, timed, pictures: false },
     t,
   );
-  return columnView({ number, trip, selected: false, plan, now, move, remove, select, days }, t);
+  const view = columnView(
+    { number, trip, selected: false, plan, now, move, remove, select, days },
+    t,
+  );
+  // Before paint, so the marks never show a frame without this column; dropped with the column.
+  const reported = JSON.stringify(view.report);
+  useLayoutEffect(() => {
+    report(columnKey, JSON.parse(reported));
+    return () => report(columnKey, null);
+  }, [report, columnKey, reported]);
+  return markBest(view, marks, columnKey, t);
 }

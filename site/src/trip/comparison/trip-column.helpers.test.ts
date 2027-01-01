@@ -47,9 +47,10 @@ const column = (
   );
 
 describe("columnView", () => {
-  it("shows a failed search in place of the summary, with Try again", () => {
+  it("shows a failed search in place of the summary, with Try again, never holding the marks back", () => {
     const view = column("2026-12-20T10:00");
     expect(view.lines).toBeNull();
+    expect(view.report).toEqual({ label: "Trip 2", loading: false, figures: null });
     expect(view.notes).toEqual([
       expect.objectContaining({
         id: "blocking",
