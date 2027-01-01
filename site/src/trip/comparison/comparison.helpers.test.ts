@@ -130,6 +130,10 @@ describe("syncStep", () => {
     expect(tripsOf(back, a)).toEqual([`*${a}`, b]);
     const elsewhere = syncStep({ kind: "unmarked" }, afterSelect, b, c, options);
     expect(elsewhere.comparison).toBe(afterSelect);
+    // Back to a column just removed keeps the trip it was compared with.
+    const removed = { ...options, removed: c };
+    const toRemoved = syncStep({ kind: "unmarked" }, afterSelect, b, c, removed);
+    expect(tripsOf(toRemoved.comparison, c)).toEqual([a, b, `*${c}`]);
   });
 });
 
@@ -213,5 +217,12 @@ describe("removing the trip shown, and Use this trip", () => {
     expect(tripsOf(restored(c).comparison, c)).toEqual([a, b, `*${c}`]);
     // Back showed b again: its column is selected and c keeps one.
     expect(tripsOf(restored(b).comparison, b)).toEqual([a, `*${b}`, c]);
+    // Another trip opened since, with no room left: c is let go with an Undo, as an opening would.
+    const full = comparing([a, b, d, trip("2026-12-23T10:00")], 2);
+    const e = trip("2026-12-24T10:00");
+    expect(restored(e, full)).toEqual({
+      comparison: full,
+      undo: { kind: "replaced", trip: c, column: 2 },
+    });
   });
 });

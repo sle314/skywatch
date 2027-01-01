@@ -202,7 +202,8 @@ export function removeShown(comparison: Comparison, id: string, previous: string
 
 /** The columns after Stop comparing or Use this trip put back by Undo, the route view showing
  * `kept`: a column holding it is selected and the trip shown then (`shown`) keeps a column; else
- * `kept` shows in the selected column and `shown` keeps one beside while there is room. */
+ * `kept` shows in the selected column and `shown` keeps one beside, or, with no room, is let go
+ * as an opening would let it go. */
 export function restoreStopped(
   comparison: Comparison,
   shown: string | null,
@@ -210,11 +211,10 @@ export function restoreStopped(
   options: { now: Date; makeId: () => string },
 ): Step {
   const { now } = options;
-  const unchanged = { comparison, undo: null };
-  if (kept === null || shown === null || sameTrip(shown, kept, now)) return unchanged;
+  if (kept === null || shown === null || sameTrip(shown, kept, now))
+    return { comparison, undo: null };
   const match = columnOf(comparison, kept, now);
   if (match) return { comparison: selectColumn(comparison, match.id, shown, now), undo: null };
-  if (isFull(comparison, kept)) return unchanged;
   return keepPrevious(comparison, shown, options);
 }
 
@@ -264,13 +264,13 @@ type SyncCause =
 export type SelectAfter = "remove" | "use";
 
 /** What the route view's trip changing from `previous` to `next` does to the columns, and the
- * note that can undo it. */
+ * note that can undo it. `removed` is the trip a pending Remove's Undo would bring back. */
 export function syncStep(
   cause: SyncCause,
   comparison: Comparison,
   previous: string | null,
   next: string | null,
-  options: { now: Date; makeId: () => string },
+  options: { now: Date; makeId: () => string; removed?: string | null },
 ): Step {
   const { now } = options;
   const unchanged = { comparison, undo: null };
@@ -316,6 +316,10 @@ export function syncStep(
       if (previous === null || next === null) return unchanged;
       const match = columnOf(comparison, next, now);
       if (match) return moved(selectColumn(comparison, match.id, previous, now));
+      // Back to a column just removed: the trip it was compared with keeps its own column.
+      if (options.removed && sameTrip(options.removed, next, now)) {
+        return keepPrevious(comparison, previous, options);
+      }
       return unchanged;
     }
   }

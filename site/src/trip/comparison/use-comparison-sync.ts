@@ -17,8 +17,9 @@ export function useComparisonSync(keptTrip: string | null, now: Date) {
     const before = previous.current;
     if (keptTrip === before) return;
     const mark = comparisonMarks.peek();
-    const { comparison } = comparisonStore.getSnapshot();
-    const options = { now, makeId: newId };
+    const { comparison, undo } = comparisonStore.getSnapshot();
+    const removed = undo?.kind === "removed" ? undo.removed.entry.trip : null;
+    const options = { now, makeId: newId, removed };
     if (mark?.kind === "newTrip") {
       // New trip empties the view in steps (the waiting places go before the address does).
       if (keptTrip !== null) return;

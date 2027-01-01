@@ -142,11 +142,13 @@ Measured by: people who view a loaded forecast for their saved cities each day.
   trips sit side by side in the Trips tab, one column each, labelled by how they differ from
   column 1 ("Leaves Sun, Dec 20", "Route 2 · 6 h a day", "Same as trip 1"), the trip the route view shows outlined ("Editing
   above"). Each column has Use this trip, which keeps that trip alone in the route view and
-  ends comparing (Days tab; Undo brings the columns back), Edit above on the others, which
+  ends comparing (Days tab; Undo brings the columns back, letting the trip go with its own Undo
+  if another trip opened since fills them), Edit above on the others, which
   shows its trip above instead (the columns stay put, only the outline moves; Back selects the
   one before again), both off with the reason while places are typed but not searched, the trip
   shown waits for Find routes, the column's routes aren't in or its departure is stale, and
-  Remove (Undo in the status line brings one back): on the trip shown it shows its nearest
+  Remove (Undo in the status line brings one back; Back to a removed trip keeps the trip shown as
+  a column): on the trip shown it shows its nearest
   neighbour in its place (the address replaced, not pushed), off while places are typed but not
   searched, or while that trip's routes aren't in or its departure is stale. Stop comparing
   closes them all (Undo too). Each column's days have the Days tab's hours and leaving-time
