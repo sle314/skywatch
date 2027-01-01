@@ -36,7 +36,6 @@ const FORM_ID = "trip-settings";
 const DEPARTURE_ID = "trip-departure";
 const DEPARTURE_HINT_ID = "trip-departure-hint";
 const SPACING_LABEL = "trip-spacing-label";
-const START_OVER_REFUSED_ID = "trip-start-over-refused";
 
 interface Field {
   place: string | null;
@@ -74,8 +73,6 @@ export function TripSettingsForm({
   canFind,
   unsearched,
   find,
-  canStartOver,
-  startOverRefused,
   startOver,
 }: {
   summary: string | null;
@@ -103,10 +100,13 @@ export function TripSettingsForm({
   /** The places differ from the route shown: search to see them. */
   unsearched: boolean;
   find: () => void;
-  canStartOver: boolean;
-  /** Why New trip is off, or null. */
-  startOverRefused: string | null;
-  startOver: () => void;
+  /** New trip, null when there is nothing to start over from. */
+  startOver: {
+    run: () => void;
+    /** Why it is off, or null. */
+    refused: { id: string; text: string } | null;
+    refusedId: string | null;
+  } | null;
 }) {
   const t = useTranslations("trip");
   return (
@@ -189,16 +189,13 @@ export function TripSettingsForm({
               {t("find")}
             </FindButton>
             <LoadRoute />
-            {canStartOver && (
-              <StartOverButton
-                onClick={startOver}
-                refusedId={startOverRefused && START_OVER_REFUSED_ID}
-              >
+            {startOver && (
+              <StartOverButton onClick={startOver.run} refusedId={startOver.refusedId}>
                 {t("newTrip")}
               </StartOverButton>
             )}
-            {canStartOver && startOverRefused && (
-              <RefusedNote id={START_OVER_REFUSED_ID}>{startOverRefused}</RefusedNote>
+            {startOver?.refused && (
+              <RefusedNote id={startOver.refused.id}>{startOver.refused.text}</RefusedNote>
             )}
           </SettingsActions>
         </SettingsOptions>

@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import { clockTime } from "@/i18n/format";
-import { DRIVE_HOURS, parseTrip, type TripSettings } from "@/trip/address/trip-url";
+import { DRIVE_HOURS, type TripSettings, tripSettings } from "@/trip/address/trip-url";
 import {
   BEST_LINES,
   type BestMarks,
@@ -139,6 +139,13 @@ function selectView(
 
 /** A column's header, the state that stands in for its summary while it has none, its notes,
  * summary lines and days. */
+/** A line's Best tag until `markBest` gives one. */
+const NO_MARK: string | null = null;
+
+/** The rows a column spans, which the style files spell out for Tailwind: its header, its notes,
+ * each summary line and each day. */
+export const COLUMN_ROWS = 2 + SUMMARY_LINES.length + DRIVE_HOURS.days;
+
 export function columnView(input: ColumnInput, t: ColumnText) {
   const { number, trip, selected, plan, now } = input;
   const label = t("trip.compare.column", { number });
@@ -208,7 +215,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
             times: plan.times,
             hours: plan.weather?.hours ?? null,
             departure: plan.departure,
-            leaveAt: parseTrip(new URLSearchParams(trip)).leaveAt,
+            leaveAt: tripSettings(trip).leaveAt,
             distanceKm: route.distanceKm,
             timeZone: plan.timeZone,
           },
@@ -231,7 +238,7 @@ export function columnView(input: ColumnInput, t: ColumnText) {
           key,
           label: t(`trip.compare.line.${key}`),
           value: summary.lines[key],
-          best: null as string | null,
+          best: NO_MARK,
         }))
       : null,
     report: {

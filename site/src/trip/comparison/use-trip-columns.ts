@@ -5,7 +5,7 @@ import { routesHeld } from "@/routing/route-api";
 import { tabStorage } from "@/shared/page-storage";
 import { useStore } from "@/shared/use-store";
 import { savePicked } from "@/trip/address/trip-storage";
-import { parseTrip } from "@/trip/address/trip-url";
+import { tripSettings } from "@/trip/address/trip-url";
 import {
   type BestLine,
   bestTrips,
@@ -89,7 +89,6 @@ interface FocusRequest {
   id: string;
   selecting: { from: string | null; to: string } | null;
 }
-const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
 
 /** The compared trips as columns, what the row above them offers (Find routes for every trip,
  * Stop comparing, the winners line), the Compare menu and the note that can undo the last
@@ -127,7 +126,7 @@ export function useTripColumns(
   function showTrip({ id, trip }: Entry, view: "trips" | "days") {
     savePicked(tabStorage(), null);
     comparisonMarks.mark({ kind: "select", expected: trip, id });
-    go(settingsOf(trip), "push", view);
+    go(tripSettings(trip), "push", view);
   }
 
   const selectRefused = selectRefusal(core, t);
@@ -144,7 +143,7 @@ export function useTripColumns(
     const pin = pinned(keptTrip, now);
     comparisonStore.set(addTrips(comparison, pin, trips, { now, makeId: newId, copy }));
     if (comparing) pushRouteView(pathname, "trips");
-    else go(settingsOf(pin), "replace", "trips");
+    else go(tripSettings(pin), "replace", "trips");
   }
 
   /** Shows the column's trip above, pushed so Back brings the trip before back. */
@@ -173,7 +172,7 @@ export function useTripColumns(
     // Undo brings back the columns but the trip shown again, so it isn't shown twice.
     const closed = origin ? removeEntry(comparison, origin.id).comparison : comparison;
     comparisonStore.set(NO_COMPARISON, { kind: "stopped", comparison: closed });
-    if (origin) go(settingsOf(origin.trip), "push", "days");
+    if (origin) go(tripSettings(origin.trip), "push", "days");
     else pushRouteView(pathname, "days");
   }
 
@@ -189,7 +188,7 @@ export function useTripColumns(
     } else if (step.kind === "account") comparisonStore.set(step.comparison);
     else {
       comparisonStore.forgetUndo();
-      go(settingsOf(step.trip), "push");
+      go(tripSettings(step.trip), "push");
     }
   }
 
@@ -219,7 +218,7 @@ export function useTripColumns(
         selected: true,
         plan: core,
         now,
-        move: (next) => go(settingsOf(next)),
+        move: (next) => go(tripSettings(next)),
         remove: null,
         select: null,
         days,

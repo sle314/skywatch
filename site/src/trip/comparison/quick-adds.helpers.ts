@@ -1,13 +1,14 @@
 import { laterDate } from "@/i18n/format";
+import { HOUR_MS } from "@/shared/clock";
 import {
   DRIVE_HOURS,
   departureInstant,
   departureInWindow,
   departureWindow,
   nextFullHour,
-  parseTrip,
   type TripSettings,
   tripQuery,
+  tripSettings,
   wallTime,
 } from "@/trip/address/trip-url";
 import {
@@ -18,19 +19,17 @@ import {
   sameTrip,
 } from "@/trip/comparison/comparison.helpers";
 
-const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
-const HOUR_MS = 3_600_000;
 /** How far apart the Earlier, Later and hours-a-day buttons move a trip. */
 const STEP_HOURS = 2;
 
 const withSettings = (trip: string, change: (settings: TripSettings) => Partial<TripSettings>) => {
-  const settings = settingsOf(trip);
+  const settings = tripSettings(trip);
   return tripQuery({ ...settings, ...change(settings) });
 };
 
 /** The trip `days` days later at the same time of day, null without a departure. */
 export function laterDays(trip: string, days: number): string | null {
-  const { depart } = settingsOf(trip);
+  const { depart } = tripSettings(trip);
   if (!depart) return null;
   const [day, time] = depart.split("T");
   return day && time
@@ -40,7 +39,7 @@ export function laterDays(trip: string, days: number): string | null {
 
 /** The trip `hours` earlier (negative) or later, null without a departure. */
 export function shiftedHours(trip: string, hours: number): string | null {
-  const { depart } = settingsOf(trip);
+  const { depart } = tripSettings(trip);
   const instant = depart && departureInstant(depart);
   if (!instant) return null;
   return withSettings(trip, () => ({ depart: wallTime(new Date(instant + hours * HOUR_MS)) }));
@@ -57,7 +56,7 @@ export const nightsByHours = (trip: string) =>
 /** Every day `delta` hours more (or fewer), each within the hours a day allowed, from 8 when it
  * drove without stops; its nights cleared so the days really split anew. Null at the limit. */
 export function withHours(trip: string, delta: number): string | null {
-  const { drive } = settingsOf(trip);
+  const { drive } = tripSettings(trip);
   const clamp = (hours: number) => Math.min(DRIVE_HOURS.max, Math.max(DRIVE_HOURS.min, hours));
   const next = (drive.length > 0 ? drive : [DRIVE_HOURS.default]).map((hours) =>
     clamp(hours + delta),
@@ -99,6 +98,9 @@ function nextDay(trip: string, held: string[], now: Date) {
   return [];
 }
 
+/** The routes the route view offers for a trip, each another column here. */
+const MAX_ROUTES = 3;
+
 function build(add: QuickAdd, trip: string, held: string[], now: Date, routesFound: number) {
   const present = (each: string | null): each is string => each !== null;
   switch (add) {
@@ -111,8 +113,8 @@ function build(add: QuickAdd, trip: string, held: string[], now: Date, routesFou
     case "later":
       return [shiftedHours(trip, STEP_HOURS)].filter(present);
     case "otherRoutes": {
-      const { route } = settingsOf(trip);
-      const others = Array.from({ length: Math.min(routesFound, 3) }, (_, index) => index);
+      const { route } = tripSettings(trip);
+      const others = Array.from({ length: Math.min(routesFound, MAX_ROUTES) }, (_, index) => index);
       return others.filter((index) => index !== route).map((index) => otherRoute(trip, index));
     }
     case "nightsByHours":
@@ -137,7 +139,7 @@ export function quickAdds(
   { now, routesFound }: { now: Date; routesFound: number },
 ) {
   const trip = pinned(selected, now);
-  const settings = settingsOf(trip);
+  const settings = tripSettings(trip);
   const held = columns(comparison, selected).flatMap((column) =>
     column.trip === null ? [] : [column.trip],
   );
@@ -160,7 +162,7 @@ export function quickAdds(
     const built = build(add, trip, held, now, routesFound);
     const departs = DEPARTURE_ADDS.has(add);
     const inWindow = departs
-      ? built.filter((each) => departureInWindow(settingsOf(each).depart, window))
+      ? built.filter((each) => departureInWindow(tripSettings(each).depart, window))
       : built;
     const trips =
       add === "copy"

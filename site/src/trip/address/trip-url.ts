@@ -229,6 +229,9 @@ export function parseTrip(params: Params): TripSettings {
   };
 }
 
+/** The settings a trip query (as `tripQuery` writes it) holds. */
+export const tripSettings = (query: string) => parseTrip(new URLSearchParams(query));
+
 /** The query string for the settings, without the leading "?"; defaults are left out. */
 export function tripQuery(settings: TripSettings): string {
   const params = new URLSearchParams();

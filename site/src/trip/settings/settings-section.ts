@@ -9,6 +9,8 @@ import { routeOnFind } from "@/trip/trip-workspace.helpers";
 import type { TripControls } from "@/trip/use-trip-controls";
 import type { TripCore, WorkspaceText } from "@/trip/use-trip-core";
 
+const START_OVER_REFUSED_ID = "trip-start-over-refused";
+
 /** The trip's settings form: its folded summary, places, departure, hours, spacing, and Find. */
 export function settingsSection(
   core: TripCore,
@@ -85,9 +87,15 @@ export function settingsSection(
     canFind: ready,
     // Picking places never searches by itself (each search costs), so say Find is waited for.
     unsearched: routesFound && ready && changed,
-    canStartOver: holdsTrip(settings) || holdsTrip(draft) || waiting !== null,
-    startOverRefused: full,
-    startOver: () => startOver(comparing),
+    /** New trip, null with nothing to start over from; `refused` says why it is off. */
+    startOver:
+      holdsTrip(settings) || holdsTrip(draft) || waiting !== null
+        ? {
+            run: () => startOver(comparing),
+            refused: full ? { id: START_OVER_REFUSED_ID, text: full } : null,
+            refusedId: full ? START_OVER_REFUSED_ID : null,
+          }
+        : null,
     /** New trip, keeping the trip shown as a compared trip when `keep`. */
     newTrip: startOver,
     // Finding the same places again only retries a failed search.

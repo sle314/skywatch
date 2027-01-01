@@ -4,9 +4,9 @@ import {
   departureInstant,
   departureWindow,
   nextFullHour,
-  parseTrip,
   type TripSettings,
   tripQuery,
+  tripSettings,
 } from "@/trip/address/trip-url";
 
 /** The most trips compared side by side, the route view's own included. */
@@ -34,12 +34,10 @@ export const isComparing = (comparison: Comparison) => comparison.others.length 
 
 export const newId = () => crypto.randomUUID();
 
-const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
-
 /** `trip` with a departure fixed to the next full hour when it leaves "now", so a kept copy
  * doesn't move on with the clock. An untimed trip stays untimed. */
 export function pinned(trip: string, now: Date): string {
-  const settings = settingsOf(trip);
+  const settings = tripSettings(trip);
   if (!settings.timed || settings.depart !== null) return tripQuery(settings);
   return tripQuery({ ...settings, depart: nextFullHour(now) });
 }
@@ -254,7 +252,7 @@ export function syncStep(
 type DepartureState = "untimed" | "ahead" | "started" | "left" | "beyond";
 
 export function departureState(trip: string, now: Date): DepartureState {
-  const { timed, depart } = settingsOf(trip);
+  const { timed, depart } = tripSettings(trip);
   if (!timed || depart === null) return timed ? "ahead" : "untimed";
   const window = departureWindow(now);
   if (depart < window.min) return "left";
@@ -265,7 +263,7 @@ export function departureState(trip: string, now: Date): DepartureState {
 /** `trip` leaving at the same time of day on the first date it is still ahead and within the
  * forecast; null when there is none. */
 export function movedToNextDay(trip: string, now: Date): string | null {
-  const settings = settingsOf(trip);
+  const settings = tripSettings(trip);
   if (!settings.timed || settings.depart === null) return null;
   const time = settings.depart.slice(11);
   const earliest = nextFullHour(now);
@@ -298,7 +296,7 @@ export function waitingSearches(
 ) {
   const others = searchAllowed
     ? []
-    : comparison.others.map((entry) => settingsOf(entry.trip)).filter((each) => !held(each));
+    : comparison.others.map((entry) => tripSettings(entry.trip)).filter((each) => !held(each));
   const waiting = shownWaiting ? [...others, shownWaiting] : others;
   return { trips: waiting.length, searches: new Set(waiting.map(placesQuery)).size };
 }

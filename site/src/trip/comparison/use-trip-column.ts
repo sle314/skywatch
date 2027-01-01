@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo } from "react";
 import { routesHeld } from "@/routing/route-api";
-import { parseTrip } from "@/trip/address/trip-url";
+import { tripSettings } from "@/trip/address/trip-url";
 import type { BestMarks, ColumnReport } from "@/trip/comparison/column-summary.helpers";
 import { columnView, markBest } from "@/trip/comparison/trip-column.helpers";
 import { useTripDays } from "@/trip/stops/use-trip-days";
@@ -39,7 +39,7 @@ export function useOtherColumn(
   },
   t: WorkspaceText,
 ) {
-  const settings = useMemo(() => parseTrip(new URLSearchParams(trip)), [trip]);
+  const settings = useMemo(() => tripSettings(trip), [trip]);
   const plan = useTripPlan(settings, {
     drive: settings.drive,
     nights: settings.nights,

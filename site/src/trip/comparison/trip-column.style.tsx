@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
-/** A column spans the row's 28 rows as a subgrid, the one shown above outlined; each part keeps
+/** A column spans the row's 28 rows (`COLUMN_ROWS`) as a subgrid, the one shown above outlined; each part keeps
  * its own space below, as the rows have no gap. */
 export function ColumnFrame({
   label,

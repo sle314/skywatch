@@ -1,5 +1,6 @@
 import type { Translate } from "@/i18n";
 import { clockTime, instantDay, listText } from "@/i18n/format";
+import { HOUR_SECONDS } from "@/shared/clock";
 import type { StopTimes, TimelineStop } from "@/trip/days/timeline";
 import {
   aboutAsGood,
@@ -71,8 +72,6 @@ export interface TripFigures {
   drivingSeconds: number;
   days: number;
 }
-
-const HOUR_SECONDS = 3600;
 
 const DAY_SECONDS = 24 * HOUR_SECONDS;
 
@@ -241,7 +240,7 @@ export interface ColumnReport {
 
 /** The columns marked Best on each line, by key: none while any column loads, on a line fewer than
  * two can be measured on, or where every one ties. Weather marks one only when no other is about
- * as good; driving in rain or snow only when it is 30 minutes less than every other. */
+ * as good; driving in rain or snow only when it is `WET_MARGIN_SECONDS` less than every other. */
 export function bestTrips(reports: Record<string, ColumnReport>) {
   const marks: Record<BestLine, string[]> = {
     weather: [],

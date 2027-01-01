@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n";
 import { clockTime, instantDay, listText } from "@/i18n/format";
-import { departureInstant, parseTrip, type TripSettings } from "@/trip/address/trip-url";
+import { departureInstant, type TripSettings, tripSettings } from "@/trip/address/trip-url";
 import { pinned } from "@/trip/comparison/comparison.helpers";
 
 export type LabelText = Translate<
@@ -25,7 +25,6 @@ export type LabelText = Translate<
   | "trip.summaryDeparture"
 >;
 
-const settingsOf = (trip: string) => parseTrip(new URLSearchParams(trip));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const placeIds = ({ from, vias, to }: TripSettings) => [from?.id, ...vias.map((v) => v.id), to?.id];
 
@@ -96,7 +95,7 @@ function differences(base: TripSettings, trip: TripSettings, t: LabelText): stri
 /** How a trip differs from column 1: its first two differences, then how many more, or "Same as
  * trip 1". */
 export function variantLabel(base: string, trip: string, t: LabelText): string {
-  const found = differences(settingsOf(base), settingsOf(trip), t);
+  const found = differences(tripSettings(base), tripSettings(trip), t);
   if (found.length === 0) return t("trip.compare.label.same");
   const shown = found.slice(0, 2).join(" · ");
   return found.length > 2
@@ -107,9 +106,11 @@ export function variantLabel(base: string, trip: string, t: LabelText): string {
 /** Column 1's label: its departure, or its places when untimed; with its places first when any
  * other column goes elsewhere. */
 export function baseLabel(base: string, others: readonly string[], t: LabelText): string {
-  const settings = settingsOf(base);
+  const settings = tripSettings(base);
   const departure = settings.timed ? departureText(settings, t) : null;
-  const elsewhere = others.some((other) => !same(placeIds(settingsOf(other)), placeIds(settings)));
+  const elsewhere = others.some(
+    (other) => !same(placeIds(tripSettings(other)), placeIds(settings)),
+  );
   const places = placesText(settings, t);
   if (!departure) return places;
   return elsewhere ? t("trip.compare.label.base", { places, departure }) : departure;

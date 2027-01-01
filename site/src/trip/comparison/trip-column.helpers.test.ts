@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { messages } from "@/i18n/messages";
 import { parseTrip } from "@/trip/address/trip-url";
 import {
+  COLUMN_ROWS,
   columnView,
   dayCells,
   selectRefusal,
@@ -103,6 +104,12 @@ describe("selectRefusal", () => {
     );
     expect(typedOverWaiting({ draft: other, waiting: shown, settings: shown })).toBe(true);
     expect(typedOverWaiting({ draft: shown, waiting: shown, settings: other })).toBe(false);
+  });
+});
+
+describe("COLUMN_ROWS", () => {
+  it("matches the rows the style files spell out", () => {
+    expect(COLUMN_ROWS).toBe(28);
   });
 });
 

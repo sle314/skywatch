@@ -5,6 +5,7 @@ import type { ExternalStore } from "@/shared/use-store";
 import {
   type Comparison,
   type Entry,
+  isComparing,
   MAX_TRIPS,
   NO_COMPARISON,
   type Removed,
@@ -56,6 +57,11 @@ let fromBrowser = false;
 let stores: ComparisonStores = { tab: null, browser: null };
 const listeners = new Set<() => void>();
 
+function keep(comparison: Comparison) {
+  kept.save(stores.tab, comparison);
+  kept.save(stores.browser, comparison);
+}
+
 function publish(next: ComparisonState) {
   state = next;
   for (const onChange of listeners) onChange();
@@ -93,13 +99,11 @@ export const comparisonStore: ExternalStore<ComparisonState> & {
   },
   /** Any change clears the undo step, unless it brings one. */
   set(comparison, undo = null) {
-    kept.save(stores.tab, comparison);
-    kept.save(stores.browser, comparison);
+    keep(comparison);
     publish({ ...state, comparison, undo });
   },
   seed(comparison, undo) {
-    kept.save(stores.tab, comparison);
-    kept.save(stores.browser, comparison);
+    keep(comparison);
     publish({ comparison, searchAllowed: false, undo });
   },
   allowSearch() {
@@ -108,7 +112,7 @@ export const comparisonStore: ExternalStore<ComparisonState> & {
   forgetUndo() {
     if (state.undo) publish({ ...state, undo: null });
   },
-  comparing: () => state.comparison.others.length > 0,
+  comparing: () => isComparing(state.comparison),
   /** Whether this tab's comparison was brought from the browser's copy as the page loaded. */
   fromBrowser: () => fromBrowser,
 };

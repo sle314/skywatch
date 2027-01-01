@@ -9,8 +9,8 @@ export function ColumnsBar({ children }: { children: ReactNode }) {
 }
 
 /** The columns side by side, at least 16rem each; narrower, the row scrolls sideways, a phone's
- * column leaving room for the next to peek in. Its 28 rows (the header, the notes, the 12
- * summary lines, then up to 14 days) are shared by every column, so the lines and days of
+ * column leaving room for the next to peek in. Its 28 rows (`COLUMN_ROWS`: the header, the notes,
+ * the 12 summary lines, then up to 14 days) are shared by every column, so the lines and days of
  * different trips sit side by side; a row no column fills takes no room, as rows have no gap. */
 export function ColumnsRow({ label, children }: { label: string; children: ReactNode }) {
   return (
