@@ -199,14 +199,14 @@ export function createComparisonSync(
     const account = current();
     if (account && settled) queue(account, value);
     // A read that failed is tried again on the next change, so the page never stops syncing.
-    else if (account && !opened && openedWith) void open(openedWith);
+    else if (account && !opened && openedWith) void open(openedWith, true);
   });
 
   let openedWith: (() => boolean) | null = null;
 
   /** Once per page while signed in, again after a failed read or one made while hidden: reads
    * the account's comparison and takes, sends, keeps or confirms this tab's. */
-  async function open(hidden: () => boolean): Promise<void> {
+  async function open(hidden: () => boolean, afterChange = false): Promise<void> {
     const account = current();
     if (opened || !account) return;
     opened = true;
@@ -215,7 +215,8 @@ export function createComparisonSync(
     if (holder.fromBrowser() && !mark()) record.save(tab, record.load(browser));
     // What the page opened with, so a publish that changes nothing isn't a change made here.
     lastValue = valueHere();
-    const before = changes;
+    // Opened again by a change: that change is this tab's to send, as one made during the read.
+    const before = afterChange ? changes - 1 : changes;
     let held: RouteComparison | null;
     try {
       const answer = forAccount(await actions.accountRouteComparison(), account);

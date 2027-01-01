@@ -35,7 +35,7 @@ export function DayTitle({ level, children }: { level: 3 | 4; children: string }
 }
 
 export function DayRoute({ children }: { children: string }) {
-  return <p className="truncate text-sm font-medium">{children}</p>;
+  return <p className="text-sm font-medium text-pretty">{children}</p>;
 }
 
 export function DayFact({ children }: { children: string }) {

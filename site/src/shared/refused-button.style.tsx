@@ -1,5 +1,12 @@
 import { Button } from "@/shared/ui/button";
 
+/** Off, a button keeps its resting look when hovered. */
+const OFF_LOOK = {
+  default: "aria-disabled:opacity-50 aria-disabled:hover:bg-primary",
+  outline:
+    "aria-disabled:opacity-50 aria-disabled:hover:bg-background dark:aria-disabled:hover:bg-input/30",
+};
+
 export function RefusedButtonLook({
   variant,
   refusedId,
@@ -19,7 +26,7 @@ export function RefusedButtonLook({
       aria-disabled={refusedId !== null}
       aria-describedby={refusedId ?? undefined}
       onClick={refusedId === null ? onClick : undefined}
-      className="aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+      className={OFF_LOOK[variant]}
     >
       {children}
     </Button>

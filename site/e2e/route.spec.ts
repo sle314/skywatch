@@ -5,6 +5,7 @@ import { expectFitsCards, useLargeFont } from "./large-font";
 import { fakeOpenMeteo } from "./open-meteo";
 import {
   choose,
+  daySections,
   openSettings,
   pointNames,
   routeCards,
@@ -59,7 +60,8 @@ test("finds routes and shows the weather at each town on the way", async ({ page
   // Leaving at 10:00, about every 50 km: the start, 53 places on the way, the end.
   await expect(stops(page)).toHaveCount(55);
   const start = stops(page).first();
-  await expect(start).toContainText("Sat, Dec 19");
+  // One day driven straight through is one section, named in its heading.
+  await expect(daySections(page).first()).toContainText("Sat, Dec 19");
   await expect(start).toContainText("10:00");
   await expect(start).toContainText("Zagreb");
   await expect(start).toContainText("Clear");

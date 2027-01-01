@@ -146,7 +146,7 @@ export function useTripColumns(
     comparisonStore.set(addTrips(comparison, pin, trips, { now, makeId: newId, copy }));
     // The trip shown is pinned on every add, so its departure can't drift from the trips added.
     if (comparing && pin === keptTrip) pushRouteView(pathname, "trips");
-    else go(tripSettings(pin), "replace", "trips");
+    else go(tripSettings(pin), comparing ? "push" : "replace", "trips");
   }
 
   /** Shows the column's trip above, pushed so Back brings the trip before back. */
@@ -216,6 +216,9 @@ export function useTripColumns(
     now,
     t,
   );
+  /** The trips every column but `id` holds, which its Move never repeats. */
+  const heldBesides = (id: string) =>
+    shown.flatMap((each) => (each.id === id || each.trip === null ? [] : [each.trip]));
   const selectedSlot = shown.find((slot) => slot.selected && slot.trip !== null);
   const selectedView =
     selectedSlot &&
@@ -228,6 +231,7 @@ export function useTripColumns(
         plan: core,
         now,
         move: (next) => go(tripSettings(next)),
+        held: heldBesides(selectedSlot.id),
         remove: null,
         select: null,
         days,
@@ -268,15 +272,7 @@ export function useTripColumns(
           remove: () => remove(slot.id),
           select: { run: () => select(slot.id, trip), refused: selectRefused },
           move: (next: string) => comparisonStore.set(withTrip(comparison, slot.id, next)),
-          held: shown.flatMap((each) =>
-            each.id === slot.id
-              ? []
-              : each.selected && keptTrip
-                ? [keptTrip]
-                : each.trip
-                  ? [each.trip]
-                  : [],
-          ),
+          held: heldBesides(slot.id),
           columnKey: slot.id,
           marks,
           report,

@@ -243,9 +243,8 @@ describe("comparison sync", () => {
     tab.set(comparing("22"));
     await vi.advanceTimersByTimeAsync(0);
     expect(account.actions.accountRouteComparison).toHaveBeenCalledTimes(2);
-    tab.set(comparing("22", "23"));
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(depart(account.held()?.value)).toEqual(["2026-12-22T10:00", "2026-12-23T10:00"]);
+    expect(depart(account.held()?.value)).toEqual(["2026-12-22T10:00"]);
   });
 
   it("reads and sends nothing signed out, or while the read found the view hidden", async () => {
