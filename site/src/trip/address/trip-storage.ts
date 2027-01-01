@@ -10,6 +10,7 @@ import {
   routePoints,
   type TripSettings,
   tripQuery,
+  tripSettings,
 } from "@/trip/address/trip-url";
 
 /** Where the trip is kept: per tab, so two tabs each get their own back, and per browser, for a
@@ -70,7 +71,7 @@ export function queryToRestore(
   if (namesPlace(address)) return null;
   const kept = loadTrip(stores.tab) ?? loadTrip(stores.browser);
   if (kept === null) return null;
-  return keepDeparture ? kept : restoredQuery(kept, now);
+  return keepDeparture ? tripQuery(tripSettings(kept)) : restoredQuery(kept, now);
 }
 
 /** The address a kept trip comes back at: its query, then every key of the current address the
