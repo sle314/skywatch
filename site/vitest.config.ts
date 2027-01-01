@@ -1,6 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// One time zone everywhere, as in the browser tests: CI runs in UTC, a laptop often not.
+process.env.TZ = "Europe/Zagreb";
+
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
 export default defineConfig({
