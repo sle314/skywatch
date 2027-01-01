@@ -75,7 +75,7 @@ function fakeAccount(held: Comparison | null) {
   };
 }
 
-function fakeHolder(start: Comparison, fromBrowser = false, shown: string | null = null) {
+function fakeHolder(start: Comparison, fromBrowser = false) {
   let comparison = start;
   const listeners = new Set<() => void>();
   const undo: (Comparison | null)[] = [];
@@ -89,7 +89,6 @@ function fakeHolder(start: Comparison, fromBrowser = false, shown: string | null
       return () => listeners.delete(listener);
     },
     comparison: () => comparison,
-    shown: () => shown,
     fromBrowser: () => fromBrowser,
     take(next, replaced) {
       undo.push(replaced);
@@ -107,15 +106,10 @@ function fakeHolder(start: Comparison, fromBrowser = false, shown: string | null
 function setUp(
   here: Comparison,
   held: Comparison | null,
-  {
-    fromBrowser = false,
-    browser = memoryStorage(),
-    tabStorage = memoryStorage(),
-    shown = null as string | null,
-  } = {},
+  { fromBrowser = false, browser = memoryStorage(), tabStorage = memoryStorage() } = {},
 ) {
   const account = fakeAccount(held);
-  const tab = fakeHolder(here, fromBrowser, shown);
+  const tab = fakeHolder(here, fromBrowser);
   const signedIn = createSignedInStore();
   signedIn.publish(A);
   const storage = { tab: tabStorage, browser };
@@ -209,10 +203,10 @@ describe("comparison sync", () => {
     expect(reloaded.tab.days()).toEqual(["2026-12-22T10:00"]);
   });
 
-  it("takes the account's over a clash, keeping this tab's for Undo, without the trip shown", async () => {
-    const { account, tab, sync } = setUp(NO_COMPARISON, comparing("20"), { shown: trip("25") });
+  it("takes the account's over a clash, keeping this tab's for Undo", async () => {
+    const { account, tab, sync } = setUp(NO_COMPARISON, comparing("20"));
     await sync.open(() => false);
-    account.changeElsewhere(comparing("24", "25"));
+    account.changeElsewhere(comparing("24"));
     const mine = comparing("20", "21");
     tab.set(mine);
     await vi.advanceTimersByTimeAsync(1_000);

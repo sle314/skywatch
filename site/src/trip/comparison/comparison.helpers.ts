@@ -210,7 +210,10 @@ export function syncStep(
   const { now } = options;
   const unchanged = { comparison, replaced: null };
   switch (cause.kind) {
+    // The account's trip lands while its comparison is read: changing the columns then would be
+    // sent as this tab's own change over the account's.
     case "edit":
+    case "account":
       return unchanged;
     case "newTrip": {
       if (!cause.keep || next !== null) return unchanged;
@@ -234,10 +237,9 @@ export function syncStep(
         replaced: null,
       };
     }
-    case "account":
     case "unmarked": {
-      // Back, Forward or the account's trip: landing on a trip a column holds selects it, so no
-      // trip shows twice and the one left keeps a column.
+      // Back or Forward: landing on a trip a column holds selects it, so no trip shows twice and
+      // the one left keeps a column.
       if (previous === null || next === null) return unchanged;
       const match = columnOf(comparison, next, now);
       return match

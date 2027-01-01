@@ -114,9 +114,7 @@ route draft, which still holds the trip shown.
     next change;
   - a clash takes the account's comparison, the one it replaced kept for Undo ("Comparison
     replaced by the one in your account"), which puts it back as an ordinary change, sent in
-    turn. Taken trips wait for Find routes. A taken comparison (and its Undo) drops a column
-    holding the trip shown, and when the account's route draft brings a trip a column holds,
-    that column is selected, as Back does.
+    turn, dropping a column that holds the trip shown by then. Taken trips wait for Find routes.
 
 ## Preferences actions
 
